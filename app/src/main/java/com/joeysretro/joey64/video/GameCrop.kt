@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.video
 
+import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.text.Words
 
@@ -306,13 +307,13 @@ object GameCrop {
     /** The Crop edges row's value for [gameCode] (2026-11-12): "Normal (this game's
      *  default)" while the game's default applies, Zoom's size, else the setting's own label. */
     fun label(words: Words, gameCode: String?, v: VideoSettings): String =
-        if (zoomed(v)) zoomOf(v).let { if (it == 100) words.get(R.string.crop_choice_zoom_off) else words.get(R.string.crop_choice_zoom_pct, it) }
-        else edges(gameCode, v)?.let { words.get(R.string.crop_choice_game_default, words.get(EDGES_LABEL)) }
-            ?: lines(gameCode, v)?.let { words.get(R.string.crop_choice_game_default, VideoChoices.label(words, VideoKey.Crop, it.toString())) }
+        if (zoomed(v)) zoomOf(v).let { if (it == 100) words.get(Str.crop_choice_zoom_off) else words.get(Str.crop_choice_zoom_pct, it) }
+        else edges(gameCode, v)?.let { words.get(Str.crop_choice_game_default, words.get(EDGES_LABEL)) }
+            ?: lines(gameCode, v)?.let { words.get(Str.crop_choice_game_default, VideoChoices.label(words, VideoKey.Crop, it.toString())) }
             ?: VideoChoices.label(words, VideoKey.Crop, v[VideoKey.Crop])
 
     /** The row's word for [EDGES] (UI words wait on approval). */
-    val EDGES_LABEL = R.string.crop_choice_each_edge
+    val EDGES_LABEL = Str.crop_choice_each_edge
 
     /** The game's [keyOf] key for [saveName] from the library, off the main thread; null when it isn't there. */
     fun codeFor(context: android.content.Context, saveName: String): String? = try {

@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.Plurals
+import com.joeysretro.joey64.Str
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,7 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import com.joeysretro.joey64.R
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.joeysretro.joey64.launcher.LibraryModel
@@ -68,12 +69,12 @@ fun SearchScreen(model: LibraryModel, onHints: (List<Hint>) -> Unit, onClose: ()
 
     // The results went (cleared, or nothing matches): no game has focus any more.
     if (found.isEmpty() && onGame) onGame = false
-    val hPlay = stringResource(R.string.hint_play)
-    val hOptions = stringResource(R.string.hint_options)
-    val hEdit = stringResource(R.string.hint_edit_search)
-    val hClear = stringResource(R.string.hint_clear)
-    val hType = stringResource(R.string.hint_type)
-    val hBack = stringResource(R.string.hint_back)
+    val hPlay = stringResource(Str.hint_play)
+    val hOptions = stringResource(Str.hint_options)
+    val hEdit = stringResource(Str.hint_edit_search)
+    val hClear = stringResource(Str.hint_clear)
+    val hType = stringResource(Str.hint_type)
+    val hBack = stringResource(Str.hint_back)
     LaunchedEffect(onGame, query.isEmpty(), hPlay, hOptions, hEdit, hClear, hType, hBack) {
         onHints(when {
             onGame -> listOf(Hint("A", hPlay), Hint("Start", hOptions), Hint("Y", hEdit, search = true), Hint("B", hClear))
@@ -85,7 +86,7 @@ fun SearchScreen(model: LibraryModel, onHints: (List<Hint>) -> Unit, onClose: ()
     }
     Column(Modifier.fillMaxSize()) {
         key(edit) {
-            ControllerTextField(query, { query = it }, stringResource(R.string.search_field),
+            ControllerTextField(query, { query = it }, stringResource(Str.search_field),
                 Modifier.initialFocus(backTo == null)
                     // Down goes to the first result, as Enter does (JoeyOS's rule for a full-width box over a grid):
                     // left to Android it took the tile nearest the box's middle, the second one (2026-11-11).
@@ -95,12 +96,12 @@ fun SearchScreen(model: LibraryModel, onHints: (List<Hint>) -> Unit, onClose: ()
                 // Enter goes to the first result (moving focus down landed on the tile under the box).
                 onDone = { found.isNotEmpty() && firstResult.requestFocus() },
                 trailing = {
-                    if (query.isNotBlank()) Text(pluralStringResource(R.plurals.search_count, found.size, found.size),
+                    if (query.isNotBlank()) Text(pluralStringResource(Plurals.search_count, found.size, found.size),
                         style = JoeyTheme.type.note, color = c.textDim)
                 })
         }
         if (query.isNotBlank() && found.isEmpty()) {
-            Text(stringResource(R.string.search_no_match), style = JoeyTheme.type.note, color = c.textDim,
+            Text(stringResource(Str.search_no_match), style = JoeyTheme.type.note, color = c.textDim,
                 modifier = Modifier.padding(start = JoeyTheme.spacing.margin, top = 20.dp))
         } else if (found.isNotEmpty()) {
             GamesGrid(found, model, onSearch = { back = null; edit++; landing?.arm() }, firstFocus = false, onFocusGame = { onGame = it }, firstTile = firstResult,

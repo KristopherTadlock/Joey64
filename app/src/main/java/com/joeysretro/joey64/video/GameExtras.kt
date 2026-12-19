@@ -1,7 +1,7 @@
 package com.joeysretro.joey64.video
 
+import com.joeysretro.joey64.Str
 import androidx.annotation.StringRes
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.cheats.Cheat
 import com.joeysretro.joey64.cheats.CheatLogic
@@ -19,8 +19,8 @@ enum class ExtraKind(val flag: String) { Widescreen("widescreen"), Fps("60fps") 
  */
 data class ExtraVersion(val name: String, val label: String, val note: String?, val wip: Boolean, val codes: List<String>,
                         val alone: Boolean = false, @StringRes val intro: Int? = null) {
-    fun label(words: Words): String = if (alone) words.get(R.string.common_on) else label
-    fun detail(words: Words): String? = intro?.let { words.get(it) }?.let { a -> if (note == null) a else words.get(R.string.gamecodes_join, a, note) } ?: note
+    fun label(words: Words): String = if (alone) words.get(Str.common_on) else label
+    fun detail(words: Words): String? = intro?.let { words.get(it) }?.let { a -> if (note == null) a else words.get(Str.gamecodes_join, a, note) } ?: note
 
     /** The picture's shape this widescreen version is made for. */
     val shape: Pair<Int, Int> get() = if ("21:9" in name) 21 to 9 else 16 to 9
@@ -79,11 +79,11 @@ data class GameExtras(val widescreen: List<ExtraVersion>, val fps: List<ExtraVer
             val note = tidyNote(c.note)
             return if (k == ExtraKind.Widescreen) {
                 when {
-                    "21:9" in c.label -> ExtraVersion(c.name, "21:9", note, wip, codes, intro = R.string.gamecodes_21_9)
-                    "16:9" in c.label -> ExtraVersion(c.name, "16:9", note, wip, codes, intro = R.string.gamecodes_16_9)
+                    "21:9" in c.label -> ExtraVersion(c.name, "21:9", note, wip, codes, intro = Str.gamecodes_21_9)
+                    "16:9" in c.label -> ExtraVersion(c.name, "16:9", note, wip, codes, intro = Str.gamecodes_16_9)
                     else -> ExtraVersion(c.name, fpsLabel(c.label), note, wip, codes)
                 }
-            } else ExtraVersion(c.name, fpsLabel(c.label), note, wip, codes, intro = if (wip) R.string.gamecodes_may_glitch else null)
+            } else ExtraVersion(c.name, fpsLabel(c.label), note, wip, codes, intro = if (wip) Str.gamecodes_may_glitch else null)
         }
 
         /** "Sixty Frames (1P Mode)" -> "60 fps (1 player)", "WIP 60 FPS hack" -> "60 fps hack" (the WIP tag says the rest). */

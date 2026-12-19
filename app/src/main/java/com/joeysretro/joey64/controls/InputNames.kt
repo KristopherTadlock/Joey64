@@ -1,8 +1,8 @@
 package com.joeysretro.joey64.controls
 
+import com.joeysretro.joey64.Str
 import android.view.KeyEvent
 import android.view.MotionEvent
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.text.Words
 
 /**
@@ -12,7 +12,7 @@ import com.joeysretro.joey64.launcher.text.Words
  */
 object InputNames {
     /** A cleared row. No dash glyph: UI strings have no em or en dashes (project rule). */
-    val NOT_SET = R.string.controls_not_set
+    val NOT_SET = Str.controls_not_set
 
     fun notSet(words: Words) = words.get(NOT_SET)
 
@@ -47,8 +47,8 @@ object InputNames {
      * issue #17, Odin 2 Portal: the page said B for the bottom button with the device set to Xbox).
      */
     fun key(words: Words, code: Int, face: AutoMap.FaceCodes?, xbox: Boolean = false): String {
-        val bottom = R.string.controls_face_bottom; val right = R.string.controls_face_right
-        val left = R.string.controls_face_left; val top = R.string.controls_face_top
+        val bottom = Str.controls_face_bottom; val right = Str.controls_face_right
+        val left = Str.controls_face_left; val top = Str.controls_face_top
         val where = when (face) {
             AutoMap.FaceCodes.POSITION -> mapOf(KeyEvent.KEYCODE_BUTTON_A to bottom, KeyEvent.KEYCODE_BUTTON_B to right,
                 KeyEvent.KEYCODE_BUTTON_X to left, KeyEvent.KEYCODE_BUTTON_Y to top)
@@ -65,22 +65,22 @@ object InputNames {
             KeyEvent.KEYCODE_BUTTON_THUMBL -> "L3"; KeyEvent.KEYCODE_BUTTON_THUMBR -> "R3"
             KeyEvent.KEYCODE_BUTTON_START -> "Start"; KeyEvent.KEYCODE_BUTTON_SELECT -> "Select"
             KeyEvent.KEYCODE_BUTTON_MODE -> "Home"; KeyEvent.KEYCODE_BACK -> "Back"
-            KeyEvent.KEYCODE_DPAD_UP -> words.get(R.string.controls_key_dpad_up); KeyEvent.KEYCODE_DPAD_DOWN -> words.get(R.string.controls_key_dpad_down)
-            KeyEvent.KEYCODE_DPAD_LEFT -> words.get(R.string.controls_key_dpad_left); KeyEvent.KEYCODE_DPAD_RIGHT -> words.get(R.string.controls_key_dpad_right)
-            KeyEvent.KEYCODE_DPAD_CENTER -> words.get(R.string.controls_key_dpad_centre)
-            in KeyEvent.KEYCODE_BUTTON_1..KeyEvent.KEYCODE_BUTTON_16 -> words.get(R.string.controls_key_button_n, code - KeyEvent.KEYCODE_BUTTON_1 + 1)
+            KeyEvent.KEYCODE_DPAD_UP -> words.get(Str.controls_key_dpad_up); KeyEvent.KEYCODE_DPAD_DOWN -> words.get(Str.controls_key_dpad_down)
+            KeyEvent.KEYCODE_DPAD_LEFT -> words.get(Str.controls_key_dpad_left); KeyEvent.KEYCODE_DPAD_RIGHT -> words.get(Str.controls_key_dpad_right)
+            KeyEvent.KEYCODE_DPAD_CENTER -> words.get(Str.controls_key_dpad_centre)
+            in KeyEvent.KEYCODE_BUTTON_1..KeyEvent.KEYCODE_BUTTON_16 -> words.get(Str.controls_key_button_n, code - KeyEvent.KEYCODE_BUTTON_1 + 1)
             // Android's own name for the key.
             else -> KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_").lowercase().replaceFirstChar { it.uppercase() }.replace('_', ' ')
         }
-        return where[code]?.let { words.get(R.string.controls_face_with_place, name, words.get(it)) } ?: name
+        return where[code]?.let { words.get(Str.controls_face_with_place, name, words.get(it)) } ?: name
     }
 
     fun axis(words: Words, a: PadInput.Axis): String = when (a.axis) {
-        MotionEvent.AXIS_Z -> words.get(if (a.positive) R.string.controls_axis_r_right else R.string.controls_axis_r_left)
-        MotionEvent.AXIS_RZ -> words.get(if (a.positive) R.string.controls_axis_r_down else R.string.controls_axis_r_up)
-        MotionEvent.AXIS_X -> words.get(if (a.positive) R.string.controls_axis_l_right else R.string.controls_axis_l_left)
-        MotionEvent.AXIS_Y -> words.get(if (a.positive) R.string.controls_axis_l_down else R.string.controls_axis_l_up)
-        else -> words.get(R.string.controls_axis_n, a.axis, if (a.positive) "+" else "-")
+        MotionEvent.AXIS_Z -> words.get(if (a.positive) Str.controls_axis_r_right else Str.controls_axis_r_left)
+        MotionEvent.AXIS_RZ -> words.get(if (a.positive) Str.controls_axis_r_down else Str.controls_axis_r_up)
+        MotionEvent.AXIS_X -> words.get(if (a.positive) Str.controls_axis_l_right else Str.controls_axis_l_left)
+        MotionEvent.AXIS_Y -> words.get(if (a.positive) Str.controls_axis_l_down else Str.controls_axis_l_up)
+        else -> words.get(Str.controls_axis_n, a.axis, if (a.positive) "+" else "-")
     }
 
     /**
@@ -92,9 +92,9 @@ object InputNames {
         return when (n.size) {
             0 -> notSet(words)
             1 -> n[0]
-            2 -> words.get(R.string.controls_list_two, n[0], n[1])
-            3 -> words.get(R.string.controls_list_three, n[0], n[1], n[2])
-            else -> words.get(R.string.controls_list_more, n[0], n.size - 1)
+            2 -> words.get(Str.controls_list_two, n[0], n[1])
+            3 -> words.get(Str.controls_list_three, n[0], n[1], n[2])
+            else -> words.get(Str.controls_list_more, n[0], n.size - 1)
         }
     }
 
@@ -106,10 +106,10 @@ object InputNames {
         if (dirs.any { setup.extra[it].orEmpty().isNotEmpty() }) return null
         val v = dirs.map { setup.buttons[it] }
         if (dirs == N64Button.C && c != null && dirs.indices.all { i -> v[i]?.let { c[it] } == dirs[i] }) return "C ↑↓←→"
-        if (dirs == N64Button.C && v == N64Button.C.map { PadInput.RIGHT_STICK[it] }) return words.get(R.string.controls_stick_right)
-        if (dirs == N64Button.C && v == N64Button.C.map { PadInput.LEFT_STICK[it] }) return words.get(R.string.controls_stick_left)
-        if (dirs == N64Button.DPAD && v == N64Button.DPAD.map { PadInput.DPAD_KEYS[it] }) return words.get(R.string.controls_group_dpad)
-        if (dirs == N64Button.C && v == N64Button.C.map { PadInput.DPAD_KEYS[N64Button.DPAD[N64Button.C.indexOf(it)]] }) return words.get(R.string.controls_group_dpad)
+        if (dirs == N64Button.C && v == N64Button.C.map { PadInput.RIGHT_STICK[it] }) return words.get(Str.controls_stick_right)
+        if (dirs == N64Button.C && v == N64Button.C.map { PadInput.LEFT_STICK[it] }) return words.get(Str.controls_stick_left)
+        if (dirs == N64Button.DPAD && v == N64Button.DPAD.map { PadInput.DPAD_KEYS[it] }) return words.get(Str.controls_group_dpad)
+        if (dirs == N64Button.C && v == N64Button.C.map { PadInput.DPAD_KEYS[N64Button.DPAD[N64Button.C.indexOf(it)]] }) return words.get(Str.controls_group_dpad)
         if (v.all { it == null }) return notSet(words)
         return null
     }

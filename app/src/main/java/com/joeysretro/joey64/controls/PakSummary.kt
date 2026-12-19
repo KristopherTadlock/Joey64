@@ -1,6 +1,6 @@
 package com.joeysretro.joey64.controls
 
-import com.joeysretro.joey64.R
+import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.text.Words
 
 /**
@@ -14,12 +14,12 @@ object PakSummary {
         val on = paks.withIndex().filter { it.value != null }
         if (on.isEmpty()) return words.get(Pak.None.label)
         if (on.all { it.value == on[0].value }) return words.get(on[0].value!!.label)
-        return on.joinToString(words.get(R.string.paks_summary_separator)) { (i, p) -> words.get(R.string.paks_summary_player, i + 1, words.get(short(p!!))) }
+        return on.joinToString(words.get(Str.paks_summary_separator)) { (i, p) -> words.get(Str.paks_summary_player, i + 1, words.get(short(p!!))) }
     }
 
     private fun short(p: Pak) = when (p) {
-        Pak.Auto -> R.string.paks_short_auto; Pak.Controller -> R.string.paks_short_controller; Pak.Rumble -> R.string.paks_short_rumble
-        Pak.Transfer -> R.string.paks_short_transfer; Pak.None -> R.string.paks_short_none
+        Pak.Auto -> Str.paks_short_auto; Pak.Controller -> Str.paks_short_controller; Pak.Rumble -> Str.paks_short_rumble
+        Pak.Transfer -> Str.paks_short_transfer; Pak.None -> Str.paks_short_none
     }
 
     /**

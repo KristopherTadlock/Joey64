@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.library
 
+import com.joeysretro.joey64.Str
 import java.io.InputStream
 import java.nio.charset.Charset
 import java.security.MessageDigest
@@ -52,19 +53,19 @@ enum class RomByteOrder(val magic: ByteArray) {
 data class RomRegion(val code: Char, @androidx.annotation.StringRes val name: Int, val pal: Boolean) {
     /** "USA · NTSC", the Details popup's Region row. */
     fun label(w: com.joeysretro.joey64.launcher.text.Words) =
-        w.get(com.joeysretro.joey64.R.string.region_line, w.get(name), w.get(if (pal) com.joeysretro.joey64.R.string.region_pal else com.joeysretro.joey64.R.string.region_ntsc))
+        w.get(com.joeysretro.joey64.Str.region_line, w.get(name), w.get(if (pal) com.joeysretro.joey64.Str.region_pal else com.joeysretro.joey64.Str.region_ntsc))
 
     companion object {
         private val NAMES = mapOf(
-            'A' to com.joeysretro.joey64.R.string.region_usa_japan, 'B' to com.joeysretro.joey64.R.string.region_brazil, 'C' to com.joeysretro.joey64.R.string.region_china, 'D' to com.joeysretro.joey64.R.string.region_germany, 'E' to com.joeysretro.joey64.R.string.region_usa,
-            'F' to com.joeysretro.joey64.R.string.region_france, 'G' to com.joeysretro.joey64.R.string.region_gateway, 'H' to com.joeysretro.joey64.R.string.region_netherlands, 'I' to com.joeysretro.joey64.R.string.region_italy, 'J' to com.joeysretro.joey64.R.string.region_japan,
-            'K' to com.joeysretro.joey64.R.string.region_korea, 'L' to com.joeysretro.joey64.R.string.region_gateway, 'N' to com.joeysretro.joey64.R.string.region_canada, 'P' to com.joeysretro.joey64.R.string.region_europe, 'S' to com.joeysretro.joey64.R.string.region_spain,
-            'U' to com.joeysretro.joey64.R.string.region_australia, 'W' to com.joeysretro.joey64.R.string.region_scandinavia, 'X' to com.joeysretro.joey64.R.string.region_europe, 'Y' to com.joeysretro.joey64.R.string.region_europe, 'Z' to com.joeysretro.joey64.R.string.region_europe,
-            '7' to com.joeysretro.joey64.R.string.region_beta, 0.toChar() to com.joeysretro.joey64.R.string.region_any,
+            'A' to com.joeysretro.joey64.Str.region_usa_japan, 'B' to com.joeysretro.joey64.Str.region_brazil, 'C' to com.joeysretro.joey64.Str.region_china, 'D' to com.joeysretro.joey64.Str.region_germany, 'E' to com.joeysretro.joey64.Str.region_usa,
+            'F' to com.joeysretro.joey64.Str.region_france, 'G' to com.joeysretro.joey64.Str.region_gateway, 'H' to com.joeysretro.joey64.Str.region_netherlands, 'I' to com.joeysretro.joey64.Str.region_italy, 'J' to com.joeysretro.joey64.Str.region_japan,
+            'K' to com.joeysretro.joey64.Str.region_korea, 'L' to com.joeysretro.joey64.Str.region_gateway, 'N' to com.joeysretro.joey64.Str.region_canada, 'P' to com.joeysretro.joey64.Str.region_europe, 'S' to com.joeysretro.joey64.Str.region_spain,
+            'U' to com.joeysretro.joey64.Str.region_australia, 'W' to com.joeysretro.joey64.Str.region_scandinavia, 'X' to com.joeysretro.joey64.Str.region_europe, 'Y' to com.joeysretro.joey64.Str.region_europe, 'Z' to com.joeysretro.joey64.Str.region_europe,
+            '7' to com.joeysretro.joey64.Str.region_beta, 0.toChar() to com.joeysretro.joey64.Str.region_any,
         )
         private val PAL = setOf('D', 'F', 'I', 'P', 'S', 'U', 'X', 'Y')
 
-        fun of(code: Char) = RomRegion(code, NAMES[code] ?: com.joeysretro.joey64.R.string.region_unknown, code in PAL)
+        fun of(code: Char) = RomRegion(code, NAMES[code] ?: com.joeysretro.joey64.Str.region_unknown, code in PAL)
     }
 }
 

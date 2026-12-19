@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.video
 
+import com.joeysretro.joey64.Str
 import android.content.Context
 import androidx.annotation.StringRes
 import com.joeysretro.joey64.R
@@ -137,39 +138,39 @@ data class VideoChoice(val value: String, @StringRes val label: Int, @StringRes 
 }
 
 object VideoChoices {
-    private val PACING_NAMES = mapOf("lowest" to R.string.video_choice_pacing_lowest, "steady" to R.string.video_choice_pacing_steady,
-        "timed" to R.string.video_choice_pacing_timed)
+    private val PACING_NAMES = mapOf("lowest" to Str.video_choice_pacing_lowest, "steady" to Str.video_choice_pacing_steady,
+        "timed" to Str.video_choice_pacing_timed)
     val resolution = listOf(
         // Each line names the size most games draw at (320 x 240 at native) and the screen it suits: the biggest scale
         // that still fits under that screen's height (2026-11-11).
-        VideoChoice("1", R.string.video_choice_res_native, R.string.video_choice_res_native_detail),
-        VideoChoice("2", R.string.video_choice_2x, R.string.video_choice_res_2x_detail),
-        VideoChoice("4", R.string.video_choice_4x, R.string.video_choice_res_4x_detail),
-        VideoChoice("8", R.string.video_choice_8x, R.string.video_choice_res_8x_detail))
+        VideoChoice("1", Str.video_choice_res_native, Str.video_choice_res_native_detail),
+        VideoChoice("2", Str.video_choice_2x, Str.video_choice_res_2x_detail),
+        VideoChoice("4", Str.video_choice_4x, Str.video_choice_res_4x_detail),
+        VideoChoice("8", Str.video_choice_8x, Str.video_choice_res_8x_detail))
     val aspect = listOf(
-        VideoChoice("auto", R.string.video_choice_auto, R.string.video_choice_aspect_auto_detail),
-        VideoChoice("4:3", R.string.video_choice_4_3, R.string.video_choice_aspect_4_3_detail),
-        VideoChoice("16:9", R.string.video_choice_16_9, R.string.video_choice_aspect_16_9_detail),
-        VideoChoice("stretch", R.string.video_choice_stretch, R.string.video_choice_stretch_detail))
-    val onOff = listOf(VideoChoice("off", R.string.common_off), VideoChoice("on", R.string.common_on))
+        VideoChoice("auto", Str.video_choice_auto, Str.video_choice_aspect_auto_detail),
+        VideoChoice("4:3", Str.video_choice_4_3, Str.video_choice_aspect_4_3_detail),
+        VideoChoice("16:9", Str.video_choice_16_9, Str.video_choice_aspect_16_9_detail),
+        VideoChoice("stretch", Str.video_choice_stretch, Str.video_choice_stretch_detail))
+    val onOff = listOf(VideoChoice("off", Str.common_off), VideoChoice("on", Str.common_on))
     /** Which way, as the orient mockup draws it: Auto, Landscape, Portrait. */
     val orientation = listOf(
-        VideoChoice("auto", R.string.video_choice_auto, R.string.video_choice_orient_auto_detail),
-        VideoChoice("landscape", R.string.video_choice_landscape, R.string.video_choice_landscape_detail),
-        VideoChoice("portrait", R.string.video_choice_portrait, R.string.video_choice_orient_portrait_detail))
+        VideoChoice("auto", Str.video_choice_auto, Str.video_choice_orient_auto_detail),
+        VideoChoice("landscape", Str.video_choice_landscape, Str.video_choice_landscape_detail),
+        VideoChoice("portrait", Str.video_choice_portrait, Str.video_choice_orient_portrait_detail))
     /** Use it for (All games only): games only is how Joey64 was before. */
     val orientationUse = listOf(
-        VideoChoice("both", R.string.video_orient_use_both, R.string.video_orient_use_both_detail),
-        VideoChoice("games", R.string.video_orient_use_games, R.string.video_orient_use_games_detail),
-        VideoChoice("library", R.string.video_orient_use_library, R.string.video_orient_use_library_detail))
+        VideoChoice("both", Str.video_orient_use_both, Str.video_orient_use_both_detail),
+        VideoChoice("games", Str.video_orient_use_games, Str.video_orient_use_games_detail),
+        VideoChoice("library", Str.video_orient_use_library, Str.video_orient_use_library_detail))
     val sharpen = listOf(
-        VideoChoice("off", R.string.common_off), VideoChoice("cas", R.string.video_choice_cas, R.string.video_choice_cas_detail),
-        VideoChoice("fsr", R.string.video_choice_fsr, R.string.video_choice_fsr_detail),
-        VideoChoice("sgsr", R.string.video_choice_sgsr, R.string.video_choice_sgsr_detail))
+        VideoChoice("off", Str.common_off), VideoChoice("cas", Str.video_choice_cas, Str.video_choice_cas_detail),
+        VideoChoice("fsr", Str.video_choice_fsr, Str.video_choice_fsr_detail),
+        VideoChoice("sgsr", Str.video_choice_sgsr, Str.video_choice_sgsr_detail))
     val renderer = listOf(
-        VideoChoice("auto", R.string.video_choice_auto, R.string.video_choice_renderer_auto_detail),
-        VideoChoice("parallel", R.string.video_choice_parallel, R.string.video_choice_parallel_detail),
-        VideoChoice("gliden64", R.string.video_choice_gliden64, R.string.video_choice_gliden64_detail))
+        VideoChoice("auto", Str.video_choice_auto, Str.video_choice_renderer_auto_detail),
+        VideoChoice("parallel", Str.video_choice_parallel, Str.video_choice_parallel_detail),
+        VideoChoice("gliden64", Str.video_choice_gliden64, Str.video_choice_gliden64_detail))
     /** Bundled drivers taken out 2026-12-05 and 2026-12-10 (purple19, turnipz) (GpuRules.Driver): a saved pick of one runs as Auto. */
     val REMOVED_DRIVERS = setOf("faux123", "r2", "apex", "purple", "duo", "k11", "purple19", "turnipz")
     /** The bundled drivers this GPU can run ([gpuFamily]), then the ones the user added (queue 5k, [UserDrivers.listed]) as "user:<key>". */
@@ -200,54 +201,54 @@ object VideoChoices {
     /** A bundled driver: its own name, never translated. */
     private fun named(value: String, name: String, @StringRes detail: Int) = VideoChoice(value, 0, detail, labelText = { name })
     private val DRIVERS = listOf(
-        VideoChoice("auto", R.string.video_choice_auto, R.string.video_choice_driver_auto_detail),
-        VideoChoice("bundled", R.string.video_choice_driver_bundled, R.string.video_choice_driver_adreno_only),
+        VideoChoice("auto", Str.video_choice_auto, Str.video_choice_driver_auto_detail),
+        VideoChoice("bundled", Str.video_choice_driver_bundled, Str.video_choice_driver_adreno_only),
         // Every bundled driver by name (2026-11-15, the driver trial's list: GpuRules.Driver), for testers to pick one.
-        named("turnip", "Turnip Gen8", R.string.video_choice_driver_turnip_detail),
-        named("joey64", "Joey64 Turnip", R.string.video_choice_driver_joey64_detail),
-        named("malisx2", "malisx2", R.string.video_choice_driver_malisx2_detail),
-        named("panvk", "PanVK", R.string.video_choice_driver_panvk_detail),
-        VideoChoice("system", R.string.video_choice_driver_system, R.string.video_choice_driver_system_detail))
+        named("turnip", "Turnip Gen8", Str.video_choice_driver_turnip_detail),
+        named("joey64", "Joey64 Turnip", Str.video_choice_driver_joey64_detail),
+        named("malisx2", "malisx2", Str.video_choice_driver_malisx2_detail),
+        named("panvk", "PanVK", Str.video_choice_driver_panvk_detail),
+        VideoChoice("system", Str.video_choice_driver_system, Str.video_choice_driver_system_detail))
     /** Auto first (queue 5l): its line says what it picks on this screen, so Steady's line no longer names 120 Hz screens. */
     val pacing get() = listOf(
-        VideoChoice("auto", R.string.video_choice_auto, detailText = { w ->
-            w.get(R.string.video_choice_pacing_auto_detail, w.get(PACING_NAMES.getValue(VideoKey.pacingAuto)), VideoKey.refreshHz) }),
-        VideoChoice("lowest", R.string.video_choice_pacing_lowest, R.string.video_choice_pacing_lowest_detail),
-        VideoChoice("steady", R.string.video_choice_pacing_steady, R.string.video_choice_pacing_steady_detail),
+        VideoChoice("auto", Str.video_choice_auto, detailText = { w ->
+            w.get(Str.video_choice_pacing_auto_detail, w.get(PACING_NAMES.getValue(VideoKey.pacingAuto)), VideoKey.refreshHz) }),
+        VideoChoice("lowest", Str.video_choice_pacing_lowest, Str.video_choice_pacing_lowest_detail),
+        VideoChoice("steady", Str.video_choice_pacing_steady, Str.video_choice_pacing_steady_detail),
         // No Experimental tag since it became the 120 Hz default (2026-11-25).
-        VideoChoice("timed", R.string.video_choice_pacing_timed, R.string.video_choice_pacing_timed_detail))
+        VideoChoice("timed", Str.video_choice_pacing_timed, Str.video_choice_pacing_timed_detail))
     val look = listOf(
-        VideoChoice("auto", R.string.video_choice_auto),
-        VideoChoice("original", R.string.video_choice_look_original, R.string.video_choice_look_original_detail),
-        VideoChoice("sharp", R.string.video_choice_look_sharp, R.string.video_choice_look_sharp_detail),
-        VideoChoice("sharper", R.string.video_choice_look_sharper, R.string.video_choice_look_sharper_detail))
-    val deinterlace = listOf(VideoChoice("bob", R.string.video_choice_bob, R.string.video_choice_bob_detail),
-        VideoChoice("weave", R.string.video_choice_weave, R.string.video_choice_weave_detail))
+        VideoChoice("auto", Str.video_choice_auto),
+        VideoChoice("original", Str.video_choice_look_original, Str.video_choice_look_original_detail),
+        VideoChoice("sharp", Str.video_choice_look_sharp, Str.video_choice_look_sharp_detail),
+        VideoChoice("sharper", Str.video_choice_look_sharper, Str.video_choice_look_sharper_detail))
+    val deinterlace = listOf(VideoChoice("bob", Str.video_choice_bob, Str.video_choice_bob_detail),
+        VideoChoice("weave", Str.video_choice_weave, Str.video_choice_weave_detail))
     /** All games' Widescreen and 60 fps (a game's own popup lists its versions instead). */
-    val extrasAll = listOf(VideoChoice("off", R.string.common_off, R.string.video_choice_extras_off_detail),
-        VideoChoice("auto", R.string.video_choice_extras_auto))
+    val extrasAll = listOf(VideoChoice("off", Str.common_off, Str.video_choice_extras_off_detail),
+        VideoChoice("auto", Str.video_choice_extras_auto))
     /** Crop edges' named amounts (lines of 240); Exact is a share of the picture, 0-15% ([CROP_STEPS]). */
     val crop = listOf(
-        VideoChoice("0", R.string.common_off, R.string.crop_choice_off_detail),
-        VideoChoice("4", R.string.crop_choice_thin, R.string.crop_choice_thin_detail),
-        VideoChoice("8", R.string.crop_choice_normal, R.string.crop_choice_normal_detail),
-        VideoChoice("12", R.string.crop_choice_wide, R.string.crop_choice_wide_detail),
-        VideoChoice("16", R.string.crop_choice_widest, R.string.crop_choice_widest_detail))
+        VideoChoice("0", Str.common_off, Str.crop_choice_off_detail),
+        VideoChoice("4", Str.crop_choice_thin, Str.crop_choice_thin_detail),
+        VideoChoice("8", Str.crop_choice_normal, Str.crop_choice_normal_detail),
+        VideoChoice("12", Str.crop_choice_wide, Str.crop_choice_wide_detail),
+        VideoChoice("16", Str.crop_choice_widest, Str.crop_choice_widest_detail))
     /** Crop edges › Exact: percent of the picture off each edge, 1% steps (approved zoom mockup 2026-12-11). */
     val CROP_STEPS: List<Int> = (0..15).toList()
     /** Crop edges › Zoom's named sizes, percent; Exact is any of [ZOOM_STEPS]. */
     val zoom = listOf(
-        VideoChoice("85", R.string.zoom_choice_smaller, R.string.zoom_choice_smaller_detail),
-        VideoChoice("100", R.string.common_off, R.string.zoom_choice_off_detail),
-        VideoChoice("110", R.string.zoom_choice_little, R.string.zoom_choice_little_detail),
-        VideoChoice("120", R.string.zoom_choice_more, R.string.zoom_choice_more_detail))
+        VideoChoice("85", Str.zoom_choice_smaller, Str.zoom_choice_smaller_detail),
+        VideoChoice("100", Str.common_off, Str.zoom_choice_off_detail),
+        VideoChoice("110", Str.zoom_choice_little, Str.zoom_choice_little_detail),
+        VideoChoice("120", Str.zoom_choice_more, Str.zoom_choice_more_detail))
     val ZOOM_STEPS: List<Int> = (70..150).toList()
     /** Crop edges › How. */
-    val cropHow = listOf(VideoChoice("crop", R.string.crop_how_crop, R.string.crop_how_crop_detail),
-        VideoChoice("zoom", R.string.crop_how_zoom, R.string.crop_how_zoom_detail))
+    val cropHow = listOf(VideoChoice("crop", Str.crop_how_crop, Str.crop_how_crop_detail),
+        VideoChoice("zoom", Str.crop_how_zoom, Str.crop_how_zoom_detail))
     val supersample = listOf(
-        VideoChoice("off", R.string.common_off), VideoChoice("1/2", R.string.video_choice_2x), VideoChoice("1/4", R.string.video_choice_4x),
-        VideoChoice("1/8", R.string.video_choice_8x))
+        VideoChoice("off", Str.common_off), VideoChoice("1/2", Str.video_choice_2x), VideoChoice("1/4", Str.video_choice_4x),
+        VideoChoice("1/8", Str.video_choice_8x))
 
     fun of(key: VideoKey): List<VideoChoice> = when (key) {
         VideoKey.Resolution -> resolution
@@ -270,11 +271,11 @@ object VideoChoices {
     fun label(words: Words, key: VideoKey, value: String): String = (if (key == VideoKey.Driver) DRIVERS + userDrivers() else of(key))
         .firstOrNull { it.value == value }?.label(words)
         // An added driver that isn't there any more, or a bundled one taken out (2026-12-05), runs as Auto (MainActivity.setupGpu).
-        ?: if (key == VideoKey.Driver && (value.startsWith(UserDriver.PREFIX) || value in REMOVED_DRIVERS)) words.get(R.string.video_choice_auto)
+        ?: if (key == VideoKey.Driver && (value.startsWith(UserDriver.PREFIX) || value in REMOVED_DRIVERS)) words.get(Str.video_choice_auto)
         // A game's own Widescreen / 60 fps: the version's cheat name, as its popup names it.
         else if (key == VideoKey.Widescreen || key == VideoKey.Fps) GameExtras.fpsLabel(value)
-        else if (key == VideoKey.Crop) words.get(R.string.crop_choice_crop_pct, GameCrop.percentOf(value))
-        else if (key == VideoKey.Zoom) words.get(R.string.crop_choice_zoom_pct, value.toIntOrNull() ?: 100) else value
+        else if (key == VideoKey.Crop) words.get(Str.crop_choice_crop_pct, GameCrop.percentOf(value))
+        else if (key == VideoKey.Zoom) words.get(Str.crop_choice_zoom_pct, value.toIntOrNull() ?: 100) else value
 }
 
 /** Video settings with every key filled in: All games over the defaults, then a game's own keys. */
@@ -297,8 +298,8 @@ data class VideoSettings(val values: Map<VideoKey, String>) {
     val look: String get() = LOOKS.entries.firstOrNull { (_, v) -> VideoKey.LOOK_KEYS.all { get(it) == v.getValue(it) } }?.key ?: "custom"
 
     fun lookLabel(words: Words): String {
-        if (look != "auto") return VideoChoices.look.firstOrNull { it.value == look }?.label(words) ?: words.get(R.string.video_choice_look_custom)
-        return words.get(R.string.video_choice_look_auto_gives, words.get(R.string.video_choice_look_sharp))
+        if (look != "auto") return VideoChoices.look.firstOrNull { it.value == look }?.label(words) ?: words.get(Str.video_choice_look_custom)
+        return words.get(Str.video_choice_look_auto_gives, words.get(Str.video_choice_look_sharp))
     }
 
     companion object {

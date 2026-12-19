@@ -1,6 +1,6 @@
 package com.joeysretro.joey64.video
 
-import com.joeysretro.joey64.R
+import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.text.ContextWords
 import com.joeysretro.joey64.launcher.text.Words
 import android.content.Context
@@ -92,7 +92,7 @@ object UserDrivers {
     } catch (e: Exception) { null }
 
     /** "Android 11 and up" for a meta.json minApi, or null when it doesn't say. */
-    fun needs(words: Words, minApi: Int): String? = if (minApi <= 0) null else words.get(R.string.driver_check_needs, android(minApi))
+    fun needs(words: Words, minApi: Int): String? = if (minApi <= 0) null else words.get(Str.driver_check_needs, android(minApi))
 
     fun android(api: Int): String = when (api) {
         in 0..25 -> "7"; 26 -> "8"; 27 -> "8.1"; 28 -> "9"; 29 -> "10"; 30 -> "11"; 31, 32 -> "12"; 33 -> "13"; 34 -> "14"
@@ -109,9 +109,9 @@ object UserDrivers {
     /** Reads the picked [uri] once (no access kept), checks it and copies it in. Not on the main thread. */
     fun add(context: Context, uri: Uri, sdk: Int = android.os.Build.VERSION.SDK_INT): Result {
         val words = ContextWords(context)
-        if (!allowed) return Result.Bad(uri.lastPathSegment ?: "", words.get(R.string.driver_check_unreadable))
+        if (!allowed) return Result.Bad(uri.lastPathSegment ?: "", words.get(Str.driver_check_unreadable))
         val cr = context.contentResolver
-        var name = uri.lastPathSegment?.substringAfterLast('/') ?: words.get(R.string.driver_check_the_file)
+        var name = uri.lastPathSegment?.substringAfterLast('/') ?: words.get(Str.driver_check_the_file)
         var size = -1L
         try {
             cr.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
@@ -129,18 +129,18 @@ object UserDrivers {
         val tmp = File(root, ".incoming-${System.nanoTime()}")
         tmp.deleteRecursively()
         val r = try {
-            cr.openInputStream(uri)?.use { check(words, name, size, it, tmp, sdk) } ?: Result.Bad(name, words.get(R.string.driver_check_unreadable))
+            cr.openInputStream(uri)?.use { check(words, name, size, it, tmp, sdk) } ?: Result.Bad(name, words.get(Str.driver_check_unreadable))
         } catch (e: Exception) {
-            JLog.w(TAG, "user driver: $name: $e"); Result.Bad(name, words.get(R.string.driver_check_meta_unreadable))
+            JLog.w(TAG, "user driver: $name: $e"); Result.Bad(name, words.get(Str.driver_check_meta_unreadable))
         }
-        if (r !is Ok) { tmp.deleteRecursively(); return (r as? Result) ?: Result.Bad(name, words.get(R.string.driver_check_unreadable)) }
+        if (r !is Ok) { tmp.deleteRecursively(); return (r as? Result) ?: Result.Bad(name, words.get(Str.driver_check_unreadable)) }
         load(context).firstOrNull { it.md5 == r.md5 }?.let { tmp.deleteRecursively(); return Result.Already(it) }
         File(tmp, "info.json").writeText(JSONObject().put("from", name).put("addedAt", System.currentTimeMillis()).put("md5", r.md5)
             .apply { vendor(context)?.let { put("vendor", it) } }.toString())
         val dst = File(root, r.md5.take(10))
         dst.deleteRecursively()
-        if (!tmp.renameTo(dst)) { tmp.deleteRecursively(); return Result.Bad(name, words.get(R.string.driver_check_not_copied)) }
-        val d = read(dst) ?: return Result.Bad(name, words.get(R.string.driver_check_meta_unreadable))
+        if (!tmp.renameTo(dst)) { tmp.deleteRecursively(); return Result.Bad(name, words.get(Str.driver_check_not_copied)) }
+        val d = read(dst) ?: return Result.Bad(name, words.get(Str.driver_check_meta_unreadable))
         load(context)
         DriverMirror.syncSoon(context)
         JLog.i(TAG, "user driver added: ${d.name} ${d.version} (${d.library}, md5 ${d.md5}) from $name")
@@ -151,8 +151,8 @@ object UserDrivers {
 
     /** The checks, in the order the card names them; unpacks into [tmp]. Returns [Ok] or a [Result.Bad]. */
     internal fun check(words: Words, name: String, size: Long, input: java.io.InputStream, tmp: File, sdk: Int): Any {
-        if (!name.endsWith(".zip", ignoreCase = true)) return Result.Bad(name, words.get(R.string.driver_check_not_zip, name))
-        if (size > MAX_ZIP) return Result.Bad(name, words.get(R.string.driver_check_too_big))
+        if (!name.endsWith(".zip", ignoreCase = true)) return Result.Bad(name, words.get(Str.driver_check_not_zip, name))
+        if (size > MAX_ZIP) return Result.Bad(name, words.get(Str.driver_check_too_big))
         tmp.mkdirs()
         var total = 0L
         val buf = ByteArray(1 shl 16)
@@ -160,35 +160,35 @@ object UserDrivers {
             while (true) {
                 val e = z.nextEntry ?: break
                 val n = e.name
-                if (unsafe(n)) return Result.Bad(name, words.get(R.string.driver_check_outside))
+                if (unsafe(n)) return Result.Bad(name, words.get(Str.driver_check_outside))
                 // Only the zip's top level: the driver's .so files and meta.json sit there in AdrenoTools zips.
                 if (e.isDirectory || '/' in n) continue
                 File(tmp, n).outputStream().use { o ->
                     while (true) {
                         val k = z.read(buf); if (k < 0) break
                         total += k
-                        if (total > MAX_UNPACKED) return Result.Bad(name, words.get(R.string.driver_check_unpacks_too_big))
+                        if (total > MAX_UNPACKED) return Result.Bad(name, words.get(Str.driver_check_unpacks_too_big))
                         o.write(buf, 0, k)
                     }
                 }
             }
         }
         val metaFile = File(tmp, "meta.json")
-        if (!metaFile.isFile) return Result.Bad(name, words.get(R.string.driver_check_no_meta, name))
-        val meta = try { JSONObject(metaFile.readText()) } catch (e: Exception) { return Result.Bad(name, words.get(R.string.driver_check_meta_unreadable)) }
+        if (!metaFile.isFile) return Result.Bad(name, words.get(Str.driver_check_no_meta, name))
+        val meta = try { JSONObject(metaFile.readText()) } catch (e: Exception) { return Result.Bad(name, words.get(Str.driver_check_meta_unreadable)) }
         val lib = meta.optString("libraryName")
-        if (lib.isEmpty()) return Result.Bad(name, words.get(R.string.driver_check_meta_unreadable))
-        if (unsafe(lib) || '/' in lib || !File(tmp, lib).isFile) return Result.Bad(name, words.get(R.string.driver_check_lib_missing, lib))
+        if (lib.isEmpty()) return Result.Bad(name, words.get(Str.driver_check_meta_unreadable))
+        if (unsafe(lib) || '/' in lib || !File(tmp, lib).isFile) return Result.Bad(name, words.get(Str.driver_check_lib_missing, lib))
         val minApi = meta.optInt("minApi", 0)
-        if (minApi > sdk) return Result.Bad(name, words.get(R.string.driver_check_needs_android, android(minApi), minApi, android(sdk)))
+        if (minApi > sdk) return Result.Bad(name, words.get(Str.driver_check_needs_android, android(minApi), minApi, android(sdk)))
         // A library with a system driver's file name (Qualcomm's own packs ship vulkan.adreno.so) gets the system driver
         // back from the linker, so the "user driver" was the phone's own (RG 55G1 2026-11-23, K11MCH1 v819.1: as
         // vulkan.adreno.so Granite saw 512.615.91, the system's; as vulkan.k819.so it loaded 512.819.1). Kept under
         // [RENAMED] with meta.json pointing there; its helper libraries keep their names (the driver asks for them by name).
         var used = lib
         if (clashes(lib)) {
-            if (File(tmp, RENAMED).exists()) return Result.Bad(name, words.get(R.string.driver_check_lib_missing, lib))
-            if (!File(tmp, lib).renameTo(File(tmp, RENAMED))) return Result.Bad(name, words.get(R.string.driver_check_not_copied))
+            if (File(tmp, RENAMED).exists()) return Result.Bad(name, words.get(Str.driver_check_lib_missing, lib))
+            if (!File(tmp, lib).renameTo(File(tmp, RENAMED))) return Result.Bad(name, words.get(Str.driver_check_not_copied))
             metaFile.writeText(meta.put("libraryName", RENAMED).put("originalLibraryName", lib).toString())
             used = RENAMED
         }
@@ -241,7 +241,7 @@ object UserDrivers {
             ?: try { File("/sys/class/kgsl/kgsl-3d0/gpu_model").takeIf { it.exists() }?.let { "adreno" } } catch (e: Exception) { null }
             ?: return true to null
         if (key.startsWith("adreno") || key.startsWith("mali")) return true to null
-        val gpu = Regex("""mali(\d+)""").find(key)?.let { words.get(R.string.driver_check_mali_g, it.groupValues[1]) } ?: if (key.startsWith("mali")) words.get(R.string.driver_check_mali) else null
+        val gpu = Regex("""mali(\d+)""").find(key)?.let { words.get(Str.driver_check_mali_g, it.groupValues[1]) } ?: if (key.startsWith("mali")) words.get(Str.driver_check_mali) else null
         return false to gpu
     }
 }

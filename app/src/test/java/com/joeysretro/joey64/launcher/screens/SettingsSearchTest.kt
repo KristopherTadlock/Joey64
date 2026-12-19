@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.R
 import com.joeysretro.joey64.TestWords
 import com.joeysretro.joey64.launcher.components.Hint
@@ -35,14 +36,14 @@ class SettingsSearchTest {
         // Each row's and section's name is the same string resource the tab writes it with.
         val missing = rows.filter { r ->
             val s = src(r.tab)
-            "R.string.${name(r.labelRes)}" !in s || (r.sectionRes != 0 && "SectionLabel(stringResource(R.string.${name(r.sectionRes)}))" !in s)
+            "Str.${name(r.labelRes)}" !in s || (r.sectionRes != 0 && "SectionLabel(stringResource(Str.${name(r.sectionRes)}))" !in s)
         }.map { "${it.tab} › ${it.section} › ${it.label}" }
         assertEquals(emptyList<String>(), missing)
     }
 
     /**
      * The reverse check (options gap audit 2026-12-11, settings audit 2026-12-10): every row a Settings tab draws
-     * (its R.string.<tab>_row_ names) is in the search list, so a new row without its line fails here. Left out on
+     * (its Str.<tab>_row_ names) is in the search list, so a new row without its line fails here. Left out on
      * purpose: rows drawn only under another row's choice, where a jump would land nowhere.
      */
     @Test fun everyTabRowIsSearchable() {
@@ -83,23 +84,23 @@ class SettingsSearchTest {
     /** The rows' other names ([SearchRow.also]) are the ones the game's Video tab writes (lost in the main merge, review 2026-12-06). */
     @Test fun otherNamesAreOnTheVideoTab() {
         val video = src(SettingsTab.Video)
-        assertTrue("R.string.video_row_50fps" in video)
-        assertTrue("R.string.texpack_title_one" in video)
-        assertEquals(listOf(w(R.string.video_row_50fps)), rows.first { it.labelRes == R.string.video_row_60fps }.also)
-        assertEquals(listOf(w(R.string.texpack_title_one)), rows.first { it.labelRes == R.string.video_row_texture_packs }.also)
+        assertTrue("Str.video_row_50fps" in video)
+        assertTrue("Str.texpack_title_one" in video)
+        assertEquals(listOf(w(Str.video_row_50fps)), rows.first { it.labelRes == Str.video_row_60fps }.also)
+        assertEquals(listOf(w(Str.texpack_title_one)), rows.first { it.labelRes == Str.video_row_texture_packs }.also)
     }
 
     @Test fun findsByNameAndChoice() {
         val hits = SettingsSearch.search("sha", rows)
         val names = hits.map { it.row.label }
-        assertEquals(listOf(w(R.string.video_row_sharpening), w(R.string.video_row_shader)), names.take(2))
-        assertTrue(w(R.string.video_row_filters) in names)
-        assertTrue(w(R.string.about_row_share_logs) in names)
-        val filters = hits.first { it.row.labelRes == R.string.video_row_filters }
+        assertEquals(listOf(w(Str.video_row_sharpening), w(Str.video_row_shader)), names.take(2))
+        assertTrue(w(Str.video_row_filters) in names)
+        assertTrue(w(Str.about_row_share_logs) in names)
+        val filters = hits.first { it.row.labelRes == Str.video_row_filters }
         assertEquals("Sharp", filters.choice)
         assertEquals(0..2, filters.choiceMatch)
         assertEquals(0..2, hits.first().labelMatch)
-        assertTrue(names.indexOf(w(R.string.video_row_filters)) < names.indexOf(w(R.string.about_row_share_logs))) // tab order, as drawn
+        assertTrue(names.indexOf(w(Str.video_row_filters)) < names.indexOf(w(Str.about_row_share_logs))) // tab order, as drawn
     }
 
     @Test fun emptyAndGameOnly() {
@@ -124,24 +125,24 @@ class SettingsSearchTest {
 
     /** Release audit 0.2.13, M4: inside a row's choices Y is neither shown nor taken. */
     @Test fun noSearchInsideChoices() {
-        assertTrue(insideChoices(TestWords, listOf(Hint("A", w(R.string.hint_pick)), Hint("◀", w(R.string.hint_back_to_the_list)), Hint("B", w(R.string.hint_back)))))
-        assertTrue(!insideChoices(TestWords, listOf(Hint("A", w(R.string.hint_change)), Hint("B", w(R.string.hint_back)))))
+        assertTrue(insideChoices(TestWords, listOf(Hint("A", w(Str.hint_pick)), Hint("◀", w(Str.hint_back_to_the_list)), Hint("B", w(Str.hint_back)))))
+        assertTrue(!insideChoices(TestWords, listOf(Hint("A", w(Str.hint_change)), Hint("B", w(Str.hint_back)))))
     }
 
     @Test fun placeNamesTabAndSection() {
-        val shader = rows.first { it.labelRes == R.string.video_row_shader }
+        val shader = rows.first { it.labelRes == Str.video_row_shader }
         assertEquals("Video › Look", SettingsSearch.place(TestWords, shader))
-        assertEquals("About", SettingsSearch.place(TestWords, rows.first { it.labelRes == R.string.about_row_share_logs }))
+        assertEquals("About", SettingsSearch.place(TestWords, rows.first { it.labelRes == Str.about_row_share_logs }))
     }
 
     @Test fun hintsMoveResetToX() {
-        val change = Hint("A", w(R.string.hint_change))
-        val back = Hint("B", w(R.string.hint_back))
-        val search = Hint("Y", w(R.string.hint_search_settings))
-        assertEquals(listOf(change, search, Hint("X", w(R.string.hint_reset_to_default)), back),
-            withSearchHint(TestWords, listOf(change, Hint("Y", w(R.string.hint_reset_to_default)), back)))
+        val change = Hint("A", w(Str.hint_change))
+        val back = Hint("B", w(Str.hint_back))
+        val search = Hint("Y", w(Str.hint_search_settings))
+        assertEquals(listOf(change, search, Hint("X", w(Str.hint_reset_to_default)), back),
+            withSearchHint(TestWords, listOf(change, Hint("Y", w(Str.hint_reset_to_default)), back)))
         assertEquals(listOf(search, back), withSearchHint(TestWords, listOf(back)))
-        val inside = listOf(Hint("A", w(R.string.hint_pick)), Hint("◀", w(R.string.hint_back_to_the_list)), back)
+        val inside = listOf(Hint("A", w(Str.hint_pick)), Hint("◀", w(Str.hint_back_to_the_list)), back)
         assertEquals(inside, withSearchHint(TestWords, inside))
     }
 }

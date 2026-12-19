@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.theme
 
+import com.joeysretro.joey64.FontRes
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -10,7 +11,6 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import com.joeysretro.joey64.R
 
 /**
  * Type from the mockups: titles in Rubik Black Italic (the wordmark's face), everything else in
@@ -24,11 +24,11 @@ import com.joeysretro.joey64.R
  * Sizes are the mockups' CSS px at their 832 px wide 16:9 frame, which maps 1:1 to dp on a 16:9
  * handheld in landscape.
  */
-val RubikTitle = FontFamily(Font(R.font.rubik_black_italic, FontWeight.Black, FontStyle.Italic))
+val RubikTitle = FontFamily(Font(FontRes.rubik_black_italic, FontWeight.Black, FontStyle.Italic))
 
 @OptIn(ExperimentalTextApi::class)
 private fun rubik(weight: FontWeight) =
-    Font(R.font.rubik_variable, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
+    Font(FontRes.rubik_variable, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
 
 /** Body text: Rubik at the three weights the styles use. */
 val Rubik = FontFamily(rubik(FontWeight.Normal), rubik(FontWeight.Medium), rubik(FontWeight.Bold))

@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.components
 
+import com.joeysretro.joey64.Str
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -159,7 +160,7 @@ fun ReportFocusedRow(focused: Boolean, title: String, focus: FocusRequester?, ta
 @Composable
 private fun RowActionsPopup(host: RowActionsHost) {
     val o = host.open ?: return
-    JoeyDialog(onDismiss = { host.open = null }, hints = listOf(Hint("A", androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.hint_select)), Hint("B", androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.hint_close))), width = 300.dp) {
+    JoeyDialog(onDismiss = { host.open = null }, hints = listOf(Hint("A", androidx.compose.ui.res.stringResource(com.joeysretro.joey64.Str.hint_select)), Hint("B", androidx.compose.ui.res.stringResource(com.joeysretro.joey64.Str.hint_close))), width = 300.dp) {
         Column {
             PopupTitle(o.title)
             o.actions.forEachIndexed { i, a ->

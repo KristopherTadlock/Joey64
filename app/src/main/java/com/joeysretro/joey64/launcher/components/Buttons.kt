@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.components
 
+import com.joeysretro.joey64.Drawables
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +20,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
 /**
@@ -76,7 +76,7 @@ fun FolderBox(place: String, folders: List<String>, modifier: Modifier = Modifie
         // The path gives way when the box is narrow (portrait first run, issue 15: "2 games" wrapped as "2 / gam / es"):
         // it wraps, and the count at the right end keeps its one line.
         Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(painterResource(R.drawable.ic_folder), contentDescription = null, tint = c.value, modifier = Modifier.size(20.dp))
+            Icon(painterResource(Drawables.ic_folder), contentDescription = null, tint = c.value, modifier = Modifier.size(20.dp))
             val text = buildAnnotatedString {
                 withStyle(SpanStyle(color = c.textDim)) { append(place) }
                 for (f in folders) {
@@ -109,7 +109,7 @@ fun AddLine(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(painterResource(R.drawable.ic_add), contentDescription = null, tint = rowTextColor(c, focused, c.textDim), modifier = Modifier.size(20.dp))
+        Icon(painterResource(Drawables.ic_add), contentDescription = null, tint = rowTextColor(c, focused, c.textDim), modifier = Modifier.size(20.dp))
         Text(text, style = JoeyTheme.type.path, color = rowTextColor(c, focused, c.textDim))
     }
 }

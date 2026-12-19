@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.saves
 
+import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.theme.ConsoleColour
 import com.joeysretro.joey64.R
 import androidx.annotation.StringRes
@@ -29,9 +30,9 @@ enum class BackupPart { Saves, Screenshots, Settings }
 
 /** Back up Joey64's popup: Everything, Saves only, Settings only. */
 enum class BackupChoice(@StringRes val label: Int, @StringRes val detail: Int, val parts: Set<BackupPart>) {
-    Everything(R.string.saves_choice_backup_everything, R.string.saves_choice_backup_everything_detail, BackupPart.entries.toSet()),
-    SavesOnly(R.string.saves_choice_backup_saves_only, R.string.saves_choice_backup_saves_only_detail, setOf(BackupPart.Saves)),
-    SettingsOnly(R.string.saves_choice_backup_settings_only, R.string.saves_choice_backup_settings_only_detail, setOf(BackupPart.Settings)),
+    Everything(Str.saves_choice_backup_everything, Str.saves_choice_backup_everything_detail, BackupPart.entries.toSet()),
+    SavesOnly(Str.saves_choice_backup_saves_only, Str.saves_choice_backup_saves_only_detail, setOf(BackupPart.Saves)),
+    SettingsOnly(Str.saves_choice_backup_settings_only, Str.saves_choice_backup_settings_only_detail, setOf(BackupPart.Settings)),
 }
 
 /** A backup's `joey64-backup.json`: when it was made and what's in it. */

@@ -1,8 +1,8 @@
 package com.joeysretro.joey64.emulation
 
+import com.joeysretro.joey64.Str
 import android.content.Context
 import androidx.annotation.StringRes
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.controls.ControlsStore
@@ -65,41 +65,41 @@ data class EmuChoice(val value: String, @StringRes val label: Int, @StringRes va
 
 object EmuChoices {
     val overclock = listOf(
-        EmuChoice("auto", R.string.emu_choice_auto, R.string.emu_choice_auto_detail),
-        EmuChoice("normal", R.string.emu_choice_normal, R.string.emu_choice_normal_detail),
-        EmuChoice("2x", R.string.emu_choice_2x, R.string.emu_choice_2x_detail),
-        EmuChoice("4x", R.string.emu_choice_4x, R.string.emu_choice_4x_detail))
+        EmuChoice("auto", Str.emu_choice_auto, Str.emu_choice_auto_detail),
+        EmuChoice("normal", Str.emu_choice_normal, Str.emu_choice_normal_detail),
+        EmuChoice("2x", Str.emu_choice_2x, Str.emu_choice_2x_detail),
+        EmuChoice("4x", Str.emu_choice_4x, Str.emu_choice_4x_detail))
     val cpuCore = listOf(
-        EmuChoice("auto", R.string.emu_choice_auto, R.string.emu_choice_auto_detail),
-        EmuChoice("recompiler", R.string.emu_choice_recompiler, R.string.emu_choice_recompiler_detail),
-        EmuChoice("interpreter", R.string.emu_choice_interpreter, R.string.emu_choice_interpreter_detail))
+        EmuChoice("auto", Str.emu_choice_auto, Str.emu_choice_auto_detail),
+        EmuChoice("recompiler", Str.emu_choice_recompiler, Str.emu_choice_recompiler_detail),
+        EmuChoice("interpreter", Str.emu_choice_interpreter, Str.emu_choice_interpreter_detail))
     val expansionPak = listOf(
-        EmuChoice("on", R.string.common_on, R.string.emu_choice_pak_on_detail),
-        EmuChoice("off", R.string.common_off, R.string.emu_choice_pak_off_detail))
+        EmuChoice("on", Str.common_on, Str.emu_choice_pak_on_detail),
+        EmuChoice("off", Str.common_off, Str.emu_choice_pak_off_detail))
     val thermal = listOf(
-        EmuChoice("off", R.string.common_off),
-        EmuChoice("on", R.string.common_on, R.string.emu_choice_thermal_on_detail))
+        EmuChoice("off", Str.common_off),
+        EmuChoice("on", Str.common_on, Str.emu_choice_thermal_on_detail))
     val runAhead = listOf(
-        EmuChoice("off", R.string.common_off, R.string.emu_choice_run_ahead_off_detail),
-        EmuChoice("1", R.string.emu_choice_run_ahead_1, R.string.emu_choice_run_ahead_1_detail),
-        EmuChoice("2", R.string.emu_choice_run_ahead_2, R.string.emu_choice_run_ahead_2_detail),
-        EmuChoice("3", R.string.emu_choice_run_ahead_3, R.string.emu_choice_run_ahead_3_detail),
-        EmuChoice("4", R.string.emu_choice_run_ahead_4, R.string.emu_choice_run_ahead_4_detail))
+        EmuChoice("off", Str.common_off, Str.emu_choice_run_ahead_off_detail),
+        EmuChoice("1", Str.emu_choice_run_ahead_1, Str.emu_choice_run_ahead_1_detail),
+        EmuChoice("2", Str.emu_choice_run_ahead_2, Str.emu_choice_run_ahead_2_detail),
+        EmuChoice("3", Str.emu_choice_run_ahead_3, Str.emu_choice_run_ahead_3_detail),
+        EmuChoice("4", Str.emu_choice_run_ahead_4, Str.emu_choice_run_ahead_4_detail))
     val frameSkip = listOf(
-        EmuChoice("off", R.string.common_off, R.string.emu_choice_frame_skip_off_detail),
-        EmuChoice("behind", R.string.emu_choice_frame_skip_behind, R.string.emu_choice_frame_skip_behind_detail),
-        EmuChoice("every_other", R.string.emu_choice_frame_skip_every_other, R.string.emu_choice_frame_skip_every_other_detail))
+        EmuChoice("off", Str.common_off, Str.emu_choice_frame_skip_off_detail),
+        EmuChoice("behind", Str.emu_choice_frame_skip_behind, Str.emu_choice_frame_skip_behind_detail),
+        EmuChoice("every_other", Str.emu_choice_frame_skip_every_other, Str.emu_choice_frame_skip_every_other_detail))
     val viRefresh = listOf(
-        EmuChoice("auto", R.string.emu_choice_auto, R.string.emu_choice_vi_auto_detail),
-        EmuChoice("1500", R.string.emu_choice_vi_1500, R.string.emu_choice_vi_1500_detail),
-        EmuChoice("2200", R.string.emu_choice_vi_2200, R.string.emu_choice_vi_2200_detail))
+        EmuChoice("auto", Str.emu_choice_auto, Str.emu_choice_vi_auto_detail),
+        EmuChoice("1500", Str.emu_choice_vi_1500, Str.emu_choice_vi_1500_detail),
+        EmuChoice("2200", Str.emu_choice_vi_2200, Str.emu_choice_vi_2200_detail))
     /** Automatic's line is the game's own ([SaveTypes]); the tab puts it in place of the detail. */
     val saveType = listOf(
-        EmuChoice("auto", R.string.emu_choice_save_auto),
-        EmuChoice(SaveTypes.EEPROM_4K, R.string.emu_choice_save_eeprom4k, R.string.emu_choice_save_eeprom4k_detail),
-        EmuChoice(SaveTypes.EEPROM_16K, R.string.emu_choice_save_eeprom16k, R.string.emu_choice_save_eeprom16k_detail),
-        EmuChoice(SaveTypes.SRAM, R.string.emu_choice_save_sram, R.string.emu_choice_save_sram_detail),
-        EmuChoice(SaveTypes.FLASH, R.string.emu_choice_save_flash, R.string.emu_choice_save_flash_detail))
+        EmuChoice("auto", Str.emu_choice_save_auto),
+        EmuChoice(SaveTypes.EEPROM_4K, Str.emu_choice_save_eeprom4k, Str.emu_choice_save_eeprom4k_detail),
+        EmuChoice(SaveTypes.EEPROM_16K, Str.emu_choice_save_eeprom16k, Str.emu_choice_save_eeprom16k_detail),
+        EmuChoice(SaveTypes.SRAM, Str.emu_choice_save_sram, Str.emu_choice_save_sram_detail),
+        EmuChoice(SaveTypes.FLASH, Str.emu_choice_save_flash, Str.emu_choice_save_flash_detail))
 
     fun of(k: EmuKey): List<EmuChoice> = when (k) {
         EmuKey.Overclock -> overclock
@@ -116,7 +116,7 @@ object EmuChoices {
 
     /** A save type's name, "none" (a game with no save chip) included. */
     fun saveTypeLabel(words: Words, value: String): String =
-        if (value == SaveTypes.NONE) words.get(R.string.emu_choice_save_none) else label(words, EmuKey.SaveType, value)
+        if (value == SaveTypes.NONE) words.get(Str.emu_choice_save_none) else label(words, EmuKey.SaveType, value)
 }
 
 /** Emulation settings with every key filled in: All games over the defaults, then a game's own keys. */

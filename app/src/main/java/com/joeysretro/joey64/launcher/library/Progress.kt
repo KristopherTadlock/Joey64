@@ -1,6 +1,7 @@
 package com.joeysretro.joey64.launcher.library
 
-import com.joeysretro.joey64.R
+import com.joeysretro.joey64.Plurals
+import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.text.Words
 
 /**
@@ -38,17 +39,17 @@ data class Progress(
     }
 
     /** "37 of 211", "12 of 28 MB": the count alone. */
-    fun count(words: Words): String = words.get(if (megabytes) R.string.progress_of_mb else R.string.progress_of, done, total)
+    fun count(words: Words): String = words.get(if (megabytes) Str.progress_of_mb else Str.progress_of, done, total)
 
     /** "37 of 211 · about 20 s left", "… about 2 min left", "… about 2 h left" (from 90 min), "37 of 211". */
     fun text(words: Words, now: Long): String {
         val left = secondsLeft(now) ?: return count(words)
         val eta = when {
-            left < 5 -> words.get(R.string.progress_few_seconds)
-            left < 60 -> ((left + 4) / 5 * 5).toInt().let { words.plural(R.plurals.progress_seconds_left, it, it) }
-            left < 90 * 60 -> ((left + 30) / 60).toInt().let { words.plural(R.plurals.progress_minutes_left, it, it) }
-            else -> ((left + 1800) / 3600).toInt().let { words.plural(R.plurals.progress_hours_left, it, it) }
+            left < 5 -> words.get(Str.progress_few_seconds)
+            left < 60 -> ((left + 4) / 5 * 5).toInt().let { words.plural(Plurals.progress_seconds_left, it, it) }
+            left < 90 * 60 -> ((left + 30) / 60).toInt().let { words.plural(Plurals.progress_minutes_left, it, it) }
+            else -> ((left + 1800) / 3600).toInt().let { words.plural(Plurals.progress_hours_left, it, it) }
         }
-        return words.get(R.string.progress_with_eta, count(words), eta)
+        return words.get(Str.progress_with_eta, count(words), eta)
     }
 }

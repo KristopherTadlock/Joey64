@@ -1,5 +1,8 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.Drawables
+import com.joeysretro.joey64.Plurals
+import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.components.TwoColumns
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -84,21 +87,21 @@ import com.joeysretro.joey64.launcher.text.rememberWords
 
 /** The Settings tabs built so far, in the approved order (General, Audio and Library come with their pages). */
 enum class SettingsTab(@StringRes val label: Int, /** The panel's help while the tab row has focus (2026-11-12, F5). */ @StringRes val help: Int) {
-    Appearance(R.string.settings_tab_appearance, R.string.settings_tab_appearance_help),
-    Video(R.string.settings_tab_video, R.string.settings_tab_video_help),
-    Emulation(R.string.settings_tab_emulation, R.string.settings_tab_emulation_help),
-    Audio(R.string.settings_tab_audio, R.string.settings_tab_audio_help),
-    OnScreen(R.string.settings_tab_onscreen, R.string.settings_tab_onscreen_help),
-    Saves(R.string.settings_tab_saves, R.string.settings_tab_saves_help),
-    Library(R.string.settings_tab_library, R.string.settings_tab_library_help),
-    RetroAchievements(R.string.settings_tab_ra, R.string.settings_tab_ra_help),
-    About(R.string.settings_tab_about, R.string.settings_tab_about_help),
+    Appearance(Str.settings_tab_appearance, Str.settings_tab_appearance_help),
+    Video(Str.settings_tab_video, Str.settings_tab_video_help),
+    Emulation(Str.settings_tab_emulation, Str.settings_tab_emulation_help),
+    Audio(Str.settings_tab_audio, Str.settings_tab_audio_help),
+    OnScreen(Str.settings_tab_onscreen, Str.settings_tab_onscreen_help),
+    Saves(Str.settings_tab_saves, Str.settings_tab_saves_help),
+    Library(Str.settings_tab_library, Str.settings_tab_library_help),
+    RetroAchievements(Str.settings_tab_ra, Str.settings_tab_ra_help),
+    About(Str.settings_tab_about, Str.settings_tab_about_help),
 }
 
 /** The tab row's line after a tab's help, as Controls' tab row says it. */
-internal val TAB_ROW_HELP = R.string.settings_tab_row_help
+internal val TAB_ROW_HELP = Str.settings_tab_row_help
 /** The All games chip's help in the panel (2026-11-12). */
-internal val CHIP_HELP = R.string.settings_chip_help
+internal val CHIP_HELP = Str.settings_chip_help
 
 /**
  * Settings (approved Settings mockups, 2026-11-05). The tabs that are built, L1/R1 (or a tap)
@@ -158,12 +161,12 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
     val words = rememberWords()
     // The tab row has focus: its own hints. The tab's hints are kept for when focus goes back down.
     var onTabs by remember { mutableStateOf(false) }
-    var pageHints by remember { mutableStateOf(listOf(Hint("B", words.get(R.string.hint_back)))) }
+    var pageHints by remember { mutableStateOf(listOf(Hint("B", words.get(Str.hint_back)))) }
     // The game chip has its own too (it showed the rows' hints with no A, Thor 2026-11-12).
     var onChip by remember { mutableStateOf(false) }
     LaunchedEffect(onTabs, onChip, pageHints, words) { onHints(when {
-        onTabs -> listOf(Hint("A", words.get(R.string.hint_open)), Hint("B", words.get(R.string.hint_back)))
-        onChip -> listOf(Hint("A", words.get(R.string.hint_change)), Hint("B", words.get(R.string.hint_back)))
+        onTabs -> listOf(Hint("A", words.get(Str.hint_open)), Hint("B", words.get(Str.hint_back)))
+        onChip -> listOf(Hint("A", words.get(Str.hint_change)), Hint("B", words.get(Str.hint_back)))
         else -> withSearchHint(words, pageHints)
     }) }
     // The row a result went to is lit for a second; a row that isn't there (a TV leaves some out) is given up on.
@@ -200,16 +203,16 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
         // No title under the top bar; the game chip is the first thing on the page (approved top bar, 2026-11-11).
         val tabsEntry = remember { androidx.compose.ui.focus.FocusRequester() }
         if (perGame) com.joeysretro.joey64.launcher.components.PageHeader(null) {
-            PageChip((targetTitle?.let { com.joeysretro.joey64.launcher.components.gameName(it) } ?: stringResource(R.string.settings_global)) + "  ›", R.drawable.ic_sliders, Modifier.focusProperties { down = tabsEntry },
+            PageChip((targetTitle?.let { com.joeysretro.joey64.launcher.components.gameName(it) } ?: stringResource(Str.settings_global)) + "  ›", Drawables.ic_sliders, Modifier.focusProperties { down = tabsEntry },
                 on = target != null, onFocused = { onChip = it }) { gamesPopup = 1 }
         }
         var focusedTab by remember { mutableIntStateOf(0) }
         SettingsTabs(SettingsTab.entries.map { stringResource(it.label) }, tab.ordinal, onFocused = { onTabs = it }, onTabFocused = { focusedTab = it },
             entry = tabsEntry) { cameFrom = null; tab = SettingsTab.entries[it] }
         val tabHelp = if (onTabs) SettingsTab.entries[focusedTab].let { com.joeysretro.joey64.launcher.components.PanelInfo(stringResource(it.label),
-                stringResource(R.string.settings_help_and_tab_row, stringResource(it.help), stringResource(TAB_ROW_HELP))) }
+                stringResource(Str.settings_help_and_tab_row, stringResource(it.help), stringResource(TAB_ROW_HELP))) }
             // The All games chip's own help (2026-11-12); it showed the first row's.
-            else if (onChip && target == null) com.joeysretro.joey64.launcher.components.PanelInfo(stringResource(R.string.settings_global), stringResource(CHIP_HELP))
+            else if (onChip && target == null) com.joeysretro.joey64.launcher.components.PanelInfo(stringResource(Str.settings_global), stringResource(CHIP_HELP))
             else com.joeysretro.joey64.launcher.components.LocalPanelHelp.current
         androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalPanelHelp provides tabHelp,
             com.joeysretro.joey64.launcher.components.LocalRowSeek provides seek) {
@@ -241,22 +244,22 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
         if (row.tab != tab) { cameFrom = tab; tab = row.tab }
     }
     when (gamesPopup) {
-        1 -> if (tab == SettingsTab.Emulation) GamesForPopup(stringResource(R.string.settings_games_for_emulation), stringResource(R.string.settings_games_for_note), target,
+        1 -> if (tab == SettingsTab.Emulation) GamesForPopup(stringResource(Str.settings_games_for_emulation), stringResource(Str.settings_games_for_note), target,
             gamesWithOwn = { emuStore.gamesWithOwn() }, changeCount = { emuStore.game(it)?.size ?: 0 },
-            what = stringResource(R.string.settings_games_for_what_emulation), onDismiss = { gamesPopup = 0 },
+            what = stringResource(Str.settings_games_for_what_emulation), onDismiss = { gamesPopup = 0 },
             onPick = { save, title -> target = save; targetTitle = title; gamesPopup = 0 },
             onPickGame = { gamesPopup = 2 }, onRemoved = { emuStore.removeGame(it) })
-        else if (tab == SettingsTab.Audio) GamesForPopup(stringResource(R.string.settings_games_for_audio), stringResource(R.string.settings_games_for_audio_note), target,
+        else if (tab == SettingsTab.Audio) GamesForPopup(stringResource(Str.settings_games_for_audio), stringResource(Str.settings_games_for_audio_note), target,
             gamesWithOwn = { audioStore.gamesWithOwn() }, changeCount = { audioStore.game(it)?.size ?: 0 },
-            what = stringResource(R.string.settings_games_for_what_audio), onDismiss = { gamesPopup = 0 },
+            what = stringResource(Str.settings_games_for_what_audio), onDismiss = { gamesPopup = 0 },
             onPick = { save, title -> target = save; targetTitle = title; gamesPopup = 0 },
             onPickGame = { gamesPopup = 2 }, onRemoved = { audioStore.removeGame(it) })
-        else GamesForPopup(stringResource(R.string.settings_games_for_video), stringResource(R.string.settings_games_for_note), target,
+        else GamesForPopup(stringResource(Str.settings_games_for_video), stringResource(Str.settings_games_for_note), target,
             gamesWithOwn = { videoStore.gamesWithOwn() }, changeCount = { videoStore.game(it)?.size ?: 0 },
-            what = stringResource(R.string.settings_games_for_what_video), onDismiss = { gamesPopup = 0 },
+            what = stringResource(Str.settings_games_for_what_video), onDismiss = { gamesPopup = 0 },
             onPick = { save, title -> target = save; targetTitle = title; gamesPopup = 0 },
             onPickGame = { gamesPopup = 2 }, onRemoved = { videoStore.removeGame(it) })
-        2 -> PickGamePopup(stringResource(R.string.settings_pick_game_note), { gamesPopup = 1 }) { save, title -> target = save; targetTitle = title; gamesPopup = 0 }
+        2 -> PickGamePopup(stringResource(Str.settings_pick_game_note), { gamesPopup = 1 }) { save, title -> target = save; targetTitle = title; gamesPopup = 0 }
     }
     if (resetAsk) {
         val close = { resetAsk = false }
@@ -271,11 +274,11 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
                 SettingsTab.Emulation -> emuStore.game(game)?.size ?: 0
                 else -> audioStore.game(game)?.size ?: 0
             }
-            if (n == 0) NothingToResetPopup(stringResource(R.string.settings_reset_game_none_title, name, tabName),
-                stringResource(R.string.settings_reset_game_none_text, tabName), close)
-            else ResetTabPopup(stringResource(R.string.settings_reset_game_title, name),
-                stringResource(R.string.settings_reset_game_text, changesGo(words, n, stringResource(R.string.settings_reset_where_on_this_tab)), tabName),
-                stringResource(R.string.settings_reset_keep_its), stringResource(R.string.settings_reset_use_global), close) {
+            if (n == 0) NothingToResetPopup(stringResource(Str.settings_reset_game_none_title, name, tabName),
+                stringResource(Str.settings_reset_game_none_text, tabName), close)
+            else ResetTabPopup(stringResource(Str.settings_reset_game_title, name),
+                stringResource(Str.settings_reset_game_text, changesGo(words, n, stringResource(Str.settings_reset_where_on_this_tab)), tabName),
+                stringResource(Str.settings_reset_keep_its), stringResource(Str.settings_reset_use_global), close) {
                 when (tab) {
                     SettingsTab.Video -> videoStore.removeGame(game)
                     SettingsTab.Emulation -> emuStore.removeGame(game)
@@ -285,13 +288,13 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
             }
         } else {
             val note = when (tab) {
-                SettingsTab.Video, SettingsTab.Emulation, SettingsTab.Audio -> stringResource(R.string.settings_reset_note_per_game, tabName)
-                SettingsTab.OnScreen -> stringResource(R.string.settings_reset_note_onscreen)
-                SettingsTab.Saves -> stringResource(R.string.settings_reset_note_saves)
-                else -> stringResource(R.string.settings_reset_note)
+                SettingsTab.Video, SettingsTab.Emulation, SettingsTab.Audio -> stringResource(Str.settings_reset_note_per_game, tabName)
+                SettingsTab.OnScreen -> stringResource(Str.settings_reset_note_onscreen)
+                SettingsTab.Saves -> stringResource(Str.settings_reset_note_saves)
+                else -> stringResource(Str.settings_reset_note)
             }
-            ResetTabPopup(stringResource(R.string.settings_reset_title, tabName), note, stringResource(R.string.settings_reset_keep_mine),
-                stringResource(R.string.settings_reset_to_defaults), close) {
+            ResetTabPopup(stringResource(Str.settings_reset_title, tabName), note, stringResource(Str.settings_reset_keep_mine),
+                stringResource(Str.settings_reset_to_defaults), close) {
                 when (tab) {
                     SettingsTab.Appearance -> {
                         val d = com.joeysretro.joey64.launcher.settings.LauncherSettings()
@@ -333,16 +336,16 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
  */
 internal fun withSearchHint(words: Words, hints: List<Hint>): List<Hint> {
     if (insideChoices(words, hints)) return hints
-    val resets = setOf(words.get(R.string.hint_reset_to_default), words.get(R.string.hint_use_global))
+    val resets = setOf(words.get(Str.hint_reset_to_default), words.get(Str.hint_use_global))
     val moved = hints.map { if (it.key == "Y" && it.action in resets) Hint("X", it.action) else it }
     if (moved.any { it.key == "Y" }) return moved
     val at = if (moved.firstOrNull()?.key == "B") 0 else 1
-    return moved.take(at) + Hint("Y", words.get(R.string.hint_search_settings)) + moved.drop(at)
+    return moved.take(at) + Hint("Y", words.get(Str.hint_search_settings)) + moved.drop(at)
 }
 
 /** Focus is inside a row's choices (the panel's own hints): no Y Search settings there, shown or pressed. */
 internal fun insideChoices(words: Words, hints: List<Hint>): Boolean {
-    val toList = words.get(R.string.hint_back_to_the_list)
+    val toList = words.get(Str.hint_back_to_the_list)
     return hints.any { it.action == toList }
 }
 
@@ -381,7 +384,7 @@ internal fun SettingsTabs(
         bring[i].bringIntoView(androidx.compose.ui.geometry.Rect(-spare, 0f, w + spare, 1f))
     }
     val scope = rememberCoroutineScope()
-    val activeChallenge = stringResource(R.string.settings_tabs_active_challenge)
+    val activeChallenge = stringResource(Str.settings_tabs_active_challenge)
     LaunchedEffect(on) { if (on in labels.indices) show(on) }
     com.joeysretro.joey64.launcher.components.TabRow(labels.size, on,
         Modifier.fillMaxWidth().tabScroll(rememberScrollState()).padding(top = 6.dp, bottom = 8.dp), onFocused, entry, up, onTap) { i, m ->
@@ -437,34 +440,34 @@ private fun AboutTab(updates: UpdateModel, onHints: (List<Hint>) -> Unit, modifi
     val scope = rememberCoroutineScope()
     val logSessions = remember { com.joeysretro.joey64.LogFiles.sessionCount(context) }
     val words = rememberWords()
-    val back = Hint("B", stringResource(R.string.hint_back))
+    val back = Hint("B", stringResource(Str.hint_back))
 
     val aboutHints = when (focused) {
-        "chk" -> if (row == RowState.Checking) listOf(back) else listOf(Hint("A", stringResource(R.string.hint_check)), back)
-        "copy" -> listOf(Hint("A", stringResource(R.string.hint_copy)), back)
-        "logs" -> listOf(Hint("A", stringResource(R.string.hint_share)), back)
-        "gpl", "oss" -> listOf(Hint("A", stringResource(R.string.hint_read)), back)
-        "rep", "ask" -> listOf(Hint("A", stringResource(R.string.hint_change)), back)
-        "src" -> listOf(Hint("A", stringResource(R.string.hint_open)), back)
+        "chk" -> if (row == RowState.Checking) listOf(back) else listOf(Hint("A", stringResource(Str.hint_check)), back)
+        "copy" -> listOf(Hint("A", stringResource(Str.hint_copy)), back)
+        "logs" -> listOf(Hint("A", stringResource(Str.hint_share)), back)
+        "gpl", "oss" -> listOf(Hint("A", stringResource(Str.hint_read)), back)
+        "rep", "ask" -> listOf(Hint("A", stringResource(Str.hint_change)), back)
+        "src" -> listOf(Hint("A", stringResource(Str.hint_open)), back)
         else -> listOf(back)
     }
     val (aboutTitle, aboutText) = when (focused) {
-        "chk" -> stringResource(R.string.about_row_check) to checkText(words, row, testing, updates.installed)
-        "core" -> stringResource(R.string.about_core) to stringResource(R.string.about_core_text, info.coreDetail)
-        "rdr" -> stringResource(R.string.about_renderer) to stringResource(R.string.about_renderer_text)
-        "dev" -> stringResource(R.string.about_device) to info.deviceDetail
-        "rep" -> stringResource(R.string.about_row_send_reports) to stringResource(R.string.about_send_reports_text)
-        "ask" -> stringResource(R.string.about_row_ask_states) to stringResource(R.string.about_ask_states_text)
-        "gpl" -> stringResource(R.string.about_free_software) to stringResource(R.string.about_free_software_text)
+        "chk" -> stringResource(Str.about_row_check) to checkText(words, row, testing, updates.installed)
+        "core" -> stringResource(Str.about_core) to stringResource(Str.about_core_text, info.coreDetail)
+        "rdr" -> stringResource(Str.about_renderer) to stringResource(Str.about_renderer_text)
+        "dev" -> stringResource(Str.about_device) to info.deviceDetail
+        "rep" -> stringResource(Str.about_row_send_reports) to stringResource(Str.about_send_reports_text)
+        "ask" -> stringResource(Str.about_row_ask_states) to stringResource(Str.about_ask_states_text)
+        "gpl" -> stringResource(Str.about_free_software) to stringResource(Str.about_free_software_text)
         // The core is GPL code we changed, so its source is named too (code audit 3, M25).
-        "src" -> stringResource(R.string.about_row_source) to stringResource(R.string.about_source_text, JOEY64_LICENCE.url, info.coreSource)
-        "oss" -> stringResource(R.string.about_row_oss) to stringResource(R.string.about_oss_text)
-        "art" -> stringResource(R.string.about_box_art) to stringResource(R.string.about_box_art_text)
-        "db" -> stringResource(R.string.about_game_list) to stringResource(R.string.about_game_list_text)
-        "cht" -> stringResource(R.string.about_cheats) to stringResource(R.string.about_cheats_text)
-        "ctl" -> stringResource(R.string.about_controllers) to stringResource(R.string.about_controllers_text)
-        "logs" -> stringResource(R.string.about_row_share_logs) to stringResource(R.string.about_share_logs_text)
-        else -> stringResource(R.string.about_row_copy) to stringResource(R.string.about_copy_text)
+        "src" -> stringResource(Str.about_row_source) to stringResource(Str.about_source_text, JOEY64_LICENCE.url, info.coreSource)
+        "oss" -> stringResource(Str.about_row_oss) to stringResource(Str.about_oss_text)
+        "art" -> stringResource(Str.about_box_art) to stringResource(Str.about_box_art_text)
+        "db" -> stringResource(Str.about_game_list) to stringResource(Str.about_game_list_text)
+        "cht" -> stringResource(Str.about_cheats) to stringResource(Str.about_cheats_text)
+        "ctl" -> stringResource(Str.about_controllers) to stringResource(Str.about_controllers_text)
+        "logs" -> stringResource(Str.about_row_share_logs) to stringResource(Str.about_share_logs_text)
+        else -> stringResource(Str.about_row_copy) to stringResource(Str.about_copy_text)
     }
     // One list with the panel beside it (approved 2026-11-11).
     val aboutPanel = com.joeysretro.joey64.launcher.components.rememberListPanel()
@@ -472,53 +475,53 @@ private fun AboutTab(updates: UpdateModel, onHints: (List<Hint>) -> Unit, modifi
         com.joeysretro.joey64.launcher.components.PanelInfo(aboutTitle, aboutText), aboutHints, onHints, modifier) {
         run {
             Row(Modifier.padding(start = 8.dp, top = 2.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Image(painterResource(R.drawable.rail_logo), contentDescription = null, modifier = Modifier.size(52.dp))
+                Image(painterResource(Drawables.rail_logo), contentDescription = null, modifier = Modifier.size(52.dp))
                 Column(Modifier.padding(start = 14.dp)) {
                     Text("Joey64", style = JoeyTheme.type.popupTitle, color = c.text)
-                    Text(stringResource(R.string.about_tagline), style = JoeyTheme.type.note, color = c.textDim)
+                    Text(stringResource(Str.about_tagline), style = JoeyTheme.type.note, color = c.textDim)
                 }
             }
             // A tap leaves nothing focused, and Compose won't focus a row in touch mode: back to
             // controller mode, then focus goes to Check for updates, as the mockup shows.
             VersionRow(updates, testing) { inputMode.requestInputMode(InputMode.Keyboard); landing?.arm() }
             // The Google Play build has no Check for updates (Play updates it), so focus starts on Core.
-            if (!BuildConfig.PLAY) JoeyRow(stringResource(R.string.about_row_check), modifier = Modifier.initialFocus(), sideways = true, onFocused = { if (it) focused = "chk" },
+            if (!BuildConfig.PLAY) JoeyRow(stringResource(Str.about_row_check), modifier = Modifier.initialFocus(), sideways = true, onFocused = { if (it) focused = "chk" },
                 trailing = { f -> CheckValue(row, updates.lastCheck, now, f) }) { updates.checkNow() }
-            JoeyRow(stringResource(R.string.about_core), modifier = if (BuildConfig.PLAY) Modifier.initialFocus() else Modifier, value = info.core, sideways = true, onFocused = { if (it) focused = "core" })
-            JoeyRow(stringResource(R.string.about_renderer), value = AboutInfo.renderer(context), sideways = true, onFocused = { if (it) focused = "rdr" })
-            JoeyRow(stringResource(R.string.about_device), value = info.device, sideways = true, onFocused = { if (it) focused = "dev" })
-            JoeyRow(stringResource(R.string.about_row_copy), value = if (copied) stringResource(R.string.about_copied) else null, sideways = true, onFocused = { if (it) focused = "copy" }) {
+            JoeyRow(stringResource(Str.about_core), modifier = if (BuildConfig.PLAY) Modifier.initialFocus() else Modifier, value = info.core, sideways = true, onFocused = { if (it) focused = "core" })
+            JoeyRow(stringResource(Str.about_renderer), value = AboutInfo.renderer(context), sideways = true, onFocused = { if (it) focused = "rdr" })
+            JoeyRow(stringResource(Str.about_device), value = info.device, sideways = true, onFocused = { if (it) focused = "dev" })
+            JoeyRow(stringResource(Str.about_row_copy), value = if (copied) stringResource(Str.about_copied) else null, sideways = true, onFocused = { if (it) focused = "copy" }) {
                 val clip = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clip.setPrimaryClip(ClipData.newPlainText(words.get(R.string.about_device_info_clip), AboutInfo.report(context, info)))
+                clip.setPrimaryClip(ClipData.newPlainText(words.get(Str.about_device_info_clip), AboutInfo.report(context, info)))
                 copied = true
             }
             // Share logs (2026-11-10: in Settings › About): the kept sessions' logs in one zip, through Android's share sheet.
-            JoeyRow(stringResource(R.string.about_row_share_logs), value = pluralStringResource(R.plurals.about_log_sessions, logSessions, logSessions), sideways = true,
+            JoeyRow(stringResource(Str.about_row_share_logs), value = pluralStringResource(Plurals.about_log_sessions, logSessions, logSessions), sideways = true,
                 onFocused = { if (it) focused = "logs" }) { shareLogs(context, scope, words) }
             // Reports (approved reports mockup 2026-11-08, screen 1): at the top of the right column.
-            SectionLabel(stringResource(R.string.about_section_reports))
-            JoeyRow(stringResource(R.string.about_row_send_reports), value = stringResource(if (reportsOn) R.string.common_on else R.string.common_off) + " ›", sideways = true, onFocused = { if (it) focused = "rep" }) { open = "reports" }
+            SectionLabel(stringResource(Str.about_section_reports))
+            JoeyRow(stringResource(Str.about_row_send_reports), value = stringResource(if (reportsOn) Str.common_on else Str.common_off) + " ›", sideways = true, onFocused = { if (it) focused = "rep" }) { open = "reports" }
             // State requests' way back from Don't ask again (approved mockup 2026-11-12, screen 4): A switches it.
-            JoeyRow(stringResource(R.string.about_row_ask_states), value = stringResource(if (askStates) R.string.common_on else R.string.common_off), sideways = true, onFocused = { if (it) focused = "ask" }) {
+            JoeyRow(stringResource(Str.about_row_ask_states), value = stringResource(if (askStates) Str.common_on else Str.common_off), sideways = true, onFocused = { if (it) focused = "ask" }) {
                 askStates = !askStates
                 com.joeysretro.joey64.staterequest.StateRequests.setAsking(context, askStates)
             }
-            SectionLabel(stringResource(R.string.about_section_licence))
-            JoeyRow(stringResource(R.string.about_free_software), value = stringResource(R.string.about_gpl_value), sideways = true, onFocused = { if (it) focused = "gpl" }) { open = "gpl" }
-            JoeyRow(stringResource(R.string.about_row_source), value = stringResource(R.string.about_source_value), sideways = true, onFocused = { if (it) focused = "src" }) {
+            SectionLabel(stringResource(Str.about_section_licence))
+            JoeyRow(stringResource(Str.about_free_software), value = stringResource(Str.about_gpl_value), sideways = true, onFocused = { if (it) focused = "gpl" }) { open = "gpl" }
+            JoeyRow(stringResource(Str.about_row_source), value = stringResource(Str.about_source_value), sideways = true, onFocused = { if (it) focused = "src" }) {
                 try { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, "https://${JOEY64_LICENCE.url}".toUri())) }
                 catch (e: Exception) { /* no browser */ }
             }
-            SectionLabel(stringResource(R.string.about_section_credits))
-            JoeyRow(stringResource(R.string.about_row_oss), value = "${OSS_ENTRIES.size} ›", sideways = true, onFocused = { if (it) focused = "oss" }) { open = "oss" }
-            JoeyRow(stringResource(R.string.about_box_art), value = "ScreenScraper", sideways = true, onFocused = { if (it) focused = "art" })
-            JoeyRow(stringResource(R.string.about_game_list), value = "No-Intro · libretro", sideways = true, onFocused = { if (it) focused = "db" })
-            JoeyRow(stringResource(R.string.about_cheats), value = "Project64 · RMG · FZ · libretro", sideways = true, onFocused = { if (it) focused = "cht" })
-            JoeyRow(stringResource(R.string.about_controllers), value = "SDL · RetroArch", sideways = true, onFocused = { if (it) focused = "ctl" })
+            SectionLabel(stringResource(Str.about_section_credits))
+            JoeyRow(stringResource(Str.about_row_oss), value = "${OSS_ENTRIES.size} ›", sideways = true, onFocused = { if (it) focused = "oss" }) { open = "oss" }
+            JoeyRow(stringResource(Str.about_box_art), value = "ScreenScraper", sideways = true, onFocused = { if (it) focused = "art" })
+            JoeyRow(stringResource(Str.about_game_list), value = "No-Intro · libretro", sideways = true, onFocused = { if (it) focused = "db" })
+            JoeyRow(stringResource(Str.about_cheats), value = "Project64 · RMG · FZ · libretro", sideways = true, onFocused = { if (it) focused = "cht" })
+            JoeyRow(stringResource(Str.about_controllers), value = "SDL · RetroArch", sideways = true, onFocused = { if (it) focused = "ctl" })
             // The notes of the release this build came from, kept when the updater downloaded it.
             val notes = remember { AppUpdates.notes(context, updates.installed) }
             if (!notes.isNullOrBlank()) {
-                SectionLabel(stringResource(R.string.about_whats_new, updates.installed))
+                SectionLabel(stringResource(Str.about_whats_new, updates.installed))
                 Text(notes, style = JoeyTheme.type.note, color = c.textSecondary,
                     modifier = Modifier.padding(horizontal = s.rowPadH), maxLines = 8,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -552,7 +555,7 @@ private fun shareLogs(context: Context, scope: kotlinx.coroutines.CoroutineScope
                 }.getOrNull()
             } ?: return@launch
             val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("application/zip")
-                .putExtra(android.content.Intent.EXTRA_STREAM, uri).putExtra(android.content.Intent.EXTRA_SUBJECT, words.get(R.string.about_logs_subject))
+                .putExtra(android.content.Intent.EXTRA_STREAM, uri).putExtra(android.content.Intent.EXTRA_SUBJECT, words.get(Str.about_logs_subject))
                 .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
             runCatching { context.startActivity(android.content.Intent.createChooser(send, null).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
         } finally {
@@ -570,11 +573,11 @@ private fun VersionRow(updates: UpdateModel, testing: Boolean, onTap: () -> Unit
     val base = "${updates.installed} (${updates.installedCode})"
     val left = TAPS - taps
     val value = when {
-        taps >= 3 -> pluralStringResource(if (testing) R.plurals.about_version_taps_off else R.plurals.about_version_taps_on, left, base, left)
-        testing -> stringResource(R.string.about_version_testing, base)
+        taps >= 3 -> pluralStringResource(if (testing) Plurals.about_version_taps_off else Plurals.about_version_taps_on, left, base, left)
+        testing -> stringResource(Str.about_version_testing, base)
         else -> base
     }
-    InfoRow(stringResource(R.string.about_version), value, valueColor = if (taps >= 3 || testing) c.gold else null) {
+    InfoRow(stringResource(Str.about_version), value, valueColor = if (taps >= 3 || testing) c.gold else null) {
         val t = SystemClock.elapsedRealtime()
         if (t - lastTap > 3000) taps = 0
         lastTap = t
@@ -592,34 +595,34 @@ private fun CheckValue(row: RowState, lastCheck: Long, now: Long, focused: Boole
     when (row) {
         RowState.Checking -> Row(verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(13.dp), color = rowTextColor(c, focused, c.value), strokeWidth = 2.dp)
-            Text(stringResource(R.string.about_checking), style = JoeyTheme.type.rowValue, color = rowTextColor(c, focused, c.value), modifier = Modifier.padding(start = 6.dp))
+            Text(stringResource(Str.about_checking), style = JoeyTheme.type.rowValue, color = rowTextColor(c, focused, c.value), modifier = Modifier.padding(start = 6.dp))
         }
-        RowState.UpToDate -> Text(stringResource(R.string.about_up_to_date), style = JoeyTheme.type.rowValue, color = rowTextColor(c, focused, c.good))
-        RowState.Failed -> Text(stringResource(R.string.about_couldnt_check), style = JoeyTheme.type.rowValue, color = rowTextColor(c, focused, c.error))
+        RowState.UpToDate -> Text(stringResource(Str.about_up_to_date), style = JoeyTheme.type.rowValue, color = rowTextColor(c, focused, c.good))
+        RowState.Failed -> Text(stringResource(Str.about_couldnt_check), style = JoeyTheme.type.rowValue, color = rowTextColor(c, focused, c.error))
         RowState.Idle -> Text(checkedAgo(rememberWords(), lastCheck, now), style = JoeyTheme.type.rowValue, color = rowTextColor(c, focused, c.value))
     }
 }
 
 private fun checkedAgo(words: Words, last: Long, now: Long): String {
-    if (last <= 0) return words.get(R.string.about_not_checked)
+    if (last <= 0) return words.get(Str.about_not_checked)
     val min = (now - last) / 60_000
     return when {
-        min < 1 -> words.get(R.string.about_checked_just_now)
-        min == 1L -> words.get(R.string.about_checked_a_minute_ago)
-        min < 60 -> words.plural(R.plurals.about_checked_minutes_ago, min.toInt(), min.toInt())
-        min < 120 -> words.get(R.string.about_checked_an_hour_ago)
-        min < 48 * 60 -> (min / 60).toInt().let { words.plural(R.plurals.about_checked_hours_ago, it, it) }
-        else -> (min / (24 * 60)).toInt().let { words.plural(R.plurals.about_checked_days_ago, it, it) }
+        min < 1 -> words.get(Str.about_checked_just_now)
+        min == 1L -> words.get(Str.about_checked_a_minute_ago)
+        min < 60 -> words.plural(Plurals.about_checked_minutes_ago, min.toInt(), min.toInt())
+        min < 120 -> words.get(Str.about_checked_an_hour_ago)
+        min < 48 * 60 -> (min / 60).toInt().let { words.plural(Plurals.about_checked_hours_ago, it, it) }
+        else -> (min / (24 * 60)).toInt().let { words.plural(Plurals.about_checked_days_ago, it, it) }
     }
 }
 
 private fun checkText(words: Words, row: RowState, testing: Boolean, installed: String) = when (row) {
-    RowState.Checking -> words.get(R.string.about_check_asking)
-    RowState.UpToDate -> if (testing) words.get(R.string.about_check_newest_testing, installed)
-        else words.get(R.string.about_check_newest, installed)
-    RowState.Failed -> words.get(R.string.about_check_failed)
-    RowState.Idle -> if (testing) words.get(R.string.about_check_testing_on)
-        else words.get(R.string.about_check_idle)
+    RowState.Checking -> words.get(Str.about_check_asking)
+    RowState.UpToDate -> if (testing) words.get(Str.about_check_newest_testing, installed)
+        else words.get(Str.about_check_newest, installed)
+    RowState.Failed -> words.get(Str.about_check_failed)
+    RowState.Idle -> if (testing) words.get(Str.about_check_testing_on)
+        else words.get(Str.about_check_idle)
 }
 
 /** What About shows about this build and device. */
@@ -655,7 +658,7 @@ private data class AboutInfo(val core: String, val coreDetail: String, val coreS
         fun renderer(context: Context): String = when (context.getSharedPreferences("device", Context.MODE_PRIVATE).getString("renderer", null)) {
             "parallel" -> "parallel-RDP · Vulkan"
             "gliden64" -> "GLideN64 · OpenGL ES"
-            else -> context.getString(R.string.about_renderer_none)
+            else -> context.getString(Str.about_renderer_none)
         }
 
         fun report(context: Context, info: AboutInfo): String = listOf(

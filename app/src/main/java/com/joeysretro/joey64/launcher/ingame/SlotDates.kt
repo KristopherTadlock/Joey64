@@ -1,6 +1,6 @@
 package com.joeysretro.joey64.launcher.ingame
 
-import com.joeysretro.joey64.R
+import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.text.Words
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -37,8 +37,8 @@ object SlotDates {
 
     fun label(words: Words, savedAt: Long, now: Long, zone: TimeZone = TimeZone.getDefault(), locale: Locale = Locale.US): String =
         when (day(savedAt, now, zone, locale)) {
-            Day.Today -> words.get(R.string.slot_date_today, time(savedAt, zone, locale))
-            Day.Yesterday -> words.get(R.string.slot_date_yesterday)
+            Day.Today -> words.get(Str.slot_date_today, time(savedAt, zone, locale))
+            Day.Yesterday -> words.get(Str.slot_date_yesterday)
             Day.ThisYear -> fmt("MMM d", savedAt, zone, locale)
             Day.Earlier -> fmt("MMM d, yyyy", savedAt, zone, locale)
         }
@@ -49,7 +49,7 @@ object SlotDates {
      */
     fun withTime(words: Words, savedAt: Long, now: Long, zone: TimeZone = TimeZone.getDefault(), locale: Locale = Locale.US): String {
         val time = time(savedAt, zone, locale)
-        return if (day(savedAt, now, zone, locale) == Day.Today) words.get(R.string.slot_date_today_with_time, time)
-            else words.get(R.string.slot_date_with_time, label(words, savedAt, now, zone, locale), time)
+        return if (day(savedAt, now, zone, locale) == Day.Today) words.get(Str.slot_date_today_with_time, time)
+            else words.get(Str.slot_date_with_time, label(words, savedAt, now, zone, locale), time)
     }
 }

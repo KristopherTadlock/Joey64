@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher
 
+import com.joeysretro.joey64.Plurals
+import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.storage.withChannel
 import com.joeysretro.joey64.launcher.storage.openChannel
 import com.joeysretro.joey64.launcher.library.ArchiveReader
@@ -275,10 +277,10 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         val versions = v?.let {
             val w = com.joeysretro.joey64.launcher.text.ContextWords(getApplication<Application>())
             val label = versionLabels(it)[it.copies.indexOf(it.plays)]
-            listOfNotNull(label.takeIf { l -> l.isNotEmpty() }?.let { l -> w.get(com.joeysretro.joey64.R.string.library_tile_plays, l) },
-                w.plural(com.joeysretro.joey64.R.plurals.library_tile_versions, it.copies.size, it.copies.size))
+            listOfNotNull(label.takeIf { l -> l.isNotEmpty() }?.let { l -> w.get(com.joeysretro.joey64.Str.library_tile_plays, l) },
+                w.plural(com.joeysretro.joey64.Plurals.library_tile_versions, it.copies.size, it.copies.size))
         }.orEmpty()
-        (listOfNotNull(extras) + versions).takeIf { it.isNotEmpty() }?.joinToString(words().get(com.joeysretro.joey64.R.string.common_separator))
+        (listOfNotNull(extras) + versions).takeIf { it.isNotEmpty() }?.joinToString(words().get(com.joeysretro.joey64.Str.common_separator))
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** [game]'s part of [tileEnd]: the kept index says which it has, its kept lists whether they're only WIP. */
@@ -295,16 +297,16 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         } catch (e: Exception) { JLog.w(TAG, "can't read ${game.title}'s lists: $e"); null }
         val w = com.joeysretro.joey64.launcher.text.ContextWords(getApplication<Application>())
         fun wip(text: String, vs: List<com.joeysretro.joey64.video.ExtraVersion>?) =
-            if (!vs.isNullOrEmpty() && vs.all { it.wip }) w.get(com.joeysretro.joey64.R.string.library_tile_wip, text) else text
+            if (!vs.isNullOrEmpty() && vs.all { it.wip }) w.get(com.joeysretro.joey64.Str.library_tile_wip, text) else text
         val ws = when {
-            "widescreen" in ex -> wip(w.get(com.joeysretro.joey64.R.string.library_tile_widescreen), x?.widescreen)
-            own -> w.get(com.joeysretro.joey64.R.string.library_tile_own_widescreen)
+            "widescreen" in ex -> wip(w.get(com.joeysretro.joey64.Str.library_tile_widescreen), x?.widescreen)
+            own -> w.get(com.joeysretro.joey64.Str.library_tile_own_widescreen)
             else -> null
         }
-        val fps = if ("60fps" in ex) wip(w.get(com.joeysretro.joey64.R.string.library_tile_fps), x?.fps) else null
+        val fps = if ("60fps" in ex) wip(w.get(com.joeysretro.joey64.Str.library_tile_fps), x?.fps) else null
         val fpsFirst = view == com.joeysretro.joey64.launcher.library.LibraryView.Filter(com.joeysretro.joey64.launcher.library.AutoFilter.HasFps)
         return (if (fpsFirst) listOfNotNull(fps, ws) else listOfNotNull(ws, fps))
-            .joinToString(w.get(com.joeysretro.joey64.R.string.common_separator)).takeIf { it.isNotEmpty() }
+            .joinToString(w.get(com.joeysretro.joey64.Str.common_separator)).takeIf { it.isNotEmpty() }
     }
 
     /** Versions › Select: [copy] is what its game's tile plays from now on (until another copy is played or picked). */
@@ -336,7 +338,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             _all.value = games
             JLog.i(TAG, "${game.title} ${if (hide) "hidden" else "shown again"}")
             if (!hide) {
-                _libraryNote.value = words().let { w -> LibraryNote(w.get(com.joeysretro.joey64.R.string.library_note_library), w.get(com.joeysretro.joey64.R.string.library_note_back, game.title)) }
+                _libraryNote.value = words().let { w -> LibraryNote(w.get(com.joeysretro.joey64.Str.library_note_library), w.get(com.joeysretro.joey64.Str.library_note_back, game.title)) }
                 if (_view.value == com.joeysretro.joey64.launcher.library.LibraryView.Hidden && _all.value.orEmpty().none { it.hiddenAt != null }) {
                     show(com.joeysretro.joey64.launcher.library.LibraryView.All)
                     libraryFocus = game.id
@@ -796,7 +798,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             com.joeysretro.joey64.staterequest.StateRequests.answer(app, ask, answer, saveName)
             if (answer == com.joeysretro.joey64.staterequest.StateRequests.Answer.Yes) {
                 // "Thanks! The save state is on its way." at the bottom for 3 s (approved mockup 2026-11-12, screen 6).
-                _libraryNote.value = words().let { w -> LibraryNote(w.get(com.joeysretro.joey64.R.string.library_note_save_state), w.get(com.joeysretro.joey64.R.string.library_note_state_thanks)) }
+                _libraryNote.value = words().let { w -> LibraryNote(w.get(com.joeysretro.joey64.Str.library_note_save_state), w.get(com.joeysretro.joey64.Str.library_note_state_thanks)) }
                 com.joeysretro.joey64.staterequest.StateUpload.maybeSend(app)
             }
         }
@@ -852,7 +854,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             val to = if (slot == FRESH) com.joeysretro.joey64.saves.ContinueOnPlay.Never else com.joeysretro.joey64.saves.ContinueOnPlay.Always
             store.save(store.read().alwaysFromPlay(fresh = slot == FRESH))
             JLog.i(TAG, "Continue on Play set to ${to.name} from Play's popup")
-            app.getString(if (slot == FRESH) com.joeysretro.joey64.R.string.ingame_playnote_fresh else com.joeysretro.joey64.R.string.ingame_playnote_auto)
+            app.getString(if (slot == FRESH) com.joeysretro.joey64.Str.ingame_playnote_fresh else com.joeysretro.joey64.Str.ingame_playnote_auto)
         } else null
         val load = when (slot) {
             FRESH -> null
@@ -1026,9 +1028,9 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             val n = (_all.value?.size ?: 0) - (before ?: 0)
             val w = words()
             _lookResult.value = when {
-                before == null || n == 0 -> w.get(com.joeysretro.joey64.R.string.library_look_up_to_date)
-                n > 0 -> w.plural(com.joeysretro.joey64.R.plurals.library_look_new, n, n)
-                else -> w.plural(com.joeysretro.joey64.R.plurals.library_look_gone, -n, -n)
+                before == null || n == 0 -> w.get(com.joeysretro.joey64.Str.library_look_up_to_date)
+                n > 0 -> w.plural(com.joeysretro.joey64.Plurals.library_look_new, n, n)
+                else -> w.plural(com.joeysretro.joey64.Plurals.library_look_gone, -n, -n)
             }
         }
     }
@@ -1277,7 +1279,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     /** The failed card's line for [e]; null: an IOException outside the download (the storage, most likely). */
     private fun speechWhy(e: com.joeysretro.joey64.voice.SpeechModels.Failed?): String {
         val w = com.joeysretro.joey64.launcher.text.ContextWords(getApplication<Application>())
-        if (e == null) return w.get(com.joeysretro.joey64.R.string.speech_failed_storage)
+        if (e == null) return w.get(com.joeysretro.joey64.Str.speech_failed_storage)
         return if (e.arg != null) w.get(e.res, e.arg) else w.get(e.res)
     }
 
@@ -1764,7 +1766,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     private fun lostOf(tree: String): LostFolder {
         val app = getApplication<Application>()
-        val path = try { FolderNames.of(app, tree.toUri()).let { (listOf(it.place) + it.folders).joinToString(" › ") } } catch (e: Exception) { app.getString(com.joeysretro.joey64.R.string.problem_lost_your_roms_folder) }
+        val path = try { FolderNames.of(app, tree.toUri()).let { (listOf(it.place) + it.folders).joinToString(" › ") } } catch (e: Exception) { app.getString(com.joeysretro.joey64.Str.problem_lost_your_roms_folder) }
         return LostFolder(tree, path)
     }
 

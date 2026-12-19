@@ -1,5 +1,8 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.Drawables
+import com.joeysretro.joey64.Plurals
+import com.joeysretro.joey64.Str
 import androidx.activity.compose.BackHandler
 import com.joeysretro.joey64.JLog
 import androidx.compose.foundation.Image
@@ -139,7 +142,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
     BackHandler { onClose() }
     fun w(id: Int, vararg args: Any) = words.get(id, *args)
     // Keyed on the words: the hints follow a language change.
-    LaunchedEffect(words) { onHints(listOf(Hint("A", w(R.string.hint_select)), Hint("B", w(R.string.hint_back)))) }
+    LaunchedEffect(words) { onHints(listOf(Hint("A", w(Str.hint_select)), Hint("B", w(Str.hint_back)))) }
     // After each read (a delete or restore changes the rows): the focused row may be gone, so land on the page again, not the rail.
     LaunchedEffect(data) { if (data != null) landing?.arm() }
     fun changed() { popup = null; version++ }
@@ -168,7 +171,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
     val d = data
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().padding(horizontal = s.margin).padding(top = 14.dp, bottom = 8.dp)) {
-        PageHeader(w(R.string.saves_page_title)) { InfoChip(com.joeysretro.joey64.launcher.components.gameName(g.game.title), R.drawable.ic_device_floppy) }
+        PageHeader(w(Str.saves_page_title)) { InfoChip(com.joeysretro.joey64.launcher.components.gameName(g.game.title), Drawables.ic_device_floppy) }
         tabs?.invoke()
         Spacer(Modifier.height(12.dp))
         if (d == null) return@Column
@@ -194,15 +197,15 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
         val above = if (stacked) with(density) { leftH.toDp() } else 0.dp
         val pictureMaxW = ((maxHeight - above - besidePicture - 2.dp) * 4f / 3f).coerceAtLeast(80.dp)
         TwoColumns(Modifier.fillMaxSize(), left = { Column(Modifier.onSizeChanged { leftH = it.height }) {
-            SectionLabel(w(R.string.saves_page_in_game_save))
-            JoeyRow(w(R.string.saves_page_back_up_now), Modifier.initialFocus(at == "bu"), enabled = hasSave,
+            SectionLabel(w(Str.saves_page_in_game_save))
+            JoeyRow(w(Str.saves_page_back_up_now), Modifier.initialFocus(at == "bu"), enabled = hasSave,
                 onFocused = { if (it) focused = "bu" }) {
                 if (hasSave && !working) {
                     working = true
                     scope.launch {
                         val names = withContext(Dispatchers.IO) { try { manager.backUpNow() } catch (e: Exception) { JLog.e("Joey64SavesPage", "back up now: $e"); null } }
                         working = false
-                        if (names == null) { problem = R.string.saves_page_cant_back_up to R.string.saves_page_save_as_it_was; changed(); return@launch }
+                        if (names == null) { problem = Str.saves_page_cant_back_up to Str.saves_page_save_as_it_was; changed(); return@launch }
                         val made = names.isNotEmpty()
                         // Nothing new: the save matches its newest backup, whose time the pop-up names.
                         val at = if (made) System.currentTimeMillis() else withContext(Dispatchers.IO) { try { manager.backups().firstOrNull()?.at } catch (e: Exception) { null } } ?: System.currentTimeMillis()
@@ -211,11 +214,11 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
                     }
                 }
             }
-            JoeyRow(w(R.string.saves_page_restore), Modifier.initialFocus(at == "rs"), value = if (hasBackups) w(R.string.saves_page_restore_count, count) else null, enabled = hasBackups,
+            JoeyRow(w(Str.saves_page_restore), Modifier.initialFocus(at == "rs"), value = if (hasBackups) w(Str.saves_page_restore_count, count) else null, enabled = hasBackups,
                 onFocused = { if (it) focused = "rs" }) { if (hasBackups) popup = SvPopup.Restore }
-            JoeyRow(w(R.string.saves_page_delete_save), Modifier.initialFocus(at == "del"), enabled = hasSave,
+            JoeyRow(w(Str.saves_page_delete_save), Modifier.initialFocus(at == "del"), enabled = hasSave,
                 onFocused = { if (it) focused = "del" }) { if (hasSave) popup = SvPopup.DeleteSave }
-            SectionLabel(w(R.string.saves_page_states))
+            SectionLabel(w(Str.saves_page_states))
             for (st in d.states) {
                 JoeyRow(SaveManager.stateLabel(words, st.slot), Modifier.initialFocus(at == "s:${st.slot}"), value = SlotDates.withTime(words, st.savedAt, now),
                     onFocused = { if (it) focused = "s:${st.slot}" }) { popup = SvPopup.StateOptions(st) }
@@ -231,27 +234,27 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
                 val picture = state?.let { d.pictures[it.slot] }
                 Box(Modifier.widthIn(max = pictureMaxW / 0.78f).fillMaxWidth(0.78f).aspectRatio(4f / 3f).onSizeChanged { pictureH = it.height }.clip(RoundedCornerShape(6.dp)).background(c.chip), contentAlignment = Alignment.Center) {
                     if (picture != null) Image(picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                    else Icon(painterResource(if (state != null) R.drawable.ic_camera else R.drawable.ic_device_floppy), contentDescription = null,
+                    else Icon(painterResource(if (state != null) Drawables.ic_camera else Drawables.ic_device_floppy), contentDescription = null,
                         tint = c.textFaint, modifier = Modifier.size(54.dp))
                 }
                 Spacer(Modifier.height(8.dp))
                 if (state != null) {
                     Text(SaveManager.stateLabel(words, state.slot), style = JoeyTheme.type.rowBold, color = c.text)
-                    Text(w(R.string.saves_page_size_when, SaveManager.sizeLabel(words, state.size), SlotDates.withTime(words, state.savedAt, now)), style = JoeyTheme.type.note, color = c.textSecondary)
+                    Text(w(Str.saves_page_size_when, SaveManager.sizeLabel(words, state.size), SlotDates.withTime(words, state.savedAt, now)), style = JoeyTheme.type.note, color = c.textSecondary)
                 } else {
                     // The save the three rows act on (a 64DD disk game's disk save on a line of its own).
-                    Text(w(R.string.saves_page_in_game_save), style = JoeyTheme.type.rowBold, color = c.text)
-                    if (!hasSave) Text(w(R.string.saves_page_none_yet, name), style = JoeyTheme.type.note, color = c.textSecondary)
+                    Text(w(Str.saves_page_in_game_save), style = JoeyTheme.type.rowBold, color = c.text)
+                    if (!hasSave) Text(w(Str.saves_page_none_yet, name), style = JoeyTheme.type.note, color = c.textSecondary)
                     for (sv in d.saves) {
                         val size = SaveManager.sizeLabel(words, sv.size)
                         val whenAt = SlotDates.withTime(words, sv.modified, now)
-                        Text(if (d.saves.size > 1) w(R.string.saves_page_labelled_size_when, sv.label(words), size, whenAt) else w(R.string.saves_page_size_when, size, whenAt),
+                        Text(if (d.saves.size > 1) w(Str.saves_page_labelled_size_when, sv.label(words), size, whenAt) else w(Str.saves_page_size_when, size, whenAt),
                             style = JoeyTheme.type.note, color = c.textSecondary)
                     }
-                    if (d.kept.isNotEmpty()) Text(w(R.string.saves_pak_count, d.kept.size),
+                    if (d.kept.isNotEmpty()) Text(w(Str.saves_pak_count, d.kept.size),
                         style = JoeyTheme.type.note, color = c.textSecondary)
                     d.backups.firstOrNull()?.let {
-                        Text(w(R.string.saves_page_last_backup, SlotDates.withTime(words, it.at, now)), style = JoeyTheme.type.note, color = c.textSecondary)
+                        Text(w(Str.saves_page_last_backup, SlotDates.withTime(words, it.at, now)), style = JoeyTheme.type.note, color = c.textSecondary)
                     }
                 }
             }
@@ -261,43 +264,43 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
         Spacer(Modifier.height(6.dp))
         val n = d.backups.size
         val (title, text) = when (at) {
-            "bu" -> w(R.string.saves_page_back_up_now) to w(if (hasSave) R.string.saves_page_back_up_help else R.string.saves_page_back_up_help_none, name)
-            "rs" -> w(R.string.saves_page_restore) to when {
-                d.kept.isNotEmpty() -> w(R.string.saves_pak_help, name, n, d.kept.size)
-                !hasBackups -> w(R.string.saves_page_restore_help_none, name)
-                !hasSave -> words.plural(R.plurals.saves_page_restore_help_no_save, n, name, n)
-                else -> words.plural(R.plurals.saves_page_restore_help, n, n)
+            "bu" -> w(Str.saves_page_back_up_now) to w(if (hasSave) Str.saves_page_back_up_help else Str.saves_page_back_up_help_none, name)
+            "rs" -> w(Str.saves_page_restore) to when {
+                d.kept.isNotEmpty() -> w(Str.saves_pak_help, name, n, d.kept.size)
+                !hasBackups -> w(Str.saves_page_restore_help_none, name)
+                !hasSave -> words.plural(Plurals.saves_page_restore_help_no_save, n, name, n)
+                else -> words.plural(Plurals.saves_page_restore_help, n, n)
             }
-            "del" -> w(R.string.saves_page_delete_save) to w(if (hasSave) R.string.saves_page_delete_help else R.string.saves_page_delete_help_none, name)
+            "del" -> w(Str.saves_page_delete_save) to w(if (hasSave) Str.saves_page_delete_help else Str.saves_page_delete_help_none, name)
             else -> {
                 val slot = at.removePrefix("s:").toInt()
                 SaveManager.stateLabel(words, slot) to when {
-                    slot == SaveManager.RECOVERY -> w(R.string.saves_page_recovery_help)
-                    StateSlots.isAuto(slot) -> w(R.string.saves_page_auto_help)
-                    else -> w(R.string.saves_page_slot_help)
+                    slot == SaveManager.RECOVERY -> w(Str.saves_page_recovery_help)
+                    StateSlots.isAuto(slot) -> w(Str.saves_page_auto_help)
+                    else -> w(Str.saves_page_slot_help)
                 }
             }
         }
         DescriptionLine(title, text)
     }
     backedUp?.let { (made, at) ->
-        com.joeysretro.joey64.launcher.components.JoeyToast(R.drawable.ic_circle_check, w(R.string.saves_page_toast),
-            w(if (made) R.string.saves_page_backed_up else R.string.saves_page_already_backed_up),
-            if (made) w(R.string.saves_page_backed_up_line, name, SlotDates.withTime(words, at, now)) else w(R.string.saves_page_same_as_backup, SlotDates.withTime(words, at, now)),
+        com.joeysretro.joey64.launcher.components.JoeyToast(Drawables.ic_circle_check, w(Str.saves_page_toast),
+            w(if (made) Str.saves_page_backed_up else Str.saves_page_already_backed_up),
+            if (made) w(Str.saves_page_backed_up_line, name, SlotDates.withTime(words, at, now)) else w(Str.saves_page_same_as_backup, SlotDates.withTime(words, at, now)),
             Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 16.dp), iconTint = if (made) null else c.textDim)
     }
     restored?.let { (game, at) ->
-        com.joeysretro.joey64.launcher.components.JoeyToast(R.drawable.ic_circle_check, w(R.string.saves_page_toast),
-            w(R.string.saves_pak_restored), w(R.string.saves_pak_result, game, SlotDates.withTime(words, at, now)),
+        com.joeysretro.joey64.launcher.components.JoeyToast(Drawables.ic_circle_check, w(Str.saves_page_toast),
+            w(Str.saves_pak_restored), w(Str.saves_pak_result, game, SlotDates.withTime(words, at, now)),
             Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 16.dp))
     }
     problem?.let { (what, line) ->
-        com.joeysretro.joey64.launcher.components.JoeyToast(R.drawable.ic_alert, w(R.string.saves_page_toast), w(what), if (line == R.string.saves_pak_failed) w(line) else w(line, name),
+        com.joeysretro.joey64.launcher.components.JoeyToast(Drawables.ic_alert, w(Str.saves_page_toast), w(what), if (line == Str.saves_pak_failed) w(line) else w(line, name),
             Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 16.dp), iconTint = c.error)
     }
     }
 
-    val hints = listOf(Hint("A", w(R.string.hint_select)), Hint("B", w(R.string.hint_close)))
+    val hints = listOf(Hint("A", w(Str.hint_select)), Hint("B", w(Str.hint_close)))
     when (val p = popup) {
         null -> {}
         SvPopup.Restore -> {
@@ -305,25 +308,25 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
             val kept = d?.kept.orEmpty()
             var focusedCopy by remember { mutableStateOf(kept.firstOrNull()?.takeIf { list.isEmpty() }) }
             val both = list.map { it.of }.distinct().size > 1
-            JoeyDialog(onDismiss = { popup = null }, hints = listOf(Hint("A", w(R.string.hint_restore)), Hint("B", w(R.string.hint_close))), width = 470.dp) {
+            JoeyDialog(onDismiss = { popup = null }, hints = listOf(Hint("A", w(Str.hint_restore)), Hint("B", w(Str.hint_close))), width = 470.dp) {
                 Column {
-                    PopupTitle(w(R.string.saves_page_restore), focusedCopy?.let { w(R.string.saves_pak_before, it.pick.tag) }
-                        ?: w(R.string.saves_page_restore_sub))
+                    PopupTitle(w(Str.saves_page_restore), focusedCopy?.let { w(Str.saves_pak_before, it.pick.tag) }
+                        ?: w(Str.saves_page_restore_sub))
                     list.forEachIndexed { i, b ->
                         JoeyRow(SlotDates.withTime(words, b.at, now), if (i == 0) Modifier.initialFocus() else Modifier, value = SaveManager.sizeLabel(words, b.size),
                             onFocused = { if (it) focusedCopy = null },
                             detail = if (both) SaveManager.GameSave(b.of, 0, 0).label(words) else null) {
-                            work("Couldn't restore", R.string.saves_page_cant_restore, R.string.saves_page_save_as_it_was) { manager.restore(b) }
+                            work("Couldn't restore", Str.saves_page_cant_restore, Str.saves_page_save_as_it_was) { manager.restore(b) }
                         }
                     }
-                    if (kept.isNotEmpty()) SectionLabel(w(R.string.saves_pak_group))
+                    if (kept.isNotEmpty()) SectionLabel(w(Str.saves_pak_group))
                     kept.forEachIndexed { i, copy ->
                         JoeyRow(copy.pick.tag, if (i == 0 && list.isEmpty()) Modifier.initialFocus() else Modifier,
                             value = SaveManager.sizeLabel(words, copy.size),
-                            detail = w(R.string.saves_pak_detail, SlotDates.withTime(words, copy.at, now)),
+                            detail = w(Str.saves_pak_detail, SlotDates.withTime(words, copy.at, now)),
                             onFocused = { if (it) focusedCopy = copy }) {
-                            work("Could not restore Transfer Pak copy", R.string.saves_page_cant_restore,
-                                R.string.saves_pak_failed, copy.pick.tag) { manager.restoreCopy(copy) }
+                            work("Could not restore Transfer Pak copy", Str.saves_page_cant_restore,
+                                Str.saves_pak_failed, copy.pick.tag) { manager.restoreCopy(copy) }
                         }
                     }
                 }
@@ -331,26 +334,26 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
         }
         SvPopup.DeleteSave -> JoeyDialog(onDismiss = { popup = null }, hints = hints, width = 470.dp) {
             Column {
-                PopupTitle(w(R.string.saves_page_delete_save_title, name), w(R.string.saves_page_delete_save_sub))
-                JoeyOption(w(R.string.saves_page_keep_it), Modifier.initialFocus()) { popup = null }
-                JoeyOption(w(R.string.saves_page_delete)) {
-                    work("Couldn't delete the save", R.string.saves_page_cant_delete_save, R.string.saves_page_still_there) { d?.saves.orEmpty().map { manager.delete(it) }.all { it } }
+                PopupTitle(w(Str.saves_page_delete_save_title, name), w(Str.saves_page_delete_save_sub))
+                JoeyOption(w(Str.saves_page_keep_it), Modifier.initialFocus()) { popup = null }
+                JoeyOption(w(Str.saves_page_delete)) {
+                    work("Couldn't delete the save", Str.saves_page_cant_delete_save, Str.saves_page_still_there) { d?.saves.orEmpty().map { manager.delete(it) }.all { it } }
                 }
             }
         }
         is SvPopup.StateOptions -> JoeyDialog(onDismiss = { popup = null }, hints = hints, width = 330.dp) {
             Column {
                 PopupTitle(SaveManager.stateLabel(words, p.state.slot))
-                JoeyRow(w(R.string.saves_page_play_from_here), Modifier.initialFocus(!p.fromDelete), detail = w(R.string.saves_page_play_from_here_detail)) {
+                JoeyRow(w(Str.saves_page_play_from_here), Modifier.initialFocus(!p.fromDelete), detail = w(Str.saves_page_play_from_here_detail)) {
                     if (com.joeysretro.joey64.achievements.RaHardcore.wanted(context)) { popup = SvPopup.HardcoreState(p.state); return@JoeyRow }
                     popup = null
                     onPlay(stateLoad(p.state.slot), false)
                 }
                 PopupDivider()
-                JoeyOption(w(R.string.saves_page_delete), Modifier.initialFocus(p.fromDelete)) { popup = SvPopup.DeleteState(p.state) }
+                JoeyOption(w(Str.saves_page_delete), Modifier.initialFocus(p.fromDelete)) { popup = SvPopup.DeleteState(p.state) }
             }
         }
-        is SvPopup.HardcoreState -> PlayFromStateCard(w(R.string.saves_page_state_when, SaveManager.stateLabel(words, p.state.slot), SlotDates.withTime(words, p.state.savedAt, System.currentTimeMillis()))) { how ->
+        is SvPopup.HardcoreState -> PlayFromStateCard(w(Str.saves_page_state_when, SaveManager.stateLabel(words, p.state.slot), SlotDates.withTime(words, p.state.savedAt, System.currentTimeMillis()))) { how ->
             popup = if (how == null) SvPopup.StateOptions(p.state) else null
             when (how) {
                 HardcoreStart.Casual -> onPlay(stateLoad(p.state.slot), true)
@@ -359,12 +362,12 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
             }
         }
         is SvPopup.DeleteState -> JoeyDialog(onDismiss = { popup = SvPopup.StateOptions(p.state, fromDelete = true) },
-            hints = listOf(Hint("A", w(R.string.hint_select)), Hint("B", w(R.string.hint_back))), width = 470.dp) {
+            hints = listOf(Hint("A", w(Str.hint_select)), Hint("B", w(Str.hint_back))), width = 470.dp) {
             Column {
-                PopupTitle(w(R.string.saves_page_delete_state_title, SaveManager.stateLabel(words, p.state.slot)), w(R.string.saves_page_delete_state_sub))
-                JoeyOption(w(R.string.saves_page_keep_it), Modifier.initialFocus()) { popup = SvPopup.StateOptions(p.state, fromDelete = true) }
-                JoeyOption(w(R.string.saves_page_delete)) {
-                    work("Couldn't delete the save state", R.string.saves_page_cant_delete_state, R.string.saves_page_still_there) { manager.deleteState(p.state.slot) }
+                PopupTitle(w(Str.saves_page_delete_state_title, SaveManager.stateLabel(words, p.state.slot)), w(Str.saves_page_delete_state_sub))
+                JoeyOption(w(Str.saves_page_keep_it), Modifier.initialFocus()) { popup = SvPopup.StateOptions(p.state, fromDelete = true) }
+                JoeyOption(w(Str.saves_page_delete)) {
+                    work("Couldn't delete the save state", Str.saves_page_cant_delete_state, Str.saves_page_still_there) { manager.deleteState(p.state.slot) }
                 }
             }
         }
