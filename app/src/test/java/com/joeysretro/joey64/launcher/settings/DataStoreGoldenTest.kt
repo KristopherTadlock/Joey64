@@ -1,0 +1,74 @@
+package com.joeysretro.joey64.launcher.settings
+
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+
+/**
+ * The settings file's format across DataStore versions (docs/linux-port-design.md
+ * section 6): `launcher_settings.preferences_pb` was written by DataStore 1.0.0
+ * on every installed copy, so a newer DataStore must read that file as-is, and
+ * what it writes must stay readable if the upgrade is rolled back. The fixture
+ * beside this test (datastore-1.0.0.preferences_pb) was written by 1.0.0 with
+ * the values below; the keys are SettingsStore's real ones.
+ */
+class DataStoreGoldenTest {
+    private val theme = stringPreferencesKey("theme")
+    private val romFolders = stringSetPreferencesKey("rom_folders")
+    private val boxArt = booleanPreferencesKey("download_box_art")
+    private val lastLookDay = longPreferencesKey("last_look_day")
+
+    private fun fixture(): File = listOf(
+        File("src/test/java/com/joeysretro/joey64/launcher/settings/datastore-1.0.0.preferences_pb"),
+        File("app/src/test/java/com/joeysretro/joey64/launcher/settings/datastore-1.0.0.preferences_pb"),
+    ).first { it.exists() }
+
+    private fun storeOn(file: File) = PreferenceDataStoreFactory.create(
+        corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+        produceFile = { file },
+    )
+
+    @Test fun aFileWrittenByDataStore100ReadsBack() = runBlocking {
+        val dir = Files.createTempDirectory("datastore-golden").toFile()
+        val file = File(dir, "launcher_settings.preferences_pb")
+        fixture().copyTo(file)
+        val prefs = storeOn(file).data.first()
+        assertEquals("Dark", prefs[theme])
+        assertEquals(setOf("content://com.android.externalstorage.documents/tree/primary%3AROMs"), prefs[romFolders])
+        assertEquals(true, prefs[boxArt])
+        assertEquals(20454L, prefs[lastLookDay])
+    }
+
+    @Test fun writingKeepsTheSameKeysAndValues() = runBlocking {
+        val dir = Files.createTempDirectory("datastore-golden").toFile()
+        val file = File(dir, "launcher_settings.preferences_pb")
+        fixture().copyTo(file)
+        val store = storeOn(file)
+        store.edit { it[theme] = "Light" }
+        val prefs = store.data.first()
+        assertEquals("Light", prefs[theme])
+        assertEquals(true, prefs[boxArt])
+        assertEquals(20454L, prefs[lastLookDay])
+        assertTrue(file.length() > 0)
+    }
+
+    @Test fun aDamagedFileStartsFromEmpty() = runBlocking {
+        val dir = Files.createTempDirectory("datastore-golden").toFile()
+        val file = File(dir, "launcher_settings.preferences_pb")
+        file.writeBytes(byteArrayOf(0x7f, 0x01, 0x02, 0x03))
+        val prefs = storeOn(file).data.first()
+        assertEquals(emptyPreferences(), prefs)
+    }
+}
