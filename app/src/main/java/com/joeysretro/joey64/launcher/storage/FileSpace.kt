@@ -1,6 +1,5 @@
 package com.joeysretro.joey64.launcher.storage
 
-import android.os.ParcelFileDescriptor
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
@@ -32,13 +31,6 @@ interface FileSpace {
     /** Sets a file's modified time (Undo save state puts a slot's date back). False where it can't. */
     fun setModified(path: List<String>, time: Long): Boolean = false
 
-    /**
-     * A file descriptor for native code, as PPSSPP does on Play: Kotlin opens the file through the
-     * folder the user picked, and the core reads and writes the descriptor directly. [mode] is
-     * "r", "w" (truncate), or "rw". Missing parent folders are created for writes. The caller
-     * either closes it, or calls detachFd() and hands the raw fd (and its ownership) to native code.
-     */
-    fun openFd(path: List<String>, mode: String): ParcelFileDescriptor?
 }
 
 /** Joey64's own storage: a plain folder (the app's files dir). */
@@ -76,9 +68,4 @@ class DirSpace(val root: File) : FileSpace {
 
     override fun setModified(path: List<String>, time: Long): Boolean = file(path).setLastModified(time)
 
-    override fun openFd(path: List<String>, mode: String): ParcelFileDescriptor? {
-        val f = file(path)
-        if (mode != "r") f.parentFile?.mkdirs() else if (!f.isFile) return null
-        return ParcelFileDescriptor.open(f, ParcelFileDescriptor.parseMode(mode))
-    }
 }

@@ -28,7 +28,7 @@ class TreeSpace(
     val treeUri: Uri,
     val rootDocId: String = DocumentsContract.getTreeDocumentId(treeUri),
     private val scanningRoms: Boolean = false,
-) : FileSpace {
+) : FileSpace, NativeFdSpace {
 
     internal data class Child(val docId: String, val entry: SpaceEntry)
 
