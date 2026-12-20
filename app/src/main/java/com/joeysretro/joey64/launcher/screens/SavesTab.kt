@@ -82,7 +82,7 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
     val words = rememberWords()
     val landing = LocalFocusLanding.current
     val scope = rememberCoroutineScope()
-    val store = remember { SavesStore(context) }
+    val store = remember { SavesStore(java.io.File(context.filesDir, SavesStore.DIR)) }
     var o by remember { mutableStateOf(store.read()) }
     var focused by remember { mutableStateOf(startRow) }
     var popup by remember { mutableStateOf<String?>(null) }

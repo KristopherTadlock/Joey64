@@ -55,7 +55,7 @@ object SrmSync {
     private const val TAG = "Joey64SrmSync"
 
     /** [name]'s path in saves/: a Transfer Pak copy is in a folder of its own ("transferpak/<game>.srm"). */
-    fun savePath(name: String): List<String> = listOf(DataKind.Saves.dir) + name.split('/')
+    fun savePath(name: String): List<String> = SaveNames.savePath(name)
     private const val PREFS = "srm_sync"
 
     /** When each file was last in step with the picked folder (its working copy's time), by key. */
@@ -80,7 +80,7 @@ object SrmSync {
      * A game's save files in `saves/`: its save RAM, and for a 64DD disk the core's disk save (the whole disk,
      * "<save name>.ndd.disk_save", 2026-11-07).
      */
-    fun names(saveName: String) = listOf("$saveName.srm", "$saveName.ndd.disk_save", "$saveName.d64.disk_save")
+    fun names(saveName: String) = SaveNames.names(saveName)
     /**
      * What goes to and from the picked folder: [names] and each player's Transfer Pak Game Boy save copy (not on the Saves
      * page): named after the Game Boy game picked in the game's controls (GameBoyFiles.saveFileFor, 2026-12-12), and the

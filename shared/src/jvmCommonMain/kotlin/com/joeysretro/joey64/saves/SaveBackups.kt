@@ -3,7 +3,6 @@ package com.joeysretro.joey64.saves
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.launcher.storage.DataKind
 import com.joeysretro.joey64.launcher.storage.FileSpace
-import com.joeysretro.joey64.launcher.storage.SrmSync
 import java.io.IOException
 import java.io.InputStream
 import java.text.SimpleDateFormat
@@ -49,10 +48,10 @@ object SaveBackups {
         if (mode == BackupWhen.Off || saveName.isEmpty()) return Run(emptyList(), emptyList())
         // Another handle may have written a conflict backup or changed the save
         // since the Restore screen listed it. Do not reuse a name or compare stale sizes.
-        (space as? com.joeysretro.joey64.launcher.storage.TreeSpace)?.invalidateAfterSync()
+        space.invalidateAfterSync()
         val made = ArrayList<String>()
         val failed = ArrayList<String>()
-        for (file in SrmSync.names(saveName)) {
+        for (file in com.joeysretro.joey64.launcher.storage.SaveNames.names(saveName)) {
             try {
                 (if (file == "$saveName.srm") backUpPlain(space, saveName, file, ".srm", mode, keep, now) else backUpDisk(space, saveName, file, mode, keep, now, verifyDisk = verifyDisk))
                     ?.let { made += it }
@@ -100,13 +99,13 @@ object SaveBackups {
         val ending = SAVE_ENDINGS.first { file.endsWith(it) }
         // A Transfer Pak copy ("transferpak/<game>.srm") as "<game> (Transfer Pak) <stamp>.srm": a Game Boy name can be an N64
         // game's (Perfect Dark (USA)), and that game's Restore a backup, keep-N and Daily read "<its name> <stamp>".
-        val saveName = if (file.startsWith(com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR + "/"))
+        val saveName = if (file.startsWith(com.joeysretro.joey64.launcher.storage.SaveNames.COPY_DIR + "/"))
             file.substringAfterLast('/').removeSuffix(ending) + " (Transfer Pak)" else file.removeSuffix(ending)
         // An optional per-start backup may skip absent files. Here a caller is about
         // to replace or delete this particular copy. A failed open must block it.
         val read: () -> InputStream = {
             if (from != null) from.inputStream()
-            else space.openRead(SrmSync.savePath(file)) ?: throw java.io.IOException("save unavailable")
+            else space.openRead(com.joeysretro.joey64.launcher.storage.SaveNames.savePath(file)) ?: throw java.io.IOException("save unavailable")
         }
         return when (ending) {
             ".srm", ".gb.sav" -> backUpPlain(space, saveName, file, ending, BackupWhen.OnStart, Int.MAX_VALUE, now, read, from)
@@ -151,7 +150,7 @@ object SaveBackups {
     // A provider can return EOF without an exception. Reading our backup back
     // only verifies the bytes we received. Compare with the original as well.
     private fun checkLength(space: FileSpace, file: String, from: java.io.File?, actual: Long) {
-        val path = SrmSync.savePath(file)
+        val path = com.joeysretro.joey64.launcher.storage.SaveNames.savePath(file)
         val size = from?.length() ?: space.entry(path)?.size
         if (size != null && size > 0 && size != actual) throw IOException("incomplete save read")
     }

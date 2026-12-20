@@ -57,7 +57,7 @@ class SaveManager(private val context: Context, val saveName: String) {
         val autos = files.filter { StateSlots.isAuto(it.slot) }.sortedBy { StateSlots.autoNumber(it.slot) }
         // With Increment save state automatically on, newest first (approved slotinc mockup 2026-12-14).
         val numbered = files.filter { !StateSlots.isAuto(it.slot) }.sortedBy { it.slot }
-        return autos + listOfNotNull(rec) + if (com.joeysretro.joey64.saves.SavesStore(context).read().increment) numbered.reversed() else numbered
+        return autos + listOfNotNull(rec) + if (com.joeysretro.joey64.saves.SavesStore(java.io.File(context.filesDir, SavesStore.DIR)).read().increment) numbered.reversed() else numbered
     }
 
     private fun picks(): List<TransferBackups.Pick> {
@@ -97,7 +97,7 @@ class SaveManager(private val context: Context, val saveName: String) {
     /** Back up now: the new backups' names; empty when each save is the same as its newest backup; null when one couldn't be backed up. */
     fun backUpNow(): List<String>? {
         SrmSync.push(context, saveName)
-        val keep = SavesStore(context).read().backupsKeep.coerceAtLeast(1)
+        val keep = SavesStore(java.io.File(context.filesDir, SavesStore.DIR)).read().backupsKeep.coerceAtLeast(1)
         val run = SaveBackups.backUp(space, saveName, BackupWhen.OnStart, keep)
         return if (run.ok) run.made else null
     }

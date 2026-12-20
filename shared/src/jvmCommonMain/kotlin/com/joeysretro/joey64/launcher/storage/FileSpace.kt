@@ -31,6 +31,9 @@ interface FileSpace {
     /** Sets a file's modified time (Undo save state puts a slot's date back). False where it can't. */
     fun setModified(path: List<String>, time: Long): Boolean = false
 
+    /** Drops any cached listing after another handle may have changed the tree. */
+    fun invalidateAfterSync() {}
+
 }
 
 /** Joey64's own storage: a plain folder (the app's files dir). */

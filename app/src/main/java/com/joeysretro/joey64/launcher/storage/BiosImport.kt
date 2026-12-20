@@ -106,7 +106,7 @@ object BiosImport {
     }
 
     /** Every 64DD IPL is 4 MiB, in each byte order. */
-    const val IPL_SIZE = 4L * 1024 * 1024
+    const val IPL_SIZE = IplDump.IPL_SIZE
 
     /**
      * True when bios/[name] in [space] is an IPL the core can start: exactly [IPL_SIZE] bytes, starting like an IPL in
@@ -137,10 +137,10 @@ object BiosImport {
     }
 
     /** True when [head] (at least its first 4 bytes) starts like an IPL in any byte order. */
-    fun isIplStart(head: ByteArray): Boolean = head.size >= 4 && (starts(head, Z64) || starts(head, V64) || starts(head, N64))
+    fun isIplStart(head: ByteArray): Boolean = IplDump.isIplStart(head)
 
     /** A 64DD IPL dump by its size and first bytes (a file in a ROM folder the scan didn't take as a game). */
-    fun isIplDump(head: ByteArray, size: Long): Boolean = size == IPL_SIZE && isIplStart(head)
+    fun isIplDump(head: ByteArray, size: Long): Boolean = IplDump.isIplDump(head, size)
 
     /** True when bios/ ([have]) already holds the best IPL Joey64 knows for each of its names: nothing more to import. */
     fun complete(have: Map<String, Ipl?>): Boolean =

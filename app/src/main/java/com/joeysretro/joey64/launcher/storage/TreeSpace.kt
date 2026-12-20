@@ -115,7 +115,7 @@ class TreeSpace(
     }
 
     /** A separate handle changed the tree. Even cached directory IDs can now be stale. */
-    internal fun invalidateAfterSync() = synchronized(lock) {
+    override fun invalidateAfterSync() = synchronized(lock) {
         dirIds.clear()
         dirIds[emptyList()] = rootDocId
         listings.clear()

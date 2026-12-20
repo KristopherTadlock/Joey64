@@ -217,21 +217,20 @@ object DataMover {
         for (shown in res.conflicts) {
             val path = shown.split("/")
             // The Transfer Pak's copy names: both folders' notes merged (GameBoyFiles.mergePorts), newest line winning.
-            val gbf = com.joeysretro.joey64.controls.GameBoyFiles
-            if (path == listOf(DataKind.Saves.dir, gbf.COPY_DIR, gbf.PORTS)) {
+                        if (path == listOf(DataKind.Saves.dir, SaveNames.COPY_DIR, SaveNames.PORTS)) {
                 // Only when both were read: one that couldn't be (a stale listing, a read error) would lose its lines, so
                 // both stay as they are (a conflict) then.
                 val merged = try {
                     val a = from.openRead(path)?.use { it.readBytes().decodeToString() }
                     val b = to.openRead(path)?.use { it.readBytes().decodeToString() }
                     a != null && b != null &&
-                        FileCopy.writeChecked(gbf.portsText(gbf.mergePorts(gbf.parsePorts(a), gbf.parsePorts(b))).toByteArray().inputStream(), to, path)
+                        FileCopy.writeChecked(com.joeysretro.joey64.controls.Ports.portsText(com.joeysretro.joey64.controls.Ports.mergePorts(com.joeysretro.joey64.controls.Ports.parsePorts(a), com.joeysretro.joey64.controls.Ports.parsePorts(b))).toByteArray().inputStream(), to, path)
                 } catch (e: Exception) { false }
                 if (merged) { joined++; removeSource(path, shown); continue }
             }
             // Save RAM and disk saves in saves/, and the Transfer Pak's Game Boy copies in saves/transferpak/.
             val save = path[0] == DataKind.Saves.dir && (path.size == 2 && com.joeysretro.joey64.saves.SaveBackups.isSaveFile(path[1]) ||
-                path.size == 3 && path[1] == com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR && path[2].endsWith(".srm"))
+                path.size == 3 && path[1] == SaveNames.COPY_DIR && path[2].endsWith(".srm"))
             val name = path.drop(1).joinToString("/")
             if (save && com.joeysretro.joey64.saves.SaveBackups.keepAside(to, name, now) && FileCopy.replaceChecked(from, path, to, path)) {
                 kept++
@@ -245,7 +244,7 @@ object DataMover {
         val saves = listOf(DataKind.Saves.dir)
         // The Transfer Pak's folder first, when one of its files was settled here (as for saves/: only a folder whose
         // listed files moved, never one a listing showed empty from the start).
-        val gbDir = saves + com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR
+        val gbDir = saves + SaveNames.COPY_DIR
         if (res.conflicts.any { it.split("/").let { p -> p.size == 3 && p.take(2) == gbDir } && it !in left }) from.pruneEmpty(gbDir)
         from.pruneEmpty(saves)
         return res.copy(moved = res.moved + kept + joined - retained.size, conflicts = left,

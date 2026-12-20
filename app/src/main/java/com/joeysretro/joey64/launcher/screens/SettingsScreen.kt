@@ -311,7 +311,7 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
                             it.copy(popUnlocks = dr.popUnlocks, popProgress = dr.popProgress, popSummary = dr.popSummary)
                         }
                     }
-                    SettingsTab.Saves -> com.joeysretro.joey64.saves.SavesStore(context).save(com.joeysretro.joey64.saves.SavesOptions())
+                    SettingsTab.Saves -> com.joeysretro.joey64.saves.SavesStore(java.io.File(context.filesDir, com.joeysretro.joey64.saves.SavesStore.DIR)).save(com.joeysretro.joey64.saves.SavesOptions())
                     else -> {}
                 }
                 done()

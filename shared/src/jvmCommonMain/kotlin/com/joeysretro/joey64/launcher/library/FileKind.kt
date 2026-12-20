@@ -34,7 +34,7 @@ object FileKind {
 
     /** [of], and [BIOS] for a file of [size] that is a 64DD IPL dump (reports 316 and 356 listed them as "bytes 80 27 07 40"). */
     fun of(b: ByteArray, n: Int, size: Long): String =
-        if (n >= 4 && com.joeysretro.joey64.launcher.storage.BiosImport.isIplDump(b, size)) BIOS else of(b, n)
+        if (n >= 4 && com.joeysretro.joey64.launcher.storage.IplDump.isIplDump(b, size)) BIOS else of(b, n)
 
     /** True for a [tagged] name whose kind is [BIOS]. */
     fun isBios(tagged: String) = tagged.startsWith("[$BIOS,")

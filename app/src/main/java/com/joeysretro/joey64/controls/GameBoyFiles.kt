@@ -187,7 +187,7 @@ object GameBoyFiles {
     private fun tag(saveName: String, player: Int) = if (player <= 1) saveName else "$saveName.p$player"
 
     /** Where the Game Boy copies go in `saves/` (and the data folder's saves/): their own folder, so no name is an N64 save's. */
-    const val COPY_DIR = "transferpak"
+    const val COPY_DIR = com.joeysretro.joey64.launcher.storage.SaveNames.COPY_DIR
 
     /**
      * The Game Boy save copy's path in `saves/` (2026-12-12: a Game Boy save played in Stadium's GB Tower never reached
@@ -246,30 +246,11 @@ object GameBoyFiles {
      * ([saveTags]). Every N64 game's, as the copies are (Stadium 1 and 2 share them); beside the copies so backups and
      * data-folder moves carry it, and merged with the data folder's (newest line wins) so another device names them alike.
      */
-    const val PORTS = "ports.txt"
+    const val PORTS = com.joeysretro.joey64.launcher.storage.SaveNames.PORTS
 
-    internal data class PortNote(val tag: Int, val at: Long)
-
-    internal fun parsePorts(text: String?): Map<String, PortNote> = text.orEmpty().lines().mapNotNull { l ->
-        val p = l.split('\t')
-        val tag = p.getOrNull(2)?.toIntOrNull()
-        if (p.size == 4 && tag != null && tag in 1..8) "${p[0]}\t${p[1]}" to PortNote(tag, p[3].toLongOrNull() ?: 0L) else null
-    }.toMap()
-
-    /** [a] and [b] together: each port and game's newest line, and of the lines naming one copy only the newest. */
-    internal fun mergePorts(a: Map<String, PortNote>, b: Map<String, PortNote>): Map<String, PortNote> {
-        val all = HashMap(a)
-        for ((k, v) in b) if ((all[k]?.at ?: Long.MIN_VALUE) < v.at) all[k] = v
-        val holder = HashMap<String, Pair<String, PortNote>>()
-        for ((k, v) in all) {
-            val copy = k.substringAfter('\t') + "|" + v.tag
-            val h = holder[copy]
-            if (h == null || h.second.at < v.at || (h.second.at == v.at && h.first > k)) holder[copy] = k to v
-        }
-        return holder.values.associate { it }.toSortedMap()
-    }
-
-    internal fun portsText(m: Map<String, PortNote>) = m.entries.joinToString("") { "${it.key}\t${it.value.tag}\t${it.value.at}\n" }
+    internal fun parsePorts(text: String?) = Ports.parsePorts(text)
+    internal fun mergePorts(a: Map<String, Ports.PortNote>, b: Map<String, Ports.PortNote>) = Ports.mergePorts(a, b)
+    internal fun portsText(m: Map<String, Ports.PortNote>) = Ports.portsText(m)
 
     private fun portsFile(saves: File) = File(File(saves, COPY_DIR), PORTS)
 
@@ -296,7 +277,7 @@ object GameBoyFiles {
         val had = parsePorts(text)
         // After every time in the file, so a device whose clock is behind still counts as the newest here.
         val at = maxOf(now, (had.values.maxOfOrNull { it.at } ?: 0L) + 1)
-        val mine = games.withIndex().filter { it.value != null }.associate { portKey(it.index + 1, it.value!!) to PortNote(tags[it.index], at) }
+        val mine = games.withIndex().filter { it.value != null }.associate { portKey(it.index + 1, it.value!!) to Ports.PortNote(tags[it.index], at) }
         if (mine.isEmpty() || mine.all { (k, v) -> had[k]?.tag == v.tag }) return
         writePorts(f, mergePorts(had, mine))
     }
@@ -305,7 +286,7 @@ object GameBoyFiles {
     internal fun restoredPorts(restored: String, existing: String?, local: String?, now: Long): String {
         val base = mergePorts(parsePorts(existing), parsePorts(local))
         val at = maxOf(now, (base.values.maxOfOrNull { it.at } ?: 0L) + 1)
-        return portsText(mergePorts(base, parsePorts(restored).mapValues { PortNote(it.value.tag, at) }))
+        return portsText(mergePorts(base, parsePorts(restored).mapValues { Ports.PortNote(it.value.tag, at) }))
     }
 
     /**
@@ -324,7 +305,7 @@ object GameBoyFiles {
         return true
     }
 
-    private fun writePorts(f: File, m: Map<String, PortNote>) {
+    private fun writePorts(f: File, m: Map<String, Ports.PortNote>) {
         try {
             f.parentFile?.mkdirs()
             val tmp = File(f.parentFile, f.name + ".tmp")

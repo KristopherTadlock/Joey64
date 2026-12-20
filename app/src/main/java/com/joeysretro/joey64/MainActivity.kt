@@ -2603,7 +2603,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         pickingStart = true
         gameIo.execute {
-            val opts = com.joeysretro.joey64.saves.SavesStore(this).read()
+            val opts = com.joeysretro.joey64.saves.SavesStore(java.io.File(filesDir, com.joeysretro.joey64.saves.SavesStore.DIR)).read()
             val how = opts.continueOnPlay
             val name = earlySaveName()?.takeIf { it.isNotEmpty() }
             val states = if (how == com.joeysretro.joey64.saves.ContinueOnPlay.Never || name == null) emptyList()
@@ -2642,7 +2642,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         overlay?.screen = null
         if (slot == null) { JLog.i(TAG, "Continue on Play: Pick where to start closed, nothing starts"); pickingStart = false; finish(); return }
         if (always) {
-            val store = com.joeysretro.joey64.saves.SavesStore(this)
+            val store = com.joeysretro.joey64.saves.SavesStore(java.io.File(filesDir, com.joeysretro.joey64.saves.SavesStore.DIR))
             val to = if (slot == com.joeysretro.joey64.launcher.FRESH) com.joeysretro.joey64.saves.ContinueOnPlay.Never else com.joeysretro.joey64.saves.ContinueOnPlay.Always
             store.save(store.read().alwaysFromPlay(fresh = slot == com.joeysretro.joey64.launcher.FRESH))
             JLog.i(TAG, "Continue on Play set to ${to.name} from the game screen's popup")
@@ -2689,7 +2689,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             return null
         }
         // Settings › Saves: a copy of the save RAM before the core can write it (Back up saves).
-        val opts = com.joeysretro.joey64.saves.SavesStore(this).read()
+        val opts = com.joeysretro.joey64.saves.SavesStore(java.io.File(filesDir, com.joeysretro.joey64.saves.SavesStore.DIR)).read()
         // A picked data folder: its copy of the save RAM comes into files/saves, where the core reads it.
         com.joeysretro.joey64.launcher.storage.SrmSync.pull(this, saveName)
         com.joeysretro.joey64.saves.SaveBackups.maybeBackUp(com.joeysretro.joey64.launcher.storage.DataFolders.current(this).space,

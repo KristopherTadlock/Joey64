@@ -1,14 +1,12 @@
 package com.joeysretro.joey64.saves
 
 import com.joeysretro.joey64.Str
-import androidx.annotation.StringRes
-import android.content.Context
 import com.joeysretro.joey64.JLog
 import org.json.JSONObject
 import java.io.File
 
 /** Settings › Saves › Continue on Play (approved Saves mockup, 2026-11-07: scratchpad build_saves.py). */
-enum class ContinueOnPlay(@StringRes val label: Int, @StringRes val detail: Int) {
+enum class ContinueOnPlay(val label: Int, val detail: Int) {
     Never(Str.saves_choice_continue_never, Str.saves_choice_continue_never_detail),
     Ask(Str.saves_choice_continue_ask, Str.saves_choice_continue_ask_detail),
     Always(Str.saves_choice_continue_always, Str.saves_choice_continue_always_detail),
@@ -19,13 +17,13 @@ enum class ContinueOnPlay(@StringRes val label: Int, @StringRes val detail: Int)
  * Continue on Play = Always goes on from. Manual skips the auto save state (written on every exit) and goes on from the
  * newest state the player saved; with none, the game starts fresh.
  */
-enum class ContinueFrom(@StringRes val label: Int, @StringRes val detail: Int) {
+enum class ContinueFrom(val label: Int, val detail: Int) {
     Auto(Str.saves_choice_from_auto, Str.saves_choice_from_auto_detail),
     Manual(Str.saves_choice_from_manual, Str.saves_choice_from_manual_detail),
 }
 
 /** Settings › Saves › Back up saves: when a game's save RAM is copied into `backups/`. */
-enum class BackupWhen(@StringRes val label: Int, @StringRes val detail: Int) {
+enum class BackupWhen(val label: Int, val detail: Int) {
     OnStart(Str.saves_choice_backups_on_start, Str.saves_choice_backups_on_start_detail),
     Daily(Str.saves_choice_backups_daily, Str.saves_choice_backups_daily_detail),
     Off(Str.common_off, Str.saves_choice_backups_off_detail),
@@ -99,7 +97,6 @@ data class SavesOptions(
 
 /** `files/savesettings/saves.json`, written whole (`.part`, then renamed). Not in `saves/`, which is the games' save RAM. */
 class SavesStore(private val dir: File) {
-    constructor(context: Context) : this(File(context.filesDir, DIR))
 
     private val file = File(dir, "saves.json")
 

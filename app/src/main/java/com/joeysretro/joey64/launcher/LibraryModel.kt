@@ -818,7 +818,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         if (starting) return
         viewModelScope.launch {
             val app = getApplication<Application>()
-            val opts = withContext(Dispatchers.IO) { com.joeysretro.joey64.saves.SavesStore(app).read() }
+            val opts = withContext(Dispatchers.IO) { com.joeysretro.joey64.saves.SavesStore(java.io.File(app.filesDir, com.joeysretro.joey64.saves.SavesStore.DIR)).read() }
             val how = opts.continueOnPlay
             val states = if (how == com.joeysretro.joey64.saves.ContinueOnPlay.Never) emptyList()
                 else withContext(Dispatchers.IO) { launcher.saveNameFor(game)?.let { carryOnStates(GameStates(app, it).slotFiles()) }.orEmpty() }
@@ -852,7 +852,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         if (slot == null) return
         val app = getApplication<Application>()
         val note = if (always) {
-            val store = com.joeysretro.joey64.saves.SavesStore(app)
+            val store = com.joeysretro.joey64.saves.SavesStore(java.io.File(app.filesDir, com.joeysretro.joey64.saves.SavesStore.DIR))
             val to = if (slot == FRESH) com.joeysretro.joey64.saves.ContinueOnPlay.Never else com.joeysretro.joey64.saves.ContinueOnPlay.Always
             store.save(store.read().alwaysFromPlay(fresh = slot == FRESH))
             JLog.i(TAG, "Continue on Play set to ${to.name} from Play's popup")
