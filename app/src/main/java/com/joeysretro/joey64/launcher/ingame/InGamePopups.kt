@@ -18,7 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.res.painterResource
+import com.joeysretro.joey64.launcher.text.resPainter
 import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.launcher.components.JoeyToast
 import com.joeysretro.joey64.launcher.components.rememberBadge
@@ -229,7 +229,7 @@ fun ChallengeBadges(files: List<File?>, timers: List<String> = emptyList(), onTi
                 val badgeShape = RoundedCornerShape(5.dp)
                 if (picture != null) Image(picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(30.dp).clip(badgeShape))
                 else Box(Modifier.size(30.dp).background(c.chip, badgeShape), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(Drawables.ic_trophy), contentDescription = null, tint = c.gold, modifier = Modifier.size(17.dp))
+                    Icon(resPainter(Drawables.ic_trophy), contentDescription = null, tint = c.gold, modifier = Modifier.size(17.dp))
                 }
             }
         }
@@ -239,7 +239,7 @@ fun ChallengeBadges(files: List<File?>, timers: List<String> = emptyList(), onTi
         ) {
             for (t in timers) Row(Modifier.padding(horizontal = 3.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Icon(painterResource(Drawables.ic_stopwatch), contentDescription = null, tint = c.gold, modifier = Modifier.size(16.dp))
+                Icon(resPainter(Drawables.ic_stopwatch), contentDescription = null, tint = c.gold, modifier = Modifier.size(16.dp))
                 androidx.compose.material3.Text(t, style = JoeyTheme.type.small.copy(fontFeatureSettings = "tnum"),
                     fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = c.text)
             }

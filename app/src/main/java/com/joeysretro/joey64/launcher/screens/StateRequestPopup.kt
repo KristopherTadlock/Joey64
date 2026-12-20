@@ -3,7 +3,7 @@ package com.joeysretro.joey64.launcher.screens
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
-import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.launcher.text.resString
 import com.joeysretro.joey64.launcher.text.rememberWords
 import com.joeysretro.joey64.launcher.text.Words
 import androidx.compose.foundation.Image
@@ -31,7 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
+import com.joeysretro.joey64.launcher.text.resPainter
 import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.launcher.LibraryModel
 import com.joeysretro.joey64.launcher.components.Hint
@@ -61,22 +61,22 @@ internal fun StateRequestPopup(ask: StateRequests.Ask, model: LibraryModel, onAn
     val words = rememberWords()
     JoeyDialog(
         onDismiss = { onAnswer(Answer.No) },
-        hints = listOf(Hint("A", stringResource(Str.hint_select)), Hint("B", stringResource(Str.hint_not_now))),
+        hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_not_now))),
         width = if (narrow) 440.dp else 760.dp,
     ) {
         Column {
-            PopupTitle(stringResource(Str.staterq_title), stringResource(Str.staterq_sub, title))
+            PopupTitle(resString(Str.staterq_title), resString(Str.staterq_sub, title))
             // The answers give way first (they scroll as focus moves), so the lines under them keep their room on a short screen.
             Row(Modifier.weight(1f, fill = false).padding(horizontal = 10.dp).padding(bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Column(Modifier.weight(if (narrow) 1f else 0.42f).verticalScroll(rememberScrollState())) {
                     for ((a, icon, label, detail) in ROWS) {
-                        JoeyRow(stringResource(label), Modifier.initialFocus(a == Answer.Yes).onFocusChanged { if (it.hasFocus) focused = a },
-                            detail = detail?.let { stringResource(it) }, leading = {
+                        JoeyRow(resString(label), Modifier.initialFocus(a == Answer.Yes).onFocusChanged { if (it.hasFocus) focused = a },
+                            detail = detail?.let { resString(it) }, leading = {
                                 val yes = a == Answer.Yes
                                 Box(Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)).background(if (yes) c.buttonPrimary else c.chip),
                                     contentAlignment = Alignment.Center) {
-                                    Icon(painterResource(icon), contentDescription = null, tint = if (yes) c.onButtonPrimary else c.textDim,
+                                    Icon(resPainter(icon), contentDescription = null, tint = if (yes) c.onButtonPrimary else c.textDim,
                                         modifier = Modifier.size(20.dp))
                                 }
                             }) { onAnswer(a) }
@@ -132,9 +132,9 @@ private fun panelText(words: Words, a: Answer, ask: StateRequests.Ask, title: St
 @Composable
 private fun SentLines(words: Words, ask: StateRequests.Ask) {
     val c = JoeyTheme.colors
-    com.joeysretro.joey64.launcher.components.SectionLabel(stringResource(Str.staterq_whats_sent), Modifier.padding(top = 6.dp))
-    for (line in listOf(fromLine(words, ask), stringResource(Str.staterq_sent_save), stringResource(Str.staterq_sent_version)))
-        Text(stringResource(Str.staterq_bullet, line), style = JoeyTheme.type.small, color = c.textSecondary, modifier = Modifier.padding(start = 4.dp, top = 2.dp))
+    com.joeysretro.joey64.launcher.components.SectionLabel(resString(Str.staterq_whats_sent), Modifier.padding(top = 6.dp))
+    for (line in listOf(fromLine(words, ask), resString(Str.staterq_sent_save), resString(Str.staterq_sent_version)))
+        Text(resString(Str.staterq_bullet, line), style = JoeyTheme.type.small, color = c.textSecondary, modifier = Modifier.padding(start = 4.dp, top = 2.dp))
 }
 
 @Composable
@@ -146,13 +146,13 @@ private fun Panel(words: Words, a: Answer, ask: StateRequests.Ask, title: String
                 if (cover != null) Image(cover, contentDescription = null, contentScale = ContentScale.FillWidth, modifier = Modifier.width(92.dp))
             }
             Column {
-                Text(stringResource(Str.staterq_help_with, title), style = JoeyTheme.type.rowBold, color = c.text)
+                Text(resString(Str.staterq_help_with, title), style = JoeyTheme.type.rowBold, color = c.text)
                 Text(whyLine(words, ask), style = JoeyTheme.type.small, color = c.textDim, modifier = Modifier.padding(top = 2.dp))
             }
         }
         SentLines(words, ask)
     } else {
-        Text(stringResource(ROWS.first { it.answer == a }.label), style = JoeyTheme.type.rowBold, color = c.text)
+        Text(resString(ROWS.first { it.answer == a }.label), style = JoeyTheme.type.rowBold, color = c.text)
         Text(panelText(words, a, ask, title), style = JoeyTheme.type.small, color = c.textSecondary, modifier = Modifier.padding(top = 4.dp))
     }
 }

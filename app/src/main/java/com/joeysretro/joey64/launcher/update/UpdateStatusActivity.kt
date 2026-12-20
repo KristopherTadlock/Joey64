@@ -27,6 +27,7 @@ class UpdateStatusActivity : Activity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        com.joeysretro.joey64.ResTable.install()
         super.onCreate(savedInstanceState)
         handle(intent)
     }

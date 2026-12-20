@@ -24,7 +24,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import com.joeysretro.joey64.launcher.text.resPainter
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.compose.foundation.layout.size
@@ -47,7 +47,7 @@ import com.joeysretro.joey64.launcher.storage.RomFolders
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.text.rememberWords
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
-import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.launcher.text.resString
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -60,14 +60,14 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun TransferSetupPopup(gameTitle: String, setup: PlayerSetup, row: String, onDismiss: () -> Unit,
                                 onGame: () -> Unit, onSave: () -> Unit) {
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(Str.hint_change)), Hint("B", stringResource(Str.hint_close))), width = 470.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", resString(Str.hint_change)), Hint("B", resString(Str.hint_close))), width = 470.dp) {
         Column {
-            PopupTitle(stringResource(Str.paks_transfer), stringResource(Str.tpak_setup_sub, gameTitle))
-            JoeyRow(stringResource(Str.tpak_row_game), Modifier.initialFocus(row == "game"),
-                value = (setup.gbGame?.let { GameBoyFiles.title(it.name) } ?: stringResource(Str.controls_none)) + "  ›", onClick = onGame)
-            JoeyRow(stringResource(Str.tpak_row_save), Modifier.initialFocus(row == "save"),
-                value = (setup.gbSave?.name ?: stringResource(Str.tpak_new_save)) + "  ›", onClick = onSave)
-            PopupNote(stringResource(Str.tpak_setup_note))
+            PopupTitle(resString(Str.paks_transfer), resString(Str.tpak_setup_sub, gameTitle))
+            JoeyRow(resString(Str.tpak_row_game), Modifier.initialFocus(row == "game"),
+                value = (setup.gbGame?.let { GameBoyFiles.title(it.name) } ?: resString(Str.controls_none)) + "  ›", onClick = onGame)
+            JoeyRow(resString(Str.tpak_row_save), Modifier.initialFocus(row == "save"),
+                value = (setup.gbSave?.name ?: resString(Str.tpak_new_save)) + "  ›", onClick = onSave)
+            PopupNote(resString(Str.tpak_setup_note))
         }
     }
 }
@@ -317,7 +317,7 @@ private fun andList(words: Words, items: List<String>): String =
 
 @Composable
 private fun TickMark() {
-    Icon(painterResource(Drawables.ic_tick), contentDescription = stringResource(Str.controls_chosen), tint = JoeyTheme.colors.gold, modifier = Modifier.size(18.dp))
+    Icon(resPainter(Drawables.ic_tick), contentDescription = resString(Str.controls_chosen), tint = JoeyTheme.colors.gold, modifier = Modifier.size(18.dp))
 }
 
 /**
@@ -341,5 +341,5 @@ private fun ChooseFileRow(games: Boolean, onPicked: (GameBoyFiles.Found) -> Unit
         catch (e: Exception) { JLog.w("Joey64GameBoy", "no lasting permission for $name: $e") }
         onPicked(GameBoyFiles.Found(uri.toString(), name))
     }
-    JoeyRow(stringResource(Str.tpak_choose_file), detail = wrong?.let { stringResource(if (games) Str.tpak_not_gb_game else Str.tpak_not_gb_save, it) }, detailWarn = true) { picker.launch(arrayOf("*/*")) }
+    JoeyRow(resString(Str.tpak_choose_file), detail = wrong?.let { resString(if (games) Str.tpak_not_gb_game else Str.tpak_not_gb_save, it) }, detailWarn = true) { picker.launch(arrayOf("*/*")) }
 }

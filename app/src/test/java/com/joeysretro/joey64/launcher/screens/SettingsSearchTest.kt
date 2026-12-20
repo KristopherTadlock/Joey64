@@ -1,7 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
 import com.joeysretro.joey64.Str
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.TestWords
 import com.joeysretro.joey64.launcher.components.Hint
 import org.junit.Assert.assertEquals
@@ -12,7 +11,9 @@ import java.io.File
 class SettingsSearchTest {
     private val rows = SettingsSearch.rows(TestWords)
     private fun w(id: Int) = TestWords.get(id)
-    private fun name(id: Int) = R.string::class.java.fields.first { it.type == Int::class.javaPrimitiveType && it.getInt(null) == id }.name
+    private fun name(id: Int) = Str::class.java.declaredFields.first {
+        it.type == Int::class.javaPrimitiveType && it.apply { isAccessible = true }.getInt(Str) == id
+    }.name
     private fun src(tab: SettingsTab): String {
         val name = when (tab) {
             SettingsTab.Appearance -> "AppearanceTab"
@@ -36,7 +37,7 @@ class SettingsSearchTest {
         // Each row's and section's name is the same string resource the tab writes it with.
         val missing = rows.filter { r ->
             val s = src(r.tab)
-            "Str.${name(r.labelRes)}" !in s || (r.sectionRes != 0 && "SectionLabel(stringResource(Str.${name(r.sectionRes)}))" !in s)
+            "Str.${name(r.labelRes)}" !in s || (r.sectionRes != 0 && "SectionLabel(resString(Str.${name(r.sectionRes)}))" !in s)
         }.map { "${it.tab} › ${it.section} › ${it.label}" }
         assertEquals(emptyList<String>(), missing)
     }
@@ -53,7 +54,7 @@ class SettingsSearchTest {
         )
         val listed = rows.map { name(it.labelRes) }.toSet()
         val missing = SettingsTab.entries.flatMap { tab ->
-            Regex("""R\.string\.([a-z0-9]+_row_[a-z0-9_]+)""").findAll(src(tab)).map { it.groupValues[1] }
+            Regex("""Str\.([a-z0-9]+_row_[a-z0-9_]+)""").findAll(src(tab)).map { it.groupValues[1] }
                 .filter { it !in listed && it !in notListed }.distinct().map { "$tab › $it" }.toList()
         }
         assertEquals(emptyList<String>(), missing)

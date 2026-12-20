@@ -19,7 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.launcher.text.resString
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.controls.AskWhen
 import com.joeysretro.joey64.controls.BuiltInTaken
@@ -46,22 +46,22 @@ fun NewControllerCard(card: NewPadCard, onSettings: (ConnectSettings) -> Unit, i
     var settings by remember { mutableStateOf(card.settings) }
     val view = remember(settings) { NewPadCard(card.set, card.pad, card.seen, card.layout, settings) }
     fun change(s: ConnectSettings) { settings = s; onSettings(s) }
-    JoeyDialog(onDismiss = { onPick(-1) }, hints = listOf(Hint("A", stringResource(Str.hint_select)), Hint("◀▶", stringResource(Str.hint_change)), Hint("B", stringResource(Str.hint_not_now))), width = 540.dp) {
+    JoeyDialog(onDismiss = { onPick(-1) }, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("◀▶", resString(Str.hint_change)), Hint("B", resString(Str.hint_not_now))), width = 540.dp) {
         Column {
             val cardWords = com.joeysretro.joey64.launcher.text.rememberWords()
-            PopupTitle(view.title(cardWords), if (card.seen) stringResource(Str.newpad_seen_subtitle)
-                else card.layout?.let { stringResource(Str.newpad_known_subtitle, it) } ?: stringResource(Str.newpad_by_position_subtitle))
+            PopupTitle(view.title(cardWords), if (card.seen) resString(Str.newpad_seen_subtitle)
+                else card.layout?.let { resString(Str.newpad_known_subtitle, it) } ?: resString(Str.newpad_by_position_subtitle))
             val c = JoeyTheme.colors
             view.rows(cardWords).forEachIndexed { i, r ->
                 JoeyRow(r.label, if (i == 0) Modifier.initialFocus() else Modifier, detail = r.detail,
                     trailing = { _ -> Text(r.who, style = JoeyTheme.type.note, color = c.textDim) }) { onPick(r.player) }
             }
-            JoeyRow(stringResource(Str.newpad_not_now), detail = view.notNowDetail(cardWords, inGame)) { onPick(-1) }
-            SectionLabel(stringResource(Str.newpad_section_every))
-            CycleRow(stringResource(Str.newpad_row_when), null, androidx.compose.ui.res.stringResource(settings.ask.label)) { step ->
+            JoeyRow(resString(Str.newpad_not_now), detail = view.notNowDetail(cardWords, inGame)) { onPick(-1) }
+            SectionLabel(resString(Str.newpad_section_every))
+            CycleRow(resString(Str.newpad_row_when), null, com.joeysretro.joey64.launcher.text.resString(settings.ask.label)) { step ->
                 change(settings.copy(ask = AskWhen.entries[(settings.ask.ordinal + step + AskWhen.entries.size) % AskWhen.entries.size]))
             }
-            CycleRow(stringResource(Str.newpad_row_built_in), stringResource(Str.newpad_row_built_in_detail), androidx.compose.ui.res.stringResource(settings.builtIn.label)) { step ->
+            CycleRow(resString(Str.newpad_row_built_in), resString(Str.newpad_row_built_in_detail), com.joeysretro.joey64.launcher.text.resString(settings.builtIn.label)) { step ->
                 change(settings.copy(builtIn = BuiltInTaken.entries[(settings.builtIn.ordinal + step + BuiltInTaken.entries.size) % BuiltInTaken.entries.size]))
             }
         }

@@ -36,6 +36,7 @@ import com.joeysretro.joey64.launcher.storage.DataFolderMove
 import com.joeysretro.joey64.launcher.storage.FolderName
 import com.joeysretro.joey64.launcher.storage.FolderNames
 import androidx.core.net.toUri
+import com.joeysretro.joey64.launcher.text.resString
 
 /**
  * First run, screens 3-4 (Play-safe first run, approved by 2026-11-05: scratchpad build_first2.py;
@@ -60,7 +61,7 @@ fun DataFolderStep(debugOnly: Boolean = false, current: String? = null, onBack: 
     // The move runs on its own (code audit 3, M5), so leaving this page doesn't cut it off; its outcome comes back here.
     val move by DataFolderMove.state.collectAsState()
     val moving = move is DataFolderMove.State.Moving
-    val pickedName = stringResource(Str.datafolder_picked)
+    val pickedName = resString(Str.datafolder_picked)
     LaunchedEffect(move) {
         val done = (move as? DataFolderMove.State.Done)?.let { DataFolderMove.take() } ?: return@LaunchedEffect
         val o = done.outcome
@@ -112,30 +113,30 @@ fun DataFolderStep(debugOnly: Boolean = false, current: String? = null, onBack: 
                 DataFolderMove.Phase.Transferring -> Str.datafolder_moving
             }))
             failed -> {
-                SetupHeading(stringResource(Str.datafolder_failed_title))
+                SetupHeading(resString(Str.datafolder_failed_title))
                 SetupBody(stringResource(if (inPlay) Str.saves_move_in_play else Str.datafolder_failed_body))
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
-                    JoeyButton(stringResource(Str.datafolder_choose_another), primary = true, modifier = Modifier.initialFocus(), onClick = choose)
-                    JoeyButton(stringResource(Str.datafolder_use_app), primary = false, onClick = onDone)
+                    JoeyButton(resString(Str.datafolder_choose_another), primary = true, modifier = Modifier.initialFocus(), onClick = choose)
+                    JoeyButton(resString(Str.datafolder_use_app), primary = false, onClick = onDone)
                 }
             }
             u == null -> {
-                SetupHeading(stringResource(Str.datafolder_title))
-                SetupBody(stringResource(Str.datafolder_body))
+                SetupHeading(resString(Str.datafolder_title))
+                SetupBody(resString(Str.datafolder_body))
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
-                    JoeyButton(stringResource(Str.datafolder_choose), primary = true, modifier = Modifier.initialFocus(), onClick = choose)
-                    JoeyButton(stringResource(Str.datafolder_use_app), primary = false, onClick = onDone)
+                    JoeyButton(resString(Str.datafolder_choose), primary = true, modifier = Modifier.initialFocus(), onClick = choose)
+                    JoeyButton(resString(Str.datafolder_use_app), primary = false, onClick = onDone)
                 }
-                SetupSmall(stringResource(Str.datafolder_note))
+                SetupSmall(resString(Str.datafolder_note))
             }
             else -> {
-                SetupHeading(stringResource(Str.datafolder_goes_here))
+                SetupHeading(resString(Str.datafolder_goes_here))
                 FolderBox(u.place, u.folders, Modifier.padding(top = 16.dp))
                 Text("saves · states · screenshots · cheats · backups · bios · settings · boxart · textures", style = JoeyTheme.type.small,
                     color = JoeyTheme.colors.textDim, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
-                    JoeyButton(stringResource(Str.datafolder_continue), primary = true, modifier = Modifier.initialFocus(), onClick = onDone)
-                    JoeyButton(stringResource(Str.datafolder_choose_another), primary = false, onClick = choose)
+                    JoeyButton(resString(Str.datafolder_continue), primary = true, modifier = Modifier.initialFocus(), onClick = onDone)
+                    JoeyButton(resString(Str.datafolder_choose_another), primary = false, onClick = choose)
                 }
             }
         }

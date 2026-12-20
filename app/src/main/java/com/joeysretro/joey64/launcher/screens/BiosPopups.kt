@@ -26,6 +26,7 @@ import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.library.GameLauncher
 import com.joeysretro.joey64.launcher.storage.BiosImport
+import com.joeysretro.joey64.launcher.text.resString
 
 /** The 64DD BIOS picker (and the missing cartridge's): Android's folder picker (2026-11-07: pick a folder, Joey64 searches it, BiosImport.importFolder). */
 @Composable
@@ -71,18 +72,18 @@ internal fun NeedsBiosPopup(model: LibraryModel, start: (Intent) -> Unit) {
     val picker = rememberBiosPicker { uri ->
         uri?.let { model.biosPicked(it, start) }
     }
-    JoeyDialog(onDismiss = { model.biosCancelled() }, hints = listOf(Hint("A", stringResource(Str.hint_select)), Hint("B", stringResource(Str.hint_close))), width = 460.dp) {
+    JoeyDialog(onDismiss = { model.biosCancelled() }, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_close))), width = 460.dp) {
         // Built again when the text changes, so focus starts on its first option.
         key(ask.missed) { Column {
             LandAgain()
             if (ask.missed) {
-                PopupTitle(stringResource(Str.bios_none_in_folder))
-                JoeyOption(stringResource(Str.bios_choose_again), modifier = Modifier.initialFocus()) { picker() }
+                PopupTitle(resString(Str.bios_none_in_folder))
+                JoeyOption(resString(Str.bios_choose_again), modifier = Modifier.initialFocus()) { picker() }
             } else {
-                PopupTitle(stringResource(Str.bios_needed_title), stringResource(if (ask.development) Str.bios_needed_note_dev else Str.bios_needed_note))
-                JoeyOption(stringResource(Str.bios_choose_folder), modifier = Modifier.initialFocus()) { picker() }
+                PopupTitle(resString(Str.bios_needed_title), stringResource(if (ask.development) Str.bios_needed_note_dev else Str.bios_needed_note))
+                JoeyOption(resString(Str.bios_choose_folder), modifier = Modifier.initialFocus()) { picker() }
             }
-            JoeyOption(stringResource(Str.bios_cancel)) { model.biosCancelled() }
+            JoeyOption(resString(Str.bios_cancel)) { model.biosCancelled() }
         } }
     }
 }
@@ -101,18 +102,18 @@ internal fun NeedsCartPopup(model: LibraryModel, start: (Intent) -> Unit) {
     }
     val cart = GameLauncher.CART_NAMES[ask.code] ?: ask.code
     val disk = GameLauncher.DISK_NAMES[ask.code] ?: com.joeysretro.joey64.launcher.components.gameName(ask.game.title)
-    JoeyDialog(onDismiss = { model.cartCancelled() }, hints = listOf(Hint("A", stringResource(Str.hint_select)), Hint("B", stringResource(Str.hint_close))), width = 460.dp) {
+    JoeyDialog(onDismiss = { model.cartCancelled() }, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_close))), width = 460.dp) {
         // Built again when the text changes, so focus starts on its first option.
         key(ask.missed) { Column {
             LandAgain()
             if (ask.missed) {
-                PopupTitle(stringResource(Str.bios_cart_none_in_folder, cart))
-                JoeyOption(stringResource(Str.bios_choose_again), modifier = Modifier.initialFocus()) { picker() }
+                PopupTitle(resString(Str.bios_cart_none_in_folder, cart))
+                JoeyOption(resString(Str.bios_choose_again), modifier = Modifier.initialFocus()) { picker() }
             } else {
-                PopupTitle(stringResource(Str.bios_cart_needed_title, cart), stringResource(Str.bios_cart_needed_note, disk, cart))
-                JoeyOption(stringResource(Str.bios_choose_folder), modifier = Modifier.initialFocus()) { picker() }
+                PopupTitle(resString(Str.bios_cart_needed_title, cart), resString(Str.bios_cart_needed_note, disk, cart))
+                JoeyOption(resString(Str.bios_choose_folder), modifier = Modifier.initialFocus()) { picker() }
             }
-            JoeyOption(stringResource(Str.bios_cancel)) { model.cartCancelled() }
+            JoeyOption(resString(Str.bios_cancel)) { model.cartCancelled() }
         } }
     }
 }

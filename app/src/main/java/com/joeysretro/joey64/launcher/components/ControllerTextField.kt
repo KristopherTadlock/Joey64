@@ -226,8 +226,8 @@ fun ControllerTextField(
         }
         if (isPassword && onToggleShow != null) {
             androidx.compose.material3.Icon(
-                androidx.compose.ui.res.painterResource(if (showPassword) com.joeysretro.joey64.Drawables.ic_eye_off else com.joeysretro.joey64.Drawables.ic_eye),
-                contentDescription = androidx.compose.ui.res.stringResource(if (showPassword) com.joeysretro.joey64.Str.field_hide_password else com.joeysretro.joey64.Str.field_show_password),
+                com.joeysretro.joey64.launcher.text.resPainter(if (showPassword) com.joeysretro.joey64.Drawables.ic_eye_off else com.joeysretro.joey64.Drawables.ic_eye),
+                contentDescription = com.joeysretro.joey64.launcher.text.resString(if (showPassword) com.joeysretro.joey64.Str.field_hide_password else com.joeysretro.joey64.Str.field_show_password),
                 tint = if (lit) c.accent else c.textDim,
                 modifier = Modifier.padding(start = 8.dp).size(18.dp)
                     .clickable(interactionSource = null, indication = null) { onToggleShow() },

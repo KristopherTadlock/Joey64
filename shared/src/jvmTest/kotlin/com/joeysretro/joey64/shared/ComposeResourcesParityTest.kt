@@ -39,6 +39,8 @@ class ComposeResourcesParityTest {
         var out = text
         if (out.length >= 2 && out.startsWith("\"") && out.endsWith("\"")) out = out.substring(1, out.length - 1)
         if (Regex("%\\d+\\$[a-zA-Z]").containsMatchIn(out)) out = out.replace("%%", "%")
+        // Float precision has no Compose form; the generator emits %1$s and resString formats.
+        out = out.replace(Regex("%(\\d+)\\$\\.\\d+f")) { "%" + it.groupValues[1] + "\$s" }
         return out.replace("\\n", "\n").replace("\\t", "\t")
             .replace("\\'", "'").replace("\\\"", "\"").replace("\\\\", "\\")
     }

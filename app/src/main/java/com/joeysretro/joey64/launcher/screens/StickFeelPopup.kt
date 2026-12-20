@@ -26,7 +26,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.launcher.text.resString
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.text.rememberWords
 import com.joeysretro.joey64.controls.PlayerSetup
@@ -108,14 +108,14 @@ fun StickFeelPopup(player: Int, setup: PlayerSetup, changed: Set<String>, allGam
     var row by remember { mutableStateOf(startRow) }
     var axes by remember { mutableStateOf(FloatArray(4)) }
     val words = rememberWords()
-    val y = Hint("Y", stringResource(if (allGames == null) Str.hint_reset_to_default else Str.hint_use_global))
+    val y = Hint("Y", resString(if (allGames == null) Str.hint_reset_to_default else Str.hint_use_global))
     JoeyDialog(onDismiss = onDismiss, width = 700.dp,
-        hints = listOf(if (row in STEP_ROWS) Hint("◀▶", stringResource(Str.hint_change)) else Hint("A", stringResource(Str.hint_change)), y,
-            Hint("B", stringResource(Str.hint_close))),
+        hints = listOf(if (row in STEP_ROWS) Hint("◀▶", resString(Str.hint_change)) else Hint("A", resString(Str.hint_change)), y,
+            Hint("B", resString(Str.hint_close))),
         onPadButton = { code -> if (code == KeyEvent.KEYCODE_BUTTON_Y) onReset(row) }) {
         Column {
             StickWatch { axes = it } // the dialog's own window
-            PopupTitle(stringResource(Str.stickfeel_title, player + 1))
+            PopupTitle(resString(Str.stickfeel_title, player + 1))
             com.joeysretro.joey64.launcher.components.TwoColumns(Modifier.weight(1f, fill = false), gap = 18.dp, left = {
                     @Composable
                     fun step(k: String, steps: List<Int>, cur: Int, set: (Int) -> StickFeel) =
@@ -129,7 +129,7 @@ fun StickFeelPopup(player: Int, setup: PlayerSetup, changed: Set<String>, allGam
                     pick(StickFeel.GATE)
                     pick(StickFeel.INVERT)
                     pick(StickFeel.SWAP)
-                    SectionLabel(stringResource(Str.stickfeel_section_advanced))
+                    SectionLabel(resString(Str.stickfeel_section_advanced))
                     step(StickFeel.ANTI, StickFeel.ANTI_STEPS, f.antiDeadZone) { f.copy(antiDeadZone = it) }
                     step(StickFeel.TRIGGER, StickFeel.TRIGGER_STEPS, f.triggerThreshold) { f.copy(triggerThreshold = it) }
             }) {
@@ -138,7 +138,7 @@ fun StickFeelPopup(player: Int, setup: PlayerSetup, changed: Set<String>, allGam
             }
             PopupDivider()
             DescriptionLine(feelLabel(words, row), if (row in changed && allGames != null)
-                stringResource(Str.stickfeel_changed_for_game, feelValue(words, allGames, row)) else feelText(words, row))
+                resString(Str.stickfeel_changed_for_game, feelValue(words, allGames, row)) else feelText(words, row))
         }
     }
 }
@@ -153,7 +153,7 @@ private fun StickPreview(setup: PlayerSetup, axes: FloatArray, modifier: Modifie
     val (ox, oy) = if (setup.stick == StickSource.DPad) 0f to 0f else setup.feel.apply(rx, ry, setup.deadZone)
     Column(modifier.background(c.page, RoundedCornerShape(10.dp)).border(1.dp, c.separator, RoundedCornerShape(10.dp)).padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(stringResource(if (setup.stick == StickSource.DPad) Str.stickfeel_preview_dpad else Str.stickfeel_preview_try),
+        Text(resString(if (setup.stick == StickSource.DPad) Str.stickfeel_preview_dpad else Str.stickfeel_preview_try),
             style = JoeyTheme.type.small, color = c.textDim, textAlign = TextAlign.Center)
         Canvas(Modifier.size(180.dp).padding(top = 4.dp)) {
             val mid = Offset(size.width / 2, size.height / 2)
@@ -179,8 +179,8 @@ private fun StickPreview(setup: PlayerSetup, axes: FloatArray, modifier: Modifie
             if (setup.stick != StickSource.DPad) drawCircle(c.textDim, 6.dp.toPx(), at(rx, ry), style = Stroke(2.dp.toPx()))
             drawCircle(c.gold, 6.dp.toPx(), at(ox, oy))
         }
-        Text(stringResource(Str.stickfeel_preview_n64, (ox * 80).roundToInt(), (-oy * 80).roundToInt()), style = JoeyTheme.type.small, color = c.text,
+        Text(resString(Str.stickfeel_preview_n64, (ox * 80).roundToInt(), (-oy * 80).roundToInt()), style = JoeyTheme.type.small, color = c.text,
             modifier = Modifier.padding(top = 4.dp))
-        Text(stringResource(Str.stickfeel_preview_key), style = JoeyTheme.type.small, color = c.textDim)
+        Text(resString(Str.stickfeel_preview_key), style = JoeyTheme.type.small, color = c.textDim)
     }
 }

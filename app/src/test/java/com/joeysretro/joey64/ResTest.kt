@@ -15,15 +15,20 @@ class ResTest {
 
     @Test fun everyStringAndPluralIsNamed() {
         val xml = read("src/main/res/values/strings.xml")
-        val res = read("src/main/java/com/joeysretro/joey64/Res.kt")
+        val res = read("../shared/src/jvmCommonMain/kotlin/com/joeysretro/joey64/Res.kt")
+        val table = read("src/main/java/com/joeysretro/joey64/Res.kt")
         fun names(pattern: String, text: String) = Regex(pattern).findAll(text).map { it.groupValues[1] }.toSet()
         assertEquals(
             names("""<string name="([^"]+)"""", xml),
-            names("""val (\w+): Int = R\.string\.""", res),
+            names("""val (\w+): Int = \d+""", res.substringBefore("object Plurals")),
         )
         assertEquals(
             names("""<plurals name="([^"]+)"""", xml),
-            names("""val (\w+): Int = R\.plurals\.""", res),
+            names("""R\.plurals\.(\w+)""", table),
+        )
+        assertEquals(
+            names("""<string name="([^"]+)"""", xml),
+            names("""R\.string\.(\w+)""", table),
         )
     }
 }

@@ -23,7 +23,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.ui.res.painterResource
+import com.joeysretro.joey64.launcher.text.resPainter
 import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
@@ -49,7 +49,7 @@ fun PageChip(text: String, @DrawableRes icon: Int?, modifier: Modifier = Modifie
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         val color = if (blue) c.onButtonPrimary else c.textSecondary
-        if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(15.dp))
+        if (icon != null) Icon(resPainter(icon), contentDescription = null, tint = color, modifier = Modifier.size(15.dp))
         Text(text, style = JoeyTheme.type.tab, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
@@ -141,7 +141,7 @@ fun InfoChip(text: String, @DrawableRes icon: Int?, on: Boolean = false) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         val color = if (on) c.onButtonPrimary else c.text
-        if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(15.dp))
+        if (icon != null) Icon(resPainter(icon), contentDescription = null, tint = color, modifier = Modifier.size(15.dp))
         Text(text, style = JoeyTheme.type.tab, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }

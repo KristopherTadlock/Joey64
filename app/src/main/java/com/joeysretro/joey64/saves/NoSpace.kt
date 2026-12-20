@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.saves
 
+import com.joeysretro.joey64.launcher.text.strText
 import com.joeysretro.joey64.Str
 import android.content.Context
 import android.net.Uri
@@ -52,10 +53,10 @@ object NoSpace {
 
     /** Joey64's own storage (the app's files), or the volume a picked data folder is on. */
     fun placeOf(context: Context, tree: Uri?): Place {
-        if (tree == null) return Place(context.getString(Str.storage_internal), freeAt(context.filesDir.path), PlaceKind.Internal)
+        if (tree == null) return Place(context.strText(Str.storage_internal), freeAt(context.filesDir.path), PlaceKind.Internal)
         val name = try { FolderNames.of(context, tree) } catch (e: Exception) { null }
         val volume = try { DocumentsContract.getTreeDocumentId(tree).substringBefore(':') } catch (e: Exception) { null }
-        return Place(name?.place ?: context.getString(Str.storage_picked_folder), volume?.let { freeOnVolume(context, it) }, name?.kind ?: PlaceKind.Named)
+        return Place(name?.place ?: context.strText(Str.storage_picked_folder), volume?.let { freeOnVolume(context, it) }, name?.kind ?: PlaceKind.Named)
     }
 
     private fun freeOnVolume(context: Context, volume: String): Long? {

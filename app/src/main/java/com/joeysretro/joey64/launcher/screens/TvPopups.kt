@@ -1,7 +1,7 @@
 package com.joeysretro.joey64.launcher.screens
 
 import com.joeysretro.joey64.Str
-import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.launcher.text.resString
 import android.content.Intent
 import android.hardware.input.InputManager
 import android.os.Handler
@@ -48,16 +48,16 @@ internal fun NeedsControllerPopup(model: LibraryModel) {
         onDispose { im?.unregisterInputDeviceListener(l) }
     }
     LifecycleResumeEffect(Unit) { check(); onPauseOrDispose { } }
-    JoeyDialog(onDismiss = { model.controllerCancelled() }, hints = listOf(Hint("A", stringResource(Str.hint_select)), Hint("B", stringResource(Str.hint_close))), width = 520.dp) {
+    JoeyDialog(onDismiss = { model.controllerCancelled() }, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_close))), width = 520.dp) {
         Column {
-            PopupTitle(stringResource(Str.tv_connect_title), stringResource(Str.tv_connect_text, ask.game.title))
-            JoeyRow(stringResource(Str.tv_bluetooth_settings), Modifier.initialFocus(), detail = stringResource(Str.tv_bluetooth_settings_detail)) {
+            PopupTitle(resString(Str.tv_connect_title), resString(Str.tv_connect_text, ask.game.title))
+            JoeyRow(resString(Str.tv_bluetooth_settings), Modifier.initialFocus(), detail = resString(Str.tv_bluetooth_settings_detail)) {
                 val opened = listOf(Settings.ACTION_BLUETOOTH_SETTINGS, Settings.ACTION_SETTINGS).any { action ->
                     try { context.startActivity(Intent(action)); true } catch (e: Exception) { false }
                 }
                 if (!opened) JLog.w("Joey64Library", "no settings page to open for Bluetooth")
             }
-            JoeyRow(stringResource(Str.tv_not_now)) { model.controllerCancelled() }
+            JoeyRow(resString(Str.tv_not_now)) { model.controllerCancelled() }
         }
     }
 }

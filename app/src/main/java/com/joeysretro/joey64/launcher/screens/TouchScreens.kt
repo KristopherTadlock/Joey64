@@ -59,7 +59,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.text.Words
@@ -92,6 +91,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.hypot
 import kotlin.math.roundToInt
+import com.joeysretro.joey64.launcher.text.resString
+import com.joeysretro.joey64.launcher.text.resPlural
 
 /*
  * Touch controls (approved mockup 2026-11-09, scratchpad build_touch3.py / touch3_mock.png, "Approve as drawn"):
@@ -127,43 +128,43 @@ internal fun TouchControlsPage(
     }
     val info = com.joeysretro.joey64.launcher.components.PanelInfo(title, help, lines = listOfNotNull(now?.let { words.get(Str.touch_panel_now) to it }))
     Column(modifier) {
-        PageHeader(stringResource(Str.touch_header_controls), sub = stringResource(Str.touch_header_sub)) {
-            PageChip((targetTitle?.let { com.joeysretro.joey64.launcher.components.gameName(it) } ?: stringResource(Str.touch_global)) + "  ›", com.joeysretro.joey64.Drawables.ic_sliders, on = targetTitle != null,
+        PageHeader(resString(Str.touch_header_controls), sub = resString(Str.touch_header_sub)) {
+            PageChip((targetTitle?.let { com.joeysretro.joey64.launcher.components.gameName(it) } ?: resString(Str.touch_global)) + "  ›", com.joeysretro.joey64.Drawables.ic_sliders, on = targetTitle != null,
                 modifier = Modifier.initialFocus(focused == "tChipGame"), onFocused = { if (it) onFocused("tChipGame") }) { onGames() }
             Spacer(Modifier.width(8.dp))
-            PageChip(stringResource(Str.touch_row_edit_layout), com.joeysretro.joey64.Drawables.ic_hand_click, modifier = Modifier.initialFocus(focused == "tChipEdit"),
+            PageChip(resString(Str.touch_row_edit_layout), com.joeysretro.joey64.Drawables.ic_hand_click, modifier = Modifier.initialFocus(focused == "tChipEdit"),
                 onFocused = { if (it) onFocused("tChipEdit") }) { onEdit(false) }
         }
         com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, Modifier.weight(1f).padding(top = 6.dp)) {
-            val on = stringResource(Str.common_on)
-            val off = stringResource(Str.common_off)
-            val edit = stringResource(Str.touch_value_edit) + "  ›"
-            SectionLabel(stringResource(Str.touch_section_showing))
-            TRow(stringResource(Str.touch_row_show), TouchSettings.ROW_SHOW, stringResource(t.show.label) + "  ›", focused, changed, onFocused) { onPopup(TouchSettings.ROW_SHOW) }
-            TStepRow(stringResource(Str.touch_row_opacity), TouchSettings.ROW_OPACITY, "${t.opacity}%", focused, changed, onFocused) { d ->
+            val on = resString(Str.common_on)
+            val off = resString(Str.common_off)
+            val edit = resString(Str.touch_value_edit) + "  ›"
+            SectionLabel(resString(Str.touch_section_showing))
+            TRow(resString(Str.touch_row_show), TouchSettings.ROW_SHOW, stringResource(t.show.label) + "  ›", focused, changed, onFocused) { onPopup(TouchSettings.ROW_SHOW) }
+            TStepRow(resString(Str.touch_row_opacity), TouchSettings.ROW_OPACITY, "${t.opacity}%", focused, changed, onFocused) { d ->
                 onSet(t.copy(opacity = TouchSettings.step(TouchSettings.OPACITY_STEPS, t.opacity, d))) }
-            TRow(stringResource(Str.touch_row_haptics), TouchSettings.ROW_HAPTICS, if (t.haptics) on else off, focused, changed, onFocused) { onSet(t.copy(haptics = !t.haptics)) }
-            TRow(stringResource(Str.touch_row_hide), TouchSettings.ROW_HIDE, TouchSettings.hideLabel(words, t.hideAfter) + "  ›", focused, changed, onFocused) { onPopup(TouchSettings.ROW_HIDE) }
-            SectionLabel(stringResource(Str.touch_section_layouts))
-            TRow(stringResource(Str.touch_preset_land), "tPresetLand", stringResource(t.preset(false).label) + "  ›", focused, changed, onFocused) { onPopup("tPresetLand") }
-            TRow(stringResource(Str.touch_preset_port), "tPresetPort", stringResource(t.preset(true).label) + "  ›", focused, changed, onFocused) { onPopup("tPresetPort") }
-            TRow(stringResource(Str.touch_row_landscape), TouchSettings.ROW_LANDSCAPE, edit, focused, changed, onFocused) { onEdit(false) }
-            TRow(stringResource(Str.touch_row_portrait), TouchSettings.ROW_PORTRAIT, edit, focused, changed, onFocused) { onEdit(true) }
-            TRow(stringResource(Str.touch_row_reset_layouts), "tResetLayouts", null, focused, changed, onFocused) { onPopup("tResetLayouts") }
-            SectionLabel(stringResource(Str.touch_section_stick))
-            TRow(stringResource(Str.touch_row_stick), TouchSettings.ROW_STICK, stringResource(t.stick.label) + "  ›", focused, changed, onFocused) { onPopup(TouchSettings.ROW_STICK) }
-            TStepRow(stringResource(Str.touch_row_sensitivity), TouchSettings.ROW_SENS, "${t.sensitivity}%", focused, changed, onFocused) { d ->
+            TRow(resString(Str.touch_row_haptics), TouchSettings.ROW_HAPTICS, if (t.haptics) on else off, focused, changed, onFocused) { onSet(t.copy(haptics = !t.haptics)) }
+            TRow(resString(Str.touch_row_hide), TouchSettings.ROW_HIDE, TouchSettings.hideLabel(words, t.hideAfter) + "  ›", focused, changed, onFocused) { onPopup(TouchSettings.ROW_HIDE) }
+            SectionLabel(resString(Str.touch_section_layouts))
+            TRow(resString(Str.touch_preset_land), "tPresetLand", stringResource(t.preset(false).label) + "  ›", focused, changed, onFocused) { onPopup("tPresetLand") }
+            TRow(resString(Str.touch_preset_port), "tPresetPort", stringResource(t.preset(true).label) + "  ›", focused, changed, onFocused) { onPopup("tPresetPort") }
+            TRow(resString(Str.touch_row_landscape), TouchSettings.ROW_LANDSCAPE, edit, focused, changed, onFocused) { onEdit(false) }
+            TRow(resString(Str.touch_row_portrait), TouchSettings.ROW_PORTRAIT, edit, focused, changed, onFocused) { onEdit(true) }
+            TRow(resString(Str.touch_row_reset_layouts), "tResetLayouts", null, focused, changed, onFocused) { onPopup("tResetLayouts") }
+            SectionLabel(resString(Str.touch_section_stick))
+            TRow(resString(Str.touch_row_stick), TouchSettings.ROW_STICK, stringResource(t.stick.label) + "  ›", focused, changed, onFocused) { onPopup(TouchSettings.ROW_STICK) }
+            TStepRow(resString(Str.touch_row_sensitivity), TouchSettings.ROW_SENS, "${t.sensitivity}%", focused, changed, onFocused) { d ->
                 onSet(t.copy(sensitivity = TouchSettings.step(TouchSettings.SENS_STEPS, t.sensitivity, d))) }
-            TStepRow(stringResource(Str.touch_row_dead_zone), TouchSettings.ROW_DEAD, "${t.deadZone}%", focused, changed, onFocused) { d ->
+            TStepRow(resString(Str.touch_row_dead_zone), TouchSettings.ROW_DEAD, "${t.deadZone}%", focused, changed, onFocused) { d ->
                 onSet(t.copy(deadZone = TouchSettings.step(TouchSettings.DEAD_STEPS, t.deadZone, d))) }
-            TStepRow(stringResource(Str.touch_row_full_speed), TouchSettings.ROW_FULL, "${t.fullAt}%", focused, changed, onFocused) { d ->
+            TStepRow(resString(Str.touch_row_full_speed), TouchSettings.ROW_FULL, "${t.fullAt}%", focused, changed, onFocused) { d ->
                 onSet(t.copy(fullAt = TouchSettings.step(TouchSettings.FULL_STEPS, t.fullAt, d))) }
-            SectionLabel(stringResource(Str.touch_section_buttons))
-            TRow(stringResource(Str.touch_row_slide), TouchSettings.ROW_SLIDE, if (t.slide) on else off, focused, changed, onFocused) { onSet(t.copy(slide = !t.slide)) }
+            SectionLabel(resString(Str.touch_section_buttons))
+            TRow(resString(Str.touch_row_slide), TouchSettings.ROW_SLIDE, if (t.slide) on else off, focused, changed, onFocused) { onSet(t.copy(slide = !t.slide)) }
             // Player 1's own Controls rows, shared with the controller (mockup screen 8's note).
-            TRow(stringResource(Str.touch_row_tap), "Tap", com.joeysretro.joey64.controls.latchLabel(words, player1.latch) + "  ›", focused, extrasChanged, onFocused) { onPopup("Tap") }
-            TRow(stringResource(Str.touch_row_macros), "Macros", when (player1.macros.size) { 0 -> stringResource(Str.touch_macros_none)
-                else -> pluralStringResource(Plurals.touch_macros_count, player1.macros.size, player1.macros.size) } + "  ›",
+            TRow(resString(Str.touch_row_tap), "Tap", com.joeysretro.joey64.controls.latchLabel(words, player1.latch) + "  ›", focused, extrasChanged, onFocused) { onPopup("Tap") }
+            TRow(resString(Str.touch_row_macros), "Macros", when (player1.macros.size) { 0 -> resString(Str.touch_macros_none)
+                else -> resPlural(Plurals.touch_macros_count, player1.macros.size, player1.macros.size) } + "  ›",
                 focused, extrasChanged, onFocused) { onPopup("Macros") }
         }
     }
@@ -213,17 +214,17 @@ private fun ColumnScope.TStepRow(label: String, key: String, value: String, focu
 /** The page's hints (screen 8): A Change, X Reset to default (a game: Use All games; it was Y until queue 39), Start Reset page, B Back. */
 @Composable
 internal fun touchPageHints(focused: String, game: Boolean, backLabel: String): List<Hint> {
-    val useGlobal = stringResource(Str.hint_use_global)
-    val change = stringResource(Str.hint_change)
-    val select = stringResource(Str.hint_select)
-    val resetPage = Hint("Start", stringResource(Str.touch_hint_reset_page))
-    val y = Hint("X", if (game) useGlobal else stringResource(Str.hint_reset_to_default))
+    val useGlobal = resString(Str.hint_use_global)
+    val change = resString(Str.hint_change)
+    val select = resString(Str.hint_select)
+    val resetPage = Hint("Start", resString(Str.touch_hint_reset_page))
+    val y = Hint("X", if (game) useGlobal else resString(Str.hint_reset_to_default))
     return when (focused) {
         "tChipGame", "tChipEdit" -> listOf(Hint("A", select), Hint("B", backLabel))
         TouchSettings.ROW_OPACITY, TouchSettings.ROW_SENS, TouchSettings.ROW_DEAD, TouchSettings.ROW_FULL ->
             listOf(Hint("◀▶", change), y, resetPage, Hint("B", backLabel))
         "tResetLayouts" -> listOf(Hint("A", select), resetPage, Hint("B", backLabel))
-        TouchSettings.ROW_LANDSCAPE, TouchSettings.ROW_PORTRAIT -> listOf(Hint("A", stringResource(Str.touch_hint_edit)), y, resetPage, Hint("B", backLabel))
+        TouchSettings.ROW_LANDSCAPE, TouchSettings.ROW_PORTRAIT -> listOf(Hint("A", resString(Str.touch_hint_edit)), y, resetPage, Hint("B", backLabel))
         "Tap", "Macros" -> listOfNotNull(Hint("A", change), if (game) Hint("X", useGlobal) else null, resetPage, Hint("B", backLabel))
         else -> listOf(Hint("A", change), y, resetPage, Hint("B", backLabel))
     }
@@ -268,9 +269,9 @@ internal fun TouchEditor(
     }
 
     if (confirm) {
-        ChoicePopup(stringResource(Str.touch_replace_title), stringResource(Str.touch_replace_info),
-            listOf(Choice(stringResource(Str.touch_replace_keep), null, true),
-                Choice(stringResource(Str.touch_replace_save), null, false)),
+        ChoicePopup(resString(Str.touch_replace_title), resString(Str.touch_replace_info),
+            listOf(Choice(resString(Str.touch_replace_keep), null, true),
+                Choice(resString(Str.touch_replace_save), null, false)),
             { confirm = false }) { if (it == 0) onDone(null, false) else onDone(stored, reset) }
         return
     }
@@ -349,11 +350,11 @@ internal fun TouchEditor(
             Row(Modifier.align(Alignment.TopCenter).padding(top = 10.dp).background(c.surface, RoundedCornerShape(14.dp))
                 .border(1.5.dp, c.border, RoundedCornerShape(14.dp)).padding(start = 16.dp, end = 10.dp, top = 9.dp, bottom = 9.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(Str.touch_editor_title), style = JoeyTheme.type.popupTitle, color = c.text, modifier = Modifier.padding(end = 14.dp))
-                BarButton(stringResource(Str.touch_editor_add)) { adding = true }
-                BarButton(stringResource(Str.touch_editor_grid), on = grid) { grid = !grid }
-                BarButton(stringResource(Str.touch_editor_reset)) { stored = null; reset = true; selected = -1 }
-                BarButton(stringResource(Str.touch_editor_done), primary = true, modifier = Modifier.initialFocus()) { done() }
+                Text(resString(Str.touch_editor_title), style = JoeyTheme.type.popupTitle, color = c.text, modifier = Modifier.padding(end = 14.dp))
+                BarButton(resString(Str.touch_editor_add)) { adding = true }
+                BarButton(resString(Str.touch_editor_grid), on = grid) { grid = !grid }
+                BarButton(resString(Str.touch_editor_reset)) { stored = null; reset = true; selected = -1 }
+                BarButton(resString(Str.touch_editor_done), primary = true, modifier = Modifier.initialFocus()) { done() }
             }
 
             // The sheet for the picked control; above the bar's line when the control is low in the middle.
@@ -410,13 +411,13 @@ private fun ControlSheet(ctl: TouchControl, pageOpacity: Int, onSize: (Int) -> U
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(ctl.title(rememberWords()), style = JoeyTheme.type.popupTitle, color = c.text)
             Spacer(Modifier.weight(1f))
-            Text(stringResource(Str.touch_sheet_drag), style = JoeyTheme.type.note, color = c.textDim)
+            Text(resString(Str.touch_sheet_drag), style = JoeyTheme.type.note, color = c.textDim)
         }
-        SheetSlider(stringResource(Str.touch_sheet_size), ctl.size, TouchLayouts.SIZE_MIN, TouchLayouts.SIZE_MAX, 10, onSize)
-        SheetSlider(stringResource(Str.touch_sheet_opacity), ctl.opacity ?: pageOpacity, 10, 100, 10, onOpacity)
+        SheetSlider(resString(Str.touch_sheet_size), ctl.size, TouchLayouts.SIZE_MIN, TouchLayouts.SIZE_MAX, 10, onSize)
+        SheetSlider(resString(Str.touch_sheet_opacity), ctl.opacity ?: pageOpacity, 10, 100, 10, onOpacity)
         Row(Modifier.padding(start = 70.dp, top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BarButton(stringResource(if (ctl.hidden) Str.touch_sheet_show else Str.touch_sheet_hide), onClick = onHide)
-            BarButton(stringResource(Str.touch_sheet_same_size), onClick = onSameSize)
+            BarButton(resString(Str.touch_sheet_same_size), onClick = onSameSize)
         }
     }
 }
@@ -460,15 +461,15 @@ private fun SheetSlider(label: String, value: Int, min: Int, max: Int, step: Int
 /** Add a control (screen 4). */
 @Composable
 private fun AddControlPopup(onDismiss: () -> Unit, onPick: (TouchKind) -> Unit) {
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(Str.touch_hint_add)), Hint("B", stringResource(Str.hint_close))), width = 470.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", resString(Str.touch_hint_add)), Hint("B", resString(Str.hint_close))), width = 470.dp) {
         Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
-            PopupTitle(stringResource(Str.touch_add_title), stringResource(Str.touch_add_subtitle))
-            JoeyRow(stringResource(Str.touch_kind_dpad), Modifier.initialFocus(), detail = stringResource(Str.touch_add_dpad_detail)) { onPick(TouchKind.DPad) }
-            JoeyRow(stringResource(Str.touch_kind_fast_forward), detail = stringResource(Str.touch_add_fast_forward_detail)) { onPick(TouchKind.FastForward) }
-            JoeyRow(stringResource(Str.touch_kind_save_state), detail = stringResource(Str.touch_add_save_state_detail)) { onPick(TouchKind.SaveState) }
-            JoeyRow(stringResource(Str.touch_kind_load_state), detail = stringResource(Str.touch_add_load_state_detail)) { onPick(TouchKind.LoadState) }
-            JoeyRow(stringResource(Str.touch_kind_screenshot)) { onPick(TouchKind.Screenshot) }
-            JoeyRow(stringResource(Str.touch_kind_macro), detail = stringResource(Str.touch_add_macro_detail)) { onPick(TouchKind.Macro) }
+            PopupTitle(resString(Str.touch_add_title), resString(Str.touch_add_subtitle))
+            JoeyRow(resString(Str.touch_kind_dpad), Modifier.initialFocus(), detail = resString(Str.touch_add_dpad_detail)) { onPick(TouchKind.DPad) }
+            JoeyRow(resString(Str.touch_kind_fast_forward), detail = resString(Str.touch_add_fast_forward_detail)) { onPick(TouchKind.FastForward) }
+            JoeyRow(resString(Str.touch_kind_save_state), detail = resString(Str.touch_add_save_state_detail)) { onPick(TouchKind.SaveState) }
+            JoeyRow(resString(Str.touch_kind_load_state), detail = resString(Str.touch_add_load_state_detail)) { onPick(TouchKind.LoadState) }
+            JoeyRow(resString(Str.touch_kind_screenshot)) { onPick(TouchKind.Screenshot) }
+            JoeyRow(resString(Str.touch_kind_macro), detail = resString(Str.touch_add_macro_detail)) { onPick(TouchKind.Macro) }
         }
     }
 }
@@ -477,16 +478,16 @@ private fun AddControlPopup(onDismiss: () -> Unit, onPick: (TouchKind) -> Unit) 
 @Composable
 private fun MacroButtonPopup(macros: List<Macro>, onDismiss: () -> Unit, onMake: () -> Unit, onPick: (Macro) -> Unit) {
     val words = rememberWords()
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(Str.hint_select)), Hint("B", stringResource(Str.hint_close))), width = 470.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_close))), width = 470.dp) {
         Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
-            PopupTitle(stringResource(Str.touch_macro_title), stringResource(Str.touch_macro_subtitle))
-            if (macros.isEmpty()) PopupNote(stringResource(Str.touch_macro_none))
+            PopupTitle(resString(Str.touch_macro_title), resString(Str.touch_macro_subtitle))
+            if (macros.isEmpty()) PopupNote(resString(Str.touch_macro_none))
             macros.forEachIndexed { i, m ->
                 JoeyRow(m.name, if (i == 0) Modifier.initialFocus() else Modifier, detail = m.summary(words)) { onPick(m) }
             }
             if (macros.isNotEmpty()) PopupDivider()
-            JoeyRow(stringResource(Str.touch_macro_make), if (macros.isEmpty()) Modifier.initialFocus() else Modifier,
-                value = stringResource(Str.touch_macro_make_value) + "  ›") { onMake() }
+            JoeyRow(resString(Str.touch_macro_make), if (macros.isEmpty()) Modifier.initialFocus() else Modifier,
+                value = resString(Str.touch_macro_make_value) + "  ›") { onMake() }
         }
     }
 }

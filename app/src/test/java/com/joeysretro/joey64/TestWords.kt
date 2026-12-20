@@ -57,17 +57,21 @@ object TestWords : Words {
         return out.toString()
     }
 
-    private fun nameOf(cls: Class<*>, id: Int): String =
-        cls.fields.firstOrNull { it.type == Int::class.javaPrimitiveType && it.getInt(null) == id }?.name
-            ?: error("no resource 0x${id.toString(16)} in ${cls.simpleName}")
+    private fun nameOf(cls: Class<*>, id: Int): String {
+        // Str/Plurals are objects in :shared now; their ids are instance fields.
+        val instance = cls.getField("INSTANCE").get(null)
+        return cls.declaredFields.firstOrNull {
+            it.type == Int::class.javaPrimitiveType && it.apply { isAccessible = true }.getInt(instance) == id
+        }?.name ?: error("no resource $id in ${cls.simpleName}")
+    }
 
     override fun get(id: Int, vararg args: Any): String {
-        val text = strings[nameOf(R.string::class.java, id)] ?: error("not in strings.xml: ${nameOf(R.string::class.java, id)}")
+        val text = strings[nameOf(Str::class.java, id)] ?: error("not in strings.xml: ${nameOf(Str::class.java, id)}")
         return if (args.isEmpty()) text else String.format(Locale.US, text, *args)
     }
 
     override fun plural(id: Int, count: Int, vararg args: Any): String {
-        val name = nameOf(R.plurals::class.java, id)
+        val name = nameOf(Plurals::class.java, id)
         val forms = plurals[name] ?: error("not in strings.xml: $name")
         val text = (if (count == 1) forms["one"] else null) ?: forms.getValue("other")
         return String.format(Locale.US, text, *args)

@@ -13,6 +13,8 @@ Transforms, Android -> Compose resources:
                                    string; a literal % with no arguments is
                                    left alone by Android and Compose alike)
   %1$s, %2$d, ...    -> unchanged (Compose resources use the same form)
+  %1$.1f              -> %1$s (Compose resources has no float precision;
+                         the JVM resString actual formats the number)
   values-zh-rCN      -> values-zh-rCN (Compose qualifiers match Android's
                                    language/region spelling here)
 Styling markup (<b> etc.) is carried through as text, as Android carries it
@@ -35,6 +37,7 @@ def convert(text):
         text = text[1:-1]
     if FORMAT_ARG.search(text):
         text = text.replace("%%", "%")
+    text = re.sub(r"%(\d+)\$\.\d+f", r"%\1$s", text)
     return (text.replace("\\n", "\n").replace("\\t", "\t")
             .replace("\\'", "'").replace('\\"', '"').replace("\\\\", "\\"))
 

@@ -14,7 +14,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.launcher.text.resString
 import com.joeysretro.joey64.launcher.components.Hint
 import com.joeysretro.joey64.launcher.components.JoeyDialog
 import com.joeysretro.joey64.launcher.components.JoeyRow
@@ -47,21 +47,21 @@ private fun bold(s: String): AnnotatedString = buildAnnotatedString {
 fun UserDriverCard(d: UserDriver, onUse: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit) {
     val c = JoeyTheme.colors
     val added = java.text.SimpleDateFormat("MMM d", java.util.Locale.getDefault()).format(java.util.Date(d.addedAt))
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(Str.hint_select)), Hint("B", stringResource(Str.hint_close))), width = 520.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_close))), width = 520.dp) {
         Column {
             PopupTitle(d.name)
             Column(Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp)) {
-                for ((k, v) in listOfNotNull(stringResource(Str.driver_card_from) to d.from, stringResource(Str.driver_card_file) to d.library,
-                    stringResource(Str.driver_card_version) to listOf(d.version, d.author).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { "—" },
-                    UserDrivers.needs(com.joeysretro.joey64.launcher.text.rememberWords(), d.minApi)?.let { stringResource(Str.driver_card_needs) to it }, stringResource(Str.driver_card_added) to added)) {
+                for ((k, v) in listOfNotNull(resString(Str.driver_card_from) to d.from, resString(Str.driver_card_file) to d.library,
+                    resString(Str.driver_card_version) to listOf(d.version, d.author).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { "—" },
+                    UserDrivers.needs(com.joeysretro.joey64.launcher.text.rememberWords(), d.minApi)?.let { resString(Str.driver_card_needs) to it }, resString(Str.driver_card_added) to added)) {
                     Row(Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
                         Text(k, style = JoeyTheme.type.note, color = c.textDim, modifier = Modifier.width(110.dp))
                         Text(v, style = JoeyTheme.type.note, color = c.text)
                     }
                 }
             }
-            JoeyRow(stringResource(Str.driver_use_it), Modifier.initialFocus(true), detail = stringResource(Str.driver_use_it_detail)) { onUse() }
-            JoeyRow(stringResource(Str.driver_remove), detail = stringResource(Str.driver_remove_detail)) { onRemove() }
+            JoeyRow(resString(Str.driver_use_it), Modifier.initialFocus(true), detail = resString(Str.driver_use_it_detail)) { onUse() }
+            JoeyRow(resString(Str.driver_remove), detail = resString(Str.driver_remove_detail)) { onRemove() }
         }
     }
 }
@@ -69,13 +69,13 @@ fun UserDriverCard(d: UserDriver, onUse: () -> Unit, onRemove: () -> Unit, onDis
 /** Screen 4: the zip isn't a driver. Nothing was copied. */
 @Composable
 fun NotADriverCard(why: String, onAgain: () -> Unit, onDismiss: () -> Unit) {
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(Str.hint_select)), Hint("B", stringResource(Str.hint_close))), width = 520.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_close))), width = 520.dp) {
         Column {
-            PopupTitle(stringResource(Str.driver_not_a_driver))
+            PopupTitle(resString(Str.driver_not_a_driver))
             Text(bold(why), style = JoeyTheme.type.note, color = JoeyTheme.colors.text,
                 modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp))
-            JoeyRow(stringResource(Str.driver_pick_another), Modifier.initialFocus(true), detail = stringResource(Str.driver_pick_another_detail)) { onAgain() }
-            JoeyRow(stringResource(Str.driver_close), detail = stringResource(Str.driver_close_detail)) { onDismiss() }
+            JoeyRow(resString(Str.driver_pick_another), Modifier.initialFocus(true), detail = resString(Str.driver_pick_another_detail)) { onAgain() }
+            JoeyRow(resString(Str.driver_close), detail = resString(Str.driver_close_detail)) { onDismiss() }
         }
     }
 }

@@ -604,7 +604,7 @@ fun PopupBackButton(modifier: Modifier = Modifier) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     if (!androidx.compose.runtime.remember { com.joeysretro.joey64.launcher.layout.Tv.hasTouch(ctx) }) return
     val c = JoeyTheme.colors
-    val backWord = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.Str.hint_back)
+    val backWord = com.joeysretro.joey64.launcher.text.resString(com.joeysretro.joey64.Str.hint_back)
     Box(modifier.size(30.dp).background(c.chip, androidx.compose.foundation.shape.CircleShape)
         .focusProperties { canFocus = false }
         .clickable(onClickLabel = backWord) { back() }
@@ -660,7 +660,7 @@ internal class DialogIme {
 fun PromptHeader(@androidx.annotation.DrawableRes icon: Int, title: String, tag: String? = null, @androidx.annotation.DrawableRes tagIcon: Int? = null) {
     val c = JoeyTheme.colors
     Column(Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(top = 2.dp, bottom = 4.dp)) {
-        androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(icon), contentDescription = null,
+        androidx.compose.material3.Icon(com.joeysretro.joey64.launcher.text.resPainter(icon), contentDescription = null,
             tint = c.gold, modifier = Modifier.padding(bottom = 6.dp).size(22.dp))
         androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = JoeyTheme.type.popupTitle, color = c.text)
@@ -669,7 +669,7 @@ fun PromptHeader(@androidx.annotation.DrawableRes icon: Int, title: String, tag:
                     Modifier.padding(start = 8.dp).background(c.chip, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (tagIcon != null) androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(tagIcon), contentDescription = null,
+                    if (tagIcon != null) androidx.compose.material3.Icon(com.joeysretro.joey64.launcher.text.resPainter(tagIcon), contentDescription = null,
                         tint = c.gold, modifier = Modifier.padding(end = 3.dp).size(12.dp))
                     Text(tag, style = JoeyTheme.type.label, color = c.gold)
                 }
@@ -687,7 +687,7 @@ fun PopupInfoNote(text: String) {
             .background(c.page, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.Drawables.ic_info), contentDescription = null,
+        androidx.compose.material3.Icon(com.joeysretro.joey64.launcher.text.resPainter(com.joeysretro.joey64.Drawables.ic_info), contentDescription = null,
             tint = c.gold, modifier = Modifier.padding(end = 8.dp).size(16.dp))
         Text(text, style = JoeyTheme.type.small, color = c.textSecondary)
     }
@@ -707,7 +707,7 @@ fun DeviceNote(text: String, modifier: Modifier = Modifier,
             .background(c.chip, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.Drawables.ic_alert), contentDescription = null,
+        androidx.compose.material3.Icon(com.joeysretro.joey64.launcher.text.resPainter(com.joeysretro.joey64.Drawables.ic_alert), contentDescription = null,
             tint = c.tagMissable, modifier = Modifier.padding(end = 8.dp, top = 2.dp).size(18.dp))
         androidx.compose.foundation.layout.Column {
             Text(text, style = JoeyTheme.type.note, color = c.text)
@@ -725,7 +725,7 @@ fun PopupWarnNote(text: String) {
             .background(c.warnBg, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.Drawables.ic_alert_triangle), contentDescription = null,
+        androidx.compose.material3.Icon(com.joeysretro.joey64.launcher.text.resPainter(com.joeysretro.joey64.Drawables.ic_alert_triangle), contentDescription = null,
             tint = c.warn, modifier = Modifier.padding(end = 8.dp, top = 1.dp).size(16.dp))
         Text(text, style = JoeyTheme.type.small, color = c.warn)
     }

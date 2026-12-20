@@ -52,11 +52,11 @@ fun HintRow(hints: List<Hint>, modifier: Modifier = Modifier, end: String? = nul
     ReportPageHints(hints) // a page's long press offers its X / Y / Start (review sheet M30)
     // A TV remote has OK and Back, not a controller's buttons (approved Android TV mockup 2026-11-09, screen 4).
     val remote = com.joeysretro.joey64.launcher.layout.RemoteKeys.active
-    val hints = if (remote) com.joeysretro.joey64.launcher.layout.RemoteKeys.hints(hints, androidx.compose.ui.res.stringResource(com.joeysretro.joey64.Str.hint_options)) else hints
+    val hints = if (remote) com.joeysretro.joey64.launcher.layout.RemoteKeys.hints(hints, com.joeysretro.joey64.launcher.text.resString(com.joeysretro.joey64.Str.hint_options)) else hints
     // The remote's keys by name (OK, Hold OK, Back); the hints keep the English keys, which the code goes by.
-    val remoteOk = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.Str.remote_key_ok)
-    val remoteHoldOk = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.Str.remote_key_hold_ok)
-    val remoteBack = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.Str.remote_key_back)
+    val remoteOk = com.joeysretro.joey64.launcher.text.resString(com.joeysretro.joey64.Str.remote_key_ok)
+    val remoteHoldOk = com.joeysretro.joey64.launcher.text.resString(com.joeysretro.joey64.Str.remote_key_hold_ok)
+    val remoteBack = com.joeysretro.joey64.launcher.text.resString(com.joeysretro.joey64.Str.remote_key_back)
     fun keyName(k: String) = if (!remote) k else when (k) { "OK" -> remoteOk; "Hold OK" -> remoteHoldOk; "Back" -> remoteBack; else -> k }
     val c = JoeyTheme.colors
     val s = JoeyTheme.spacing

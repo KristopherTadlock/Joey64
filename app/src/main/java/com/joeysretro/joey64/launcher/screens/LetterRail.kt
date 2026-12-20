@@ -2,7 +2,7 @@ package com.joeysretro.joey64.launcher.screens
 
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Str
-import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.launcher.text.resString
 import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,7 +39,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
+import com.joeysretro.joey64.launcher.text.resPainter
 import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.data.LibraryGame
@@ -144,7 +144,7 @@ data class RailEntry(val label: String, val icon: RailIcon? = null, val sub: Str
 
 /** What [e] shows (and TalkBack says for an icon). */
 @Composable
-private fun railText(e: RailEntry): String = e.word?.let { stringResource(it) } ?: e.label
+private fun railText(e: RailEntry): String = e.word?.let { resString(it) } ?: e.label
 
 /** A rail's entries in list order; [months] rails list only the entries with games, from the top. */
 data class RailPlan(val entries: List<RailEntry>, val months: Boolean) {
@@ -270,7 +270,7 @@ internal fun LetterRail(plan: RailPlan, current: Int, centres: SnapshotStateMap<
                 .onPlaced { p -> val y = p.positionInParent().y + p.size.height / 2f; if (centres[k] != y) centres[k] = y }
                 .then(if (on) Modifier.background(c.accent, RoundedCornerShape(5.dp * scale)) else Modifier),
                 contentAlignment = Alignment.Center) {
-                if (e.icon != null) Icon(painterResource(e.icon.drawable()), contentDescription = text, tint = colour, modifier = Modifier.size(cell * 0.8f))
+                if (e.icon != null) Icon(resPainter(e.icon.drawable()), contentDescription = text, tint = colour, modifier = Modifier.size(cell * 0.8f))
                 else Text(text, style = JoeyTheme.type.railLetter, maxLines = 1, softWrap = false,
                     modifier = Modifier.wrapContentSize(unbounded = true).graphicsLayer { scaleX = scale; scaleY = scale }, color = colour)
             }
@@ -293,7 +293,7 @@ internal fun BigLetter(entry: RailEntry, centreY: Float, modifier: Modifier = Mo
     Box(Modifier.offset(y = y).size(72.dp).background(c.accent, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
         val text = railText(entry)
         when {
-            entry.icon != null -> Icon(painterResource(entry.icon.drawable()), contentDescription = text, tint = c.navy, modifier = Modifier.size(40.dp))
+            entry.icon != null -> Icon(resPainter(entry.icon.drawable()), contentDescription = text, tint = c.navy, modifier = Modifier.size(40.dp))
             entry.sub != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(text, style = JoeyTheme.type.bigMonth, color = c.navy, maxLines = 1)
                 Text(entry.sub, style = JoeyTheme.type.bigYear, color = c.navy, maxLines = 1)

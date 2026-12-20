@@ -31,7 +31,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.TransformOrigin
 import com.joeysretro.joey64.launcher.layout.LocalScreenLayout
 import kotlin.math.roundToInt
-import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.launcher.text.resString
 import com.joeysretro.joey64.controls.AutoMap
 import com.joeysretro.joey64.controls.InputNames
 import com.joeysretro.joey64.controls.N64Button
@@ -55,7 +55,7 @@ fun ControllerDiagram(player: Int, name: String, setup: PlayerSetup, face: AutoM
     fun v(b: N64Button) = (if (b in N64Button.C && setup.buttons[b] != null) hold else "") + InputNames.list(words, setup.inputs(b), face, cn, xbox)
     val screen = LocalScreenLayout.current
     Column {
-        PopupTitle(stringResource(Str.diagram_title, player + 1, name), stringResource(Str.diagram_subtitle))
+        PopupTitle(resString(Str.diagram_title, player + 1, name), resString(Str.diagram_subtitle))
         // Drawn at DRAW_W x DRAW_H and scaled down, whole, when the window is smaller (2026-11-13: the KONKR Pocket
         // Block's 548 x 411 dp cut off the C buttons and the bottom line). The height left for it: the window less the
         // card's margins, its title and the hint row.
@@ -83,27 +83,27 @@ private fun Drawing(setup: PlayerSetup, v: (N64Button) -> String) {
     Box(Modifier.fillMaxSize()) {
         // Shoulders
         Pill("L", 90.dp, 10.dp, dashed = false); Value(v(N64Button.L), 90.dp, 46.dp)
-        Pill(stringResource(Str.diagram_z_back), 360.dp, 10.dp, dashed = true); Value(v(N64Button.Z), 360.dp, 46.dp)
+        Pill(resString(Str.diagram_z_back), 360.dp, 10.dp, dashed = true); Value(v(N64Button.Z), 360.dp, 46.dp)
         Pill("R", 620.dp, 10.dp, dashed = false); Value(v(N64Button.R), 620.dp, 46.dp)
         // D-pad
         Cross(150.dp, 150.dp)
         if (setup.stick.usesDPad) {
             // The D-pad moves the stick, so it presses no N64 D-pad button (as the Controls page's D-pad group says).
-            Caption(stringResource(Str.diagram_dpad), 150.dp, 226.dp); Note(stringResource(Str.diagram_moves_stick), 150.dp, 248.dp)
+            Caption(resString(Str.diagram_dpad), 150.dp, 226.dp); Note(resString(Str.diagram_moves_stick), 150.dp, 248.dp)
         } else {
             Value(v(N64Button.DUp), 150.dp, 96.dp)
             Value(v(N64Button.DDown), 150.dp, 196.dp)
             Value(v(N64Button.DLeft), 62.dp, 140.dp, width = 90.dp)
             Value(v(N64Button.DRight), 238.dp, 140.dp, width = 90.dp)
-            Caption(stringResource(Str.diagram_dpad), 150.dp, 226.dp)
+            Caption(resString(Str.diagram_dpad), 150.dp, 226.dp)
         }
         // Start and the stick
         Dot(c.error, 360.dp, 116.dp, 22.dp, null)
-        Caption(stringResource(Str.diagram_start), 360.dp, 144.dp); Value(v(N64Button.Start), 360.dp, 164.dp)
+        Caption(resString(Str.diagram_start), 360.dp, 144.dp); Value(v(N64Button.Start), 360.dp, 164.dp)
         Box(Modifier.offset(360.dp - 34.dp, 196.dp).size(68.dp).background(c.chip, CircleShape).border(2.dp, c.border, CircleShape),
             contentAlignment = Alignment.Center) { Box(Modifier.size(30.dp).background(c.textDim, CircleShape)) }
-        Caption(stringResource(Str.diagram_stick), 360.dp, 270.dp); Value(stringResource(setup.stick.label), 360.dp, 290.dp, width = 200.dp)
-        if (setup.stick.usesDPad) Note(stringResource(Str.diagram_dpad_full_tilt), 360.dp, 312.dp)
+        Caption(resString(Str.diagram_stick), 360.dp, 270.dp); Value(resString(setup.stick.label), 360.dp, 290.dp, width = 200.dp)
+        if (setup.stick.usesDPad) Note(resString(Str.diagram_dpad_full_tilt), 360.dp, 312.dp)
         // B, A and the C buttons
         Dot(c.good, 470.dp, 118.dp, 36.dp, "B"); Value(v(N64Button.B), 470.dp, 158.dp)
         Dot(c.buttonPrimary, 535.dp, 186.dp, 40.dp, "A"); Value(v(N64Button.A), 535.dp, 230.dp)
@@ -114,7 +114,7 @@ private fun Drawing(setup: PlayerSetup, v: (N64Button) -> String) {
         Dot(c.gold, cx, cy + 26.dp, 26.dp, null); Value(v(N64Button.CDown), cx, cy + 54.dp)
         Dot(c.gold, cx - 26.dp, cy, 26.dp, null); Value(v(N64Button.CLeft), cx - 85.dp, cy - 10.dp, width = 88.dp)
         Dot(c.gold, cx + 26.dp, cy, 26.dp, null); Value(v(N64Button.CRight), cx + 85.dp, cy - 10.dp, width = 88.dp)
-        Caption(stringResource(Str.diagram_c_buttons), cx, cy + 80.dp)
+        Caption(resString(Str.diagram_c_buttons), cx, cy + 80.dp)
     }
 }
 

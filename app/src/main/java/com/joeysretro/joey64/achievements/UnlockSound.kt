@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.achievements
 
+import com.joeysretro.joey64.launcher.text.strText
 import com.joeysretro.joey64.RawRes
 import com.joeysretro.joey64.Str
 import androidx.annotation.StringRes
@@ -79,7 +80,7 @@ object UnlockSound {
         val part = File(target.parentFile, target.name + ".part")
         try {
             target.parentFile?.mkdirs()
-            val input = context.contentResolver.openInputStream(uri) ?: return context.getString(Str.ra_sound_cant_open)
+            val input = context.contentResolver.openInputStream(uri) ?: return context.strText(Str.ra_sound_cant_open)
             var size = 0L
             input.use { inp ->
                 part.outputStream().use { out ->
@@ -88,7 +89,7 @@ object UnlockSound {
                         val n = inp.read(buf)
                         if (n < 0) break
                         size += n
-                        if (size > MAX_BYTES) return context.getString(Str.ra_sound_too_big)
+                        if (size > MAX_BYTES) return context.strText(Str.ra_sound_too_big)
                         out.write(buf, 0, n)
                     }
                 }
@@ -97,12 +98,12 @@ object UnlockSound {
                 MediaPlayer().run { try { setDataSource(part.path); prepare(); duration } finally { release() } }
                 true
             } catch (e: Exception) { false }
-            if (!playable) return context.getString(Str.ra_sound_cant_play)
-            if (!part.renameTo(target)) { target.delete(); if (!part.renameTo(target)) return context.getString(Str.ra_sound_cant_keep) }
+            if (!playable) return context.strText(Str.ra_sound_cant_play)
+            if (!part.renameTo(target)) { target.delete(); if (!part.renameTo(target)) return context.strText(Str.ra_sound_cant_keep) }
             return null
         } catch (e: Exception) {
             JLog.e(TAG, "own sound import failed: $e")
-            return context.getString(Str.ra_sound_cant_keep)
+            return context.strText(Str.ra_sound_cant_keep)
         } finally {
             part.delete()
         }

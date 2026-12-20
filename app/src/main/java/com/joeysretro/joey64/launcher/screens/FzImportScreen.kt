@@ -3,7 +3,7 @@ package com.joeysretro.joey64.launcher.screens
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
-import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.launcher.text.resString
 import com.joeysretro.joey64.launcher.text.rememberWords
 import com.joeysretro.joey64.launcher.text.Words
 import android.text.format.DateFormat
@@ -29,7 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import com.joeysretro.joey64.launcher.text.resPainter
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
@@ -100,48 +100,48 @@ fun FzImportScreen(model: FzImportModel, dataFolder: String?, firstRun: Boolean,
     SetupPage {
         when (val s = step) {
             FzStep.Offer -> {
-                SetupHeading(stringResource(Str.fzimport_title))
-                SetupBody(stringResource(Str.fzimport_where))
+                SetupHeading(resString(Str.fzimport_title))
+                SetupBody(resString(Str.fzimport_where))
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
-                    JoeyButton(stringResource(Str.fzimport_choose), primary = true, modifier = Modifier.initialFocus(), onClick = choose)
-                    JoeyButton(stringResource(Str.fzimport_back), primary = false, onClick = onBack)
+                    JoeyButton(resString(Str.fzimport_choose), primary = true, modifier = Modifier.initialFocus(), onClick = choose)
+                    JoeyButton(resString(Str.fzimport_back), primary = false, onClick = onBack)
                 }
-                SetupSmall(stringResource(Str.fzimport_copies_only))
+                SetupSmall(resString(Str.fzimport_copies_only))
             }
-            FzStep.Looking -> SetupHeading(stringResource(Str.import_looking))
+            FzStep.Looking -> SetupHeading(resString(Str.import_looking))
             is FzStep.Found -> if (s.plan.all.isEmpty()) {
-                SetupHeading(stringResource(if (s.plan.notInLibrary.isEmpty()) Str.fzimport_no_saves else Str.fzimport_none_in_library))
-                SetupBody(if (s.plan.notInLibrary.isEmpty()) stringResource(Str.fzimport_pick_hint)
-                    else stringResource(Str.fzimport_has_saves_for, names(words, s.plan.notInLibrary)))
+                SetupHeading(resString(if (s.plan.notInLibrary.isEmpty()) Str.fzimport_no_saves else Str.fzimport_none_in_library))
+                SetupBody(if (s.plan.notInLibrary.isEmpty()) resString(Str.fzimport_pick_hint)
+                    else resString(Str.fzimport_has_saves_for, names(words, s.plan.notInLibrary)))
                 FolderBox(s.place, s.folders, Modifier.padding(top = 16.dp))
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
-                    JoeyButton(stringResource(Str.fzimport_choose), primary = true, modifier = Modifier.initialFocus(), onClick = choose)
-                    JoeyButton(stringResource(Str.fzimport_back), primary = false) { model.back() }
+                    JoeyButton(resString(Str.fzimport_choose), primary = true, modifier = Modifier.initialFocus(), onClick = choose)
+                    JoeyButton(resString(Str.fzimport_back), primary = false) { model.back() }
                 }
             } else {
                 // What isn't in Joey64 yet; what an earlier import already copied gets one grey line (approved fzagain
                 // mockup 2026-11-30, screen 2). Everything there already: the whole list, as before.
                 val fresh = s.plan.toCopy + s.plan.clashes.map { it.item }
                 val listed = fresh.ifEmpty { s.plan.all }
-                SetupHeading(stringResource(Str.import_found, ImportText.counts(words, listed.count { it.kind == DataKind.Saves }, listed.count { it.kind == DataKind.States })))
-                SetupBody(stringResource(Str.fzimport_for_games, games(words, listed)))
+                SetupHeading(resString(Str.import_found, ImportText.counts(words, listed.count { it.kind == DataKind.Saves }, listed.count { it.kind == DataKind.States })))
+                SetupBody(resString(Str.fzimport_for_games, games(words, listed)))
                 FolderBox(s.place, s.folders, Modifier.padding(top = 16.dp))
                 GameLines(s.plan, listed, if (fresh.isEmpty()) emptyList() else s.plan.alreadyThere)
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
-                    JoeyButton(stringResource(Str.import_copy), primary = true, modifier = Modifier.initialFocus()) {
+                    JoeyButton(resString(Str.import_copy), primary = true, modifier = Modifier.initialFocus()) {
                         if (s.plan.clashes.isEmpty()) model.copy(s, emptySet(), dataFolder) else asking = FzAsking(0, emptySet())
                     }
-                    JoeyButton(stringResource(Str.import_choose_another), primary = false, onClick = choose)
+                    JoeyButton(resString(Str.import_choose_another), primary = false, onClick = choose)
                 }
-                SetupSmall(stringResource(Str.fzimport_copies_only))
+                SetupSmall(resString(Str.fzimport_copies_only))
             }
             is FzStep.Copying -> {
-                SetupHeading(stringResource(Str.import_copying, ImportText.counts(words, s.saves, s.states)))
+                SetupHeading(resString(Str.import_copying, ImportText.counts(words, s.saves, s.states)))
                 ProgressLine(s.progress, Modifier.padding(top = 20.dp))
             }
             is FzStep.Done -> {
                 val total = s.saves + s.states
-                SetupHeading(stringResource(if (total == 0) Str.import_nothing_copied else Str.fzimport_copied_title))
+                SetupHeading(resString(if (total == 0) Str.import_nothing_copied else Str.fzimport_copied_title))
                 SetupBody(buildString {
                     append(when {
                         total == 0 -> words.get(Str.import_kept_own)
@@ -152,10 +152,10 @@ fun FzImportScreen(model: FzImportModel, dataFolder: String?, firstRun: Boolean,
                 })
                 if (s.keptItems.isNotEmpty()) KeptBox(s.keptItems, Modifier.padding(top = 14.dp))
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
-                    JoeyButton(stringResource(if (firstRun) Str.fzimport_next else Str.fzimport_done), primary = true, modifier = Modifier.initialFocus(), onClick = onDone)
-                    if (onRetroArch != null) JoeyButton(stringResource(Str.fzimport_also_ra), primary = false, onClick = onRetroArch)
+                    JoeyButton(resString(if (firstRun) Str.fzimport_next else Str.fzimport_done), primary = true, modifier = Modifier.initialFocus(), onClick = onDone)
+                    if (onRetroArch != null) JoeyButton(resString(Str.fzimport_also_ra), primary = false, onClick = onRetroArch)
                 }
-                if (firstRun) SetupSmall(stringResource(Str.import_later))
+                if (firstRun) SetupSmall(resString(Str.import_later))
             }
         }
     }
@@ -220,7 +220,7 @@ private fun KeptBox(items: List<FzItem>, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(8.dp)
     Column(modifier.widthIn(max = 470.dp).background(c.surface, shape).border(1.dp, c.border, shape).padding(horizontal = 14.dp, vertical = 10.dp)) {
         Text(ImportText.keptFor(rememberWords(), items.map { it.saveName to it.kind }), style = JoeyTheme.type.small, color = c.text)
-        Text(stringResource(Str.fzimport_kept_how), style = JoeyTheme.type.small, color = c.textDim, modifier = Modifier.padding(top = 2.dp))
+        Text(resString(Str.fzimport_kept_how), style = JoeyTheme.type.small, color = c.textDim, modifier = Modifier.padding(top = 2.dp))
     }
 }
 
@@ -240,7 +240,7 @@ private fun FzClashPopup(clash: FzClash, index: Int, total: Int, onCancel: () ->
     val oursNewer = clash.ours.modified > clash.item.modified
     val played = clash.playedSeconds
     val words = rememberWords()
-    JoeyDialog(onDismiss = onCancel, hints = listOf(Hint("A", stringResource(Str.hint_select)), Hint("B", stringResource(Str.hint_close))), width = 440.dp) {
+    JoeyDialog(onDismiss = onCancel, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_close))), width = 440.dp) {
         Column {
             PopupTitle(ImportText.clashTitle(words, kind, clash.item.name), ImportText.clashQuestion(words, kind, index + 1, total))
             // Joey64's line: its date, then the game's play time here in gold ("Today, 9:12 pm · 2 min played"); with no play
@@ -252,12 +252,12 @@ private fun FzClashPopup(clash: FzClash, index: Int, total: Int, onCancel: () ->
                     if (played > 0) { append(words.get(Str.common_separator)); withStyle(SpanStyle(color = c.gold)) { append(ImportText.played(words, played)) } }
                 }, style = JoeyTheme.type.rowValue, color = rowValueColor(c, focused), maxLines = 1)
             }) { onAnswer(false, forRest) }
-            JoeyOption(stringResource(if (kind == DataKind.States) Str.fzimport_use_fz_state else Str.fzimport_use_fz_save), modifier = Modifier.initialFocus(clash.fzFirst),
+            JoeyOption(resString(if (kind == DataKind.States) Str.fzimport_use_fz_state else Str.fzimport_use_fz_save), modifier = Modifier.initialFocus(clash.fzFirst),
                 value = ImportText.date(words, clash.item.modified, now, zone, h24, fzNewer)) { onAnswer(true, forRest) }
             if (others > 0) {
                 PopupDivider()
                 JoeyRow(ImportText.doTheSame(words, others), leading = { focused ->
-                    Icon(painterResource(if (forRest) Drawables.ic_check_on else Drawables.ic_check_off), contentDescription = null,
+                    Icon(resPainter(if (forRest) Drawables.ic_check_on else Drawables.ic_check_off), contentDescription = null,
                         tint = rowTextColor(JoeyTheme.colors, focused, JoeyTheme.colors.text), modifier = Modifier.size(18.dp))
                 }) { forRest = !forRest }
             }

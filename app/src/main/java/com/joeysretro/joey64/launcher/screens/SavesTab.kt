@@ -33,8 +33,8 @@ import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.text.rememberWords
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.launcher.text.resPlural
+import com.joeysretro.joey64.launcher.text.resString
 import com.joeysretro.joey64.launcher.components.DescriptionLine
 import com.joeysretro.joey64.launcher.components.Hint
 import com.joeysretro.joey64.launcher.components.JoeyDialog
@@ -145,8 +145,8 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
     }
 
     LaunchedEffect(busy) { onBusy(busy) }
-    val hBack = stringResource(Str.hint_back)
-    val hints = if (busy && status?.first == focused) listOf(Hint("B", hBack)) else listOf(Hint("A", stringResource(Str.hint_change)), Hint("B", hBack))
+    val hBack = resString(Str.hint_back)
+    val hints = if (busy && status?.first == focused) listOf(Hint("B", hBack)) else listOf(Hint("A", resString(Str.hint_change)), Hint("B", hBack))
     // One list with the panel beside it (approved 2026-11-11).
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     val (title, text) = describe(words, focused, o).let { d -> folderNote?.takeIf { focused == "folder" }?.let { d.first to it } ?: d }
@@ -171,51 +171,51 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
             JoeyRow(label, Modifier.initialFocus(key == focused), value = status?.takeIf { it.first == key }?.second ?: value,
                 sideways = true, onFocused = { if (it) focused = key }) { if (!busy) open() }
         run {
-            val opens = stringResource(Str.saves_value_opens)
+            val opens = resString(Str.saves_value_opens)
             fun more(v: String) = words.get(Str.saves_value_more, v)
-            SectionLabel(stringResource(Str.saves_section_quit))
-            row("quit", stringResource(Str.saves_row_auto_state), if (o.saveOnQuit) stringResource(Str.common_on) else stringResource(Str.common_off)) { set(o.copy(saveOnQuit = !o.saveOnQuit)) }
-            row("cont", stringResource(Str.saves_row_continue), more(words.get(o.continueOnPlay.label))) { if (!panel.enter()) popup = "cont" }
+            SectionLabel(resString(Str.saves_section_quit))
+            row("quit", resString(Str.saves_row_auto_state), if (o.saveOnQuit) resString(Str.common_on) else resString(Str.common_off)) { set(o.copy(saveOnQuit = !o.saveOnQuit)) }
+            row("cont", resString(Str.saves_row_continue), more(words.get(o.continueOnPlay.label))) { if (!panel.enter()) popup = "cont" }
             // Only with Always (approved mockup mock_continuefrom_a.png).
             if (o.continueOnPlay == ContinueOnPlay.Always)
-                row("cfrom", stringResource(Str.saves_row_continue_from), more(words.get(o.continueFrom.label))) { if (!panel.enter()) popup = "cfrom" }
-            row("keep", stringResource(Str.saves_row_keep), more("${o.quitSaves}")) { if (!panel.enter()) popup = "keep" }
+                row("cfrom", resString(Str.saves_row_continue_from), more(words.get(o.continueFrom.label))) { if (!panel.enter()) popup = "cfrom" }
+            row("keep", resString(Str.saves_row_keep), more("${o.quitSaves}")) { if (!panel.enter()) popup = "keep" }
             // Approved slotinc mockup 2026-12-14: A turns it on and off; Save states to keep greyed while it's off.
-            SectionLabel(stringResource(Str.saves_section_states))
-            row("inc", stringResource(Str.saves_row_increment), if (o.increment) stringResource(Str.common_on) else stringResource(Str.common_off)) { set(o.copy(increment = !o.increment)) }
-            JoeyRow(stringResource(Str.saves_row_increment_keep), Modifier.initialFocus(focused == "inckeep").padding(start = 16.dp),
+            SectionLabel(resString(Str.saves_section_states))
+            row("inc", resString(Str.saves_row_increment), if (o.increment) resString(Str.common_on) else resString(Str.common_off)) { set(o.copy(increment = !o.increment)) }
+            JoeyRow(resString(Str.saves_row_increment_keep), Modifier.initialFocus(focused == "inckeep").padding(start = 16.dp),
                 value = incKeepLabel(words, o.incrementKeep) + if (o.increment) "  ›" else "", enabled = o.increment, sideways = true,
                 onFocused = { if (it) focused = "inckeep" }) { if (!busy && o.increment) popup = "inckeep" }
-            SectionLabel(stringResource(Str.saves_section_backups))
-            row("bk", stringResource(Str.saves_row_back_up_saves), more(words.get(o.backups.label))) { popup = "bk" }
-            SectionLabel(stringResource(Str.saves_section_data))
-            row("backup", stringResource(Str.saves_row_back_up_joey64), opens) { popup = "backup" }
-            row("restore", stringResource(Str.saves_row_restore), opens) { openZip.launch(arrayOf("application/zip", "application/octet-stream")) }
-            row("import", stringResource(Str.saves_row_import_ra), opens) { onImport() }
-            row("fzimport", stringResource(Str.saves_row_import_fz), opens) { onFzImport() }
-            row("folder", stringResource(Str.saves_row_data_folder), more(folderLabel(context, words, folderTree))) { popup = "folder" }
-            SectionLabel(stringResource(Str.saves_section_advanced))
-            row("rec", stringResource(Str.saves_row_recovery), more(recoveryLabel(words, o.recoveryMinutes))) { if (!panel.enter()) popup = "rec" }
+            SectionLabel(resString(Str.saves_section_backups))
+            row("bk", resString(Str.saves_row_back_up_saves), more(words.get(o.backups.label))) { popup = "bk" }
+            SectionLabel(resString(Str.saves_section_data))
+            row("backup", resString(Str.saves_row_back_up_joey64), opens) { popup = "backup" }
+            row("restore", resString(Str.saves_row_restore), opens) { openZip.launch(arrayOf("application/zip", "application/octet-stream")) }
+            row("import", resString(Str.saves_row_import_ra), opens) { onImport() }
+            row("fzimport", resString(Str.saves_row_import_fz), opens) { onFzImport() }
+            row("folder", resString(Str.saves_row_data_folder), more(folderLabel(context, words, folderTree))) { popup = "folder" }
+            SectionLabel(resString(Str.saves_section_advanced))
+            row("rec", resString(Str.saves_row_recovery), more(recoveryLabel(words, o.recoveryMinutes))) { if (!panel.enter()) popup = "rec" }
         }
     }
 
     val close = { popup = null }
     when (popup) {
-        "cont" -> ChoiceList(stringResource(Str.saves_row_continue), ContinueOnPlay.entries.map { Triple(words.get(it.label), words.get(it.detail), it == o.continueOnPlay) }, close,
-            sub = stringResource(Str.saves_continue_popup_note)) { set(o.copy(continueOnPlay = ContinueOnPlay.entries[it])); popup = null }
-        "cfrom" -> ChoiceList(stringResource(Str.saves_row_continue_from), ContinueFrom.entries.map { Triple(words.get(it.label), words.get(it.detail), it == o.continueFrom) }, close) {
+        "cont" -> ChoiceList(resString(Str.saves_row_continue), ContinueOnPlay.entries.map { Triple(words.get(it.label), words.get(it.detail), it == o.continueOnPlay) }, close,
+            sub = resString(Str.saves_continue_popup_note)) { set(o.copy(continueOnPlay = ContinueOnPlay.entries[it])); popup = null }
+        "cfrom" -> ChoiceList(resString(Str.saves_row_continue_from), ContinueFrom.entries.map { Triple(words.get(it.label), words.get(it.detail), it == o.continueFrom) }, close) {
             set(o.copy(continueFrom = ContinueFrom.entries[it])); popup = null }
         "inckeep" -> IncrementKeepPopup(o.incrementKeep, close) { set(o.copy(incrementKeep = it)) }
-        "keep" -> ChoiceList(stringResource(Str.saves_row_keep), SavesOptions.QUIT_SAVES.map { Triple("$it", if (it == 1) words.get(Str.saves_keep_one_detail) else null, it == o.quitSaves) }, close,
-            sub = stringResource(Str.saves_keep_popup_note)) { set(o.copy(quitSaves = SavesOptions.QUIT_SAVES[it])); popup = null }
+        "keep" -> ChoiceList(resString(Str.saves_row_keep), SavesOptions.QUIT_SAVES.map { Triple("$it", if (it == 1) words.get(Str.saves_keep_one_detail) else null, it == o.quitSaves) }, close,
+            sub = resString(Str.saves_keep_popup_note)) { set(o.copy(quitSaves = SavesOptions.QUIT_SAVES[it])); popup = null }
         // Copies to keep's B or pick comes back to its row ("bkback", A8 2026-11-12; it landed on On start).
         "bk", "bkback" -> BackupsPopup(o, popup == "bkback", close, { set(o.copy(backups = it)); popup = null }) { popup = "bkkeep" }
-        "bkkeep" -> ChoiceList(stringResource(Str.saves_copies_to_keep), SavesOptions.BACKUPS_KEEP.map { Triple("$it", null, it == o.backupsKeep) }, { popup = "bkback" },
-            sub = stringResource(Str.saves_copies_popup_note)) { set(o.copy(backupsKeep = SavesOptions.BACKUPS_KEEP[it])); popup = "bkback" }
-        "rec" -> ChoiceList(stringResource(Str.saves_row_recovery), SavesOptions.RECOVERY_MINUTES.map { Triple(recoveryLabel(words, it), null, it == o.recoveryMinutes) }, close,
-            sub = stringResource(Str.saves_recovery_popup_note)) { set(o.copy(recoveryMinutes = SavesOptions.RECOVERY_MINUTES[it])); popup = null }
-        "backup" -> ChoiceList(stringResource(Str.saves_row_back_up_joey64), BackupChoice.entries.map { Triple(words.get(it.label), words.get(it.detail), false) }, close,
-            sub = stringResource(Str.saves_back_up_popup_note, AppBackup.fileName())) {
+        "bkkeep" -> ChoiceList(resString(Str.saves_copies_to_keep), SavesOptions.BACKUPS_KEEP.map { Triple("$it", null, it == o.backupsKeep) }, { popup = "bkback" },
+            sub = resString(Str.saves_copies_popup_note)) { set(o.copy(backupsKeep = SavesOptions.BACKUPS_KEEP[it])); popup = "bkback" }
+        "rec" -> ChoiceList(resString(Str.saves_row_recovery), SavesOptions.RECOVERY_MINUTES.map { Triple(recoveryLabel(words, it), null, it == o.recoveryMinutes) }, close,
+            sub = resString(Str.saves_recovery_popup_note)) { set(o.copy(recoveryMinutes = SavesOptions.RECOVERY_MINUTES[it])); popup = null }
+        "backup" -> ChoiceList(resString(Str.saves_row_back_up_joey64), BackupChoice.entries.map { Triple(words.get(it.label), words.get(it.detail), false) }, close,
+            sub = resString(Str.saves_back_up_popup_note, AppBackup.fileName())) {
             backupParts = BackupChoice.entries[it].parts; popup = null
             createZip.launch(AppBackup.fileName())
         }
@@ -311,14 +311,14 @@ private fun fzLastImport(context: android.content.Context, words: Words): List<P
 /** Back up saves (mockup screen 6): On start, Daily, Off, then Copies to keep. */
 @Composable
 private fun BackupsPopup(o: SavesOptions, fromKeep: Boolean, onDismiss: () -> Unit, onPick: (BackupWhen) -> Unit, onKeep: () -> Unit) {
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(Str.hint_select)), Hint("B", stringResource(Str.hint_close))), width = 470.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_close))), width = 470.dp) {
         Column {
-            PopupTitle(stringResource(Str.saves_row_back_up_saves), stringResource(Str.saves_backups_popup_note))
-            for (w in BackupWhen.entries) JoeyRow(stringResource(w.label), Modifier.initialFocus(!fromKeep && w == o.backups), detail = stringResource(w.detail).ifEmpty { null },
+            PopupTitle(resString(Str.saves_row_back_up_saves), resString(Str.saves_backups_popup_note))
+            for (w in BackupWhen.entries) JoeyRow(resString(w.label), Modifier.initialFocus(!fromKeep && w == o.backups), detail = resString(w.detail).ifEmpty { null },
                 trailing = if (w == o.backups) { _ -> PickerTick() } else null) { onPick(w) }
             PopupDivider()
-            JoeyRow(stringResource(Str.saves_copies_to_keep), Modifier.initialFocus(fromKeep), value = stringResource(Str.saves_value_more, "${o.backupsKeep}"),
-                detail = stringResource(Str.saves_copies_detail), onClick = onKeep)
+            JoeyRow(resString(Str.saves_copies_to_keep), Modifier.initialFocus(fromKeep), value = resString(Str.saves_value_more, "${o.backupsKeep}"),
+                detail = resString(Str.saves_copies_detail), onClick = onKeep)
         }
     }
 }
@@ -336,16 +336,16 @@ private fun RestorePopup(info: BackupInfo, onDismiss: () -> Unit, onPick: (Set<B
         if (BackupPart.Screenshots in info.parts) add(words.plural(Plurals.saves_restore_screenshots, info.screenshots, info.screenshots))
         if (BackupPart.Settings in info.parts) add(words.get(Str.saves_restore_settings))
     }.joinToString(words.get(Str.saves_list_separator))
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(Str.hint_select)), Hint("B", stringResource(Str.hint_close))), width = 470.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_close))), width = 470.dp) {
         Column {
-            PopupTitle(stringResource(Str.saves_row_restore), stringResource(Str.saves_restore_popup_note, made, has))
-            JoeyRow(stringResource(Str.saves_restore_everything), Modifier.initialFocus()) { onPick(info.parts) }
+            PopupTitle(resString(Str.saves_row_restore), resString(Str.saves_restore_popup_note, made, has))
+            JoeyRow(resString(Str.saves_restore_everything), Modifier.initialFocus()) { onPick(info.parts) }
             // A backup of one part has only "Everything in it".
             val mixed = BackupPart.Settings in info.parts && BackupPart.Saves in info.parts
             // Saves only: in-game saves and states (mockup screen 7), not screenshots.
-            if (mixed) JoeyRow(stringResource(Str.saves_restore_saves_only)) { onPick(setOf(BackupPart.Saves)) }
-            if (mixed) JoeyRow(stringResource(Str.saves_restore_settings_only)) { onPick(setOf(BackupPart.Settings)) }
-            PopupWarnNote(stringResource(Str.saves_restore_warn))
+            if (mixed) JoeyRow(resString(Str.saves_restore_saves_only)) { onPick(setOf(BackupPart.Saves)) }
+            if (mixed) JoeyRow(resString(Str.saves_restore_settings_only)) { onPick(setOf(BackupPart.Settings)) }
+            PopupWarnNote(resString(Str.saves_restore_warn))
         }
     }
 }
@@ -353,12 +353,12 @@ private fun RestorePopup(info: BackupInfo, onDismiss: () -> Unit, onPick: (Set<B
 /** Data folder (mockup screen 10): Joey64's own, or Pick a folder (Android's folder picker). [onPick] true = Pick a folder. */
 @Composable
 private fun FolderPopup(own: Boolean, onDismiss: () -> Unit, onPick: (Boolean) -> Unit) {
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(Str.hint_select)), Hint("B", stringResource(Str.hint_close))), width = 470.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_close))), width = 470.dp) {
         Column {
-            PopupTitle(stringResource(Str.saves_row_data_folder), stringResource(Str.saves_folder_popup_note))
-            JoeyRow(stringResource(Str.saves_app_storage), Modifier.initialFocus(own), detail = stringResource(Str.saves_app_storage_detail),
+            PopupTitle(resString(Str.saves_row_data_folder), resString(Str.saves_folder_popup_note))
+            JoeyRow(resString(Str.saves_app_storage), Modifier.initialFocus(own), detail = resString(Str.saves_app_storage_detail),
                 trailing = if (own) { _ -> PickerTick() } else null) { onPick(false) }
-            JoeyRow(stringResource(Str.saves_pick_a_folder), Modifier.initialFocus(!own), value = stringResource(Str.saves_value_opens), detail = stringResource(Str.saves_pick_a_folder_detail),
+            JoeyRow(resString(Str.saves_pick_a_folder), Modifier.initialFocus(!own), value = resString(Str.saves_value_opens), detail = resString(Str.saves_pick_a_folder_detail),
                 trailing = if (!own) { _ -> PickerTick() } else null) { onPick(true) }
         }
     }
@@ -375,11 +375,11 @@ private fun IncrementKeepPopup(start: Int, onDone: () -> Unit, onSet: (Int) -> U
     val words = rememberWords()
     var n by remember { mutableStateOf(start) }
     fun step(by: Int) { n = (n + by).coerceIn(0, SavesOptions.INCREMENT_KEEP_MAX); onSet(n) }
-    JoeyDialog(onDismiss = onDone, hints = listOf(Hint("◀▶", stringResource(Str.hint_change)), Hint("L1 R1", stringResource(Str.hint_by_ten)),
-        Hint("A", stringResource(Str.hint_done)), Hint("B", stringResource(Str.hint_back))), width = 470.dp) {
+    JoeyDialog(onDismiss = onDone, hints = listOf(Hint("◀▶", resString(Str.hint_change)), Hint("L1 R1", resString(Str.hint_by_ten)),
+        Hint("A", resString(Str.hint_done)), Hint("B", resString(Str.hint_back))), width = 470.dp) {
         Column {
-            PopupTitle(stringResource(Str.saves_row_increment_keep), stringResource(Str.saves_increment_keep_sub))
-            JoeyRow(stringResource(Str.saves_row_increment_keep), Modifier.initialFocus().onPreviewKeyEvent { e ->
+            PopupTitle(resString(Str.saves_row_increment_keep), resString(Str.saves_increment_keep_sub))
+            JoeyRow(resString(Str.saves_row_increment_keep), Modifier.initialFocus().onPreviewKeyEvent { e ->
                 val k = e.nativeKeyEvent
                 val by = when (k.keyCode) {
                     android.view.KeyEvent.KEYCODE_DPAD_LEFT -> -1; android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> 1

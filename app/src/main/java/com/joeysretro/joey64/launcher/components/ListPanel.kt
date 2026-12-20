@@ -224,11 +224,11 @@ fun ListPanel(state: ListPanelState, info: PanelInfo, hints: List<Hint>, onHints
         .onFocusChanged { state.listFocused = it.hasFocus }
         .onSizeChanged { state.viewport = it.height }
     state.rowSteps = hints.any { it.key == "◀▶" }
-    val hScroll = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.Str.hint_scroll)
-    val hToList = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.Str.hint_back_to_the_list)
-    val hBack = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.Str.hint_back)
-    val hPick = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.Str.hint_pick)
-    val hMore = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.Str.hint_more)
+    val hScroll = com.joeysretro.joey64.launcher.text.resString(com.joeysretro.joey64.Str.hint_scroll)
+    val hToList = com.joeysretro.joey64.launcher.text.resString(com.joeysretro.joey64.Str.hint_back_to_the_list)
+    val hBack = com.joeysretro.joey64.launcher.text.resString(com.joeysretro.joey64.Str.hint_back)
+    val hPick = com.joeysretro.joey64.launcher.text.resString(com.joeysretro.joey64.Str.hint_pick)
+    val hMore = com.joeysretro.joey64.launcher.text.resString(com.joeysretro.joey64.Str.hint_more)
     LaunchedEffect(inside, hints, wide, info.pickable, state.focusedChoice, info.insideHints, info.enterLabel, state.overflows, hToList) {
         onHints(when {
             inside && !info.pickable -> listOf(Hint("▲▼", hScroll), Hint("◀", hToList), Hint("B", hBack))

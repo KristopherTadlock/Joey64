@@ -35,8 +35,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.launcher.text.resPlural
+import com.joeysretro.joey64.launcher.text.resString
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.components.Hint
 import com.joeysretro.joey64.launcher.components.JoeyDialog
@@ -325,16 +325,16 @@ private fun TexPictures(context: Context, target: String, p: TexPack) {
     }
     val (own, pack) = pics ?: return
     if (pack == null) {
-        Text(stringResource(Str.texpack_pictures_after), style = JoeyTheme.type.note, color = c.textDim,
+        Text(resString(Str.texpack_pictures_after), style = JoeyTheme.type.note, color = c.textDim,
             modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(bottom = 6.dp))
         return
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = JoeyTheme.spacing.rowPadH).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for ((img, label) in listOf(own to stringResource(Str.texpack_games_own), pack to shown)) {
+        for ((img, label) in listOf(own to resString(Str.texpack_games_own), pack to shown)) {
             Column(Modifier.weight(1f)) {
                 if (img != null) Image(img, contentDescription = label, contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(RoundedCornerShape(6.dp)))
-                else Text(stringResource(Str.texpack_no_screenshot), style = JoeyTheme.type.small, color = c.textDim, modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f))
+                else Text(resString(Str.texpack_no_screenshot), style = JoeyTheme.type.small, color = c.textDim, modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f))
                 Text(label, style = JoeyTheme.type.small, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -374,20 +374,20 @@ fun TexAddPopup(s: TexState, look: TexPackStore.Look, onAdd: (List<TexPack>) -> 
     }
     val pad = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH)
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
-    val no = stringResource(if (look.old) Str.texpack_not_now else Str.texpack_cancel)
-    JoeyDialog(onDismiss = onCancel, hints = listOf(Hint("A", stringResource(Str.hint_select)), Hint("B", no)), width = 640.dp) {
+    val no = resString(if (look.old) Str.texpack_not_now else Str.texpack_cancel)
+    JoeyDialog(onDismiss = onCancel, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", no)), width = 640.dp) {
         Column {
             if (n == 0) {
-                PopupTitle(stringResource(Str.texpack_none_in, look.name), stringResource(Str.texpack_none_in_note))
+                PopupTitle(resString(Str.texpack_none_in, look.name), resString(Str.texpack_none_in_note))
             } else {
-                Text(pluralStringResource(Plurals.texpack_add_title, n, n, look.name), style = JoeyTheme.type.popupTitle, color = c.text, modifier = pad)
+                Text(resPlural(Plurals.texpack_add_title, n, n, look.name), style = JoeyTheme.type.popupTitle, color = c.text, modifier = pad)
                 val total = look.packs.sumOf { it.size }
-                Text(if (placeShort && !herShort) stringResource(if (n > 1 && fit.isNotEmpty()) Str.texpack_short_place_smaller else Str.texpack_short_place,
+                Text(if (placeShort && !herShort) resString(if (n > 1 && fit.isNotEmpty()) Str.texpack_short_place_smaller else Str.texpack_short_place,
                         TexPacks.sizeLabel(total), TexPacks.sizeLabel(look.placeFree ?: 0L), look.place ?: "")
-                    else if (short) stringResource(if (n > 1 && fit.isNotEmpty()) Str.texpack_short_smaller else Str.texpack_short, TexPacks.sizeLabel(need), TexPacks.sizeLabel(look.free))
-                    else if (look.place != null) pluralStringResource(if (look.file) Plurals.texpack_add_note_file_place else Plurals.texpack_add_note_folder_place, n,
+                    else if (short) resString(if (n > 1 && fit.isNotEmpty()) Str.texpack_short_smaller else Str.texpack_short, TexPacks.sizeLabel(need), TexPacks.sizeLabel(look.free))
+                    else if (look.place != null) resPlural(if (look.file) Plurals.texpack_add_note_file_place else Plurals.texpack_add_note_folder_place, n,
                         TexPacks.sizeLabel(total), look.placeFree?.let { TexPacks.sizeLabel(it) } ?: "?", look.place)
-                    else pluralStringResource(if (look.file) Plurals.texpack_add_note_file else Plurals.texpack_add_note_folder, n,
+                    else resPlural(if (look.file) Plurals.texpack_add_note_file else Plurals.texpack_add_note_folder, n,
                         TexPacks.sizeLabel(total), TexPacks.sizeLabel(look.free)),
                     style = JoeyTheme.type.note, color = if (short) c.warn else c.textDim, modifier = pad.padding(bottom = 6.dp))
             }
@@ -395,16 +395,16 @@ fun TexAddPopup(s: TexState, look: TexPackStore.Look, onAdd: (List<TexPack>) -> 
                 val fits = i in fit
                 val game = s.gameFor(p)
                 JoeyRow(p.shown, detail = addLine(words, p).let { if (fits) it else words.get(Str.texpack_doesnt_fit, it) }, enabled = fits,
-                    trailing = { _ -> Text(game?.let(::shortGame) ?: stringResource(Str.texpack_no_game), style = JoeyTheme.type.small,
+                    trailing = { _ -> Text(game?.let(::shortGame) ?: resString(Str.texpack_no_game), style = JoeyTheme.type.small,
                         color = if (game != null && fits) c.accent else c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis) }) {}
             }
             if (look.leftOut.isNotEmpty()) Text(words.get(Str.texpack_left_out,
                 look.leftOut.map { words.get(Str.texpack_left_out_item, it.first, it.second.short(words)) }.reduce { a, b -> join(words, a, b) }),
                 style = JoeyTheme.type.note, color = c.warn, modifier = pad.padding(vertical = 6.dp))
             val adding = look.packs.filterIndexed { i, _ -> i in fit }
-            if (adding.isNotEmpty()) JoeyRow(if (!short) pluralStringResource(Plurals.texpack_add_them, adding.size)
-                else pluralStringResource(Plurals.texpack_add_fit, adding.size, adding.size), Modifier.initialFocus(true)) { onAdd(adding) }
-            JoeyRow(if (n == 0) stringResource(Str.common_ok) else no, Modifier.initialFocus(adding.isEmpty())) { onCancel() }
+            if (adding.isNotEmpty()) JoeyRow(if (!short) resPlural(Plurals.texpack_add_them, adding.size)
+                else resPlural(Plurals.texpack_add_fit, adding.size, adding.size), Modifier.initialFocus(true)) { onAdd(adding) }
+            JoeyRow(if (n == 0) resString(Str.common_ok) else no, Modifier.initialFocus(adding.isEmpty())) { onCancel() }
         }
     }
 }
@@ -417,15 +417,15 @@ fun TexAddPopup(s: TexState, look: TexPackStore.Look, onAdd: (List<TexPack>) -> 
 fun TexPackPopup(s: TexState, p: TexPack, onDismiss: () -> Unit, onRemove: () -> Unit) {
     val size = TexPacks.sizeLabel(texStored(s, p))
     val game = s.gameFor(p) ?: p.packName
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(Str.hint_select)), Hint("B", stringResource(Str.hint_back))), width = 560.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_back))), width = 560.dp) {
         Column {
-            PopupTitle(p.shown, stringResource(if (p.converts) Str.texpack_card_stored else Str.texpack_card_read, game, size, addedFrom(s, p)))
+            PopupTitle(p.shown, resString(if (p.converts) Str.texpack_card_stored else Str.texpack_card_read, game, size, addedFrom(s, p)))
             if (s.converting(p)) TexConvBar(s, p)
             // Cancel first and focused, B the same (approved texcancel mockup 2026-11-29, "Approve as drawn"; TV audit).
-            JoeyRow(stringResource(Str.texpack_cancel), Modifier.initialFocus(true)) { onDismiss() }
-            JoeyRow(stringResource(Str.texpack_remove), detail = if (p.converts)
-                stringResource(Str.texpack_remove_copy_detail, size, p.source)
-                else stringResource(Str.texpack_remove_read_detail, p.file)) { onRemove() }
+            JoeyRow(resString(Str.texpack_cancel), Modifier.initialFocus(true)) { onDismiss() }
+            JoeyRow(resString(Str.texpack_remove), detail = if (p.converts)
+                resString(Str.texpack_remove_copy_detail, size, p.source)
+                else resString(Str.texpack_remove_read_detail, p.file)) { onRemove() }
         }
     }
 }
@@ -443,7 +443,7 @@ internal fun removeTexPack(context: Context, p: TexPack, done: () -> Unit) {
 @Composable
 fun TexInfoPopup(info: PanelInfo, onDismiss: () -> Unit) {
     val c = JoeyTheme.colors
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(Str.hint_select)), Hint("B", stringResource(Str.hint_close))), width = 520.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_close))), width = 520.dp) {
         Column {
             PopupTitle(info.title, info.help)
             info.top?.invoke()
@@ -455,7 +455,7 @@ fun TexInfoPopup(info: PanelInfo, onDismiss: () -> Unit) {
                     info.onPick?.invoke(i)
                 }
             }
-            for ((label, value) in info.lines) Text(stringResource(Str.texpack_line, label, value), style = JoeyTheme.type.small, color = c.textDim,
+            for ((label, value) in info.lines) Text(resString(Str.texpack_line, label, value), style = JoeyTheme.type.small, color = c.textDim,
                 modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH, vertical = 2.dp))
             info.bottom?.invoke()
         }
@@ -484,9 +484,9 @@ fun TexPacksPopup(info: PanelInfo, onDismiss: () -> Unit) {
             detail = ch.detail, sideways = true,
             trailing = if (ch.on) { _ -> PickerTick() } else ch.value?.let { v -> { _ -> Text(v, style = JoeyTheme.type.body, color = c.textDim) } }) { info.onPick?.invoke(i) }
     }
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(Str.hint_pick)), Hint("B", stringResource(Str.hint_close))), width = 720.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", resString(Str.hint_pick)), Hint("B", resString(Str.hint_close))), width = 720.dp) {
         Column {
-            PopupTitle(info.title, stringResource(Str.texpack_global))
+            PopupTitle(info.title, resString(Str.texpack_global))
             val left: @Composable () -> Unit = {
                 for (i in 0 until minOf(4, info.choices.size)) {
                     if (i == 2) com.joeysretro.joey64.launcher.components.PopupDivider()
@@ -495,7 +495,7 @@ fun TexPacksPopup(info: PanelInfo, onDismiss: () -> Unit) {
             }
             val right: @Composable () -> Unit = {
                 val first = info.choices.getOrNull(4)
-                com.joeysretro.joey64.launcher.components.SectionLabel((first?.section ?: stringResource(Str.texpack_your_packs)).uppercase())
+                com.joeysretro.joey64.launcher.components.SectionLabel((first?.section ?: resString(Str.texpack_your_packs)).uppercase())
                 for (i in 4 until info.choices.size) row(i)
             }
             // A narrow window (one column, as the Settings tabs): one list, the packs under the rows; side by side the
@@ -537,14 +537,14 @@ internal fun TexPanel(saveName: String, onDone: () -> Unit) {
         store.saveGame(saveName, (store.game(saveName) ?: emptyMap()) + (com.joeysretro.joey64.video.VideoKey.TexPack to v)); version++
     } }
     val c = JoeyTheme.colors
-    JoeyDialog(onDismiss = onDone, sidePanel = true, width = 300.dp, hints = listOf(Hint("A", stringResource(Str.hint_pick)), Hint("B", stringResource(Str.hint_done)))) {
+    JoeyDialog(onDismiss = onDone, sidePanel = true, width = 300.dp, hints = listOf(Hint("A", resString(Str.hint_pick)), Hint("B", resString(Str.hint_done)))) {
         Column {
-            PopupTitle(stringResource(Str.texpack_title_one), stringResource(Str.texpack_panel_where))
+            PopupTitle(resString(Str.texpack_title_one), resString(Str.texpack_panel_where))
             if (info != null) for ((i, ch) in info.choices.withIndex()) {
                 JoeyRow(ch.label, Modifier.initialFocus(ch.on), detail = ch.detail,
                     trailing = if (ch.on) { _ -> PickerTick() } else null) { info.onPick?.invoke(i) }
             }
-            Text(stringResource(Str.texpack_panel_note),
+            Text(resString(Str.texpack_panel_note),
                 style = JoeyTheme.type.note, color = c.textDim, modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH, vertical = 8.dp))
         }
     }
@@ -556,20 +556,20 @@ internal fun TexPanel(saveName: String, onDone: () -> Unit) {
  */
 @Composable
 fun TexNotifyAsk(p: TexPack, onShow: () -> Unit, onNotNow: () -> Unit) {
-    JoeyDialog(onDismiss = onNotNow, hints = listOf(Hint("A", stringResource(Str.hint_select)), Hint("B", stringResource(Str.texpack_not_now))), width = 520.dp) {
+    JoeyDialog(onDismiss = onNotNow, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.texpack_not_now))), width = 520.dp) {
         Column {
             // What happens, by the pack's kind (queue 5t: a pack in a .zip or .7z is taken out; 5ab's .htc read as a PNG folder here).
             val size = TexPacks.sizeLabel(p.size)
             val what = when {
-                p.copies -> stringResource(Str.texpack_notify_copy, size)
-                p.takenOut -> stringResource(Str.texpack_notify_take_out, p.archive ?: "null", size)
-                p.htc -> stringResource(Str.texpack_notify_htc, size)
-                else -> stringResource(Str.texpack_notify_pngs, size)
+                p.copies -> resString(Str.texpack_notify_copy, size)
+                p.takenOut -> resString(Str.texpack_notify_take_out, p.archive ?: "null", size)
+                p.htc -> resString(Str.texpack_notify_htc, size)
+                else -> resString(Str.texpack_notify_pngs, size)
             }
-            PopupTitle(stringResource(if (p.copies) Str.texpack_notify_title_copy else if (p.takenOut) Str.texpack_notify_title_take_out
+            PopupTitle(resString(if (p.copies) Str.texpack_notify_title_copy else if (p.takenOut) Str.texpack_notify_title_take_out
                 else Str.texpack_notify_title_convert, p.shown), what)
-            JoeyRow(stringResource(Str.texpack_notify_show), Modifier.initialFocus(true), detail = stringResource(Str.texpack_notify_show_detail)) { onShow() }
-            JoeyRow(stringResource(Str.texpack_not_now), detail = stringResource(if (p.takenOut || p.copies) Str.texpack_notify_later_goes
+            JoeyRow(resString(Str.texpack_notify_show), Modifier.initialFocus(true), detail = resString(Str.texpack_notify_show_detail)) { onShow() }
+            JoeyRow(resString(Str.texpack_not_now), detail = resString(if (p.takenOut || p.copies) Str.texpack_notify_later_goes
                 else Str.texpack_notify_later_converts)) { onNotNow() }
         }
     }

@@ -1,7 +1,7 @@
 package com.joeysretro.joey64.launcher.screens
 
 import com.joeysretro.joey64.Str
-import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.launcher.text.resString
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -23,14 +23,14 @@ enum class HardcoreStart { Casual, Fresh }
  */
 @Composable
 fun PlayFromStateCard(state: String, onAnswer: (HardcoreStart?) -> Unit) {
-    JoeyDialog(onDismiss = { onAnswer(null) }, hints = listOf(Hint("A", stringResource(Str.hint_select)), Hint("B", stringResource(Str.hint_cancel))), width = 470.dp) {
+    JoeyDialog(onDismiss = { onAnswer(null) }, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_cancel))), width = 470.dp) {
         Column {
-            PopupTitle(stringResource(Str.hcstate_title), stringResource(Str.hcstate_sub, state))
-            JoeyRow(stringResource(Str.hcstate_casual), Modifier.initialFocus(), detail = stringResource(Str.hcstate_casual_detail)) {
+            PopupTitle(resString(Str.hcstate_title), resString(Str.hcstate_sub, state))
+            JoeyRow(resString(Str.hcstate_casual), Modifier.initialFocus(), detail = resString(Str.hcstate_casual_detail)) {
                 onAnswer(HardcoreStart.Casual)
             }
-            JoeyRow(stringResource(Str.hcstate_fresh), detail = stringResource(Str.hcstate_fresh_detail)) { onAnswer(HardcoreStart.Fresh) }
-            JoeyRow(stringResource(Str.hcstate_cancel)) { onAnswer(null) }
+            JoeyRow(resString(Str.hcstate_fresh), detail = resString(Str.hcstate_fresh_detail)) { onAnswer(HardcoreStart.Fresh) }
+            JoeyRow(resString(Str.hcstate_cancel)) { onAnswer(null) }
         }
     }
 }

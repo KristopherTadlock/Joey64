@@ -27,8 +27,8 @@ import com.joeysretro.joey64.launcher.components.JoeyRow
 import com.joeysretro.joey64.launcher.components.PopupRows
 import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.launcher.text.resPlural
+import com.joeysretro.joey64.launcher.text.resString
 import com.joeysretro.joey64.launcher.text.rememberWords
 
 /**
@@ -61,8 +61,8 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTa
     }
     val words = rememberWords()
     val rows = remember(words) { SettingsSearch.rows(words) }
-    val hints = if (onResult) listOf(Hint("A", stringResource(Str.hint_go_there)), Hint("Y", stringResource(Str.hint_edit_search), search = true), Hint("B", stringResource(Str.hint_close)))
-        else listOf(Hint("A", stringResource(Str.hint_type)), Hint("▼", stringResource(Str.hint_results)), Hint("B", stringResource(Str.hint_close)))
+    val hints = if (onResult) listOf(Hint("A", resString(Str.hint_go_there)), Hint("Y", resString(Str.hint_edit_search), search = true), Hint("B", resString(Str.hint_close)))
+        else listOf(Hint("A", resString(Str.hint_type)), Hint("▼", resString(Str.hint_results)), Hint("B", resString(Str.hint_close)))
     val c = JoeyTheme.colors
     JoeyDialog(onDismiss = onDismiss, hints = hints, width = 560.dp, atTop = true,
         onPadButton = { code -> if (code == KeyEvent.KEYCODE_BUTTON_Y && onResult) { onResult = false; edit++ } }) {
@@ -73,9 +73,9 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTa
         val hits = remember(query, rows) { SettingsSearch.search(query, rows, gameOnly = gameSave != null, otherTabs = otherTabs) }
         if (hits.isEmpty() && onResult) androidx.compose.runtime.SideEffect { onResult = false }
         Column {
-            PopupTitle(stringResource(Str.settings_search_title))
+            PopupTitle(resString(Str.settings_search_title))
             key(edit) {
-                ControllerTextField(query, { query = it }, stringResource(Str.settings_search_field),
+                ControllerTextField(query, { query = it }, resString(Str.settings_search_field),
                     Modifier.focusRequester(field).onFocusChanged { if (it.hasFocus) onResult = false }
                         .focusProperties { if (hits.isNotEmpty()) down = firstResult }
                         .padding(horizontal = JoeyTheme.spacing.rowPadH),
@@ -83,7 +83,7 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTa
                     onDone = { hits.isNotEmpty() && runCatching { firstResult.requestFocus() }.isSuccess })
             }
             if (query.isNotBlank()) {
-                Text(if (hits.isEmpty()) stringResource(Str.settings_search_no_match) else pluralStringResource(Plurals.settings_search_count, hits.size, hits.size),
+                Text(if (hits.isEmpty()) resString(Str.settings_search_no_match) else resPlural(Plurals.settings_search_count, hits.size, hits.size),
                     style = JoeyTheme.type.small, color = c.textDim,
                     modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH + 4.dp).padding(top = 8.dp, bottom = 2.dp))
             }

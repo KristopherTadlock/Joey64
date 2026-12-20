@@ -11,7 +11,7 @@ import com.joeysretro.joey64.launcher.components.JoeyDialog
 import com.joeysretro.joey64.launcher.components.JoeyRow
 import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.initialFocus
-import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.launcher.text.resString
 import com.joeysretro.joey64.launcher.text.Words
 
 /**
@@ -22,7 +22,7 @@ import com.joeysretro.joey64.launcher.text.Words
  */
 @Composable
 internal fun ResetTabPopup(title: String, note: String, keep: String, reset: String, onDismiss: () -> Unit, onReset: () -> Unit) {
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(Str.hint_select)), Hint("B", stringResource(Str.hint_close))), width = 470.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_close))), width = 470.dp) {
         Column {
             PopupTitle(title, note)
             JoeyRow(keep, Modifier.initialFocus(true)) { onDismiss() }
@@ -34,10 +34,10 @@ internal fun ResetTabPopup(title: String, note: String, keep: String, reset: Str
 /** A game with nothing of its own on this tab: nothing to reset, so only OK. */
 @Composable
 internal fun NothingToResetPopup(title: String, note: String, onDismiss: () -> Unit) {
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(Str.hint_select)), Hint("B", stringResource(Str.hint_close))), width = 470.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_close))), width = 470.dp) {
         Column {
             PopupTitle(title, note)
-            JoeyRow(stringResource(Str.common_ok), Modifier.initialFocus(true)) { onDismiss() }
+            JoeyRow(resString(Str.common_ok), Modifier.initialFocus(true)) { onDismiss() }
         }
     }
 }

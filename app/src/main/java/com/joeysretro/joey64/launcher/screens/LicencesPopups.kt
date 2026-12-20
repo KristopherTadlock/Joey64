@@ -44,6 +44,7 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import androidx.compose.ui.res.stringResource
 import com.joeysretro.joey64.R
 import kotlinx.coroutines.launch
+import com.joeysretro.joey64.launcher.text.resString
 
 /**
  * One project Joey64 ships or uses, as Settings › About › Open-source licences lists it (approved
@@ -162,9 +163,9 @@ fun OssListPopup(onDismiss: () -> Unit) {
     // it opened over the list, and B landed on the first entry).
     var lastRead by remember { mutableStateOf<OssEntry?>(null) }
     reading?.let { LicenceTextPopup(it) { lastRead = it; reading = null }; return }
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(Str.hint_read_licence)), Hint("D-pad", stringResource(Str.hint_move)), Hint("B", stringResource(Str.hint_close))), width = 600.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", resString(Str.hint_read_licence)), Hint("D-pad", resString(Str.hint_move)), Hint("B", resString(Str.hint_close))), width = 600.dp) {
         Column {
-            PopupTitle(stringResource(Str.licences_title), stringResource(Str.licences_subtitle))
+            PopupTitle(resString(Str.licences_title), resString(Str.licences_subtitle))
             val groups = OSS_ENTRIES.groupBy { it.group }
             @Composable
             fun group(g: String) {
@@ -185,7 +186,7 @@ fun OssListPopup(onDismiss: () -> Unit) {
 fun LicenceTextPopup(entry: OssEntry, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val text = remember(entry) { ossText(context, entry) }
-    TextBoxPopup(entry.name, stringResource(Str.licences_text_subtitle, entry.licenceLong, entry.url), text, onDismiss)
+    TextBoxPopup(entry.name, resString(Str.licences_text_subtitle, entry.licenceLong, entry.url), text, onDismiss)
 }
 
 /** The scrolling text box (licences, Settings › About › Send reports › What's sent): D-pad, L1 / R1 a page. */
@@ -195,7 +196,7 @@ fun TextBoxPopup(title: String, subtitle: String?, text: String, onDismiss: () -
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     // L1 / R1 a page up or down (pad buttons reach a popup only through onPadButton).
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("D-pad", stringResource(Str.hint_scroll)), Hint("B", stringResource(Str.hint_close))), width = 620.dp,
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("D-pad", resString(Str.hint_scroll)), Hint("B", resString(Str.hint_close))), width = 620.dp,
         onPadButton = { k ->
             if (k == KeyEvent.KEYCODE_BUTTON_R1) scope.launch { scroll.animateScrollBy(600f) }
             if (k == KeyEvent.KEYCODE_BUTTON_L1) scope.launch { scroll.animateScrollBy(-600f) }

@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher
 
+import com.joeysretro.joey64.launcher.text.strText
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.storage.withChannel
@@ -854,7 +855,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             val to = if (slot == FRESH) com.joeysretro.joey64.saves.ContinueOnPlay.Never else com.joeysretro.joey64.saves.ContinueOnPlay.Always
             store.save(store.read().alwaysFromPlay(fresh = slot == FRESH))
             JLog.i(TAG, "Continue on Play set to ${to.name} from Play's popup")
-            app.getString(if (slot == FRESH) com.joeysretro.joey64.Str.ingame_playnote_fresh else com.joeysretro.joey64.Str.ingame_playnote_auto)
+            app.strText(if (slot == FRESH) com.joeysretro.joey64.Str.ingame_playnote_fresh else com.joeysretro.joey64.Str.ingame_playnote_auto)
         } else null
         val load = when (slot) {
             FRESH -> null
@@ -1766,7 +1767,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     private fun lostOf(tree: String): LostFolder {
         val app = getApplication<Application>()
-        val path = try { FolderNames.of(app, tree.toUri()).let { (listOf(it.place) + it.folders).joinToString(" › ") } } catch (e: Exception) { app.getString(com.joeysretro.joey64.Str.problem_lost_your_roms_folder) }
+        val path = try { FolderNames.of(app, tree.toUri()).let { (listOf(it.place) + it.folders).joinToString(" › ") } } catch (e: Exception) { app.strText(com.joeysretro.joey64.Str.problem_lost_your_roms_folder) }
         return LostFolder(tree, path)
     }
 

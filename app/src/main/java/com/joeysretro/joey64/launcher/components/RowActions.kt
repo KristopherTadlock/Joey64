@@ -160,7 +160,7 @@ fun ReportFocusedRow(focused: Boolean, title: String, focus: FocusRequester?, ta
 @Composable
 private fun RowActionsPopup(host: RowActionsHost) {
     val o = host.open ?: return
-    JoeyDialog(onDismiss = { host.open = null }, hints = listOf(Hint("A", androidx.compose.ui.res.stringResource(com.joeysretro.joey64.Str.hint_select)), Hint("B", androidx.compose.ui.res.stringResource(com.joeysretro.joey64.Str.hint_close))), width = 300.dp) {
+    JoeyDialog(onDismiss = { host.open = null }, hints = listOf(Hint("A", com.joeysretro.joey64.launcher.text.resString(com.joeysretro.joey64.Str.hint_select)), Hint("B", com.joeysretro.joey64.launcher.text.resString(com.joeysretro.joey64.Str.hint_close))), width = 300.dp) {
         Column {
             PopupTitle(o.title)
             o.actions.forEachIndexed { i, a ->

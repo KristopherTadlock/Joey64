@@ -38,8 +38,8 @@ import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.controls.Control
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.text.rememberWords
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.launcher.text.resPlural
+import com.joeysretro.joey64.launcher.text.resString
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import com.joeysretro.joey64.onscreen.OnScreen
 import com.joeysretro.joey64.onscreen.OnScreenStore
@@ -101,23 +101,23 @@ fun OnScreenTab(onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean
     LaunchedEffect(Unit) {
         onControl { ctl -> if (ctl == Control.Search) onY() else false }
     }
-    val y = Hint("Y", stringResource(Str.hint_reset_to_default))
-    val hBack = stringResource(Str.hint_back)
-    val hChange = stringResource(Str.hint_change)
+    val y = Hint("Y", resString(Str.hint_reset_to_default))
+    val hBack = resString(Str.hint_back)
+    val hChange = resString(Str.hint_change)
     val hints = when {
         focused == "what" && !custom -> listOf(Hint("B", hBack))
         focused == "size" || focused == "graph" -> listOf(Hint("◀▶", hChange), y, Hint("B", hBack))
         focused == "always" -> listOf(Hint("B", hBack))
-        focused in TOGGLES -> listOf(Hint("A", stringResource(Str.hint_on_off)), y, Hint("B", hBack))
+        focused in TOGGLES -> listOf(Hint("A", resString(Str.hint_on_off)), y, Hint("B", hBack))
         else -> listOf(Hint("A", hChange), y, Hint("B", hBack))
     }
     // One list with the panel beside it (approved 2026-11-11).
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     val (title, text) = describe(words, focused)
-    val help = if (focused == "what" && !custom) stringResource(Str.onscreen_lines_custom_only_help) else text
-    val on = stringResource(Str.common_on)
-    val off = stringResource(Str.common_off)
-    val more = stringResource(Str.onscreen_value_more)
+    val help = if (focused == "what" && !custom) resString(Str.onscreen_lines_custom_only_help) else text
+    val on = resString(Str.common_on)
+    val off = resString(Str.common_off)
+    val more = resString(Str.onscreen_value_more)
     fun <T> pick(all: List<T>, cur: T, label: (T) -> String, detail: (T) -> String?, set: (T) -> Unit) =
         com.joeysretro.joey64.launcher.components.PanelInfo(title, help,
             all.map { com.joeysretro.joey64.launcher.components.PanelChoice(label(it), detail(it), it == cur) }) { i -> set(all[i]) }
@@ -137,45 +137,45 @@ fun OnScreenTab(onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean
         fun toggle(key: String, label: String, on: Boolean, change: () -> Unit) =
             JoeyRow(label, value = if (on) words.get(Str.common_on) else words.get(Str.common_off), sideways = true, onFocused = { if (it) focused = key }) { change() }
         run {
-            SectionLabel(stringResource(Str.onscreen_section_stats))
-            JoeyRow(stringResource(Str.onscreen_row_stats), Modifier.initialFocus(), value = String.format(more, words.get(o.stats.label)), sideways = true,
+            SectionLabel(resString(Str.onscreen_section_stats))
+            JoeyRow(resString(Str.onscreen_row_stats), Modifier.initialFocus(), value = String.format(more, words.get(o.stats.label)), sideways = true,
                 onFocused = { if (it) focused = "stats" }) { if (!panel.enter()) popup = "stats" }
             val graphs = StatsGraph.entries
-            StepRow(stringResource(Str.onscreen_row_graph), words.get(o.graph.label), graphs.indices.toList(), o.graph.ordinal, focused == "graph", first = false,
+            StepRow(resString(Str.onscreen_row_graph), words.get(o.graph.label), graphs.indices.toList(), o.graph.ordinal, focused == "graph", first = false,
                 onFocused = { if (it) focused = "graph" }) { set(o.copy(graph = graphs[it])) }
-            JoeyRow(stringResource(Str.onscreen_row_position), value = String.format(more, words.get(o.corner.label)), sideways = true, onFocused = { if (it) focused = "pos" }) { if (!panel.enter()) popup = "pos" }
+            JoeyRow(resString(Str.onscreen_row_position), value = String.format(more, words.get(o.corner.label)), sideways = true, onFocused = { if (it) focused = "pos" }) { if (!panel.enter()) popup = "pos" }
             val sizes = StatsSize.entries
-            StepRow(stringResource(Str.onscreen_row_size), words.get(o.size.label), sizes.indices.toList(), o.size.ordinal, focused == "size", first = false,
+            StepRow(resString(Str.onscreen_row_size), words.get(o.size.label), sizes.indices.toList(), o.size.ordinal, focused == "size", first = false,
                 onFocused = { if (it) focused = "size" }) { set(o.copy(size = sizes[it])) }
             // Approved statsbg mockup 2026-12-14.
             val bgs = StatsBackground.entries
-            StepRow(stringResource(Str.onscreen_row_background), words.get(o.background.label), bgs.indices.toList(), o.background.ordinal, focused == "bg", first = false,
+            StepRow(resString(Str.onscreen_row_background), words.get(o.background.label), bgs.indices.toList(), o.background.ordinal, focused == "bg", first = false,
                 onFocused = { if (it) focused = "bg" }) { set(o.copy(background = bgs[it])) }
-            JoeyRow(stringResource(Str.onscreen_row_lines), value = if (custom) stringResource(Str.onscreen_lines_count, o.custom.size, StatsLine.entries.size) else stringResource(Str.onscreen_custom_only),
+            JoeyRow(resString(Str.onscreen_row_lines), value = if (custom) resString(Str.onscreen_lines_count, o.custom.size, StatsLine.entries.size) else resString(Str.onscreen_custom_only),
                 enabled = custom, sideways = true, onFocused = { if (it) focused = "what" }) { popup = "what" }
-            SectionLabel(stringResource(Str.onscreen_section_popups))
-            toggle("st", stringResource(Str.onscreen_row_save_states), o.popStates) { set(o.copy(popStates = !o.popStates)) }
-            toggle("sh", stringResource(Str.onscreen_row_screenshots), o.popScreenshots) { set(o.copy(popScreenshots = !o.popScreenshots)) }
-            toggle("rs", stringResource(Str.onscreen_row_reset), o.popReset) { set(o.copy(popReset = !o.popReset)) }
-            toggle("hk", stringResource(Str.onscreen_row_hotkeys), o.popHotkeys) { set(o.copy(popHotkeys = !o.popHotkeys)) }
-            toggle("sp", stringResource(Str.onscreen_row_speed), o.popSpeed) { set(o.copy(popSpeed = !o.popSpeed)) }
-            toggle("pc", stringResource(Str.onscreen_row_controller), o.popPads) { set(o.copy(popPads = !o.popPads)) }
-            toggle("su", stringResource(Str.onscreen_row_startup), o.popStartup) { set(o.copy(popStartup = !o.popStartup)) }
-            toggle("gd", stringResource(Str.onscreen_row_gpu_notes), o.popGpu) { set(o.copy(popGpu = !o.popGpu)) }
-            toggle("ach", stringResource(Str.onscreen_row_ach_unlocks), r.popUnlocks) { setRa { it.copy(popUnlocks = !it.popUnlocks) } }
-            toggle("pr", stringResource(Str.onscreen_row_ach_progress), r.popProgress) { setRa { it.copy(popProgress = !it.popProgress) } }
-            toggle("gm", stringResource(Str.onscreen_row_start_banner), r.popSummary) { setRa { it.copy(popSummary = !it.popSummary) } }
+            SectionLabel(resString(Str.onscreen_section_popups))
+            toggle("st", resString(Str.onscreen_row_save_states), o.popStates) { set(o.copy(popStates = !o.popStates)) }
+            toggle("sh", resString(Str.onscreen_row_screenshots), o.popScreenshots) { set(o.copy(popScreenshots = !o.popScreenshots)) }
+            toggle("rs", resString(Str.onscreen_row_reset), o.popReset) { set(o.copy(popReset = !o.popReset)) }
+            toggle("hk", resString(Str.onscreen_row_hotkeys), o.popHotkeys) { set(o.copy(popHotkeys = !o.popHotkeys)) }
+            toggle("sp", resString(Str.onscreen_row_speed), o.popSpeed) { set(o.copy(popSpeed = !o.popSpeed)) }
+            toggle("pc", resString(Str.onscreen_row_controller), o.popPads) { set(o.copy(popPads = !o.popPads)) }
+            toggle("su", resString(Str.onscreen_row_startup), o.popStartup) { set(o.copy(popStartup = !o.popStartup)) }
+            toggle("gd", resString(Str.onscreen_row_gpu_notes), o.popGpu) { set(o.copy(popGpu = !o.popGpu)) }
+            toggle("ach", resString(Str.onscreen_row_ach_unlocks), r.popUnlocks) { setRa { it.copy(popUnlocks = !it.popUnlocks) } }
+            toggle("pr", resString(Str.onscreen_row_ach_progress), r.popProgress) { setRa { it.copy(popProgress = !it.popProgress) } }
+            toggle("gm", resString(Str.onscreen_row_start_banner), r.popSummary) { setRa { it.copy(popSummary = !it.popSummary) } }
             val always = com.joeysretro.joey64.onscreen.PopSwitch.always.size
-            JoeyRow(stringResource(Str.onscreen_row_always), value = pluralStringResource(Plurals.onscreen_kinds, always, always), sideways = true,
+            JoeyRow(resString(Str.onscreen_row_always), value = resPlural(Plurals.onscreen_kinds, always, always), sideways = true,
                 onFocused = { if (it) focused = "always" }) { }
         }
     }
 
     when (popup) {
-        "stats" -> ChoiceList(stringResource(Str.onscreen_row_stats), StatsMode.entries.map { Triple(words.get(it.label), words.get(it.detail), it == o.stats) }, { popup = null }, sub = describe(words, "stats").second) {
+        "stats" -> ChoiceList(resString(Str.onscreen_row_stats), StatsMode.entries.map { Triple(words.get(it.label), words.get(it.detail), it == o.stats) }, { popup = null }, sub = describe(words, "stats").second) {
             set(o.copy(stats = StatsMode.entries[it])); popup = null
         }
-        "pos" -> ChoiceList(stringResource(Str.onscreen_row_position), StatsCorner.entries.map { Triple(words.get(it.label), null, it == o.corner) }, { popup = null }, sub = describe(words, "pos").second) {
+        "pos" -> ChoiceList(resString(Str.onscreen_row_position), StatsCorner.entries.map { Triple(words.get(it.label), null, it == o.corner) }, { popup = null }, sub = describe(words, "pos").second) {
             set(o.copy(corner = StatsCorner.entries[it])); popup = null
         }
         "what" -> LinesPopup(o.custom, { popup = null }) { line ->
@@ -236,9 +236,9 @@ private fun covers(words: Words, row: String): Pair<List<Pair<String, String>>, 
 @Composable
 private fun SwitchCovers(items: List<Pair<String, String>>, always: String?, heading: Boolean) {
     val c = JoeyTheme.colors
-    val alwaysShows = stringResource(Str.onscreen_always_shows)
+    val alwaysShows = resString(Str.onscreen_always_shows)
     Column(Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH)) {
-        if (heading) Text(stringResource(Str.onscreen_switch_covers), style = JoeyTheme.type.small, color = c.textDim, maxLines = 1,
+        if (heading) Text(resString(Str.onscreen_switch_covers), style = JoeyTheme.type.small, color = c.textDim, maxLines = 1,
             modifier = Modifier.padding(top = 2.dp, bottom = 4.dp))
         for ((k, v) in items) Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
             Text(k, style = JoeyTheme.type.note, color = c.gold, modifier = Modifier.weight(0.4f).padding(end = 8.dp))
@@ -258,7 +258,7 @@ private fun SwitchCovers(items: List<Pair<String, String>>, always: String?, hea
 /** The approved small popup: a title and the choices with their lines, the tick on the one in use. */
 @Composable
 internal fun ChoiceList(title: String, choices: List<Triple<String, String?, Boolean>>, onDismiss: () -> Unit, sub: String? = null, onPick: (Int) -> Unit) {
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(Str.hint_select)), Hint("B", stringResource(Str.hint_close))), width = 470.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_close))), width = 470.dp) {
         Column {
             PopupTitle(title, sub)
             choices.forEachIndexed { i, (label, detail, on) ->
@@ -273,17 +273,17 @@ internal fun ChoiceList(title: String, choices: List<Triple<String, String?, Boo
 @Composable
 private fun LinesPopup(on: Set<StatsLine>, onDismiss: () -> Unit, onToggle: (StatsLine) -> Unit) {
     val c = JoeyTheme.colors
-    val onText = stringResource(Str.common_on)
-    val offText = stringResource(Str.common_off)
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(Str.hint_on_off)), Hint("B", stringResource(Str.hint_close))), width = 640.dp) {
+    val onText = resString(Str.common_on)
+    val offText = resString(Str.common_off)
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", resString(Str.hint_on_off)), Hint("B", resString(Str.hint_close))), width = 640.dp) {
         Column {
-            PopupTitle(stringResource(Str.onscreen_row_lines))
-            Text(stringResource(Str.onscreen_lines_popup_note), style = JoeyTheme.type.note, color = c.textDim,
+            PopupTitle(resString(Str.onscreen_row_lines))
+            Text(resString(Str.onscreen_lines_popup_note), style = JoeyTheme.type.note, color = c.textDim,
                 modifier = Modifier.padding(start = 8.dp, bottom = 6.dp))
             val lines = StatsLine.entries
             val half = (lines.size + 1) / 2
             @Composable
-            fun line(l: StatsLine) = JoeyRow(stringResource(l.label), Modifier.initialFocus(l == lines.first()), value = if (l in on) onText else offText,
+            fun line(l: StatsLine) = JoeyRow(resString(l.label), Modifier.initialFocus(l == lines.first()), value = if (l in on) onText else offText,
                 sideways = true) { onToggle(l) }
             TwoColumns(Modifier.weight(1f, fill = false), gap = 18.dp, left = { for (l in lines.take(half)) line(l) }) { for (l in lines.drop(half)) line(l) }
         }

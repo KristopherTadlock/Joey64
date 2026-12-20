@@ -3,8 +3,8 @@ package com.joeysretro.joey64.launcher.screens
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.pluralStringResource
+import com.joeysretro.joey64.launcher.text.resString
+import com.joeysretro.joey64.launcher.text.resPlural
 import com.joeysretro.joey64.launcher.text.rememberWords
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
@@ -23,7 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import com.joeysretro.joey64.launcher.text.resPainter
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.joeysretro.joey64.launcher.ImportModel
@@ -104,76 +104,76 @@ fun ImportScreen(model: ImportModel, dataFolder: String?, debugOnly: Boolean = f
     SetupPage {
         when (val s = step) {
             ImportStep.Offer -> if (onFz != null) {
-                SetupHeading(stringResource(Str.import_offer_any_title))
-                SetupBody(stringResource(Str.import_offer_any_body))
+                SetupHeading(resString(Str.import_offer_any_title))
+                SetupBody(resString(Str.import_offer_any_body))
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
                     // Back from FZ's pages lands on its button, where the user came from (TV audit 2026-11-29).
-                    JoeyButton(stringResource(Str.import_from_ra), primary = true, modifier = Modifier.initialFocus(!lastFz), onClick = choose)
-                    JoeyButton(stringResource(Str.import_from_fz), primary = false, modifier = Modifier.initialFocus(lastFz), onClick = onFz)
-                    JoeyButton(stringResource(Str.import_skip), primary = false, onClick = onDone)
+                    JoeyButton(resString(Str.import_from_ra), primary = true, modifier = Modifier.initialFocus(!lastFz), onClick = choose)
+                    JoeyButton(resString(Str.import_from_fz), primary = false, modifier = Modifier.initialFocus(lastFz), onClick = onFz)
+                    JoeyButton(resString(Str.import_skip), primary = false, onClick = onDone)
                 }
-                if (firstRun) SetupSmall(stringResource(Str.import_later))
+                if (firstRun) SetupSmall(resString(Str.import_later))
             } else {
-                SetupHeading(stringResource(Str.import_offer_ra_title))
-                SetupBody(stringResource(Str.import_offer_ra_body))
+                SetupHeading(resString(Str.import_offer_ra_title))
+                SetupBody(resString(Str.import_offer_ra_body))
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
-                    JoeyButton(stringResource(Str.import_choose_ra), primary = true, modifier = Modifier.initialFocus(), onClick = choose)
-                    JoeyButton(stringResource(Str.import_skip), primary = false, onClick = onDone)
+                    JoeyButton(resString(Str.import_choose_ra), primary = true, modifier = Modifier.initialFocus(), onClick = choose)
+                    JoeyButton(resString(Str.import_skip), primary = false, onClick = onDone)
                 }
-                if (firstRun) SetupSmall(stringResource(Str.import_later))
+                if (firstRun) SetupSmall(resString(Str.import_later))
             }
-            ImportStep.Looking -> SetupHeading(stringResource(Str.import_looking))
+            ImportStep.Looking -> SetupHeading(resString(Str.import_looking))
             is ImportStep.Found -> if (s.onlyKind != null && !useAnyway) {
                 // Picked RetroArch's saves or states folder, likely by mistake: the RetroArch folder has both.
                 // RetroArch's own folder names, compared with the picked folder's name.
                 val saves = s.onlyKind == DataKind.Saves
                 val mine = if (saves) "saves" else "states"
                 val isIt = s.folders.lastOrNull()?.lowercase() == mine
-                SetupHeading(stringResource(when {
+                SetupHeading(resString(when {
                     isIt && saves -> Str.import_is_ra_saves
                     isIt -> Str.import_is_ra_states
                     saves -> Str.import_inside_ra_saves
                     else -> Str.import_inside_ra_states
                 }))
-                SetupBody(stringResource(if (saves) Str.import_pick_ra_for_states else Str.import_pick_ra_for_saves))
+                SetupBody(resString(if (saves) Str.import_pick_ra_for_states else Str.import_pick_ra_for_saves))
                 FolderBox(s.place, s.folders, Modifier.padding(top = 16.dp))
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
-                    JoeyButton(stringResource(Str.import_choose_ra), primary = true, modifier = Modifier.initialFocus(), onClick = choose)
-                    JoeyButton(stringResource(Str.import_use_this_folder), primary = false) { useAnyway = true }
+                    JoeyButton(resString(Str.import_choose_ra), primary = true, modifier = Modifier.initialFocus(), onClick = choose)
+                    JoeyButton(resString(Str.import_use_this_folder), primary = false) { useAnyway = true }
                 }
             } else if (s.total == 0) {
-                SetupHeading(stringResource(Str.import_none_found))
+                SetupHeading(resString(Str.import_none_found))
                 FolderBox(s.place, s.folders, Modifier.padding(top = 16.dp), subs = s.subs)
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
-                    JoeyButton(stringResource(Str.import_choose_another), primary = true, modifier = Modifier.initialFocus(), onClick = choose)
-                    JoeyButton(stringResource(Str.import_skip), primary = false, onClick = onDone)
+                    JoeyButton(resString(Str.import_choose_another), primary = true, modifier = Modifier.initialFocus(), onClick = choose)
+                    JoeyButton(resString(Str.import_skip), primary = false, onClick = onDone)
                 }
             } else {
-                SetupHeading(stringResource(Str.import_found, ImportText.counts(words, s.found.saves.size, s.found.states.size)))
+                SetupHeading(resString(Str.import_found, ImportText.counts(words, s.found.saves.size, s.found.states.size)))
                 FolderBox(s.place, s.folders, Modifier.padding(top = 16.dp), subs = s.subs)
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
-                    JoeyButton(stringResource(Str.import_copy), primary = true, modifier = Modifier.initialFocus()) {
+                    JoeyButton(resString(Str.import_copy), primary = true, modifier = Modifier.initialFocus()) {
                         if (s.plan.clashes.isEmpty()) model.copy(s, emptySet(), dataFolder) else asking = Asking(0, emptySet())
                     }
-                    JoeyButton(stringResource(Str.import_choose_another), primary = false, onClick = choose)
+                    JoeyButton(resString(Str.import_choose_another), primary = false, onClick = choose)
                 }
-                SetupSmall(stringResource(Str.import_copies_only_ra))
+                SetupSmall(resString(Str.import_copies_only_ra))
             }
             is ImportStep.Copying -> {
-                SetupHeading(stringResource(Str.import_copying, ImportText.counts(words, s.saves, s.states)))
+                SetupHeading(resString(Str.import_copying, ImportText.counts(words, s.saves, s.states)))
                 ProgressLine(s.progress, Modifier.padding(top = 20.dp))
             }
             is ImportStep.Done -> {
                 val total = s.saves + s.states
-                SetupHeading(if (total == 0) stringResource(Str.import_nothing_copied) else stringResource(Str.import_copied, ImportText.counts(words, s.saves, s.states)))
+                SetupHeading(if (total == 0) resString(Str.import_nothing_copied) else resString(Str.import_copied, ImportText.counts(words, s.saves, s.states)))
                 SetupBody(when {
-                    s.failed > 0 -> pluralStringResource(Plurals.import_failed_ra, s.failed, s.failed)
-                    total == 0 -> stringResource(Str.import_kept_own)
-                    else -> stringResource(Str.import_continue_from)
+                    s.failed > 0 -> resPlural(Plurals.import_failed_ra, s.failed, s.failed)
+                    total == 0 -> resString(Str.import_kept_own)
+                    else -> resString(Str.import_continue_from)
                 })
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
-                    JoeyButton(stringResource(Str.import_continue), primary = true, modifier = Modifier.initialFocus(), onClick = onDone)
-                    if (onFz != null) JoeyButton(stringResource(Str.import_also_fz), primary = false, onClick = onFz)
+                    JoeyButton(resString(Str.import_continue), primary = true, modifier = Modifier.initialFocus(), onClick = onDone)
+                    if (onFz != null) JoeyButton(resString(Str.import_also_fz), primary = false, onClick = onFz)
                 }
             }
         }
@@ -213,7 +213,7 @@ private fun ClashPopup(clash: RaClash, index: Int, total: Int, onCancel: () -> U
     val theirsNewer = clash.file.modified > clash.ours.modified
     val oursNewer = clash.ours.modified > clash.file.modified
     val words = rememberWords()
-    JoeyDialog(onDismiss = onCancel, hints = listOf(Hint("A", stringResource(Str.hint_select)), Hint("B", stringResource(Str.hint_close))), width = 440.dp) {
+    JoeyDialog(onDismiss = onCancel, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_close))), width = 440.dp) {
         Column {
             PopupTitle(ImportText.clashTitle(words, kind, clash.file.name), ImportText.clashQuestion(words, kind, index + 1, total))
             JoeyOption(ImportText.keepOurs(words, kind), modifier = Modifier.initialFocus(),
@@ -223,7 +223,7 @@ private fun ClashPopup(clash: RaClash, index: Int, total: Int, onCancel: () -> U
             if (others > 0) {
                 PopupDivider()
                 JoeyRow(ImportText.doTheSame(words, others), leading = { focused ->
-                    Icon(painterResource(if (forRest) Drawables.ic_check_on else Drawables.ic_check_off), contentDescription = null,
+                    Icon(resPainter(if (forRest) Drawables.ic_check_on else Drawables.ic_check_off), contentDescription = null,
                         tint = rowTextColor(JoeyTheme.colors, focused, JoeyTheme.colors.text), modifier = Modifier.size(18.dp))
                 }) { forRest = !forRest }
             }

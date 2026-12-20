@@ -40,7 +40,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
+import com.joeysretro.joey64.launcher.text.resPainter
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.joeysretro.joey64.R
@@ -234,7 +234,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
                 val picture = state?.let { d.pictures[it.slot] }
                 Box(Modifier.widthIn(max = pictureMaxW / 0.78f).fillMaxWidth(0.78f).aspectRatio(4f / 3f).onSizeChanged { pictureH = it.height }.clip(RoundedCornerShape(6.dp)).background(c.chip), contentAlignment = Alignment.Center) {
                     if (picture != null) Image(picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                    else Icon(painterResource(if (state != null) Drawables.ic_camera else Drawables.ic_device_floppy), contentDescription = null,
+                    else Icon(resPainter(if (state != null) Drawables.ic_camera else Drawables.ic_device_floppy), contentDescription = null,
                         tint = c.textFaint, modifier = Modifier.size(54.dp))
                 }
                 Spacer(Modifier.height(8.dp))

@@ -4,7 +4,7 @@ import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Str
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.launcher.text.resString
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,7 +27,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.res.painterResource
+import com.joeysretro.joey64.launcher.text.resPainter
 import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
@@ -103,7 +103,7 @@ fun LauncherRail(selected: RailPlace, focus: BarFocus, modifier: Modifier = Modi
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The tabs' height (2026-11-13; was 32 dp).
-        Image(painterResource(Drawables.rail_logo), contentDescription = "Joey64", modifier = Modifier.padding(end = 12.dp).size(TOP_ITEM_HEIGHT))
+        Image(resPainter(Drawables.rail_logo), contentDescription = "Joey64", modifier = Modifier.padding(end = 12.dp).size(TOP_ITEM_HEIGHT))
         for (place in places) TopItem(place, place == selected, enabled,
             Modifier.focusRequester(requesters.getValue(place)).onFocusChanged { if (it.isFocused) onPlaceFocused(place) }) { onSelect(place) }
     }
@@ -131,8 +131,8 @@ private fun TopItem(place: RailPlace, on: Boolean, enabled: Boolean, modifier: M
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         val color = if (on) c.navy else rowTextColor(c, focused, if (focused) c.accent else c.textSecondary)
-        Icon(painterResource(place.icon), contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
-        androidx.compose.material3.Text(stringResource(place.label), style = JoeyTheme.type.row, maxLines = 1, softWrap = false,
+        Icon(resPainter(place.icon), contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+        androidx.compose.material3.Text(resString(place.label), style = JoeyTheme.type.row, maxLines = 1, softWrap = false,
             color = if (on) c.navy else rowTextColor(c, focused, if (focused) c.accent else c.text))
     }
 }
@@ -151,10 +151,10 @@ private fun BottomItem(place: RailPlace, on: Boolean, enabled: Boolean, modifier
     ) {
         Box(Modifier.size(width = 46.dp, height = 28.dp).background(if (on) c.accent else c.surface, RoundedCornerShape(14.dp)),
             contentAlignment = Alignment.Center) {
-            Icon(painterResource(place.icon), contentDescription = null, modifier = Modifier.size(20.dp),
+            Icon(resPainter(place.icon), contentDescription = null, modifier = Modifier.size(20.dp),
                 tint = if (on) c.navy else rowTextColor(c, focused, c.textSecondary))
         }
-        androidx.compose.material3.Text(stringResource(place.label), style = JoeyTheme.type.note, maxLines = 1, softWrap = false,
+        androidx.compose.material3.Text(resString(place.label), style = JoeyTheme.type.note, maxLines = 1, softWrap = false,
             color = rowTextColor(c, focused, if (on) c.accent else c.textSecondary))
     }
 }
@@ -163,5 +163,5 @@ private fun BottomItem(place: RailPlace, on: Boolean, enabled: Boolean, modifier
 @Composable
 fun Wordmark(modifier: Modifier = Modifier, width: androidx.compose.ui.unit.Dp = 250.dp) {
     val res = if (JoeyTheme.colors.isDark) Drawables.wordmark_dark else Drawables.wordmark_light
-    Image(painterResource(res), contentDescription = "Joey64", modifier = modifier.width(width))
+    Image(resPainter(res), contentDescription = "Joey64", modifier = modifier.width(width))
 }
