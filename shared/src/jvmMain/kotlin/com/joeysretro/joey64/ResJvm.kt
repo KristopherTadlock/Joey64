@@ -3409,5 +3409,12 @@ internal object ResJvm {
         Res.plurals.library_look_new,
         Res.plurals.library_look_gone,
     )
+    /** Float format specs (%1$.1f) by Str id: (argument index, precision) pairs. */
+    val stringFloatFormats: Map<Int, List<Pair<Int, Int>>> = mapOf(
+        2217 to listOf(1 to 1),
+        2925 to listOf(1 to 1),
+    )
+    /** Float format specs by Plurals id, as above. */
+    val pluralFloatFormats: Map<Int, List<Pair<Int, Int>>> = emptyMap()
 }
 

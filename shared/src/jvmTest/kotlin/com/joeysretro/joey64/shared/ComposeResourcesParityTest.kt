@@ -41,8 +41,24 @@ class ComposeResourcesParityTest {
         if (Regex("%\\d+\\$[a-zA-Z]").containsMatchIn(out)) out = out.replace("%%", "%")
         // Float precision has no Compose form; the generator emits %1$s and resString formats.
         out = out.replace(Regex("%(\\d+)\\$\\.\\d+f")) { "%" + it.groupValues[1] + "\$s" }
-        return out.replace("\\n", "\n").replace("\\t", "\t")
-            .replace("\\'", "'").replace("\\\"", "\"").replace("\\\\", "\\")
+        // Single pass, mirroring the generator: \\n (literal backslash + n)
+        // stays two characters; unknown escapes pass through.
+        val escapes = mapOf('n' to "\n", 't' to "\t", '\'' to "'", '"' to "\"", '\\' to "\\")
+        return Regex("\\\\(.)").replace(out) { escapes[it.groupValues[1][0]] ?: it.value }
+    }
+
+    // The parity check below mirrors the generator's convert(), so it cannot
+    // catch a wrong conversion both share; these pin the semantics directly.
+    @Test
+    fun convertSemantics() {
+        assertEquals("a\nb", convert("a\\nb"))       // \n in the XML is a newline
+        assertEquals("a\\nb", convert("a\\\\nb")) // \\n is a literal backslash, then n
+        assertEquals("it's", convert("it\\'s"))
+        assertEquals("say \"hi\"", convert("say \\\"hi\\\""))
+        assertEquals("100% of %1\$s", convert("100%% of %1\$s"))
+        assertEquals("100%", convert("100%"))           // no format arg: % left alone
+        assertEquals("%1\$s MB", convert("%1\$.1f MB")) // float precision -> %s, formatted by resString
+        assertEquals(" spaced ", convert("\" spaced \""))
     }
 
     @Test

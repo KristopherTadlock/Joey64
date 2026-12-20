@@ -17,7 +17,7 @@ Font ids are sequential too; raw ids stay Android-only in :app.
 import os, re, sys
 root = sys.argv[1]  # app/src/main
 mode = sys.argv[2]  # shared | app | jvm
-strings = open(f'{root}/res/values/strings.xml').read()
+strings = open(f'{root}/res/values/strings.xml', encoding='utf-8').read()
 names = re.findall(r'<string name="([^"]+)"', strings)
 plurals = re.findall(r'<plurals name="([^"]+)"', strings)
 def files(d):
@@ -47,6 +47,22 @@ def r_obj(name, items, rtype, doc):
         lines.append(f'    val {i}: Int = R.{rtype}.{i}')
     lines.append('}')
     return '\n'.join(lines)
+def float_formats(items, bodies):
+    # Compose resources has no %1$.1f form (gen-compose-resources.py emits
+    # %1$s); record which ids carried float specs, and at what precision, so
+    # the JVM resString/resPlural actuals format those arguments the way
+    # Android's formatter would. Derived from the same strings.xml, so a new
+    # float string needs no hand edit anywhere.
+    out = []
+    for n, name in enumerate(items, 1):
+        specs = re.findall(r'%(\d+)\$\.(\d+)f', bodies.get(name, ''))
+        if specs:
+            pairs = ', '.join(f'{a} to {b}' for a, b in specs)
+            out.append(f'        {n} to listOf({pairs}),')
+    return '\n'.join(out)
+string_bodies = dict(re.findall(r'<string name="([^"]+)"[^>]*>(.*?)</string>', strings, re.S))
+plural_bodies = {name: body for name, body in
+                 re.findall(r'<plurals name="([^"]+)"[^>]*>(.*?)</plurals>', strings, re.S)}
 if mode == 'shared':
     out = head
     out += seq_obj('Str', names, 'String names as ids, in strings.xml order. Resolve through Words or resString, never as an Android id.') + '\n\n'
@@ -102,7 +118,16 @@ internal object ResJvm {
     out += ''.join(f'        Res.string.{i},\n' for i in names)
     out += '    )\n    val plurals: List<PluralStringResource> = listOf(\n'
     out += ''.join(f'        Res.plurals.{i},\n' for i in plurals)
-    out += '    )\n}\n'
+    out += '    )\n'
+    def float_table(field, items, bodies, doc):
+        rows = float_formats(items, bodies)
+        head = f'    /** {doc} */\n    val {field}: Map<Int, List<Pair<Int, Int>>> = '
+        return head + (f'mapOf(\n{rows}\n    )\n' if rows else 'emptyMap()\n')
+    out += float_table('stringFloatFormats', names, string_bodies,
+                       'Float format specs (%1$.1f) by Str id: (argument index, precision) pairs.')
+    out += float_table('pluralFloatFormats', plurals, plural_bodies,
+                       'Float format specs by Plurals id, as above.')
+    out += '}\n'
     print(out)
 else:
     sys.exit(f'unknown mode {mode}')

@@ -38,8 +38,10 @@ def convert(text):
     if FORMAT_ARG.search(text):
         text = text.replace("%%", "%")
     text = re.sub(r"%(\d+)\$\.\d+f", r"%\1$s", text)
-    return (text.replace("\\n", "\n").replace("\\t", "\t")
-            .replace("\\'", "'").replace('\\"', '"').replace("\\\\", "\\"))
+    # Single pass, so \\n (a literal backslash then n) stays two characters
+    # instead of becoming backslash + newline; unknown escapes pass through.
+    escapes = {"n": "\n", "t": "\t", "'": "'", '"': '"', "\\": "\\"}
+    return re.sub(r"\\(.)", lambda m: escapes.get(m.group(1), m.group(0)), text)
 
 
 def inner_text(elem):
