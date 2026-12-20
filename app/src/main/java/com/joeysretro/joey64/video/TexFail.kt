@@ -2,7 +2,6 @@ package com.joeysretro.joey64.video
 
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
-import androidx.annotation.StringRes
 import com.joeysretro.joey64.launcher.text.Words
 
 /**
@@ -18,7 +17,7 @@ data class TexFail(val reason: Reason, val arg: String = "") {
      * [legacy]: the English sentence saved before the codes (%s: [arg]), read back by [read] and written to the logs.
      * [retried]: a failure of the file or storage, not the pack: tried again at the next run, not kept.
      */
-    enum class Reason(val code: String, val lead: Lead, @StringRes val words: Int, val legacy: String, val retried: Boolean = false) {
+    enum class Reason(val code: String, val lead: Lead, val words: Int, val legacy: String, val retried: Boolean = false) {
         /** [arg] ".zip" or ".7z". */
         Damaged("damaged", Lead.Open, Str.texpack_why_damaged, "Can't open it: the %s is damaged"),
         Password("password", Lead.Open, Str.texpack_why_password, "Can't open it: it needs a password"),

@@ -138,7 +138,7 @@ enum class RailIcon { Star, Clock, Hourglass }
 /** One place on the rail: a letter, month or year ([sub]: the month's year), or an [icon]; [start] is -1 when it has no games. */
 data class RailEntry(val label: String, val icon: RailIcon? = null, val sub: String? = null, val start: Int = -1, val lineAfter: Boolean = false,
                      /** A word entry (Favourites, Played, Older): its string, shown in place of [label]. */
-                     @androidx.annotation.StringRes val word: Int? = null) {
+                     val word: Int? = null) {
     val present: Boolean get() = start >= 0
 }
 

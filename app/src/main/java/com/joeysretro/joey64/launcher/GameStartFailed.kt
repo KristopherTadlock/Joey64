@@ -26,7 +26,7 @@ object GameStartFailed {
         NetHostClosed }
 
     /** Why a game didn't start, for its Details' What happened line. */
-    enum class Why(@androidx.annotation.StringRes val text: Int) {
+    enum class Why(val text: Int) {
         Unreadable(com.joeysretro.joey64.Str.problem_why_unreadable),
         Refused(com.joeysretro.joey64.Str.problem_why_refused),
         Stopped(com.joeysretro.joey64.Str.problem_why_stopped),

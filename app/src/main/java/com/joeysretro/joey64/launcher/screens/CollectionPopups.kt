@@ -222,5 +222,4 @@ internal fun viewLabel(v: LibraryView): String = when (v) {
 }
 
 /** A filter's name in Show and on the Filter chip. */
-@androidx.annotation.StringRes
 internal fun filterLabel(f: AutoFilter): Int = f.label

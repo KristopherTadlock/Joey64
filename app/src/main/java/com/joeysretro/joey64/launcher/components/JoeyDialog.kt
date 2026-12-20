@@ -657,7 +657,7 @@ internal class DialogIme {
  * optional tag beside the title ("Testing build").
  */
 @Composable
-fun PromptHeader(@androidx.annotation.DrawableRes icon: Int, title: String, tag: String? = null, @androidx.annotation.DrawableRes tagIcon: Int? = null) {
+fun PromptHeader(icon: Int, title: String, tag: String? = null, tagIcon: Int? = null) {
     val c = JoeyTheme.colors
     Column(Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(top = 2.dp, bottom = 4.dp)) {
         androidx.compose.material3.Icon(com.joeysretro.joey64.launcher.text.resPainter(icon), contentDescription = null,

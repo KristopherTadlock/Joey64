@@ -67,5 +67,39 @@ class ResTest {
         // JVM table: index id-1 is the same name's Compose resource.
         assertEquals("ResJvm strings", strings, names("""Res\.string\.(\w+)""", jvm))
         assertEquals("ResJvm plurals", plurals, names("""Res\.plurals\.(\w+)""", jvm))
+
+        // Float-format tables: derived from the same strings.xml, so a
+        // precision change without rerunning the jvm generator fails here.
+        assertEquals("stringFloatFormats", floatSpecs(xml, "string", strings),
+            floatTable(jvm, "stringFloatFormats"))
+        assertEquals("pluralFloatFormats", floatSpecs(xml, "plurals", plurals),
+            floatTable(jvm, "pluralFloatFormats"))
+    }
+
+    /** id -> (argument index, precision) pairs, from strings.xml bodies. */
+    private fun floatSpecs(xml: String, tag: String, order: List<String>): Map<Int, List<Pair<Int, Int>>> {
+        val bodies = Regex("""<$tag name="([^"]+)"[^>]*>(.*?)</$tag>""", RegexOption.DOT_MATCHES_ALL)
+            .findAll(xml).associate { it.groupValues[1] to it.groupValues[2] }
+        val out = mutableMapOf<Int, List<Pair<Int, Int>>>()
+        for ((index, name) in order.withIndex()) {
+            val specs = Regex("""%(\d+)\$\.(\d+)f""").findAll(bodies[name].orEmpty())
+                .map { it.groupValues[1].toInt() to it.groupValues[2].toInt() }.toList()
+            if (specs.isNotEmpty()) {
+                // formatFloats rewrites each argument once; two precisions
+                // for one argument would silently render at the first.
+                assertEquals("$name float arguments", specs.map { it.first }.distinct(), specs.map { it.first })
+                out[index + 1] = specs
+            }
+        }
+        return out
+    }
+
+    private fun floatTable(jvm: String, field: String): Map<Int, List<Pair<Int, Int>>> {
+        val body = jvm.substringAfter("val $field").substringBefore("\n    )")
+        return Regex("""(\d+) to listOf\(([^)]*)\)""").findAll(body).associate { entry ->
+            entry.groupValues[1].toInt() to Regex("""(\d+) to (\d+)""")
+                .findAll(entry.groupValues[2])
+                .map { it.groupValues[1].toInt() to it.groupValues[2].toInt() }.toList()
+        }
     }
 }

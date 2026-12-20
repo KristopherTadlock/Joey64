@@ -834,7 +834,6 @@ internal fun quitAgo(at: Long, now: Long, w: com.joeysretro.joey64.launcher.text
 }
 
 /** Sort by's name on the Library's Sort chip. */
-@androidx.annotation.StringRes
 internal fun sortLabel(s: com.joeysretro.joey64.launcher.library.SortBy): Int = s.label
 
 /**

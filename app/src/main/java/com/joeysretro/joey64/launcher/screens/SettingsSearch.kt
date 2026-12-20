@@ -11,8 +11,6 @@ import com.joeysretro.joey64.emulation.EmuSettings
 import com.joeysretro.joey64.video.VideoChoices
 import com.joeysretro.joey64.video.VideoKey
 import com.joeysretro.joey64.video.VideoSettings
-import androidx.annotation.StringRes
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.text.Words
 
 /**
@@ -27,8 +25,8 @@ import com.joeysretro.joey64.launcher.text.Words
 class SearchRow(
     val tab: SettingsTab,
     /** The section's and the row's names as the tab writes them (0: above any section). */
-    @StringRes val sectionRes: Int,
-    @StringRes val labelRes: Int,
+    val sectionRes: Int,
+    val labelRes: Int,
     /** [sectionRes] and [labelRes] read through the [Words] the list was made with. */
     val section: String,
     val label: String,
@@ -55,7 +53,7 @@ object SettingsSearch {
 
     /** Every row, in tab order, with its names read through [words] (the tabs' own string resources). */
     fun rows(words: Words): List<SearchRow> {
-        fun t(@StringRes id: Int) = words.get(id)
+        fun t(id: Int) = words.get(id)
         val onOff = listOf(t(Str.common_on), t(Str.common_off))
         fun row(tab: SettingsTab, section: Int, label: Int, choices: List<String> = emptyList(), perGame: Boolean = false,
                       video: ((VideoSettings) -> String)? = null, emu: ((EmuSettings) -> String)? = null, audio: ((AudioSettings) -> String)? = null,

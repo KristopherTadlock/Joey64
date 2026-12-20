@@ -1,14 +1,13 @@
 package com.joeysretro.joey64.achievements
 
 import com.joeysretro.joey64.Str
-import androidx.annotation.StringRes
 import android.content.Context
 import com.joeysretro.joey64.JLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** Where an over-the-game pop-up sits (approved Pop-up place picker, 2026-11-05). */
-enum class PopupSpot(@StringRes val label: Int) {
+enum class PopupSpot(val label: Int) {
     TopLeft(Str.ra_choice_spot_top_left), TopMiddle(Str.ra_choice_spot_top_middle), TopRight(Str.ra_choice_spot_top_right),
     BottomLeft(Str.ra_choice_spot_bottom_left), BottomMiddle(Str.ra_choice_spot_bottom_middle), BottomRight(Str.ra_choice_spot_bottom_right);
 

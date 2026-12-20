@@ -2,7 +2,6 @@ package com.joeysretro.joey64.launcher.components
 
 import com.joeysretro.joey64.Drawables
 import android.graphics.BitmapFactory
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -62,7 +61,7 @@ import java.io.File
  */
 @Composable
 fun JoeyToast(
-    @DrawableRes icon: Int,
+    icon: Int,
     label: String,
     name: String,
     line: String,

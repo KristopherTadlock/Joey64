@@ -2,8 +2,6 @@ package com.joeysretro.joey64.saves
 
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.theme.ConsoleColour
-import com.joeysretro.joey64.R
-import androidx.annotation.StringRes
 import android.content.Context
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.launcher.data.LibraryDb
@@ -30,7 +28,7 @@ import java.util.zip.ZipOutputStream
 enum class BackupPart { Saves, Screenshots, Settings }
 
 /** Back up Joey64's popup: Everything, Saves only, Settings only. */
-enum class BackupChoice(@StringRes val label: Int, @StringRes val detail: Int, val parts: Set<BackupPart>) {
+enum class BackupChoice(val label: Int, val detail: Int, val parts: Set<BackupPart>) {
     Everything(Str.saves_choice_backup_everything, Str.saves_choice_backup_everything_detail, BackupPart.entries.toSet()),
     SavesOnly(Str.saves_choice_backup_saves_only, Str.saves_choice_backup_saves_only_detail, setOf(BackupPart.Saves)),
     SettingsOnly(Str.saves_choice_backup_settings_only, Str.saves_choice_backup_settings_only_detail, setOf(BackupPart.Settings)),

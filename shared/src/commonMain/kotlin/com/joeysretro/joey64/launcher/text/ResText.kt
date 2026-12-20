@@ -36,10 +36,10 @@ expect fun resFontFamily(vararg specs: FontSpec): androidx.compose.ui.text.font.
  * Android actuals fail loudly rather than show the wrong string.
  */
 object ResIds {
-    internal var strings: IntArray = IntArray(0)
-    internal var plurals: IntArray = IntArray(0)
-    internal var drawables: IntArray = IntArray(0)
-    internal var fonts: IntArray = IntArray(0)
+    @Volatile internal var strings: IntArray = IntArray(0)
+    @Volatile internal var plurals: IntArray = IntArray(0)
+    @Volatile internal var drawables: IntArray = IntArray(0)
+    @Volatile internal var fonts: IntArray = IntArray(0)
 
     fun install(strings: IntArray, plurals: IntArray, drawables: IntArray, fonts: IntArray) {
         this.strings = strings

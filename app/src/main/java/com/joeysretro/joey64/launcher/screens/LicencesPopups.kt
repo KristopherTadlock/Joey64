@@ -61,7 +61,7 @@ data class OssEntry(
     val url: String,
     val files: List<String>,
     /** What it's for, under its name in the list. */
-    @androidx.annotation.StringRes val note: Int? = null,
+    val note: Int? = null,
 )
 
 /**

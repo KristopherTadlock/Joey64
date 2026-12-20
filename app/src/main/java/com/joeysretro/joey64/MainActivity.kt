@@ -596,7 +596,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * A hotkey Hardcore keeps off (approved "Hardcore / Load state is off", part B mockup 2026-11-16 screen 6): one
      * pop-up at a time, the same one again only after 3 s (a held or repeated press doesn't stack them).
      */
-    private fun popHardcore(@androidx.annotation.StringRes isOff: Int) {
+    private fun popHardcore(isOff: Int) {
         val now = android.os.SystemClock.uptimeMillis()
         if (isOff == hcPopWhat && now - hcPopAt < 3_000) return
         hcPopWhat = isOff; hcPopAt = now

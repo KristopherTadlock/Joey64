@@ -1,7 +1,6 @@
 package com.joeysretro.joey64.onscreen
 
 import com.joeysretro.joey64.Str
-import androidx.annotation.StringRes
 import com.joeysretro.joey64.launcher.ingame.InGamePopup.Kind as K
 import android.content.Context
 import com.joeysretro.joey64.JLog
@@ -11,7 +10,7 @@ import org.json.JSONObject
 import java.io.File
 
 /** Settings › On screen › Stats (approved Stats overlay mockup, 2026-11-07: scratchpad build_stats.py). */
-enum class StatsMode(@StringRes val label: Int, @StringRes val detail: Int) {
+enum class StatsMode(val label: Int, val detail: Int) {
     Off(Str.common_off, Str.onscreen_choice_stats_off_detail),
     Simple(Str.onscreen_choice_stats_simple, Str.onscreen_choice_stats_simple_detail),
     Full(Str.onscreen_choice_stats_full, Str.onscreen_choice_stats_full_detail),
@@ -21,7 +20,7 @@ enum class StatsMode(@StringRes val label: Int, @StringRes val detail: Int) {
     val next: StatsMode get() = entries[(ordinal + 1) % entries.size]
 }
 
-enum class StatsCorner(@StringRes val label: Int, val spot: PopupSpot) {
+enum class StatsCorner(val label: Int, val spot: PopupSpot) {
     TopRight(Str.onscreen_choice_corner_top_right, PopupSpot.TopRight), TopLeft(Str.onscreen_choice_corner_top_left, PopupSpot.TopLeft),
     BottomRight(Str.onscreen_choice_corner_bottom_right, PopupSpot.BottomRight), BottomLeft(Str.onscreen_choice_corner_bottom_left, PopupSpot.BottomLeft);
 
@@ -31,17 +30,17 @@ enum class StatsCorner(@StringRes val label: Int, val spot: PopupSpot) {
 
 /** Text size in sp: the mockup's 11, 13 and 15 px at its 870 px screen. */
 /** Extra small: approved statssize mockup 2026-12-14 (Full fits the RG DDS's black bar). */
-enum class StatsSize(@StringRes val label: Int, val sp: Float) { ExtraSmall(Str.onscreen_choice_size_xsmall, 9f), Small(Str.onscreen_choice_size_small, 11f), Medium(Str.onscreen_choice_size_medium, 13f), Large(Str.onscreen_choice_size_large, 15f) }
+enum class StatsSize(val label: Int, val sp: Float) { ExtraSmall(Str.onscreen_choice_size_xsmall, 9f), Small(Str.onscreen_choice_size_small, 11f), Medium(Str.onscreen_choice_size_medium, 13f), Large(Str.onscreen_choice_size_large, 15f) }
 
 /**
  * Background (approved statsbg mockup 2026-12-14, joey64-notes docs/img/statsbg.png): Dimmed, the see-through dark panel;
  * AMOLED black, pure black with no panel while the stats are in the black bar (over the picture they keep the panel).
  * The Layout row went with it: the stats are always one a line, in the bar when they fit, else at Position's corner.
  */
-enum class StatsBackground(@StringRes val label: Int) { Dimmed(Str.onscreen_choice_bg_dimmed), Black(Str.onscreen_choice_bg_black) }
+enum class StatsBackground(val label: Int) { Dimmed(Str.onscreen_choice_bg_dimmed), Black(Str.onscreen_choice_bg_black) }
 
 /** Graph (approved stats mockup 2): the frame times as a line (default) or bars. */
-enum class StatsGraph(@StringRes val label: Int) { Line(Str.onscreen_choice_graph_line), Bars(Str.onscreen_choice_graph_bars) }
+enum class StatsGraph(val label: Int) { Line(Str.onscreen_choice_graph_line), Bars(Str.onscreen_choice_graph_bars) }
 
 /** The eleven lines of What it shows (Full is Custom's default nine). Game settings: approved stats mockup 2, 2026-11-10. */
 

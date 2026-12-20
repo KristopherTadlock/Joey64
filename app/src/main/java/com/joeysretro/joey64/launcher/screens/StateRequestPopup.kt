@@ -95,7 +95,7 @@ internal fun StateRequestPopup(ask: StateRequests.Ask, model: LibraryModel, onAn
     }
 }
 
-private data class AnswerRow(val answer: Answer, val icon: Int, @androidx.annotation.StringRes val label: Int, @androidx.annotation.StringRes val detail: Int?)
+private data class AnswerRow(val answer: Answer, val icon: Int, val label: Int, val detail: Int?)
 
 private val ROWS = listOf(
     AnswerRow(Answer.Yes, Drawables.ic_send, Str.staterq_yes, Str.staterq_yes_detail),

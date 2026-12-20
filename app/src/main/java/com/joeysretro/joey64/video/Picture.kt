@@ -1,7 +1,6 @@
 package com.joeysretro.joey64.video
 
 import com.joeysretro.joey64.Str
-import androidx.annotation.StringRes
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.controls.ControlsStore
 import com.joeysretro.joey64.launcher.text.Words
@@ -19,13 +18,13 @@ import java.io.File
  * One setting of a built-in shader: a value 0..255 for the host, shown as a percent or by [names]. [id] names it in code;
  * [label] and [detail] are its words, [help] the Adjust popup's longer line.
  */
-data class ShaderParam(val id: String, @StringRes val label: Int, @StringRes val detail: Int, @StringRes val help: Int, val default: Int,
-                       val steps: List<Int>, @StringRes val names: List<Int>? = null, val signed: Boolean = false) {
+data class ShaderParam(val id: String, val label: Int, val detail: Int, val help: Int, val default: Int,
+                       val steps: List<Int>, val names: List<Int>? = null, val signed: Boolean = false) {
     fun label(words: Words, v: Int): String = names?.getOrNull(v)?.let { words.get(it) } ?: if (signed && v > 0) "+$v%" else "$v%"
 }
 
 /** A built-in shader; [nativeId] is look.glsl's SH_ number. */
-data class ShaderDef(val id: String, val nativeId: Int, @StringRes val label: Int, @StringRes val detail: Int, val params: List<ShaderParam>) {
+data class ShaderDef(val id: String, val nativeId: Int, val label: Int, val detail: Int, val params: List<ShaderParam>) {
     val defaults: List<Int> get() = params.map { it.default }
 }
 
