@@ -44,3 +44,14 @@ New features add English strings. A translation that is missing them still build
 ## Code
 
 Joey64 is GPL-3.0-or-later. Code contributions are licensed the same way. For anything bigger than a fix, open an issue first so we can agree on the approach. Screens and settings follow a shared design, and new ones are drawn and agreed before they're built.
+
+### Where code lives
+
+Joey64 is being prepared for a second platform (see `docs/linux-port-design.md`), so code is split by what it may use:
+
+- `shared/src/commonMain` — platform-agnostic Kotlin: seam interfaces and pure models. No `java.*`, no Android.
+- `shared/src/jvmCommonMain` — the bulk of the shared UI and feature logic. JVM APIs (`java.io.File`, `org.json`) are fine; Android APIs are not. Resource ids are named through `Str`/`Plurals`/`Drawables`, never `R` directly.
+- `shared/src/androidMain` and `app/` — the Android shell: activities, services, SAF, Keystore, the native host glue.
+- `app/src/main/res/values/strings.xml` stays the one file translators edit. The shared module's Compose resources are generated from it at build time; never edit the generated copy.
+
+`./gradlew :app:testDebugUnitTest` runs the app tests and the shared module's tests. New shared code goes in `jvmCommonMain` unless it needs Android, and its tests move with it.

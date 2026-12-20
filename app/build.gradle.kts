@@ -218,3 +218,11 @@ dependencies {
 
 tasks.named("preBuild") { dependsOn(copyCoreVersion) }
 afterEvaluate { listOf("preReleaseBuild", "prePlayBuild").forEach { tasks.named(it) { dependsOn(checkBundledFiles) } } }
+
+// The translator workflow and CONTRIBUTING name :app:testDebugUnitTest as the
+// one test command, so it also runs the shared module's tests. (A --tests
+// filter applies to the app tests only; run :shared:jvmTest directly to
+// filter those.)
+tasks.matching { it.name == "testDebugUnitTest" }.configureEach {
+    dependsOn(":shared:jvmTest", ":shared:testDebugUnitTest")
+}
