@@ -8,13 +8,13 @@ class ScanPlanTest {
         val games = listOf(known("doc1"), known("doc2"), known("gone", usb))
         val listing = listOf(found("doc1", modified = 2), found("doc3"))
         val scanned = mutableSetOf(usb)
-        val skips = com.joeysretro.joey64.launcher.storage.RomFolders.Skips()
+        val skips = com.joeysretro.joey64.launcher.storage.RomFolderRules.Skips()
         skips.incompleteTree = true
         skips.includeCompleteTree(scanned, sd)
         val partial = ScanPlanner.plan(listing, games, scanned)
         assertEquals(listing, partial.toRead)
         assertEquals(listOf("$usb/gone"), partial.gone)
-        com.joeysretro.joey64.launcher.storage.RomFolders.Skips().includeCompleteTree(scanned, sd)
+        com.joeysretro.joey64.launcher.storage.RomFolderRules.Skips().includeCompleteTree(scanned, sd)
         val complete = ScanPlanner.plan(listing, games, scanned)
         assertEquals(listOf("$sd/doc2", "$usb/gone"), complete.gone)
     }

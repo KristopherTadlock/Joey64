@@ -45,11 +45,11 @@ object PipelineWarmup {
     fun key(ctx: Context): String {
         val v = VideoStore(ctx).forGame(null)
         val install = ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime
-        val autoRan = ctx.getSharedPreferences("device", Context.MODE_PRIVATE).getString("driver", null) ?: "-"
+        val autoRan = com.joeysretro.joey64.platform.AndroidKeyValueStores(ctx).open("device").getString("driver", null) ?: "-"
         val system = Integer.toHexString(Build.FINGERPRINT.hashCode())
         // The picks noted as failed on this install (MainActivity's driver_failed): a pick failing after a warm-up moves
         // the game to Auto's driver, so the warm-up runs again for that one (Mobile 10).
-        val failed = failedKey(ctx.getSharedPreferences("device", Context.MODE_PRIVATE).getString("driver_failed", null), install.toString())
+        val failed = failedKey(com.joeysretro.joey64.platform.AndroidKeyValueStores(ctx).open("device").getString("driver_failed", null), install.toString())
         return "$install|${v[VideoKey.Renderer]}|${v[VideoKey.Driver]}|${v.int(VideoKey.Resolution)}|$autoRan|$system|${PipelineRecords.count(ctx)}|$failed"
     }
 
@@ -464,7 +464,7 @@ open class PipelineWarmupService : Service() {
         val pageSize = try { android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE) } catch (_: Exception) { 4096L }
         val chain = GpuRules.chain(systemFamily, Build.VERSION.SDK_INT, upscale, pageSize, cpuLse).value
         val auto = GpuRules.autoDriver(systemFamily, upscale).value
-        val devicePrefs = ctx.getSharedPreferences("device", MODE_PRIVATE)
+        val devicePrefs = com.joeysretro.joey64.platform.AndroidKeyValueStores(ctx).open("device")
         val install = ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime.toString()
         // Settings' pick as MainActivity reads it: "bundled" is Auto's Turnip (else Gen8), then the failure map and the
         // CPU and Android checks for that id. A pick that failed or can't run here warms what the game will run instead:
@@ -483,13 +483,14 @@ open class PipelineWarmupService : Service() {
             if (!GpuRules.tested(systemFamily)) return none("no game rules on this GPU")
             val games = PipelineWarmup.ruleGames(ctx)
             val ruled = games.mapNotNull { GpuRules.gameDriver(it, systemFamily)?.value }.distinct()
-                .filter { it != mainDriver && (it.asset == null || BundledDriverFile.get(ctx, it.asset) != null) }
+                .filter { it != mainDriver && (it.asset?.let { a -> BundledDriverFile.get(ctx, a) } != null || it.asset == null) }
             ruled.firstOrNull()?.also { JLog.i(TAG, "pipeline second-driver warm-up: ${it.id} for ${games.count { m -> GpuRules.gameDriver(m, systemFamily)?.value == it }} rule game(s), the main warm-up's is ${mainDriver.id}") }
                 ?: return none("no rule game needs another driver on ${GpuRules.familyKey(systemFamily)}")
         }
         var custom: Probe? = null
-        if (driver.asset != null) {
-            val lib = BundledDriverFile.get(ctx, driver.asset) ?: return none("driver not bundled")
+        val driverAsset = driver.asset
+        if (driverAsset != null) {
+            val lib = BundledDriverFile.get(ctx, driverAsset) ?: return none("driver not bundled")
             val tmp = File(ctx.cacheDir, "gpu_tmp_warm").apply { mkdirs() }
             NativeBridge.setVulkanDriver("${lib.parent}/", lib.name, "${ctx.applicationInfo.nativeLibraryDir}/", "${tmp.absolutePath}/")
             custom = parse(NativeBridge.probeVulkan(true)) ?: return none("driver does not load")

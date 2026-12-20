@@ -2775,7 +2775,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      */
     private fun firstStartSinceUpdate(): Boolean = try {
         val pkg = packageManager.getPackageInfo(packageName, 0)
-        val prefs = getSharedPreferences("device", MODE_PRIVATE)
+        val prefs = com.joeysretro.joey64.platform.AndroidKeyValueStores(this).open("device")
         val noted = prefs.getLong("play_install", 0L)
         prefs.edit().putLong("play_install", pkg.lastUpdateTime).apply()
         pkg.lastUpdateTime != pkg.firstInstallTime && noted != pkg.lastUpdateTime
@@ -2804,7 +2804,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             global[com.joeysretro.joey64.video.VideoKey.Renderer] !in setOf("auto", "")) return null
         // The last game start's GPU family, else (the first start after an install) the warm-up's own
         val family = com.joeysretro.joey64.video.PipelineWarmup.ruleFamily(
-            getSharedPreferences("device", MODE_PRIVATE).getString("gpu_family", null), com.joeysretro.joey64.video.PipelineWarmup.family(this))
+            com.joeysretro.joey64.platform.AndroidKeyValueStores(this).open("device").getString("gpu_family", null), com.joeysretro.joey64.video.PipelineWarmup.family(this))
         // The first start after an install, before the warm-up has probed the GPU: no family yet. A game that has a rule on
         // some GPU then looks again in warmGate once the warm-up writes it (CX-1220-023).
         warmRulePending = family == null && GpuRules.ruleGames(listOfNotNull(launcherString(EXTRA_MD5))).isNotEmpty()

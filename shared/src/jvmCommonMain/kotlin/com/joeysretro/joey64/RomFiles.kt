@@ -4,7 +4,7 @@ import java.io.File
 import java.io.InputStream
 import java.io.PushbackInputStream
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
-import com.joeysretro.joey64.launcher.library.NativeSevenZ
+import com.joeysretro.joey64.launcher.library.NativeSevenZReader
 
 /**
  * ROM files as the app is handed them: a plain ROM in any byte order (.z64/.v64/.n64/.bin/.u1 and so on; the core
@@ -129,9 +129,9 @@ object RomFiles {
             write(entry, out)
             return name.substringAfterLast('/')
         }
-        when (val native = NativeSevenZ.read(archive, ::take)) {
-            is NativeSevenZ.Outcome.Read -> native.value
-            is NativeSevenZ.Outcome.Unavailable -> {
+        when (val native = NativeSevenZReader.read(archive, ::take)) {
+            is NativeSevenZReader.Outcome.Read -> native.value
+            is NativeSevenZReader.Outcome.Unavailable -> {
                 // Reopen from the beginning for unsupported methods, just as the scanner does.
                 SevenZFile.builder().setFile(archive).setMaxMemoryLimitKb(MAX_7Z_MEMORY_KB).get().use { sz ->
                     var found: String? = null

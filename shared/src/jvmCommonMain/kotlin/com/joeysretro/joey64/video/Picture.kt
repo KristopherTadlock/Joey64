@@ -272,7 +272,6 @@ object Picture {
  * Shader list. Images picked for Sides and Overlay are copied to `files/video/images/`.
  */
 class PictureStore(private val dir: File) {
-    constructor(context: android.content.Context) : this(File(context.filesDir, "video"))
 
     private val presetsDir = File(dir, "presets")
     val imagesDir = File(dir, "images")

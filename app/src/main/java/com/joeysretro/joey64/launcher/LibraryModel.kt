@@ -39,6 +39,7 @@ import com.joeysretro.joey64.launcher.library.LibraryScanner
 import com.joeysretro.joey64.launcher.library.Progress
 import com.joeysretro.joey64.launcher.library.RomCheck
 import com.joeysretro.joey64.launcher.storage.FolderNames
+import com.joeysretro.joey64.launcher.storage.RomFolderRules
 import com.joeysretro.joey64.launcher.storage.RomFolders
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -977,7 +978,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
      */
     private var readFolders: Set<Uri>? = readPrefs().getStringSet(READ_FOLDERS, null)?.mapTo(HashSet()) { Uri.parse(it) }
 
-    private fun readPrefs() = getApplication<Application>().getSharedPreferences("library_read", android.content.Context.MODE_PRIVATE)
+    private fun readPrefs() = com.joeysretro.joey64.platform.AndroidKeyValueStores(getApplication<Application>()).open("library_read")
 
     /**
      * The launcher is in front: reads the folders as Settings › Library › Look for new games says (When
@@ -1859,7 +1860,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         // Match the actual scanner when a provider exposes only some children.
         // A partial walk with no games cannot establish that the folder is empty.
         val kept = HashSet<String>()
-        val skips = RomFolders.Skips()
+        val skips = RomFolderRules.Skips()
         val files = RomFolders.scan(app.contentResolver, tree, kept, skips)
         // Names alone count any zip; a few bytes of each say which are N64 games, 6 at a time.
         val pool = java.util.concurrent.Executors.newFixedThreadPool(6)

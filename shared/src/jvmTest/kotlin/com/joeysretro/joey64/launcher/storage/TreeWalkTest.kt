@@ -9,7 +9,7 @@ import org.junit.Test
 
 class TreeWalkTest {
     @Test fun opaqueIdsKeepUnseenRowsAndVisitLaterSiblings() {
-        val skipped = RomFolders.Skips()
+        val skipped = RomFolderRules.Skips()
         val found = TreeWalk.walk("42", emptyList(), 4, true,
             failed = { _, _ -> skipped.incompleteTree = true }) { id ->
             when (id) {

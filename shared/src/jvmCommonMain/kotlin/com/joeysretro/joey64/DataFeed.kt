@@ -19,7 +19,7 @@ object DataFeed {
     const val RECHECK_MS = 15 * 60_000L
 
     /** Only a server 404 means an optional list is absent. Local opens can also throw FileNotFoundException. */
-    internal class NotPublished(url: String) : FileNotFoundException(url)
+    class NotPublished(url: String) : FileNotFoundException(url)
 
     internal fun checkResponse(code: Int, url: String) {
         if (code == 404) throw NotPublished(url)

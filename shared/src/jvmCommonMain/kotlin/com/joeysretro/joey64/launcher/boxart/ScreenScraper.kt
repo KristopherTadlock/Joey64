@@ -84,7 +84,7 @@ object ScreenScraper {
         }
     }
 
-    internal fun readResponse(c: HttpURLConnection, what: String): ByteArray {
+    fun readResponse(c: HttpURLConnection, what: String): ByteArray {
         val code = c.responseCode
         // A stale media link means the same as NOMEDIA. Only classify an explicit
         // cover response here, never a failed file write or a missing game lookup.
@@ -165,5 +165,5 @@ object ScreenScraperPick {
 }
 
 /** A missing cover or a successful response that could not be decoded as an image. */
-internal class NotAnImage(size: Int? = null) :
+class NotAnImage(size: Int? = null) :
     IOException(if (size == null) "cover: not found" else "cover: not an image ($size bytes)")

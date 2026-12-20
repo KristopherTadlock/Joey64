@@ -62,7 +62,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         val known = db.knownFiles()
         val knownGames by lazy { known.asSequence().filter { it.gameId != null }.map { it.uri }.toHashSet() }
         val keepUnder = HashSet<String>()
-        val skips = RomFolders.Skips()
+        val skips = RomFolderRules.Skips()
         val failedNames = java.util.Collections.synchronizedList(ArrayList<String>())
         val again = java.util.Collections.synchronizedList(ArrayList<FoundRom>())
         for (tree in treeUris) {
@@ -70,9 +70,9 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
             // Permission gone, the folder isn't there (card out) or a folder in it couldn't be listed: skipped, its games kept.
             // Each listing notes its left-out files apart; only the one used counts (0.2.11 audit low: a folder listed
             // again counted them twice).
-            var listSkips = RomFolders.Skips()
+            var listSkips = RomFolderRules.Skips()
             fun list(): List<com.joeysretro.joey64.launcher.storage.RomFile>? = if (RomFolders.readableNow(context, tree)) {
-                listSkips = RomFolders.Skips()
+                listSkips = RomFolderRules.Skips()
                 try { val keep = HashSet<String>(); RomFolders.scan(resolver, tree, keep, listSkips).also { keepUnder += keep } } catch (e: Exception) { JLog.w(TAG, "can't list $tree" + "\n" + Log.getStackTraceString(e)); null }
             } else null
             var files = list()

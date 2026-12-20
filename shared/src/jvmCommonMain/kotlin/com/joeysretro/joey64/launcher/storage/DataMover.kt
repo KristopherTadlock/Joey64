@@ -56,7 +56,7 @@ object DataMover {
 
     /** Copy first. The caller must durably select the destination before invoking the
      * returned cleanup. Discarding it leaves both trees usable for a retry. */
-    internal fun prepare(from: FileSpace, to: FileSpace, kinds: Collection<DataKind>,
+    fun prepare(from: FileSpace, to: FileSpace, kinds: Collection<DataKind>,
                          onTransfer: () -> Unit = {}): () -> MoveResult {
         val copies = linkedMapOf<List<String>, Boolean>()
         val directories = mutableListOf<List<String>>()

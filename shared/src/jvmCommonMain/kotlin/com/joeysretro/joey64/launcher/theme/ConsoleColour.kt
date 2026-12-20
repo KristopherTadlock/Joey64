@@ -43,7 +43,7 @@ enum class ConsoleColour(val title: String, val top: Int, val base: Int = top, v
     }
 }
 
-internal val LocalColourPreview = staticCompositionLocalOf<MutableState<ConsoleColour?>?> { null }
+val LocalColourPreview = staticCompositionLocalOf<MutableState<ConsoleColour?>?> { null }
 private fun rgb(n: Int) = Color(n or 0xff000000.toInt())
 
 // Blend in display RGB, matching the picker preview.
@@ -51,7 +51,7 @@ private fun Color.mix(to: Color, amount: Float) = Color(
     red + (to.red - red) * amount, green + (to.green - green) * amount, blue + (to.blue - blue) * amount
 )
 
-internal fun ConsoleColour.palette(dark: Boolean): JoeyColors {
+fun ConsoleColour.palette(dark: Boolean): JoeyColors {
     val original = if (dark) DarkColors else LightColors
     if (this == ConsoleColour.Joey64) return original
     val shell = rgb(top)
@@ -85,7 +85,7 @@ internal fun ConsoleColour.palette(dark: Boolean): JoeyColors {
 }
 
 @Composable
-internal fun ShellSwatch(shell: ConsoleColour) {
+fun ShellSwatch(shell: ConsoleColour) {
     val shape = RoundedCornerShape(4.dp)
     Canvas(Modifier.padding(end = 8.dp).size(24.dp, 18.dp).clip(shape)
         .border(1.dp, JoeyTheme.colors.text.copy(alpha = .45f), shape)) {
@@ -97,7 +97,7 @@ internal fun ShellSwatch(shell: ConsoleColour) {
 internal val LocalShell = staticCompositionLocalOf { ConsoleColour.Joey64 }
 
 @Composable
-internal fun Modifier.shellPage(): Modifier {
+fun Modifier.shellPage(): Modifier {
     val shell = LocalShell.current
     val colors = JoeyTheme.colors
     val page = background(colors.page)
