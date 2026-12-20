@@ -31,8 +31,31 @@ class AndroidBundledAssets(context: Context) : BundledAssets {
 
 class AndroidClipboard(context: Context) : Clipboard {
     private val app = context.applicationContext
-    override fun setText(text: String) {
+    override fun setText(text: String, label: String?) {
         val manager = app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        manager.setPrimaryClip(ClipData.newPlainText(null, text))
+        manager.setPrimaryClip(ClipData.newPlainText(label, text))
+    }
+}
+
+class AndroidUrlOpener(private val context: Context) : UrlOpener {
+    override fun open(url: String) {
+        try {
+            context.startActivity(
+                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+        } catch (e: Exception) { /* no browser */ }
+    }
+}
+
+class AndroidShareService(private val context: Context) : ShareService {
+    override fun shareFile(file: java.io.File, mime: String, title: String) {
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".launch", file)
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType(mime)
+            .putExtra(android.content.Intent.EXTRA_STREAM, uri)
+            .putExtra(android.content.Intent.EXTRA_SUBJECT, title)
+            .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        runCatching {
+            context.startActivity(android.content.Intent.createChooser(send, null)
+                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        }
     }
 }

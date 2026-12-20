@@ -8,10 +8,7 @@ import com.joeysretro.joey64.launcher.components.TwoColumns
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.core.net.toUri
 import androidx.compose.foundation.horizontalScroll
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
@@ -481,8 +478,8 @@ private fun AboutTab(updates: UpdateModel, onHints: (List<Hint>) -> Unit, modifi
             JoeyRow(resString(Str.about_renderer), value = AboutInfo.renderer(context), sideways = true, onFocused = { if (it) focused = "rdr" })
             JoeyRow(resString(Str.about_device), value = info.device, sideways = true, onFocused = { if (it) focused = "dev" })
             JoeyRow(resString(Str.about_row_copy), value = if (copied) resString(Str.about_copied) else null, sideways = true, onFocused = { if (it) focused = "copy" }) {
-                val clip = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clip.setPrimaryClip(ClipData.newPlainText(words.get(Str.about_device_info_clip), AboutInfo.report(context, info)))
+                com.joeysretro.joey64.platform.AndroidClipboard(context)
+                    .setText(AboutInfo.report(context, info), words.get(Str.about_device_info_clip))
                 copied = true
             }
             // Share logs (2026-11-10: in Settings › About): the kept sessions' logs in one zip, through Android's share sheet.
@@ -499,8 +496,7 @@ private fun AboutTab(updates: UpdateModel, onHints: (List<Hint>) -> Unit, modifi
             SectionLabel(resString(Str.about_section_licence))
             JoeyRow(resString(Str.about_free_software), value = resString(Str.about_gpl_value), sideways = true, onFocused = { if (it) focused = "gpl" }) { open = "gpl" }
             JoeyRow(resString(Str.about_row_source), value = resString(Str.about_source_value), sideways = true, onFocused = { if (it) focused = "src" }) {
-                try { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, "https://${JOEY64_LICENCE.url}".toUri())) }
-                catch (e: Exception) { /* no browser */ }
+                com.joeysretro.joey64.platform.AndroidUrlOpener(context).open("https://${JOEY64_LICENCE.url}")
             }
             SectionLabel(resString(Str.about_section_credits))
             JoeyRow(resString(Str.about_row_oss), value = "${OSS_ENTRIES.size} ›", sideways = true, onFocused = { if (it) focused = "oss" }) { open = "oss" }

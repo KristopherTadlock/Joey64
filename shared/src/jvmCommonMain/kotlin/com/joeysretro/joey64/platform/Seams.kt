@@ -19,7 +19,7 @@ interface BundledAssets {
 
 /** Seam 11 (the part that is a seam): putting text on the clipboard. */
 interface Clipboard {
-    fun setText(text: String)
+    fun setText(text: String, label: String? = null)
 }
 
 /**
