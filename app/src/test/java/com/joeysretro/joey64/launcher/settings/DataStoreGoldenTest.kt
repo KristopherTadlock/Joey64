@@ -1,6 +1,5 @@
 package com.joeysretro.joey64.launcher.settings
 
-import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -22,12 +21,13 @@ import java.nio.file.Files
  * on every installed copy, so a newer DataStore must read that file as-is, and
  * what it writes must stay readable if the upgrade is rolled back. The fixture
  * beside this test (datastore-1.0.0.preferences_pb.b64, base64 so the fixture
- * stays reviewable text) was written by 1.0.0 with
- * the values below. theme/rom_folders/download_box_art are SettingsStore's
- * real keys; last_look_day is deliberately not (the real key is
- * library_last_look_day), so the write test also proves unknown keys survive
- * an edit untouched. Rollback (1.0.0 reading a 1.1.7-written file) is not
- * covered here and is owed on device.
+ * stays reviewable text) is devtools/datastore-rollback's write output under
+ * 1.0.0 with the values below; that script also proves the rollback
+ * direction on the JVM (1.0.0 reads and edits a 1.1.7-written file), so
+ * neither direction is owed on device. theme/rom_folders/download_box_art
+ * are SettingsStore's real keys; last_look_day is deliberately not (the real
+ * key is library_last_look_day), so the write test also proves unknown keys
+ * survive an edit untouched.
  */
 class DataStoreGoldenTest {
     private val theme = stringPreferencesKey("theme")
@@ -40,8 +40,9 @@ class DataStoreGoldenTest {
         File("app/src/test/java/com/joeysretro/joey64/launcher/settings/datastore-1.0.0.preferences_pb.b64"),
     ).first { it.exists() }.let { java.util.Base64.getMimeDecoder().decode(it.readText()) }
 
+    // The production handler, so deleting or breaking it fails here.
     private fun storeOn(file: File) = PreferenceDataStoreFactory.create(
-        corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+        corruptionHandler = damagedPreferencesHandler("launcher settings"),
         produceFile = { file },
     )
 
@@ -62,11 +63,31 @@ class DataStoreGoldenTest {
         file.writeBytes(fixtureBytes())
         val store = storeOn(file)
         store.edit { it[theme] = "Light" }
-        val prefs = store.data.first()
+        // Reopen a fresh store: the same instance's cache could mask a
+        // serialization break.
+        val prefs = storeOn(file).data.first()
         assertEquals("Light", prefs[theme])
+        assertEquals(setOf("content://com.android.externalstorage.documents/tree/primary%3AROMs"), prefs[romFolders])
         assertEquals(true, prefs[boxArt])
         assertEquals(20454L, prefs[lastLookDay])
         assertTrue(file.length() > 0)
+    }
+
+    /**
+     * Writing the fixture's values from empty under the current DataStore
+     * produces the fixture's exact bytes: the format did not move, which is
+     * what makes the rollback direction (devtools/datastore-rollback) hold.
+     */
+    @Test fun writingTheSameValuesProducesTheSameBytes() = runBlocking {
+        val dir = Files.createTempDirectory("datastore-golden").toFile()
+        val file = File(dir, "launcher_settings.preferences_pb")
+        storeOn(file).edit {
+            it[theme] = "Dark"
+            it[romFolders] = setOf("content://com.android.externalstorage.documents/tree/primary%3AROMs")
+            it[boxArt] = true
+            it[lastLookDay] = 20454L
+        }
+        assertEquals(fixtureBytes().toList(), file.readBytes().toList())
     }
 
     @Test fun aDamagedFileStartsFromEmpty() = runBlocking {
