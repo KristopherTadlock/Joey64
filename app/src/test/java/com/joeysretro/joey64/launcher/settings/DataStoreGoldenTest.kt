@@ -21,7 +21,8 @@ import java.nio.file.Files
  * section 6): `launcher_settings.preferences_pb` was written by DataStore 1.0.0
  * on every installed copy, so a newer DataStore must read that file as-is, and
  * what it writes must stay readable if the upgrade is rolled back. The fixture
- * beside this test (datastore-1.0.0.preferences_pb) was written by 1.0.0 with
+ * beside this test (datastore-1.0.0.preferences_pb.b64, base64 so the fixture
+ * stays reviewable text) was written by 1.0.0 with
  * the values below. theme/rom_folders/download_box_art are SettingsStore's
  * real keys; last_look_day is deliberately not (the real key is
  * library_last_look_day), so the write test also proves unknown keys survive
@@ -34,10 +35,10 @@ class DataStoreGoldenTest {
     private val boxArt = booleanPreferencesKey("download_box_art")
     private val lastLookDay = longPreferencesKey("last_look_day")
 
-    private fun fixture(): File = listOf(
-        File("src/test/java/com/joeysretro/joey64/launcher/settings/datastore-1.0.0.preferences_pb"),
-        File("app/src/test/java/com/joeysretro/joey64/launcher/settings/datastore-1.0.0.preferences_pb"),
-    ).first { it.exists() }
+    private fun fixtureBytes(): ByteArray = listOf(
+        File("src/test/java/com/joeysretro/joey64/launcher/settings/datastore-1.0.0.preferences_pb.b64"),
+        File("app/src/test/java/com/joeysretro/joey64/launcher/settings/datastore-1.0.0.preferences_pb.b64"),
+    ).first { it.exists() }.let { java.util.Base64.getMimeDecoder().decode(it.readText()) }
 
     private fun storeOn(file: File) = PreferenceDataStoreFactory.create(
         corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
@@ -47,7 +48,7 @@ class DataStoreGoldenTest {
     @Test fun aFileWrittenByDataStore100ReadsBack() = runBlocking {
         val dir = Files.createTempDirectory("datastore-golden").toFile()
         val file = File(dir, "launcher_settings.preferences_pb")
-        fixture().copyTo(file)
+        file.writeBytes(fixtureBytes())
         val prefs = storeOn(file).data.first()
         assertEquals("Dark", prefs[theme])
         assertEquals(setOf("content://com.android.externalstorage.documents/tree/primary%3AROMs"), prefs[romFolders])
@@ -58,7 +59,7 @@ class DataStoreGoldenTest {
     @Test fun writingKeepsTheSameKeysAndValues() = runBlocking {
         val dir = Files.createTempDirectory("datastore-golden").toFile()
         val file = File(dir, "launcher_settings.preferences_pb")
-        fixture().copyTo(file)
+        file.writeBytes(fixtureBytes())
         val store = storeOn(file)
         store.edit { it[theme] = "Light" }
         val prefs = store.data.first()
