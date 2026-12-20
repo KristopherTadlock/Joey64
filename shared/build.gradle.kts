@@ -28,18 +28,37 @@ val generateComposeResources by tasks.registering(Exec::class) {
     inputs.dir(resDir)
     inputs.file(layout.projectDirectory.file("../devtools/gen-compose-resources.py"))
     outputs.dir(outDir)
-    // python3 on Linux/macOS, python/py on the maintainer's Windows setup.
-    val python = listOf("python3", "python", "py").firstOrNull { name ->
+    // Python 3 generates the JVM Compose resources (and only those: the
+    // task wiring below keeps it out of Android builds entirely). On
+    // Windows the py launcher comes first and the Microsoft Store stub
+    // (WindowsApps\python3.exe, which opens the Store) is never a
+    // candidate; doFirst verifies the interpreter really is Python 3.
+    val windows = System.getProperty("os.name").orEmpty().startsWith("Windows")
+    val candidates = if (windows) listOf("py" to listOf("-3"), "python" to emptyList())
+        else listOf("python3" to emptyList(), "python" to emptyList())
+    val python = candidates.firstOrNull { (name, _) ->
         System.getenv("PATH").orEmpty().split(File.pathSeparator)
-            .any { dir -> File(dir, name).canExecute() || File(dir, "$name.exe").canExecute() }
-    } ?: "python3"
-    doFirst { outDir.get().asFile.deleteRecursively() }
+            .filter { it.isNotBlank() && "WindowsApps" !in it }
+            .any { dir -> File(dir.trim('"'), name).canExecute() || File(dir.trim('"'), "$name.exe").canExecute() }
+    } ?: candidates.first()
+    doFirst {
+        outDir.get().asFile.deleteRecursively()
+        val version = try {
+            val p = ProcessBuilder(listOf(python.first) + python.second + "--version")
+                .redirectErrorStream(true).start()
+            p.inputStream.bufferedReader().readText().trim().also { p.waitFor() }
+        } catch (e: Exception) { "" }
+        val major = Regex("Python (\\d+)").find(version)?.groupValues?.get(1)?.toIntOrNull()
+        if (major == null || major < 3) throw GradleException(
+            "Generating JVM Compose resources needs Python 3 (tried '${python.first}', got '$version'). " +
+            "Install Python 3 or put it on PATH; Android builds do not need it.")
+    }
     commandLine(
-        python,
+        listOf(python.first) + python.second + listOf(
         layout.projectDirectory.file("../devtools/gen-compose-resources.py").asFile.absolutePath,
         resDir.asFile.absolutePath,
         outDir.get().asFile.absolutePath,
-    )
+    ))
 }
 
 compose.resources {
@@ -81,7 +100,14 @@ kotlin {
                 api(compose.runtime)
                 api(compose.ui)
                 api(compose.foundation)
-                api(compose.material3)
+                // CMP material3's Android runtime variant drags in
+                // ui-backhandler, which nothing imports (back handling is
+                // androidx.activity.compose.BackHandler): exclude it so the
+                // Android dependency tree matches pre-CMP and release/play
+                // resolve. The JVM target still gets it via ui-desktop.
+                api(compose.material3) {
+                    exclude(group = "org.jetbrains.compose.ui", module = "ui-backhandler")
+                }
                 implementation(libs.commons.compress)
                 implementation(libs.xz)
                 compileOnly(libs.org.json)
@@ -138,5 +164,27 @@ android {
     lint { disable += "MissingTranslation" }
 }
 
-tasks.matching { it.name.contains("ResourceAccessors") || it.name.contains("XmlValueResources") || it.name == "compileKotlinJvm" || it.name == "jvmProcessResources" }
-    .configureEach { dependsOn(generateComposeResources) }
+// Only the JVM target consumes the generated resources, so only its tasks
+// depend on the generator: Android builds (assembleDebug/Release, bundlePlay)
+// never run Python. The earlier contains() matching also caught the
+// Android/Common resource tasks and made every Android build need it.
+tasks.matching {
+    it.name in setOf(
+        "convertXmlValueResourcesForJvmMain",
+        "generateResourceAccessorsForJvmMain",
+        "compileKotlinJvm",
+        "jvmProcessResources",
+    )
+}.configureEach { dependsOn(generateComposeResources) }
+
+// Compile and test against the coroutines that ships: CMP/lifecycle
+// transitives request 1.8.0, :app pins the APK to 1.7.3, and without the
+// same pin here shared code would compile/test on 1.8.0 and could use an
+// API that is absent on device.
+configurations.configureEach {
+    resolutionStrategy {
+        force("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3")
+        force("org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.7.3")
+        force("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
+    }
+}

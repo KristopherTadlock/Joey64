@@ -193,9 +193,12 @@ kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarg
 dependencies {
     implementation(platform(libs.compose.bom))
     implementation(project(":shared"))
-    // DataStore 1.1.7 / Compose Multiplatform transitives would otherwise
-    // silently move coroutines 1.7.3 -> 1.8.0; PR 1 changes no runtime
-    // version it does not name.
+    // Compose Multiplatform 1.8.2 / JetBrains lifecycle transitives request
+    // coroutines 1.8.0 (DataStore 1.1.7 requests 1.7.3); without this pin the
+    // APK would silently move 1.7.3 -> 1.8.0. PR 1 changes no runtime
+    // version it does not name, so 1.7.3 ships and :shared compiles/tests
+    // against the same version (its build file pins it too). Taking 1.8.0
+    // is its own change, with device evidence.
     constraints { implementation(libs.kotlinx.coroutines.core) { version { strictly("1.7.3") } } }
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.graphics)
