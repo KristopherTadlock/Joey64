@@ -1340,8 +1340,9 @@ carries the same list for reviewers who do not read this far.
   generated `ResTable` translates an id back to the exact `R` id it always
   was; on the JVM target a generated `ResJvm` maps it to the Compose
   resource. Nothing persists these ids. A unit test re-derives the hashes,
-  checks the tables agree, audits that no generated id reaches an Android
-  API outside the actuals, and fails on dead resources. Float format specs
+  checks the tables agree, scans for Android resource-id sinks outside the
+  actuals, and fails on dead resources (the typed ids are the real guard;
+  the scan catches a future Int carrier reopening the class). Float format specs
   (`%1$.1f`), which Compose resources cannot express, are recorded by the
   generator in a table the JVM `resString`/`resPlural` actuals apply.
   Strings with a literal `%` (`formatted="false"`) are recorded too:
@@ -1360,11 +1361,11 @@ carries the same list for reviewers who do not read this far.
   seam interfaces that need `File`/`InputStream` forced the file's source
   set; Clipboard and UrlOpener sit beside them for now and can move down
   when a non-JVM target exists. `Words`, `JLog`, `PadKey`/`PadAxis` and the
-  `KeyValueStore`/`SqlExecutor` contracts are in `commonMain`. Only seams
-  with real call sites exist in PR 1 (BundledAssets, Clipboard, ShareService,
-  UrlOpener): the design's other seams (picked folder, pad identity, app
-  dirs, build info, credential store) arrive with PR 2's shell, where a
-  second implementation can show whether the shape fits.
+  `KeyValueStore`/`SqlExecutor` contracts are in `commonMain`. The seams
+  that exist in PR 1 (BundledAssets, Clipboard, ShareService, UrlOpener)
+  are wired at real call sites; the design's other seams (picked folder,
+  pad identity, app dirs, build info, credential store) arrive with PR 2's
+  shell, where a second implementation can show whether the shape fits.
 - **JVM actuals exist in PR 1 (§4.2).** The compile-only `jvm()` target has
   real actuals where they are trivial (resource text, float formatting, the
   one-window token) and named stubs where PR 2 owns the work (`resPainter`

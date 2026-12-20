@@ -19,20 +19,27 @@ class ShellInstallTest {
         val manifest = file("src/main/AndroidManifest.xml").readText() +
             file("src/debug/AndroidManifest.xml").readText()
         val components = Regex(
-            """<(activity|service|receiver|provider)\b[^>]*?android:name="([^"]+)"""",
+            """<(activity|service|receiver|provider)(?=[\s>])[^>]*?android:name="([^"]+)"""",
             RegexOption.DOT_MATCHES_ALL,
         ).findAll(manifest).map { it.groupValues[2] }.toList()
-        val sources = listOf("src/main/java", "src/debug/java").map { file(it) }
-            .flatMap { it.walkTopDown() }.filter { it.isFile && it.extension == "kt" }
-            .associateBy { it.nameWithoutExtension }
+        // Keyed by every class/object declared, not by filename:
+        // PipelineWarmupService lives in PipelineWarmup.kt.
+        val sources = mutableMapOf<String, String>()
+        for (root in listOf("src/main/java", "src/debug/java").map { file(it) })
+            for (f in root.walkTopDown()) {
+                if (!f.isFile || f.extension != "kt") continue
+                val text = f.readText()
+                for (m in Regex("""(?:class|object)\s+(\w+)""").findAll(text))
+                    sources.putIfAbsent(m.groupValues[1], text)
+            }
         val missing = components.filter { name ->
             if (name.startsWith("androidx.")) return@filter false
             val simple = name.substringAfterLast('.')
-            val source = sources[simple]?.readText() ?: return@filter true
+            val source = sources[simple] ?: return@filter true
             if ("AndroidShell.install()" in source) return@filter false
             // A subclass inherits attachBaseContext from its parent class.
             val parent = Regex("""class $simple\s*:\s*(\w+)""").find(source)?.groupValues?.get(1)
-            parent == null || "AndroidShell.install()" !in (sources[parent]?.readText() ?: "")
+            parent == null || "AndroidShell.install()" !in (sources[parent] ?: "")
         }
         assertEquals("components without AndroidShell.install()", emptyList<String>(), missing)
     }

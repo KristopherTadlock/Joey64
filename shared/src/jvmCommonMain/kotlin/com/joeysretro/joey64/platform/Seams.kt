@@ -6,10 +6,12 @@ import java.io.InputStream
 /**
  * The platform seams shared code calls through (docs/linux-port-design.md
  * section 4.4): each interface names what shared code needs, and the Android
- * actual in :app wraps today's code unchanged. Only seams with real call
- * sites live here; the design's other seams (picked folder, pad identity,
- * app dirs, build info, credential store) arrive with the Linux shell in
- * PR 2, where a second implementation can show whether the shape fits.
+ * actual in :app wraps today's code unchanged. BundledAssets already has
+ * shared-code callers; Clipboard/ShareService/UrlOpener are wired at their
+ * :app call sites and gain shared callers as screens move. The design's
+ * other seams (picked folder, pad identity, app dirs, build info,
+ * credential store) arrive with the Linux shell in PR 2, where a second
+ * implementation can show whether the shape fits.
  */
 
 /** Seam 13: data tables bundled with the app, read synchronously as today. */

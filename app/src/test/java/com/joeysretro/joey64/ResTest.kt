@@ -50,7 +50,9 @@ class ResTest {
 
     /** One sorted lookup table: `hash, // name` keys and the parallel values. */
     private fun sortedKeys(text: String, field: String): List<Pair<Int, String>> {
-        val body = text.substringAfter("val $field = intArrayOf(").substringBefore("\n    )")
+        val start = Regex("val $field(?:: IntArray)? = intArrayOf\\(").find(text)
+            ?: return emptyList()
+        val body = text.substring(start.range.last + 1).substringBefore("\n    )")
         return Regex("""(\d+), // (\w+)""").findAll(body)
             .map { it.groupValues[1].toInt() to it.groupValues[2] }.toList()
     }
@@ -138,7 +140,11 @@ class ResTest {
         val sources = roots.flatMap { it.walkTopDown() }
             .filter { it.isFile && it.extension == "kt" && it.name != "Res.kt" && it.name != "ResJvm.kt" }
             .joinToString("\n") { it.readText() }
-        val manifest = read("src/main/AndroidManifest.xml")
+        // XML references count too: the launcher mipmaps name drawables no
+        // Kotlin file mentions.
+        val manifest = file("src/main/res").walkTopDown()
+            .filter { it.isFile && it.extension == "xml" }
+            .joinToString("\n") { it.readText() } + read("src/main/AndroidManifest.xml")
         fun dead(obj: String, expected: List<String>, allow: Set<String> = emptySet()): List<String> =
             expected.filter { it !in allow && !Regex("""\b$obj\.$it\b""").containsMatchIn(sources) }
         val strings = names("""<string name="([^"]+)"""", xml)
@@ -159,17 +165,19 @@ class ResTest {
      */
     @Test fun noAndroidIdSinksOutsideActuals() {
         val roots = listOf("src/main/java", "../shared/src").map { file(it) }
-        val allowed = setOf("ResTextAndroid.kt", "Res.kt", "Words.kt")
+        val allowed = setOf("ResTextAndroid.kt", "ResTextJvm.kt", "Res.kt", "Words.kt")
         val sinks = Regex(
             """\bstringResource\(|\bpluralStringResource\(|\bpainterResource\(|""" +
-            """Toast\.makeText\([^,]+,\s*(Str|Plurals|Drawables)\.|""" +
+            """Toast\.makeText\(\s*[^,]+,\s*(Str|Plurals|Drawables)\.|""" +
             """\.getString\((Str|Plurals)\.|\.getQuantityString\((Str|Plurals)\.|""" +
             """setSmallIcon\((Drawables)\.|setImageResource\(|R\.(string|plurals|drawable|font)\.""")
         val hits = mutableListOf<String>()
         for (root in roots) for (f in root.walkTopDown()) {
             if (!f.isFile || f.extension != "kt" || f.name in allowed) continue
-            f.readLines().forEachIndexed { i, line ->
-                if (sinks.containsMatchIn(line)) hits += "${f.name}:${i + 1}: ${line.trim()}"
+            val text = f.readText()
+            for (m in sinks.findAll(text)) {
+                val line = text.take(m.range.first).count { it == '\n' } + 1
+                hits += "${f.name}:$line: ${m.value}"
             }
         }
         assertTrue("Android id sinks outside actuals:\n" + hits.joinToString("\n"), hits.isEmpty())

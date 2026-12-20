@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -40,9 +41,16 @@ class DataStoreGoldenTest {
         File("app/src/test/java/com/joeysretro/joey64/launcher/settings/datastore-1.0.0.preferences_pb.b64"),
     ).first { it.exists() }.let { java.util.Base64.getMimeDecoder().decode(it.readText()) }
 
-    // The production handler, so deleting or breaking it fails here.
-    private fun storeOn(file: File) = PreferenceDataStoreFactory.create(
+    // The production handler, so deleting or breaking it fails here. The
+    // scope is the caller's so a test can cancel one store before reopening
+    // the same file (DataStore forbids two active stores on one file).
+    private fun storeOn(
+        file: File,
+        scope: kotlinx.coroutines.CoroutineScope =
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.SupervisorJob()),
+    ) = PreferenceDataStoreFactory.create(
         corruptionHandler = damagedPreferencesHandler("launcher settings"),
+        scope = scope,
         produceFile = { file },
     )
 
@@ -61,8 +69,10 @@ class DataStoreGoldenTest {
         val dir = Files.createTempDirectory("datastore-golden").toFile()
         val file = File(dir, "launcher_settings.preferences_pb")
         file.writeBytes(fixtureBytes())
-        val store = storeOn(file)
-        store.edit { it[theme] = "Light" }
+        val scope = kotlinx.coroutines.CoroutineScope(
+            kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.SupervisorJob())
+        storeOn(file, scope).edit { it[theme] = "Light" }
+        scope.cancel()
         // Reopen a fresh store: the same instance's cache could mask a
         // serialization break.
         val prefs = storeOn(file).data.first()
