@@ -1,7 +1,6 @@
 package com.joeysretro.joey64.launcher.components
 
 import com.joeysretro.joey64.JLog
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
@@ -102,8 +101,8 @@ fun Modifier.focusRow(first: FocusRequester): Modifier = this.focusRestorer(firs
  */
 @Stable
 class FocusLanding(armed: Boolean = true) {
-    internal var armedAt by mutableIntStateOf(if (armed) 1 else 0)
-    internal var landedAt by mutableIntStateOf(0)
+    var armedAt by mutableIntStateOf(if (armed) 1 else 0)
+    var landedAt by mutableIntStateOf(0)
     val pending: Boolean get() = armedAt != landedAt
     /**
      * The marked element that's attached now, while the landing is pending: where focus goes when it first enters the
@@ -111,7 +110,7 @@ class FocusLanding(armed: Boolean = true) {
      * before any effect runs, so the first row lit for a few frames and then focus jumped to the marked one (A7, Thor
      * 2026-11-12: Player 2 › Controller lit Built-in controls for 25 ms, then None).
      */
-    internal var target: FocusRequester? = null
+    var target: FocusRequester? = null
     /** Land again, on the next marked element that is attached (at once if one already is). */
     fun arm() { armedAt = maxOf(armedAt, landedAt) + 1 }
 }
@@ -171,7 +170,7 @@ fun Modifier.pressable(
     onClick: () -> Unit,
 ): Modifier = composed {
     // Noted for [PressedFocus]: the element a popup opened from, even when a tap left it unfocused.
-    val view = androidx.compose.ui.platform.LocalView.current
+    val view = rememberWindowToken()
     val self = remember { FocusRequester() }
     val click = { PressedFocus.note(view, self); onClick() }
     val long = onLongClick?.let { l -> { PressedFocus.note(view, self); l() } }
@@ -191,14 +190,13 @@ fun Modifier.pressable(
  * launcher's root, a popup card's onEnter) goes to that window's pressed element instead, as with the D-pad, so B
  * comes back to the row the popup came from.
  */
-internal object PressedFocus {
-    private val pressed = java.util.WeakHashMap<android.view.View, FocusRequester>()
+object PressedFocus {
+    private val pressed = java.util.WeakHashMap<Any, FocusRequester>()
     /** Popup windows up now (JoeyDialog's PopupWindowSetup). */
     var popupWindows = 0
-        internal set
-    fun note(view: android.view.View, element: FocusRequester) { pressed[view] = element }
+    fun note(view: Any, element: FocusRequester) { pressed[view] = element }
     /** Focus to [view]'s last pressed element; false when there is none or it's gone. */
-    fun restore(view: android.view.View): Boolean {
+    fun restore(view: Any): Boolean {
         val element = pressed[view] ?: return false
         return runCatching { element.requestFocus() }.getOrDefault(false)
     }
@@ -206,7 +204,7 @@ internal object PressedFocus {
 
 /** A window's root: focus coming in while a popup is up goes to the element pressed last ([PressedFocus]). */
 fun Modifier.keepPressedFocus(): Modifier = composed {
-    val view = androidx.compose.ui.platform.LocalView.current
+    val view = rememberWindowToken()
     this.focusProperties { onEnter = { if (PressedFocus.popupWindows > 0) PressedFocus.restore(view) } }.focusGroup()
 }
 
@@ -268,7 +266,7 @@ fun Modifier.revealWholeOnFocus(): Modifier = composed {
 class ListPager {
     internal var focused = -1
     internal val landing = FocusLanding(armed = false)
-    internal var target by mutableIntStateOf(-1)
+    var target by mutableIntStateOf(-1)
 
     /** [dir] -1 a page up, 1 a page down, in a list of [count] rows shown by [state]. False when it didn't move. */
     suspend fun page(state: androidx.compose.foundation.lazy.LazyListState, dir: Int, count: Int): Boolean {
@@ -291,8 +289,8 @@ fun Modifier.pagedItem(pager: ListPager, index: Int): Modifier = composed {
 
 /** On a page (not in a popup window) a field being typed in takes Back first. */
 @Composable
-internal fun TypingBackHandler(typing: Boolean, inDialog: Boolean, stop: () -> Unit) {
-    BackHandler(enabled = typing && !inDialog) { stop() }
+fun TypingBackHandler(typing: Boolean, inDialog: Boolean, stop: () -> Unit) {
+    PlatformBackHandler(enabled = typing && !inDialog) { stop() }
 }
 
 /** Scrolls an item into view with [margin] around it; an item already that far inside stays put. Gives a focused item's

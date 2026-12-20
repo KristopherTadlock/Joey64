@@ -1,6 +1,7 @@
 package com.joeysretro.joey64.video
 
 import com.joeysretro.joey64.FontRes
+import com.joeysretro.joey64.ResTable
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -41,7 +42,7 @@ object PictureImages {
         var x = -h.toFloat()
         while (x < w) { c.drawLine(x, 0f, x + h, h.toFloat(), p); x += 12f * s }
         // The J64 mark, bottom left, in the app's Rubik black italic.
-        p.typeface = ResourcesCompat.getFont(context, FontRes.rubik_black_italic)
+        p.typeface = ResourcesCompat.getFont(context, ResTable.font(FontRes.rubik_black_italic))
         p.color = 0xFFF9D036.toInt()
         p.textSize = h * 0.034f
         c.drawText("J64", h * 0.03f, h - h * 0.03f, p)

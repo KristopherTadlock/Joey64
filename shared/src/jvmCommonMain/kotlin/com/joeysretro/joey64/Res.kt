@@ -3480,3 +3480,9 @@ object Drawables {
     val wordmark_light: Int = 70
 }
 
+/** Font names as ids. Resolve through resFont or ResTable.font. */
+object FontRes {
+    val rubik_black_italic: Int = 1
+    val rubik_variable: Int = 2
+}
+

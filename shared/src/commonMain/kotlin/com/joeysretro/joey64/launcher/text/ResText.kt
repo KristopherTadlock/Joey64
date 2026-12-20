@@ -2,6 +2,8 @@ package com.joeysretro.joey64.launcher.text
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 
 /**
  * A Str id as Compose text: on Android this is stringResource of the exact
@@ -21,6 +23,13 @@ expect fun resPlural(id: Int, count: Int, vararg args: Any): String
 @Composable
 expect fun resPainter(id: Int): Painter
 
+/** One font file of a family: a FontRes id at a weight/style, optionally a variable-font weight setting. */
+class FontSpec(val id: Int, val weight: FontWeight, val style: FontStyle = FontStyle.Normal,
+               val variationWeight: Int? = null)
+
+/** FontRes ids as a Compose font family; see [resString]. */
+expect fun resFontFamily(vararg specs: FontSpec): androidx.compose.ui.text.font.FontFamily
+
 /**
  * The Android R tables behind the shared ids, installed by the app shell
  * (ResTable.install) before any UI shows. Empty until then, and the
@@ -30,10 +39,12 @@ object ResIds {
     internal var strings: IntArray = IntArray(0)
     internal var plurals: IntArray = IntArray(0)
     internal var drawables: IntArray = IntArray(0)
+    internal var fonts: IntArray = IntArray(0)
 
-    fun install(strings: IntArray, plurals: IntArray, drawables: IntArray) {
+    fun install(strings: IntArray, plurals: IntArray, drawables: IntArray, fonts: IntArray) {
         this.strings = strings
         this.plurals = plurals
         this.drawables = drawables
+        this.fonts = fonts
     }
 }

@@ -13,12 +13,6 @@ object RawRes {
     val unlock_ping: Int = R.raw.unlock_ping
 }
 
-/** Font resource ids. */
-object FontRes {
-    val rubik_black_italic: Int = R.font.rubik_black_italic
-    val rubik_variable: Int = R.font.rubik_variable
-}
-
 /**
  * The Android side of the shared Str/Plurals/Drawables ids: index id-1 is
  * the exact R id the name always had, in the same generated order. Words
@@ -3495,14 +3489,19 @@ object ResTable {
         R.drawable.wordmark_dark,
         R.drawable.wordmark_light,
     )
+    private val fonts = intArrayOf(
+        R.font.rubik_black_italic,
+        R.font.rubik_variable,
+    )
 
     fun string(id: Int): Int = strings[id - 1]
     fun plural(id: Int): Int = plurals[id - 1]
     fun drawable(id: Int): Int = drawables[id - 1]
+    fun font(id: Int): Int = fonts[id - 1]
 
     /** Give :shared's Compose actuals the same tables. Idempotent. */
     fun install() {
-        com.joeysretro.joey64.launcher.text.ResIds.install(strings, plurals, drawables)
+        com.joeysretro.joey64.launcher.text.ResIds.install(strings, plurals, drawables, fonts)
     }
 }
 

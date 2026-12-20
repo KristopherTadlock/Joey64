@@ -3,7 +3,6 @@ package com.joeysretro.joey64.launcher.components
 import com.joeysretro.joey64.Str
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
-import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
@@ -38,6 +37,8 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
@@ -251,9 +252,8 @@ fun ListPanel(state: ListPanelState, info: PanelInfo, hints: List<Hint>, onHints
         Column(Modifier.weight(0.56f).fillMaxHeight().then(tracked)
             .onPreviewKeyEvent { e ->
                 // ▶ on a row with choices goes into them; rows that step with ◀ ▶ have none, so their own handler gets it.
-                val n = e.nativeKeyEvent
-                if (n.keyCode != KeyEvent.KEYCODE_DPAD_RIGHT || state.inside) return@onPreviewKeyEvent false
-                if (n.action == KeyEvent.ACTION_DOWN) state.enter() else (info.pickable || state.canRead)
+                if (e.key != androidx.compose.ui.input.key.Key.DirectionRight || state.inside) return@onPreviewKeyEvent false
+                if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) state.enter() else (info.pickable || state.canRead)
             }
             .focusRequester(state.list).focusRestorer().focusGroup()
             .verticalScroll(listScroll)) { androidx.compose.runtime.CompositionLocalProvider(LocalListPanel provides state) { list() } }
@@ -298,14 +298,13 @@ private fun Panel(state: ListPanelState, info: PanelInfo, modifier: Modifier) {
     Column(modifier
         .background(c.choicePanel, RoundedCornerShape(10.dp))
         .onPreviewKeyEvent { e ->
-            val n = e.nativeKeyEvent
             if (!state.inside) return@onPreviewKeyEvent false
-            if (n.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || n.keyCode == KeyEvent.KEYCODE_BACK) {
-                if (n.action == KeyEvent.ACTION_DOWN) state.leave()
+            if (e.key == androidx.compose.ui.input.key.Key.DirectionLeft || e.key == androidx.compose.ui.input.key.Key.Back) {
+                if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) state.leave()
                 true
-            } else if (reading && (n.keyCode == KeyEvent.KEYCODE_DPAD_UP || n.keyCode == KeyEvent.KEYCODE_DPAD_DOWN)) {
-                if (n.action == KeyEvent.ACTION_DOWN)
-                    panelScope.launch { panelScroll.animateScrollBy(if (n.keyCode == KeyEvent.KEYCODE_DPAD_UP) -scrollStep else scrollStep) }
+            } else if (reading && (e.key == androidx.compose.ui.input.key.Key.DirectionUp || e.key == androidx.compose.ui.input.key.Key.DirectionDown)) {
+                if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown)
+                    panelScope.launch { panelScroll.animateScrollBy(if (e.key == androidx.compose.ui.input.key.Key.DirectionUp) -scrollStep else scrollStep) }
                 true
             } else false
         }

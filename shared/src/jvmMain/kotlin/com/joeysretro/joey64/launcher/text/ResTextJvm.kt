@@ -28,3 +28,6 @@ actual fun resPlural(id: Int, count: Int, vararg args: Any): String =
 @Composable
 actual fun resPainter(id: Int): Painter =
     error("drawables have no JVM form yet (PR 2: vector drawables become Compose vectors)")
+
+actual fun resFontFamily(vararg specs: FontSpec): androidx.compose.ui.text.font.FontFamily =
+    androidx.compose.ui.text.font.FontFamily.Default

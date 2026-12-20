@@ -17,3 +17,18 @@ actual fun resPlural(id: Int, count: Int, vararg args: Any): String =
 @Composable
 actual fun resPainter(id: Int): Painter =
     painterResource(ResIds.drawables[id - 1])
+
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+actual fun resFontFamily(vararg specs: FontSpec): androidx.compose.ui.text.font.FontFamily =
+    androidx.compose.ui.text.font.FontFamily(specs.map { s ->
+        val variation = s.variationWeight?.let {
+            androidx.compose.ui.text.font.FontVariation.Settings(
+                androidx.compose.ui.text.font.FontVariation.weight(it))
+        }
+        if (variation == null) {
+            androidx.compose.ui.text.font.Font(ResIds.fonts[s.id - 1], s.weight, s.style)
+        } else {
+            androidx.compose.ui.text.font.Font(
+                ResIds.fonts[s.id - 1], s.weight, s.style, variationSettings = variation)
+        }
+    })

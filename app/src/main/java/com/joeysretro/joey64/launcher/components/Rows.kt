@@ -111,13 +111,13 @@ fun JoeyRow(
     // Settings search (approved setsearch mockup screen 5): the row it went to takes focus after the tab's own landing
     // (two frames), then is lit for a second.
     val seek = LocalRowSeek.current
-    val hostView = androidx.compose.ui.platform.LocalView.current
+    val leaveTouchMode = rememberLeaveTouchMode()
     if (panel != null && seek != null && seek.wants(label)) androidx.compose.runtime.LaunchedEffect(seek, label) {
         androidx.compose.runtime.withFrameNanos { }
         androidx.compose.runtime.withFrameNanos { }
         // A result picked with a tap leaves the window in touch mode, where the row couldn't take focus (RG477M
         // 2026-12-06: the tab opened with nothing focused); leave touch mode first, as a key press would.
-        if (hostView.isInTouchMode) hostView.requestFocusFromTouch()
+        leaveTouchMode()
         if (runCatching { self.requestFocus() }.isSuccess) { seek.label = null; seek.lit = label }
     }
     val ownSetting = com.joeysretro.joey64.launcher.text.resString(com.joeysretro.joey64.Str.row_game_own_setting)
@@ -211,15 +211,11 @@ internal object SteppedValue {
 @Composable
 private fun StepButton(step: Int, rowFocused: Boolean, row: FocusRequester) {
     val c = JoeyTheme.colors
-    val view = androidx.compose.ui.platform.LocalView.current
+    val sendKey = rememberKeySender()
     val inputMode = androidx.compose.ui.platform.LocalInputModeManager.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val code = if (step < 0) android.view.KeyEvent.KEYCODE_DPAD_LEFT else android.view.KeyEvent.KEYCODE_DPAD_RIGHT
-    fun send() {
-        val now = android.os.SystemClock.uptimeMillis()
-        view.dispatchKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_DOWN, code, 0))
-        view.dispatchKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_UP, code, 0))
-    }
+    val code = if (step < 0) com.joeysretro.joey64.platform.PadKey.DPAD_LEFT else com.joeysretro.joey64.platform.PadKey.DPAD_RIGHT
+    fun send() = sendKey(code)
     suspend fun focusRow() {
         inputMode.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard)
         // Focus moves at once, and the row's Left / Right handler is on the row itself: the key can follow

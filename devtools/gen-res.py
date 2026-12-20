@@ -12,7 +12,7 @@ ids in strings.xml order. They are names, not Android ids: nothing persists
 them. On Android the app's ResTable translates an id back to the exact R id
 it always was, so values, contents and locale behaviour are R's unchanged.
 On the JVM target ResJvm maps the same id to the generated Compose resource.
-Raw/font ids stay Android-only in :app (their Linux forms are PR 2 work).
+Font ids are sequential too; raw ids stay Android-only in :app.
 """
 import os, re, sys
 root = sys.argv[1]  # app/src/main
@@ -51,12 +51,12 @@ if mode == 'shared':
     out = head
     out += seq_obj('Str', names, 'String names as ids, in strings.xml order. Resolve through Words or resString, never as an Android id.') + '\n\n'
     out += seq_obj('Plurals', plurals, 'Plurals names as ids, in strings.xml order. Resolve through Words or resPlural.') + '\n\n'
-    out += seq_obj('Drawables', drawables, 'Drawable names as ids. Resolve through resPainter.') + '\n'
+    out += seq_obj('Drawables', drawables, 'Drawable names as ids. Resolve through resPainter.') + '\n\n'
+    out += seq_obj('FontRes', fonts, 'Font names as ids. Resolve through resFont or ResTable.font.') + '\n'
     print(out)
 elif mode == 'app':
     out = head
     out += r_obj('RawRes', raw, 'raw', 'Raw resource ids.') + '\n\n'
-    out += r_obj('FontRes', fonts, 'font', 'Font resource ids.') + '\n\n'
     out += '''/**
  * The Android side of the shared Str/Plurals/Drawables ids: index id-1 is
  * the exact R id the name always had, in the same generated order. Words
@@ -72,15 +72,18 @@ object ResTable {
     out += ''.join(f'        R.plurals.{i},\n' for i in plurals)
     out += '    )\n    private val drawables = intArrayOf(\n'
     out += ''.join(f'        R.drawable.{i},\n' for i in drawables)
+    out += '    )\n    private val fonts = intArrayOf(\n'
+    out += ''.join(f'        R.font.{i},\n' for i in fonts)
     out += '''    )
 
     fun string(id: Int): Int = strings[id - 1]
     fun plural(id: Int): Int = plurals[id - 1]
     fun drawable(id: Int): Int = drawables[id - 1]
+    fun font(id: Int): Int = fonts[id - 1]
 
     /** Give :shared's Compose actuals the same tables. Idempotent. */
     fun install() {
-        com.joeysretro.joey64.launcher.text.ResIds.install(strings, plurals, drawables)
+        com.joeysretro.joey64.launcher.text.ResIds.install(strings, plurals, drawables, fonts)
     }
 }
 '''

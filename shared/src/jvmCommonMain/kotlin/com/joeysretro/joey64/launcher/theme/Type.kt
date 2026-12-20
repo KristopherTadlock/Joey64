@@ -24,14 +24,15 @@ import androidx.compose.ui.unit.sp
  * Sizes are the mockups' CSS px at their 832 px wide 16:9 frame, which maps 1:1 to dp on a 16:9
  * handheld in landscape.
  */
-val RubikTitle = FontFamily(Font(FontRes.rubik_black_italic, FontWeight.Black, FontStyle.Italic))
+val RubikTitle = com.joeysretro.joey64.launcher.text.resFontFamily(
+    com.joeysretro.joey64.launcher.text.FontSpec(FontRes.rubik_black_italic, FontWeight.Black, FontStyle.Italic))
 
-@OptIn(ExperimentalTextApi::class)
 private fun rubik(weight: FontWeight) =
-    Font(FontRes.rubik_variable, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
+    com.joeysretro.joey64.launcher.text.FontSpec(FontRes.rubik_variable, weight, variationWeight = weight.weight)
 
 /** Body text: Rubik at the three weights the styles use. */
-val Rubik = FontFamily(rubik(FontWeight.Normal), rubik(FontWeight.Medium), rubik(FontWeight.Bold))
+val Rubik = com.joeysretro.joey64.launcher.text.resFontFamily(
+    rubik(FontWeight.Normal), rubik(FontWeight.Medium), rubik(FontWeight.Bold))
 
 @Immutable
 data class JoeyType(
