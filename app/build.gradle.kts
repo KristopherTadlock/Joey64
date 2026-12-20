@@ -192,6 +192,11 @@ kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarg
 // Versions are the ones already in the local Gradle cache; JoeyOS's BOM 2026.06.01 is newer.
 dependencies {
     implementation(platform(libs.compose.bom))
+    implementation(project(":shared"))
+    // DataStore 1.1.7 / Compose Multiplatform transitives would otherwise
+    // silently move coroutines 1.7.3 -> 1.8.0; PR 1 changes no runtime
+    // version it does not name.
+    constraints { implementation(libs.kotlinx.coroutines.core) { version { strictly("1.7.3") } } }
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.graphics)
     implementation(libs.compose.foundation)
@@ -217,3 +222,11 @@ dependencies {
 
 tasks.named("preBuild") { dependsOn(copyCoreVersion) }
 afterEvaluate { listOf("preReleaseBuild", "prePlayBuild").forEach { tasks.named(it) { dependsOn(checkBundledFiles) } } }
+
+// The translator workflow and CONTRIBUTING name :app:testDebugUnitTest as the
+// one test command, so it also runs the shared module's tests. (A --tests
+// filter applies to the app tests only; run :shared:jvmTest directly to
+// filter those.)
+tasks.matching { it.name == "testDebugUnitTest" }.configureEach {
+    dependsOn(":shared:jvmTest", ":shared:testDebugUnitTest")
+}
