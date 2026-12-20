@@ -199,7 +199,12 @@ dependencies {
     // version it does not name, so 1.7.3 ships and :shared compiles/tests
     // against the same version (its build file pins it too). Taking 1.8.0
     // is its own change, with device evidence.
-    constraints { implementation(libs.kotlinx.coroutines.core) { version { strictly("1.7.3") } } }
+    constraints {
+        // All three artifacts: constraining only -core would let a future
+        // transitive requesting coroutines-android:1.8.0 ship a mixed APK.
+        for (m in listOf("kotlinx-coroutines-core", "kotlinx-coroutines-core-jvm", "kotlinx-coroutines-android"))
+            implementation("org.jetbrains.kotlinx:$m") { version { strictly("1.7.3") } }
+    }
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.graphics)
     implementation(libs.compose.foundation)

@@ -666,7 +666,6 @@
     <string name="crop_8_help">8 lines of 240 off each edge, the black border most games draw. A HUD at the very edge can lose a few pixels.</string>
     <!-- %1$d lines (12 to 32). -->
     <string name="crop_n_help">%1$d lines of 240 off each edge, for a wider border. A HUD at the very edge can lose a few pixels.</string>
-    <!-- In game, beside a choice's name: "8 lines" (never 1). -->
     <string name="crop_preview_game_desc">What the game draws</string>
     <string name="crop_preview_game">The game draws</string>
     <string name="crop_preview_screen">On your screen</string>
