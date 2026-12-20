@@ -3,7 +3,7 @@ package com.joeysretro.joey64.launcher.storage
 import org.json.JSONObject
 
 /** Both folders have a pack list. Only attach labels to files this move verified. */
-internal object PackMetadata {
+object PackMetadata {
     val path = listOf(DataKind.Textures.dir, "joey64-packs.json")
 
     private fun read(space: FileSpace): ByteArray? = space.openRead(path)?.use { input ->

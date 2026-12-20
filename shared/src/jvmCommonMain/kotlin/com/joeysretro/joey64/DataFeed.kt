@@ -57,13 +57,13 @@ object DataFeed {
      * [url], or Same when [kept] (with its tag) is still it. 404 throws FileNotFoundException, other failures IOException.
      * Network: call off the main thread.
      */
-    fun get(url: String, kept: File?, max: Long, what: String): Got {
+    fun get(url: String, kept: File?, max: Long, what: String, version: String): Got {
         val tag = kept?.takeIf { it.isFile }?.let { k -> tagFile(k).takeIf { it.isFile }?.let { t -> try { t.readText() } catch (e: IOException) { null } } }
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 10_000
         c.readTimeout = 20_000
         c.useCaches = false
-        c.setRequestProperty("User-Agent", "Joey64/${BuildConfig.VERSION_NAME}")
+        c.setRequestProperty("User-Agent", "Joey64/$version")
         condition(tag)?.let { (k, v) -> c.setRequestProperty(k, v) }
         try {
             val code = c.responseCode

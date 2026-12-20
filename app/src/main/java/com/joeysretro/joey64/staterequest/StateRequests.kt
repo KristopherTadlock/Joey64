@@ -297,7 +297,7 @@ object StateRequests {
         val f = File(dir(ctx), WANTED_FILE)
         if (DataFeed.due(f)) {
             try {
-                val got = DataFeed.get(base(ctx) + WANTED, f, MAX_REPLY, WANTED_FILE)
+                val got = DataFeed.get(base(ctx) + WANTED, f, MAX_REPLY, WANTED_FILE, BuildConfig.VERSION_NAME)
                 if (got !is DataFeed.Got.New) return try { parseWanted(f.readText()) } catch (e: IOException) { emptyMap() }
                 val text = String(got.bytes, Charsets.UTF_8)
                 f.parentFile?.mkdirs()

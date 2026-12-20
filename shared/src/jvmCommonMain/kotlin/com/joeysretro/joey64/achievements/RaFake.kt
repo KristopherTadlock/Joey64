@@ -8,7 +8,7 @@ import org.json.JSONObject
  * account is on (RA_FAKE), so the pages can be checked without signing in. Nothing is written to
  * the library. Game ids are negative, so they never match a library game.
  */
-internal object RaFake {
+object RaFake {
     private val now = System.currentTimeMillis() / 1000
 
     private fun game(id: Int, title: String, n: Int, got: Int, points: Int, pointsGot: Int, beaten: Boolean) = JSONObject()

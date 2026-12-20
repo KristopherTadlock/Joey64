@@ -62,7 +62,7 @@ object GpuSwitches {
         val f = file(ctx)
         if (!DataFeed.due(f)) return
         try {
-            val got = DataFeed.get(base(ctx) + PATH, f, 64 * Capped.KB, "switches.json")
+            val got = DataFeed.get(base(ctx) + PATH, f, 64 * Capped.KB, "switches.json", BuildConfig.VERSION_NAME)
             if (got !is DataFeed.Got.New) return
             val text = String(got.bytes, Charsets.UTF_8)
             org.json.JSONObject(text)
