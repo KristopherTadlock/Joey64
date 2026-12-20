@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
@@ -124,7 +125,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
     var backedUp by remember { mutableStateOf<Pair<Boolean, Long>?>(null) }
     LaunchedEffect(backedUp) { if (backedUp != null) { kotlinx.coroutines.delay(3_000L); backedUp = null } }
     // An action that didn't work (code audit 3, M6 and p2 L7): the same pop-up in the error colour, with what stayed as it was.
-    var problem by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var problem by remember { mutableStateOf<Pair<StrId, StrId>?>(null) }
     LaunchedEffect(problem) { if (problem != null) { kotlinx.coroutines.delay(3_000L); problem = null } }
     // One action at a time (p2 L6: a second A while a restore or delete ran started another on the same save).
     var working by remember { mutableStateOf(false) }
@@ -140,7 +141,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
         }
     }
     BackHandler { onClose() }
-    fun w(id: Int, vararg args: Any) = words.get(id, *args)
+    fun w(id: StrId, vararg args: Any) = words.get(id, *args)
     // Keyed on the words: the hints follow a language change.
     LaunchedEffect(words) { onHints(listOf(Hint("A", w(Str.hint_select)), Hint("B", w(Str.hint_back)))) }
     // After each read (a delete or restore changes the rows): the focused row may be gone, so land on the page again, not the rail.
@@ -151,7 +152,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
      * [job] off the main thread; false or an exception (a picked folder's permission half gone) shows [failed] with [stays]
      * (string ids; [what] names it in the log).
      */
-    fun work(what: String, failed: Int, stays: Int, restoredGame: String? = null, job: () -> Boolean) {
+    fun work(what: String, failed: StrId, stays: StrId, restoredGame: String? = null, job: () -> Boolean) {
         if (working) return
         working = true
         popup = null

@@ -2,6 +2,7 @@ package com.joeysretro.joey64.video
 
 import com.joeysretro.joey64.launcher.text.strText
 import com.joeysretro.joey64.Drawables
+import com.joeysretro.joey64.ResTable
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.storage.TextureDestination
 
@@ -629,7 +630,7 @@ class TexConvertService : Service() {
         if (j?.save != null) open.putExtra(TexConvert.EXTRA_SAVE, j.save).putExtra(TexConvert.EXTRA_TITLE, j.title)
         val pi = PendingIntent.getActivity(this, j?.pack?.id?.hashCode() ?: 0, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return Notification.Builder(this, CHANNEL)
-            .setSmallIcon(Drawables.ic_stat_joey64)
+            .setSmallIcon(ResTable.drawable(Drawables.ic_stat_joey64))
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))

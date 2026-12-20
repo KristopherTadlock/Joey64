@@ -34,7 +34,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -324,7 +323,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
     }
     if (screen is PauseScreen.Achievements) {
         com.joeysretro.joey64.launcher.screens.InGameAchievements(title, screen.focusId, focusBoard = screen.board,
-            backLabel = stringResource(if (screen.toGame) Str.pause_ach_back_to_game else Str.pause_ach_back_to_menu)) { actions.closeAchievements() }
+            backLabel = resString(if (screen.toGame) Str.pause_ach_back_to_game else Str.pause_ach_back_to_menu)) { actions.closeAchievements() }
         return
     }
     if (screen is PauseScreen.Disconnected) { DisconnectedPopup(screen, actions); return }
@@ -358,7 +357,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
     if (screen is PauseScreen.NoSpace) {
         JoeyDialog(onDismiss = { actions.closeNoSpace() }, hints = listOf(Hint("A", resString(Str.hint_ok)), Hint("B", resString(Str.hint_back_to_game))), width = 470.dp) {
             Column {
-                PopupTitle(stringResource(com.joeysretro.joey64.saves.NoSpace.TITLE), screen.text)
+                PopupTitle(resString(com.joeysretro.joey64.saves.NoSpace.TITLE), screen.text)
                 JoeyOption(resString(Str.common_ok), Modifier.initialFocus()) { actions.closeNoSpace() }
             }
         }
@@ -403,7 +402,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
                 else Row(verticalAlignment = Alignment.Top) {
                     // The play's mode at the title's right (approved 2026-11-04; part B mockup 2026-11-16, screens 2 and 6).
                     Column(Modifier.weight(1f)) { PopupTitle(com.joeysretro.joey64.launcher.components.gameName(title)) }
-                    Text(stringResource(if (hardcore) Str.pause_tag_hardcore else Str.pause_tag_casual), style = JoeyTheme.type.note,
+                    Text(resString(if (hardcore) Str.pause_tag_hardcore else Str.pause_tag_casual), style = JoeyTheme.type.note,
                         color = if (hardcore) JoeyTheme.colors.gold else JoeyTheme.colors.textDim,
                         modifier = Modifier.padding(end = JoeyTheme.spacing.rowPadH, top = 6.dp))
                 }
@@ -442,7 +441,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
                 else JoeyOption(cheats, Modifier.initialFocus(screen.from == MenuRow.Cheats), value = "›") { actions.openCheats() }
                 // NEW in part B (option A): this play's Hardcore, only when it can be picked and outside a netplay room.
                 if (hardcore != null) JoeyOption(resString(Str.pause_hardcore), Modifier.initialFocus(screen.from == MenuRow.Hardcore),
-                    value = stringResource(if (hardcore) Str.common_on else Str.common_off) + "  ›") { actions.hardcoreRow() }
+                    value = resString(if (hardcore) Str.common_on else Str.common_off) + "  ›") { actions.hardcoreRow() }
                 // Only when RetroAchievements knows the game (signed in, and it has a set).
                 val hasSet = androidx.compose.runtime.remember(screen) { com.joeysretro.joey64.achievements.RaBridge.gameInfo() != "null" ||
                     com.joeysretro.joey64.achievements.RaBridge.debugCache != null }
@@ -497,7 +496,7 @@ private fun SlotGrid(picker: PauseScreen.Picker, now: Long, onFocus: (Int) -> Un
     Column(Modifier.padding(horizontal = 2.dp)) {
         val sel = picker.slots.firstOrNull { it.slot == focused }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-            PopupTitle(stringResource(if (picker.save) Str.pause_save_state else Str.pause_load_state))
+            PopupTitle(resString(if (picker.save) Str.pause_save_state else Str.pause_load_state))
             Spacer(Modifier.weight(1f))
             if (sel != null) {
                 val madeOnQuit = resString(Str.pause_slot_made_on_quit)
@@ -541,9 +540,9 @@ private fun SlotGrid(picker: PauseScreen.Picker, now: Long, onFocus: (Int) -> Un
         if (picker.undo != null) {
             PopupDivider()
             com.joeysretro.joey64.launcher.components.JoeyRow(
-                stringResource(if (picker.save) Str.pause_slot_undo_save else Str.pause_slot_undo_load),
+                resString(if (picker.save) Str.pause_slot_undo_save else Str.pause_slot_undo_load),
                 value = picker.undo,
-                detail = stringResource(if (picker.save) Str.pause_slot_undo_save_line else Str.pause_slot_undo_load_line),
+                detail = resString(if (picker.save) Str.pause_slot_undo_save_line else Str.pause_slot_undo_load_line),
                 // The header names the slot being undone (2026-11-29; mockup screen 3 kept the last slot
                 // passed in the grid, Slot 9 after going down through it). The hints change too.
                 onFocused = { if (it) { picker.undoSlot?.let { s -> focused = s }; onFocus(PauseScreen.Picker.UNDO_ROW) } },
@@ -661,13 +660,13 @@ private fun GpuTrialPopup(screen: PauseScreen, actions: PauseActions) {
     when (screen) {
         is PauseScreen.GpuTry -> JoeyDialog(onDismiss = { actions.gpuQuit() }, hints = listOf(Hint("B", resString(Str.hint_quit_to_library))), width = 470.dp) {
             Column {
-                PopupTitle(stringResource(if (screen.speed) Str.gputrial_speed_title else Str.gputrial_try_title))
+                PopupTitle(resString(if (screen.speed) Str.gputrial_speed_title else Str.gputrial_try_title))
                 val line = when {
                     screen.speed -> Str.gputrial_speed_text
                     screen.either -> Str.gputrial_either_text
                     else -> Str.gputrial_first_text
                 }
-                com.joeysretro.joey64.launcher.components.PromptText(boldParts(stringResource(line, screen.failed, screen.next), bold))
+                com.joeysretro.joey64.launcher.components.PromptText(boldParts(resString(line, screen.failed, screen.next), bold))
                 GpuSteps(screen.steps)
                 Box(Modifier.padding(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 10.dp).fillMaxWidth().height(4.dp)
                     .clip(RoundedCornerShape(2.dp)).background(c.separator)) {
@@ -679,7 +678,7 @@ private fun GpuTrialPopup(screen: PauseScreen, actions: PauseActions) {
         }
         // B = Start with GLideN64, the safe answer (2026-11-29, TV audit: the card swallowed Back).
         is PauseScreen.GpuNone -> JoeyDialog(onDismiss = { actions.gpuStart(false) },
-            hints = listOf(Hint("A", stringResource(if (screen.reportsOn) Str.hint_start else Str.hint_select)), Hint("B", resString(Str.hint_start))), width = 470.dp) {
+            hints = listOf(Hint("A", resString(if (screen.reportsOn) Str.hint_start else Str.hint_select)), Hint("B", resString(Str.hint_start))), width = 470.dp) {
             Column {
                 PopupTitle(resString(Str.gputrial_none_title))
                 val text = resString(Str.gputrial_none_text, GpuTrialCard.GLIDE)
@@ -710,7 +709,7 @@ private fun PreparingPopup(screen: PauseScreen.Preparing, actions: PauseActions)
         onPadButtonUp = { if (it == screen.hotkeyButton) hotkeyHeld = false }, width = 470.dp) {
         Column {
             PopupTitle(resString(Str.prepgfx_title), com.joeysretro.joey64.launcher.components.gameName(screen.game))
-            com.joeysretro.joey64.launcher.components.PromptText(androidx.compose.ui.text.AnnotatedString(stringResource(if (screen.importWait) Str.prepgfx_import else Str.prepgfx_text)))
+            com.joeysretro.joey64.launcher.components.PromptText(androidx.compose.ui.text.AnnotatedString(resString(if (screen.importWait) Str.prepgfx_import else Str.prepgfx_text)))
             val frac = if (screen.total > 0) screen.done.toFloat() / screen.total else 0f
             Box(Modifier.padding(start = 8.dp, end = 8.dp, top = 2.dp).fillMaxWidth().height(4.dp)
                 .clip(RoundedCornerShape(2.dp)).background(c.separator)) {

@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.components
 
+import com.joeysretro.joey64.DrawableId
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Str
 import androidx.compose.foundation.background
@@ -85,7 +86,7 @@ fun JoeyRow(
     /** Gold words that start the detail line, after [detailLeadIcon] (Versions' "Has achievements", approved vertrophy
      *  mockup C, 2026-12-10); [detail] follows them after " · ". */
     detailLead: String? = null,
-    detailLeadIcon: Int? = null,
+    detailLeadIcon: DrawableId? = null,
     onLongClick: (() -> Unit)? = null,
     onFocused: ((Boolean) -> Unit)? = null,
     leading: (@Composable RowScope.(focused: Boolean) -> Unit)? = null,
@@ -496,7 +497,7 @@ fun ExperimentalTag() = RowTag(com.joeysretro.joey64.launcher.text.resString(com
 
 /** A small tag after an achievement's name (approved ach3.html): "Missable" orange with a warning sign. */
 @Composable
-fun RowTag(text: String, color: androidx.compose.ui.graphics.Color, background: androidx.compose.ui.graphics.Color, icon: Int? = null) {
+fun RowTag(text: String, color: androidx.compose.ui.graphics.Color, background: androidx.compose.ui.graphics.Color, icon: DrawableId? = null) {
     Row(
         Modifier.padding(start = 8.dp).background(background, RoundedCornerShape(4.dp)).padding(start = 4.dp, end = 6.dp, top = 1.dp, bottom = 1.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp),

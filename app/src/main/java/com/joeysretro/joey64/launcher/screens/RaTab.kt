@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
@@ -527,7 +528,7 @@ private fun SignOutPrompt(count: Int, onDismiss: () -> Unit, onSignOut: () -> Un
 }
 
 private fun describe(words: Words, key: String, account: RaBridge.Account, lbOpen: Boolean, hardcore: Boolean = false, warningOn: Boolean = true): Pair<String, String> {
-    fun w(id: Int) = words.get(id)
+    fun w(id: StrId) = words.get(id)
     return when (key) {
         "ach" -> w(Str.ra_row_achievements) to w(Str.ra_help_achievements)
         "out" -> w(Str.ra_row_sign_out) to words.get(Str.ra_help_sign_out, account.display)

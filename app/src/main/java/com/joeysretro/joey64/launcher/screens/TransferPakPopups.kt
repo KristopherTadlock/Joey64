@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.text.strText
+
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
@@ -263,7 +265,7 @@ private fun rememberGbFolderPicker(previous: String? = null, onAdded: () -> Unit
             SettingsStore(context).addGbFolder(uri.toString(), previous, readable)
             if (!readable) {
                 if (!hadGrant) RomFolders.releaseIfUnused(context, uri.toString())
-                android.widget.Toast.makeText(context, Str.tpak_cant_read, android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(context, context.strText(Str.tpak_cant_read), android.widget.Toast.LENGTH_SHORT).show()
                 return@launch
             }
             if (previous != null && previous != uri.toString()) RomFolders.releaseIfUnused(context, previous)

@@ -2,7 +2,10 @@ package com.joeysretro.joey64.launcher.text
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.painter.Painter
+import com.joeysretro.joey64.DrawableId
+import com.joeysretro.joey64.PluralId
 import com.joeysretro.joey64.ResJvm
+import com.joeysretro.joey64.StrId
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import java.util.Locale
@@ -26,15 +29,17 @@ private fun formatFloats(specs: List<Pair<Int, Int>>?, args: Array<out Any>): Ar
 }
 
 @Composable
-actual fun resString(id: Int, vararg args: Any): String =
-    stringResource(ResJvm.strings[id - 1], *formatFloats(ResJvm.stringFloatFormats[id], args))
+actual fun resString(id: StrId, vararg args: Any): String {
+    checkResArgs(id, args)
+    return stringResource(ResJvm.string(id), *formatFloats(ResJvm.stringFloatFormats[id.value], args))
+}
 
 @Composable
-actual fun resPlural(id: Int, count: Int, vararg args: Any): String =
-    pluralStringResource(ResJvm.plurals[id - 1], count, *formatFloats(ResJvm.pluralFloatFormats[id], args))
+actual fun resPlural(id: PluralId, count: Int, vararg args: Any): String =
+    pluralStringResource(ResJvm.plural(id), count, *formatFloats(ResJvm.pluralFloatFormats[id.value], args))
 
 @Composable
-actual fun resPainter(id: Int): Painter =
+actual fun resPainter(id: DrawableId): Painter =
     error("drawables have no JVM form yet (PR 2: vector drawables become Compose vectors)")
 
 actual fun resFontFamily(vararg specs: FontSpec): androidx.compose.ui.text.font.FontFamily =

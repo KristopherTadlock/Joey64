@@ -7,12 +7,15 @@ Usage:
   gen-res.py app/src/main jvm     > shared/src/jvmMain/kotlin/com/joeysretro/joey64/ResJvm.kt
 
 Shared code must not name Android's R class (docs/linux-port-design.md
-section 4.7), so Str/Plurals/Drawables live in :shared with plain sequential
-ids in strings.xml order. They are names, not Android ids: nothing persists
-them. On Android the app's ResTable translates an id back to the exact R id
+section 4.7), so Str/Plurals/Drawables live in :shared as typed ids
+(StrId/PluralId/DrawableId/FontId value classes) wrapping a stable FNV-1a
+hash of the resource name. They are names, not Android ids: nothing
+persists them, inserting a resource renumbers nothing, and the value
+classes stop an id reaching an Android API that expects a real R id.
+On Android the app's ResTable translates an id back to the exact R id
 it always was, so values, contents and locale behaviour are R's unchanged.
 On the JVM target ResJvm maps the same id to the generated Compose resource.
-Font ids are sequential too; raw ids stay Android-only in :app.
+Raw ids stay Android-only in :app (real R.raw values).
 """
 import os, re, sys
 root = sys.argv[1]  # app/src/main
@@ -35,10 +38,23 @@ head = '''package com.joeysretro.joey64
 // forgotten rerun fails the test run translators already use.
 
 '''
-def seq_obj(name, items, doc):
+def res_hash(name):
+    h = 0x811c9dc5
+    for b in name.encode('utf-8'):
+        h = ((h ^ b) * 0x01000193) & 0xffffffff
+    return h & 0x7fffffff or 1
+def check_collisions(items, table):
+    seen = {}
+    for i in items:
+        h = res_hash(i)
+        if h in seen:
+            sys.exit(f'{table}: hash collision {seen[h]} vs {i} ({h}); rename one')
+        seen[h] = i
+def seq_obj(name, items, doc, idtype):
+    check_collisions(items, name)
     lines = [f'/** {doc} */', f'object {name} {{']
-    for n, i in enumerate(items, 1):
-        lines.append(f'    val {i}: Int = {n}')
+    for i in items:
+        lines.append(f'    val {i}: {idtype} = {idtype}({res_hash(i)})')
     lines.append('}')
     return '\n'.join(lines)
 def r_obj(name, items, rtype, doc):
@@ -54,52 +70,71 @@ def float_formats(items, bodies):
     # Android's formatter would. Derived from the same strings.xml, so a new
     # float string needs no hand edit anywhere.
     out = []
-    for n, name in enumerate(items, 1):
+    for name in items:
         specs = re.findall(r'%(\d+)\$\.(\d+)f', bodies.get(name, ''))
         if specs:
             pairs = ', '.join(f'{a} to {b}' for a, b in specs)
-            out.append(f'        {n} to listOf({pairs}),')
+            out.append(f'        {res_hash(name)} to listOf({pairs}),')
     return '\n'.join(out)
 string_bodies = dict(re.findall(r'<string name="([^"]+)"[^>]*>(.*?)</string>', strings, re.S))
+literal_percent = [n for n, attrs, body in
+                   re.findall(r'<string name="([^"]+)"([^>]*)>(.*?)</string>', strings, re.S)
+                   if 'formatted="false"' in attrs and '%' in body]
 plural_bodies = {name: body for name, body in
                  re.findall(r'<plurals name="([^"]+)"[^>]*>(.*?)</plurals>', strings, re.S)}
 if mode == 'shared':
     out = head
-    out += seq_obj('Str', names, 'String names as ids, in strings.xml order. Resolve through Words or resString, never as an Android id.') + '\n\n'
-    out += seq_obj('Plurals', plurals, 'Plurals names as ids, in strings.xml order. Resolve through Words or resPlural.') + '\n\n'
-    out += seq_obj('Drawables', drawables, 'Drawable names as ids. Resolve through resPainter.') + '\n\n'
-    out += seq_obj('FontRes', fonts, 'Font names as ids. Resolve through resFont or ResTable.font.') + '\n'
+    out += seq_obj('Str', names, 'String names as typed ids (stable name hashes). Resolve through Words or resString, never as an Android id.', 'StrId') + '\n\n'
+    out += seq_obj('Plurals', plurals, 'Plurals names as typed ids. Resolve through Words or resPlural.', 'PluralId') + '\n\n'
+    out += seq_obj('Drawables', drawables, 'Drawable names as typed ids. Resolve through resPainter.', 'DrawableId') + '\n\n'
+    out += seq_obj('FontRes', fonts, 'Font names as typed ids. Resolve through resFontFamily or ResTable.font.', 'FontId') + '\n\n'
+    out += '/** Str ids whose text contains a literal % (formatted="false"): formatting them throws. */\n'
+    out += 'internal val literalPercentStrIds: Set<Int> = setOf(\n'
+    out += ''.join(f'    {res_hash(i)}, // {i}\n' for i in literal_percent)
+    out += ')\n'
     print(out)
 elif mode == 'app':
     out = head
-    out += r_obj('RawRes', raw, 'raw', 'Raw resource ids.') + '\n\n'
+    out += r_obj('RawRes', raw, 'raw', 'Raw resource ids (real R.raw values, Android-only).') + '\n\n'
     out += '''/**
- * The Android side of the shared Str/Plurals/Drawables ids: index id-1 is
- * the exact R id the name always had, in the same generated order. Words
- * and getString call sites translate through here; the Compose actuals in
- * :shared read the installed copy (ResIds), installed by each activity
- * before it shows UI.
+ * The Android side of the shared typed ids: each table is sorted by id
+ * hash, keys and R ids in parallel arrays, looked up by binary search.
+ * Words and the few sinks that need a real R id translate through here;
+ * the Compose actuals in :shared read the installed copy (ResIds),
+ * installed by each entry point before it shows UI.
  */
 object ResTable {
-    private val strings = intArrayOf(
 '''
-    out += ''.join(f'        R.string.{i},\n' for i in names)
-    out += '    )\n    private val plurals = intArrayOf(\n'
-    out += ''.join(f'        R.plurals.{i},\n' for i in plurals)
-    out += '    )\n    private val drawables = intArrayOf(\n'
-    out += ''.join(f'        R.drawable.{i},\n' for i in drawables)
-    out += '    )\n    private val fonts = intArrayOf(\n'
-    out += ''.join(f'        R.font.{i},\n' for i in fonts)
-    out += '''    )
+    def table(field, items, rtype):
+        rows = sorted(items, key=res_hash)
+        check_collisions(items, field)
+        t = f'    private val {field}Keys = intArrayOf(\n'
+        t += ''.join(f'        {res_hash(i)}, // {i}\n' for i in rows)
+        t += f'    )\n    private val {field} = intArrayOf(\n'
+        t += ''.join(f'        R.{rtype}.{i},\n' for i in rows)
+        t += '    )\n'
+        return t
+    out += table('strings', names, 'string')
+    out += table('plurals', plurals, 'plurals')
+    out += table('drawables', drawables, 'drawable')
+    out += table('fonts', fonts, 'font')
+    out += '''
+    private fun lookup(keys: IntArray, values: IntArray, id: Int): Int {
+        val at = keys.binarySearch(id)
+        require(at >= 0) { "unknown shared resource id $id" }
+        return values[at]
+    }
 
-    fun string(id: Int): Int = strings[id - 1]
-    fun plural(id: Int): Int = plurals[id - 1]
-    fun drawable(id: Int): Int = drawables[id - 1]
-    fun font(id: Int): Int = fonts[id - 1]
+    fun string(id: StrId): Int = lookup(stringsKeys, strings, id.value)
+    fun plural(id: PluralId): Int = lookup(pluralsKeys, plurals, id.value)
+    fun drawable(id: DrawableId): Int = lookup(drawablesKeys, drawables, id.value)
+    fun font(id: FontId): Int = lookup(fontsKeys, fonts, id.value)
 
     /** Give :shared's Compose actuals the same tables. Idempotent. */
     fun install() {
-        com.joeysretro.joey64.launcher.text.ResIds.install(strings, plurals, drawables, fonts)
+        com.joeysretro.joey64.launcher.text.ResIds.install(
+            stringsKeys, strings, pluralsKeys, plurals,
+            drawablesKeys, drawables, fontsKeys, fonts)
     }
 }
 '''
@@ -111,22 +146,41 @@ import com.joeysretro.joey64.shared.generated.resources.*
 import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
 
-/** The JVM side of the shared Str/Plurals ids: index id-1 is the generated Compose resource. */
+/** The JVM side of the shared typed ids: sorted id-hash keys, parallel resource lists. */
 internal object ResJvm {
-    val strings: List<StringResource> = listOf(
 '''
-    out += ''.join(f'        Res.string.{i},\n' for i in names)
-    out += '    )\n    val plurals: List<PluralStringResource> = listOf(\n'
-    out += ''.join(f'        Res.plurals.{i},\n' for i in plurals)
-    out += '    )\n'
+    def jtable(field, items, rtype, restype):
+        rows = sorted(items, key=res_hash)
+        check_collisions(items, field)
+        t = f'    val {field}Keys: IntArray = intArrayOf(\n'
+        t += ''.join(f'        {res_hash(i)}, // {i}\n' for i in rows)
+        t += f'    )\n    val {field}: List<{restype}> = listOf(\n'
+        t += ''.join(f'        Res.{rtype}.{i},\n' for i in rows)
+        t += '    )\n'
+        return t
+    out += jtable('strings', names, 'string', 'StringResource')
+    out += jtable('plurals', plurals, 'plurals', 'PluralStringResource')
+    out += '''    fun string(id: StrId): StringResource {
+        val at = stringsKeys.binarySearch(id.value)
+        require(at >= 0) { "unknown shared resource id ${id.value}" }
+        return strings[at]
+    }
+
+    fun plural(id: PluralId): PluralStringResource {
+        val at = pluralsKeys.binarySearch(id.value)
+        require(at >= 0) { "unknown shared resource id ${id.value}" }
+        return plurals[at]
+    }
+
+'''
     def float_table(field, items, bodies, doc):
         rows = float_formats(items, bodies)
         head = f'    /** {doc} */\n    val {field}: Map<Int, List<Pair<Int, Int>>> = '
         return head + (f'mapOf(\n{rows}\n    )\n' if rows else 'emptyMap()\n')
     out += float_table('stringFloatFormats', names, string_bodies,
-                       'Float format specs (%1$.1f) by Str id: (argument index, precision) pairs.')
+                       'Float format specs (%1$.1f) by Str id hash: (argument index, precision) pairs.')
     out += float_table('pluralFloatFormats', plurals, plural_bodies,
-                       'Float format specs by Plurals id, as above.')
+                       'Float format specs by Plurals id hash, as above.')
     out += '}\n'
     print(out)
 else:

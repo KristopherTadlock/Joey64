@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.video
 
+import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.JLog
@@ -128,9 +129,9 @@ enum class VideoKey(val key: String, private val base: String) {
  * as string resources. [labelText] / [detailText] stand in for them where the words are made when shown: an added
  * driver's own name and line, a bundled driver's name, Frame pacing Auto's line.
  */
-data class VideoChoice(val value: String, val label: Int, val detail: Int? = null, val experimental: Boolean = false,
+data class VideoChoice(val value: String, val label: StrId?, val detail: StrId? = null, val experimental: Boolean = false,
                        val labelText: ((Words) -> String)? = null, val detailText: ((Words) -> String)? = null) {
-    fun label(words: Words): String = labelText?.invoke(words) ?: words.get(label)
+    fun label(words: Words): String = labelText?.invoke(words) ?: words.get(label!!)
     fun detail(words: Words): String? = detailText?.invoke(words) ?: detail?.let { words.get(it) }
 }
 
@@ -172,7 +173,7 @@ object VideoChoices {
     val REMOVED_DRIVERS = setOf("faux123", "r2", "apex", "purple", "duo", "k11", "purple19", "turnipz")
     /** The bundled drivers this GPU can run ([gpuFamily]), then the ones the user added (queue 5k, [UserDriver.listed]) as "user:<key>". */
     val driver get() = driversFor(gpuFamily) + userDrivers()
-    private fun userDrivers() = UserDriver.listed.map { d -> VideoChoice(d.value, 0, labelText = { d.name }, detailText = { w -> d.line(w) }) }
+    private fun userDrivers() = UserDriver.listed.map { d -> VideoChoice(d.value, null, labelText = { d.name }, detailText = { w -> d.line(w) }) }
 
     /** This device's GPU family, "adreno" or "mali" (null: not known, every driver listed); the launcher sets it ([familyOf]). */
     @Volatile var gpuFamily: String? = null
@@ -196,7 +197,7 @@ object VideoChoices {
         }
     }
     /** A bundled driver: its own name, never translated. */
-    private fun named(value: String, name: String, detail: Int) = VideoChoice(value, 0, detail, labelText = { name })
+    private fun named(value: String, name: String, detail: StrId) = VideoChoice(value, null, detail, labelText = { name })
     private val DRIVERS = listOf(
         VideoChoice("auto", Str.video_choice_auto, Str.video_choice_driver_auto_detail),
         VideoChoice("bundled", Str.video_choice_driver_bundled, Str.video_choice_driver_adreno_only),

@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.components
 
+import com.joeysretro.joey64.DrawableId
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusProperties
@@ -32,7 +33,7 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
  * focused, it's blue with the yellow outline, as a button is.
  */
 @Composable
-fun PageChip(text: String, icon: Int?, modifier: Modifier = Modifier, on: Boolean = false, onFocused: ((Boolean) -> Unit)? = null, onClick: () -> Unit) {
+fun PageChip(text: String, icon: DrawableId?, modifier: Modifier = Modifier, on: Boolean = false, onFocused: ((Boolean) -> Unit)? = null, onClick: () -> Unit) {
     val c = JoeyTheme.colors
     val (source, focused) = rememberFocusState()
     if (onFocused != null) androidx.compose.runtime.LaunchedEffect(focused) { onFocused(focused) }
@@ -132,7 +133,7 @@ fun Modifier.tabScroll(state: androidx.compose.foundation.ScrollState): Modifier
  * 2026-11-07), plain on its own page, blue ([on]) over the Video and Audio tabs set to that game.
  */
 @Composable
-fun InfoChip(text: String, icon: Int?, on: Boolean = false) {
+fun InfoChip(text: String, icon: DrawableId?, on: Boolean = false) {
     val c = JoeyTheme.colors
     Row(
         modifier = Modifier.background(if (on) c.buttonPrimary else c.chip, RoundedCornerShape(7.dp)).padding(horizontal = 12.dp, vertical = 6.dp),

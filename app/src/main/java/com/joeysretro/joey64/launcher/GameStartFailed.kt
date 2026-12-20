@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher
 
+import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Str
 import android.content.Intent
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,7 +27,7 @@ object GameStartFailed {
         NetHostClosed }
 
     /** Why a game didn't start, for its Details' What happened line. */
-    enum class Why(val text: Int) {
+    enum class Why(val text: StrId) {
         Unreadable(com.joeysretro.joey64.Str.problem_why_unreadable),
         Refused(com.joeysretro.joey64.Str.problem_why_refused),
         Stopped(com.joeysretro.joey64.Str.problem_why_stopped),

@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.library
 
+import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.data.LibraryGame
 import com.joeysretro.joey64.launcher.text.Words
@@ -46,7 +47,7 @@ object CopyLabels {
 
 
     /** [region]: the name's region tag; else [headerRegion], the header's as a string id. */
-    private class Parts(val region: String?, val headerRegion: Int?, val languages: String?, val other: List<String>)
+    private class Parts(val region: String?, val headerRegion: StrId?, val languages: String?, val other: List<String>)
 
     /** The tags after a name's short part: its first region tag, its first language list, and the rest in order. */
     private fun partsOf(title: String, code: Char?): Parts {
@@ -69,7 +70,7 @@ object CopyLabels {
     }
 
     /** The header's destination code as a region, for a name without a region tag (a file name, a hack). */
-    private fun fromHeader(code: Char?): Int? = when (code) {
+    private fun fromHeader(code: Char?): StrId? = when (code) {
         'E' -> Str.region_usa
         'N' -> Str.region_canada
         'A' -> Str.copy_region_japan_usa

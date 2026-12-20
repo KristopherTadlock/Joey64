@@ -35,7 +35,6 @@ import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.text.rememberWords
-import androidx.compose.ui.res.stringResource
 import com.joeysretro.joey64.launcher.LibraryModel
 import com.joeysretro.joey64.launcher.components.DescriptionLine
 import com.joeysretro.joey64.launcher.components.Hint
@@ -98,7 +97,7 @@ fun LibrarySortPopup(onDismiss: () -> Unit) {
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_close))), width = 470.dp) {
         Column {
             PopupTitle(resString(Str.library_tab_row_sort))
-            for (by in SortBy.entries) JoeyRow(stringResource(sortLabel(by)), Modifier.initialFocus(by == s.sortBy), detail = stringResource(by.detail),
+            for (by in SortBy.entries) JoeyRow(resString(sortLabel(by)), Modifier.initialFocus(by == s.sortBy), detail = resString(by.detail),
                 trailing = if (by == s.sortBy) { _ -> PickerTick() } else null) { set { setSortBy(by) }; onDismiss() }
             PopupDivider()
             JoeyRow(resString(Str.library_tab_favourites_first), detail = resString(Str.library_tab_favourites_first_detail),
@@ -261,7 +260,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
                 PopupTitle(resString(Str.library_tab_row_regions), resString(Str.library_tab_regions_popup_note))
                 RegionGroup.entries.forEachIndexed { i, r ->
                     val on = r in s.regions
-                    JoeyRow(stringResource(r.label), Modifier.initialFocus(i == 0 && !backFromBetas), detail = r.detail?.let { stringResource(it) }, leading = { _ -> TickBox(on) }) {
+                    JoeyRow(resString(r.label), Modifier.initialFocus(i == 0 && !backFromBetas), detail = r.detail?.let { resString(it) }, leading = { _ -> TickBox(on) }) {
                         // The last tick stays: an empty library would look like lost games.
                         if (!on) set { setRegions(s.regions + r) } else if (s.regions.size > 1) set { setRegions(s.regions - r) }
                     }
@@ -289,8 +288,8 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
             set { setNames(NamesMode.entries[i]) }; popup = null
         }
         LibPopup.Style -> ChoiceList(resString(Str.library_tab_row_name_style), listOf(
-            Triple(stringResource(NameStyle.Short.label), resString(Str.library_tab_style_short_eg), s.nameStyle == NameStyle.Short),
-            Triple(stringResource(NameStyle.Full.label), resString(Str.library_tab_style_full_eg), s.nameStyle == NameStyle.Full)), close) { i ->
+            Triple(resString(NameStyle.Short.label), resString(Str.library_tab_style_short_eg), s.nameStyle == NameStyle.Short),
+            Triple(resString(NameStyle.Full.label), resString(Str.library_tab_style_full_eg), s.nameStyle == NameStyle.Full)), close) { i ->
             set { setNameStyle(NameStyle.entries[i]) }; popup = null
         }
         LibPopup.Look -> ChoiceList(resString(Str.library_tab_row_look_for), LookFor.entries.map { l -> Triple(words.get(l.label), words.get(l.detail), l == s.lookFor) }, close) { i ->

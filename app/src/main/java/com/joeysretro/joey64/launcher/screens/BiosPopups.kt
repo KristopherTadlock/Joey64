@@ -17,7 +17,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.joeysretro.joey64.launcher.LibraryModel
 import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.text.Words
-import androidx.compose.ui.res.stringResource
 import com.joeysretro.joey64.launcher.components.Hint
 import com.joeysretro.joey64.launcher.components.JoeyDialog
 import com.joeysretro.joey64.launcher.components.JoeyOption
@@ -80,7 +79,7 @@ internal fun NeedsBiosPopup(model: LibraryModel, start: (Intent) -> Unit) {
                 PopupTitle(resString(Str.bios_none_in_folder))
                 JoeyOption(resString(Str.bios_choose_again), modifier = Modifier.initialFocus()) { picker() }
             } else {
-                PopupTitle(resString(Str.bios_needed_title), stringResource(if (ask.development) Str.bios_needed_note_dev else Str.bios_needed_note))
+                PopupTitle(resString(Str.bios_needed_title), resString(if (ask.development) Str.bios_needed_note_dev else Str.bios_needed_note))
                 JoeyOption(resString(Str.bios_choose_folder), modifier = Modifier.initialFocus()) { picker() }
             }
             JoeyOption(resString(Str.bios_cancel)) { model.biosCancelled() }

@@ -143,7 +143,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         super.onCreate(savedInstanceState)
         folderReserved = com.joeysretro.joey64.launcher.storage.DataFolderMove.openGame()
         if (!folderReserved) {
-            android.widget.Toast.makeText(this, Str.saves_move_wait, android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(this, strText(Str.saves_move_wait), android.widget.Toast.LENGTH_LONG).show()
             finish()
             return
         }
@@ -398,7 +398,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun statsGame(): List<com.joeysretro.joey64.onscreen.GameSetting> {
         val out = ArrayList<com.joeysretro.joey64.onscreen.GameSetting>()
         val w = com.joeysretro.joey64.launcher.text.ContextWords(this)
-        fun add(name: Int, value: String) { out += com.joeysretro.joey64.onscreen.GameSetting(w.get(name), value, key = w.get(name)) }
+        fun add(name: StrId, value: String) { out += com.joeysretro.joey64.onscreen.GameSetting(w.get(name), value, key = w.get(name)) }
         val inRoom = android.system.Os.getenv("N64_NETPLAY") != null || android.system.Os.getenv("N64_NETPLAY_SERVE") != null
         val res = if (inRoom) 1 else if (parallel) playUpscale?.removeSuffix("x")?.toIntOrNull() ?: 1
             else video.int(com.joeysretro.joey64.video.VideoKey.Resolution)
@@ -596,13 +596,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * A hotkey Hardcore keeps off (approved "Hardcore / Load state is off", part B mockup 2026-11-16 screen 6): one
      * pop-up at a time, the same one again only after 3 s (a held or repeated press doesn't stack them).
      */
-    private fun popHardcore(isOff: Int) {
+    private fun popHardcore(isOff: StrId) {
         val now = android.os.SystemClock.uptimeMillis()
         if (isOff == hcPopWhat && now - hcPopAt < 3_000) return
         hcPopWhat = isOff; hcPopAt = now
         pop("hardcore", InGamePopup.Kind.Hardcore, strText(Str.ingame_hardcore_label), strText(isOff), strText(Str.ingame_hardcore_still_work))
     }
-    private var hcPopWhat = 0
+    private var hcPopWhat: StrId? = null
     private var hcPopAt = 0L
 
     /**

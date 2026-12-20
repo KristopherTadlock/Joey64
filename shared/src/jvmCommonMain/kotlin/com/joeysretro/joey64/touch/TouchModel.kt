@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.touch
 
+import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.controls.N64Button
 import com.joeysretro.joey64.launcher.text.Words
@@ -21,7 +22,7 @@ import kotlin.math.min
  * the same layout fits a 20:9 phone and a 16:9 handheld (on 16:9 the right side moves in, mockup screen 2),
  * and in portrait the controls keep their place above the bottom edge.
  */
-enum class TouchKind(val label: Int) {
+enum class TouchKind(val label: StrId) {
     L(com.joeysretro.joey64.Str.touch_kind_l), R(com.joeysretro.joey64.Str.touch_kind_r), Z(com.joeysretro.joey64.Str.touch_kind_z), Start(com.joeysretro.joey64.Str.touch_kind_start), Menu(com.joeysretro.joey64.Str.touch_kind_menu),
     Stick(com.joeysretro.joey64.Str.touch_kind_stick), C(com.joeysretro.joey64.Str.touch_kind_c), B(com.joeysretro.joey64.Str.touch_kind_b), A(com.joeysretro.joey64.Str.touch_kind_a),
     DPad(com.joeysretro.joey64.Str.touch_kind_dpad), FastForward(com.joeysretro.joey64.Str.touch_kind_fast_forward), SaveState(com.joeysretro.joey64.Str.touch_kind_save_state),
@@ -291,7 +292,7 @@ object TouchLayouts {
     fun cRadius(p: Placed) = p.w * 16f / 92f
 }
 
-enum class TouchPreset(val label: Int, val info: Int) {
+enum class TouchPreset(val label: StrId, val info: StrId) {
     Automatic(Str.touch_preset_auto, Str.touch_preset_auto_info),
     Classic(Str.touch_preset_classic, Str.touch_preset_classic_info),
     Compact(Str.touch_preset_compact, Str.touch_preset_compact_info),
@@ -299,13 +300,13 @@ enum class TouchPreset(val label: Int, val info: Int) {
     Custom(Str.touch_preset_custom, Str.touch_preset_custom_info),
 }
 
-enum class TouchShow(val label: Int, val detail: Int) {
+enum class TouchShow(val label: StrId, val detail: StrId) {
     NoController(Str.touch_show_no_controller, Str.touch_show_no_controller_detail),
     Always(Str.touch_show_always, Str.touch_show_always_detail),
     Never(Str.touch_show_never, Str.touch_show_never_detail),
 }
 
-enum class TouchStick(val label: Int, val detail: Int) {
+enum class TouchStick(val label: StrId, val detail: StrId) {
     Fixed(Str.touch_stick_fixed, Str.touch_stick_fixed_detail),
     Recentre(Str.touch_stick_recentre, Str.touch_stick_recentre_detail),
     LeftHalf(Str.touch_stick_left_half, Str.touch_stick_left_half_detail),

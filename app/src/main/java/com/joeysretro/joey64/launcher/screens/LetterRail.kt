@@ -1,5 +1,8 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.DrawableId
+import com.joeysretro.joey64.StrId
+
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.text.resString
@@ -138,7 +141,7 @@ enum class RailIcon { Star, Clock, Hourglass }
 /** One place on the rail: a letter, month or year ([sub]: the month's year), or an [icon]; [start] is -1 when it has no games. */
 data class RailEntry(val label: String, val icon: RailIcon? = null, val sub: String? = null, val start: Int = -1, val lineAfter: Boolean = false,
                      /** A word entry (Favourites, Played, Older): its string, shown in place of [label]. */
-                     val word: Int? = null) {
+                     val word: StrId? = null) {
     val present: Boolean get() = start >= 0
 }
 
@@ -181,10 +184,10 @@ data class RailPlan(val entries: List<RailEntry>, val months: Boolean) {
     }
 
     /** "Month" on a months rail, "Letter" on the others: the hint row's ▲▼. */
-    val hint: Int get() = if (months) com.joeysretro.joey64.Str.hint_month else com.joeysretro.joey64.Str.hint_letter
+    val hint: StrId get() = if (months) com.joeysretro.joey64.Str.hint_month else com.joeysretro.joey64.Str.hint_letter
 }
 
-private fun RailIcon.drawable(): Int = when (this) {
+private fun RailIcon.drawable(): DrawableId = when (this) {
     RailIcon.Star -> Drawables.ic_star
     RailIcon.Clock -> Drawables.ic_history
     RailIcon.Hourglass -> Drawables.ic_hourglass

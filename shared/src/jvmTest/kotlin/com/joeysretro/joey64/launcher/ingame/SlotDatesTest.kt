@@ -40,12 +40,12 @@ class SlotDatesTest {
     /** withTime picks by the day, not by the shown word: with other words for Today it still writes today's form. */
     @Test fun withTimeFollowsTheDayNotTheWord() {
         val other = object : com.joeysretro.joey64.launcher.text.Words {
-            override fun get(id: Int, vararg args: Any): String = when (id) {
+            override fun get(id: com.joeysretro.joey64.StrId, vararg args: Any): String = when (id) {
                 com.joeysretro.joey64.Str.slot_date_today -> "Heute " + args[0]
                 com.joeysretro.joey64.Str.slot_date_today_with_time -> "Heute um " + args[0]
                 else -> TestWords.get(id, *args)
             }
-            override fun plural(id: Int, count: Int, vararg args: Any) = TestWords.plural(id, count, *args)
+            override fun plural(id: com.joeysretro.joey64.PluralId, count: Int, vararg args: Any) = TestWords.plural(id, count, *args)
         }
         assertEquals("Heute 9:12 pm", SlotDates.label(other, at(2026, 11, 6, 21, 12), now, zone))
         assertEquals("Heute um 9:12 pm", SlotDates.withTime(other, at(2026, 11, 6, 21, 12), now, zone))

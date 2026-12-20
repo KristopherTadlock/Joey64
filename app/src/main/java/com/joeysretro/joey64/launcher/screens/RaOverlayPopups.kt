@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.text.strText
+
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.components.landFocus
@@ -143,7 +145,7 @@ internal fun RaOverlayPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
             scope.launch {
                 val old = store.folder()?.uri
                 if (!store.setFolder(uri)) {
-                    android.widget.Toast.makeText(context, Str.datafolder_failed_title, android.widget.Toast.LENGTH_SHORT).show()
+                    android.widget.Toast.makeText(context, context.strText(Str.datafolder_failed_title), android.widget.Toast.LENGTH_SHORT).show()
                     return@launch
                 }
                 folder = store.folder(); version++

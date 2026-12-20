@@ -266,7 +266,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     /** The Library's Search chip has focus: the hint row says A Search. */
     val searchChipFocused = MutableStateFlow(false)
     /** The rail beside the grid has focus (approved liblett / libletall mockups): its ▲▼ word's string ("Letter", "Month") for the hint row, else null. */
-    val letterRailFocused = MutableStateFlow<Int?>(null)
+    val letterRailFocused = MutableStateFlow<com.joeysretro.joey64.StrId?>(null)
 
     /** The focused tile's game and what it has (queue 5aa, approved mockup widescreen5aa.png): "Widescreen code", "Own
      *  16:9 mode", "60 fps code", "(WIP)" after a code whose versions are all marked WIP; the 60 fps filter puts its own first. */

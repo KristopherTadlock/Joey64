@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.gamesettings
 
+import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
 import android.content.Context
@@ -29,7 +30,7 @@ import com.joeysretro.joey64.video.VideoStore
 import java.io.File
 
 /** The parts a game can have its own settings in. */
-enum class GamePart(val label: Int) { Video(Str.settings_tab_video), Emulation(Str.settings_tab_emulation), Audio(Str.settings_tab_audio), Controls(Str.rail_controls) }
+enum class GamePart(val label: StrId) { Video(Str.settings_tab_video), Emulation(Str.settings_tab_emulation), Audio(Str.settings_tab_audio), Controls(Str.rail_controls) }
 
 /**
  * One row a game changed (Game settings' right column, approved mockup 2026-11-07): [row] is where
@@ -95,7 +96,7 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
         val all = VideoSettings.resolve(video.all(), null)
         val g = VideoSettings.resolve(video.all(), own)
         val out = ArrayList<GameChange>()
-        fun one(k: VideoKey, name: Int, row: String) {
+        fun one(k: VideoKey, name: StrId, row: String) {
             if (k in own) out += GameChange(GamePart.Video, words.get(name), VideoChoices.label(words, k, g[k]), VideoChoices.label(words, k, all[k]), row)
         }
         one(VideoKey.Resolution, Str.video_row_resolution, "res")

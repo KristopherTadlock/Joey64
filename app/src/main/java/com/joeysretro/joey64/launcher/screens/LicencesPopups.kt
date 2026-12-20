@@ -1,6 +1,8 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Str
+import com.joeysretro.joey64.launcher.text.strText
 import android.content.Context
 import android.view.KeyEvent
 import androidx.compose.foundation.background
@@ -41,7 +43,6 @@ import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.SectionLabel
 import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
-import androidx.compose.ui.res.stringResource
 import com.joeysretro.joey64.R
 import kotlinx.coroutines.launch
 import com.joeysretro.joey64.launcher.text.resString
@@ -61,7 +62,7 @@ data class OssEntry(
     val url: String,
     val files: List<String>,
     /** What it's for, under its name in the list. */
-    val note: Int? = null,
+    val note: StrId? = null,
 )
 
 /**
@@ -152,7 +153,7 @@ val JOEY64_LICENCE = OssEntry("", "Joey64", "GPL 3.0+", "GPL 3.0 or later", "git
 /** An entry's text: its files one after the other, line endings made plain. */
 fun ossText(context: Context, entry: OssEntry): String = entry.files.joinToString("\n\n\n") { f ->
     try { context.assets.open("licenses/$f").bufferedReader().use { it.readText() }.replace("\r\n", "\n").replace("\t", "    ").trimEnd() }
-    catch (e: Exception) { context.getString(com.joeysretro.joey64.Str.licences_missing, f) }
+    catch (e: Exception) { context.strText(com.joeysretro.joey64.Str.licences_missing, f) }
 }
 
 /** The list popup: Emulator on the left, App and Data on the right; A opens an entry's text. */
@@ -169,9 +170,9 @@ fun OssListPopup(onDismiss: () -> Unit) {
             val groups = OSS_ENTRIES.groupBy { it.group }
             @Composable
             fun group(g: String) {
-                SectionLabel(stringResource(when (g) { "Emulator" -> Str.licences_group_emulator; "App" -> Str.licences_group_app; else -> Str.licences_group_data }))
+                SectionLabel(resString(when (g) { "Emulator" -> Str.licences_group_emulator; "App" -> Str.licences_group_app; else -> Str.licences_group_data }))
                 for (e in groups[g].orEmpty()) {
-                    JoeyRow(e.name, Modifier.initialFocus(e === (lastRead ?: OSS_ENTRIES.first())), value = e.licence, detail = e.note?.let { stringResource(it) },
+                    JoeyRow(e.name, Modifier.initialFocus(e === (lastRead ?: OSS_ENTRIES.first())), value = e.licence, detail = e.note?.let { resString(it) },
                         sideways = true) { reading = e }
                 }
             }

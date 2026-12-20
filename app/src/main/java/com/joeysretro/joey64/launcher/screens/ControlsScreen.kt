@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
@@ -926,7 +927,7 @@ private fun pakOpen(setup: PlayerSetup, tpakGroup: String?, target: String?) =
 
 private fun controlsRowHelp(words: Words, row: String, setup: PlayerSetup, face: AutoMap.FaceCodes?, cn: Map<PadInput, N64Button>?, xbox: Boolean, off: Boolean, stickless: Boolean = false,
                             wide: Boolean = true, xLine: String = words.get(Str.controls_x_clears)): Pair<String, String> {
-    fun t(id: Int) = words.get(id)
+    fun t(id: StrId) = words.get(id)
     if (off) return t(Str.controls_help_off_title) to t(Str.controls_help_off)
     N64Button.entries.firstOrNull { it.name == row }?.let { b ->
         // Titled as the popups are, "C up" / "D-pad up", not the row's bare "Up" (5g, 2026-11-28).
@@ -1312,7 +1313,7 @@ internal fun hotkeyValue(words: Words, h: Hotkeys, a: HotkeyAction): String {
 }
 
 /** The page's line for a focused hotkey (approved hotkeys mockup 2026-11-07 for Volume up and Upscale up). */
-private fun hotkeyDescription(a: HotkeyAction): Int? = when (a) {
+private fun hotkeyDescription(a: HotkeyAction): StrId? = when (a) {
     HotkeyAction.FastForward -> Str.hotkeys_desc_fast_forward
     HotkeyAction.Quit -> Str.hotkeys_desc_quit
     HotkeyAction.SlowMotion -> Str.hotkeys_desc_slow_motion
@@ -1336,7 +1337,7 @@ private fun hotkeyDescription(a: HotkeyAction): Int? = when (a) {
 }
 
 /** The popup's line under its title: what the hotkey does. */
-private fun hotkeyPopupLine(a: HotkeyAction): Int? = when (a) {
+private fun hotkeyPopupLine(a: HotkeyAction): StrId? = when (a) {
     HotkeyAction.Save -> Str.hotkeys_line_save
     HotkeyAction.Load -> Str.hotkeys_line_load
     HotkeyAction.NextSlot -> Str.hotkeys_line_next_slot
@@ -1687,7 +1688,7 @@ private fun RemapPopup(target: Target, setup: PlayerSetup, editor: ControlsEdito
     var refused by remember { mutableStateOf(false) }
     val h = editor.hotkeys
     val words = rememberWords()
-    fun t(id: Int, vararg a: Any) = words.get(id, *a)
+    fun t(id: StrId, vararg a: Any) = words.get(id, *a)
     val (title, line, note) = when (target) {
         is Target.Button -> {
             val name = buttonName(words, target.b)

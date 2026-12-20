@@ -1,7 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
 import com.joeysretro.joey64.Str
-import androidx.compose.ui.res.stringResource
 import com.joeysretro.joey64.R
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -107,14 +106,14 @@ fun DataFolderStep(debugOnly: Boolean = false, current: String? = null, onBack: 
     SetupPage {
         val u = using
         when {
-            moving -> SetupHeading(stringResource(when ((move as DataFolderMove.State.Moving).phase) {
+            moving -> SetupHeading(resString(when ((move as DataFolderMove.State.Moving).phase) {
                 DataFolderMove.Phase.Preparing -> Str.datafolder_preparing
                 DataFolderMove.Phase.Loading -> Str.datafolder_loading
                 DataFolderMove.Phase.Transferring -> Str.datafolder_moving
             }))
             failed -> {
                 SetupHeading(resString(Str.datafolder_failed_title))
-                SetupBody(stringResource(if (inPlay) Str.saves_move_in_play else Str.datafolder_failed_body))
+                SetupBody(resString(if (inPlay) Str.saves_move_in_play else Str.datafolder_failed_body))
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
                     JoeyButton(resString(Str.datafolder_choose_another), primary = true, modifier = Modifier.initialFocus(), onClick = choose)
                     JoeyButton(resString(Str.datafolder_use_app), primary = false, onClick = onDone)

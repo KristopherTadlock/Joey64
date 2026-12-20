@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.video
 
+import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.text.Words
@@ -17,7 +18,7 @@ data class TexFail(val reason: Reason, val arg: String = "") {
      * [legacy]: the English sentence saved before the codes (%s: [arg]), read back by [read] and written to the logs.
      * [retried]: a failure of the file or storage, not the pack: tried again at the next run, not kept.
      */
-    enum class Reason(val code: String, val lead: Lead, val words: Int, val legacy: String, val retried: Boolean = false) {
+    enum class Reason(val code: String, val lead: Lead, val words: StrId?, val legacy: String, val retried: Boolean = false) {
         /** [arg] ".zip" or ".7z". */
         Damaged("damaged", Lead.Open, Str.texpack_why_damaged, "Can't open it: the %s is damaged"),
         Password("password", Lead.Open, Str.texpack_why_password, "Can't open it: it needs a password"),
@@ -41,13 +42,13 @@ data class TexFail(val reason: Reason, val arg: String = "") {
         /** Removed while its PNGs were copied. */
         Removed("removed", Lead.None, Str.texpack_why_removed, "it was removed"),
         /** [arg] "<failed>/<total>" (a plural on the total). */
-        FilesNotCopied("filesnotcopied", Lead.None, 0, "%s files couldn't be copied"),
+        FilesNotCopied("filesnotcopied", Lead.None, null, "%s files couldn't be copied"),
         /** Card 2's (a pick looked through; never saved). */
         PickUnreadable("pickunreadable", Lead.None, Str.texpack_why_pick_unreadable, "it can't be read"),
         NotAPackFile("notapackfile", Lead.None, Str.texpack_why_not_a_pack_file, "it isn't a .zip, .7z, .hts or .htc"),
         AlreadyAdded("alreadyadded", Lead.None, Str.texpack_why_already_added, "already added"),
         /** Saved text that matches no reason (shown as it was saved). */
-        Other("other", Lead.None, 0, "%s"),
+        Other("other", Lead.None, null, "%s"),
     }
 
     /** "Can't ..." sentences (the archives' own, queue 5t): shown as they are; the rest are a conversion's ("Can't convert it: ..."). */
@@ -60,8 +61,8 @@ data class TexFail(val reason: Reason, val arg: String = "") {
             val (failed, total) = counts()
             words.plural(Plurals.texpack_why_files_not_copied, total, failed, total)
         }
-        Reason.Damaged, Reason.Crashed -> words.get(reason.words, arg)
-        else -> words.get(reason.words)
+        Reason.Damaged, Reason.Crashed -> words.get(reason.words!!, arg)
+        else -> words.get(reason.words!!)
     }
 
     /** The whole sentence: "Can't open it: the .zip is damaged". */

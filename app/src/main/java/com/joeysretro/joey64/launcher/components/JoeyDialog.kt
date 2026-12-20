@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.components
 
+import com.joeysretro.joey64.DrawableId
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Str
 import androidx.compose.foundation.layout.isImeVisible
@@ -657,7 +658,7 @@ internal class DialogIme {
  * optional tag beside the title ("Testing build").
  */
 @Composable
-fun PromptHeader(icon: Int, title: String, tag: String? = null, tagIcon: Int? = null) {
+fun PromptHeader(icon: DrawableId, title: String, tag: String? = null, tagIcon: DrawableId? = null) {
     val c = JoeyTheme.colors
     Column(Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(top = 2.dp, bottom = 4.dp)) {
         androidx.compose.material3.Icon(com.joeysretro.joey64.launcher.text.resPainter(icon), contentDescription = null,

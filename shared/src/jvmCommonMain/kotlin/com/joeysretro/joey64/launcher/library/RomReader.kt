@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.library
 
+import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Str
 import java.io.InputStream
 import java.nio.charset.Charset
@@ -50,7 +51,7 @@ enum class RomByteOrder(val magic: ByteArray) {
  * the core's own rule (rom.c rom_country_code_to_system_type), so it says what the game runs at:
  * ares counts H, L, W and Z as PAL where the core runs them NTSC.
  */
-data class RomRegion(val code: Char, val name: Int, val pal: Boolean) {
+data class RomRegion(val code: Char, val name: StrId, val pal: Boolean) {
     /** "USA · NTSC", the Details popup's Region row. */
     fun label(w: com.joeysretro.joey64.launcher.text.Words) =
         w.get(com.joeysretro.joey64.Str.region_line, w.get(name), w.get(if (pal) com.joeysretro.joey64.Str.region_pal else com.joeysretro.joey64.Str.region_ntsc))

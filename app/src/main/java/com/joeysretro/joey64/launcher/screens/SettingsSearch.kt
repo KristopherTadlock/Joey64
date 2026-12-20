@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.theme.ConsoleColour
 import com.joeysretro.joey64.audio.AudioChoices
@@ -24,9 +25,9 @@ import com.joeysretro.joey64.launcher.text.Words
  */
 class SearchRow(
     val tab: SettingsTab,
-    /** The section's and the row's names as the tab writes them (0: above any section). */
-    val sectionRes: Int,
-    val labelRes: Int,
+    /** The section's and the row's names as the tab writes them (null section: above any section). */
+    val sectionRes: StrId?,
+    val labelRes: StrId,
     /** [sectionRes] and [labelRes] read through the [Words] the list was made with. */
     val section: String,
     val label: String,
@@ -53,19 +54,19 @@ object SettingsSearch {
 
     /** Every row, in tab order, with its names read through [words] (the tabs' own string resources). */
     fun rows(words: Words): List<SearchRow> {
-        fun t(id: Int) = words.get(id)
+        fun t(id: StrId) = words.get(id)
         val onOff = listOf(t(Str.common_on), t(Str.common_off))
-        fun row(tab: SettingsTab, section: Int, label: Int, choices: List<String> = emptyList(), perGame: Boolean = false,
+        fun row(tab: SettingsTab, section: StrId?, label: StrId, choices: List<String> = emptyList(), perGame: Boolean = false,
                       video: ((VideoSettings) -> String)? = null, emu: ((EmuSettings) -> String)? = null, audio: ((AudioSettings) -> String)? = null,
                       also: List<String> = emptyList()) =
-            SearchRow(tab, section, label, if (section == 0) "" else t(section), t(label), choices, perGame, video, emu, audio, also)
-        fun v(section: Int, label: Int, k: VideoKey, choices: List<String> = vk(words, k)) =
+            SearchRow(tab, section, label, section?.let { t(it) } ?: "", t(label), choices, perGame, video, emu, audio, also)
+        fun v(section: StrId?, label: StrId, k: VideoKey, choices: List<String> = vk(words, k)) =
             row(SettingsTab.Video, section, label, choices, perGame = true, video = { VideoChoices.label(words, k, it[k]) })
-        fun e(section: Int, label: Int, k: EmuKey, perGame: Boolean = true) =
+        fun e(section: StrId?, label: StrId, k: EmuKey, perGame: Boolean = true) =
             row(SettingsTab.Emulation, section, label, ek(words, k), perGame = perGame, emu = { EmuChoices.label(words, k, it[k]) })
-        fun a(section: Int, label: Int, k: AudioKey) =
+        fun a(section: StrId?, label: StrId, k: AudioKey) =
             row(SettingsTab.Audio, section, label, ak(words, k), perGame = k in AudioKey.PER_GAME, audio = { AudioChoices.label(words, k, it[k]) })
-        fun r(tab: SettingsTab, section: Int, label: Int, choices: List<String> = emptyList()) = row(tab, section, label, choices)
+        fun r(tab: SettingsTab, section: StrId?, label: StrId, choices: List<String> = emptyList()) = row(tab, section, label, choices)
 
         return listOf(
             r(SettingsTab.Appearance, Str.appearance_section_language, Str.appearance_row_language,
@@ -190,9 +191,9 @@ object SettingsSearch {
             r(SettingsTab.RetroAchievements, Str.ra_section_sound, Str.ra_row_unlock_sound, listOf(t(Str.settings_search_choice_sound_none), t(Str.settings_search_choice_chime), t(Str.settings_search_choice_soft_ping), t(Str.settings_search_choice_coin), t(Str.settings_search_choice_own_sound))),
             r(SettingsTab.RetroAchievements, Str.ra_section_sound, Str.ra_row_volume),
 
-            r(SettingsTab.About, 0, Str.about_row_check),
-            r(SettingsTab.About, 0, Str.about_row_copy),
-            r(SettingsTab.About, 0, Str.about_row_share_logs),
+            r(SettingsTab.About, null, Str.about_row_check),
+            r(SettingsTab.About, null, Str.about_row_copy),
+            r(SettingsTab.About, null, Str.about_row_share_logs),
             r(SettingsTab.About, Str.about_section_reports, Str.about_row_send_reports, onOff),
             r(SettingsTab.About, Str.about_section_reports, Str.about_row_ask_states, onOff),
             r(SettingsTab.About, Str.about_section_licence, Str.about_row_source),

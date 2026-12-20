@@ -1,6 +1,7 @@
 package com.joeysretro.joey64.launcher.screens
 
 import com.joeysretro.joey64.Str
+import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.TestWords
 import com.joeysretro.joey64.launcher.components.Hint
 import org.junit.Assert.assertEquals
@@ -10,9 +11,9 @@ import java.io.File
 
 class SettingsSearchTest {
     private val rows = SettingsSearch.rows(TestWords)
-    private fun w(id: Int) = TestWords.get(id)
-    private fun name(id: Int) = Str::class.java.declaredFields.first {
-        it.type == Int::class.javaPrimitiveType && it.apply { isAccessible = true }.getInt(Str) == id
+    private fun w(id: StrId) = TestWords.get(id)
+    private fun name(id: StrId) = Str::class.java.declaredFields.first {
+        it.type == Int::class.javaPrimitiveType && it.apply { isAccessible = true }.getInt(Str) == id.value
     }.name
     private fun src(tab: SettingsTab): String {
         val name = when (tab) {
@@ -37,7 +38,7 @@ class SettingsSearchTest {
         // Each row's and section's name is the same string resource the tab writes it with.
         val missing = rows.filter { r ->
             val s = src(r.tab)
-            "Str.${name(r.labelRes)}" !in s || (r.sectionRes != 0 && "SectionLabel(resString(Str.${name(r.sectionRes)}))" !in s)
+            "Str.${name(r.labelRes)}" !in s || (r.sectionRes != null && "SectionLabel(resString(Str.${name(r.sectionRes)}))" !in s)
         }.map { "${it.tab} › ${it.section} › ${it.label}" }
         assertEquals(emptyList<String>(), missing)
     }

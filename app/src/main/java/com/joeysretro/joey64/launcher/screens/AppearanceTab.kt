@@ -41,7 +41,6 @@ import com.joeysretro.joey64.launcher.settings.SettingsStore
 import com.joeysretro.joey64.launcher.theme.PopupTheme
 import com.joeysretro.joey64.launcher.theme.ThemeChoice
 import kotlinx.coroutines.launch
-import androidx.compose.ui.res.stringResource
 import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.text.resString
 
@@ -114,7 +113,7 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
             modifier = Modifier.initialFocus(),
             onFocused = { if (it) focused = "lang" }) { if (!panel.enter()) picker = "lang" }
         SectionLabel(resString(Str.appearance_section_theme))
-        JoeyRow(resString(Str.appearance_row_theme), value = stringResource(s.theme.label), sideways = true,
+        JoeyRow(resString(Str.appearance_row_theme), value = resString(s.theme.label), sideways = true,
             onFocused = { if (it) focused = "theme" }) { if (!panel.enter()) picker = "theme" }
         JoeyRow(colourTitle, value = s.consoleColour.title, sideways = true,
             leading = { ShellSwatch(s.consoleColour) },
@@ -125,7 +124,7 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
             }
         }
         SectionLabel(resString(Str.appearance_section_during_play))
-        JoeyRow(resString(Str.appearance_row_popups), value = stringResource(s.popupTheme.label), sideways = true,
+        JoeyRow(resString(Str.appearance_row_popups), value = resString(s.popupTheme.label), sideways = true,
             onFocused = { if (it) focused = "pop" }) { if (!panel.enter()) picker = "pop" }
     }
 

@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.controls
 
+import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.text.Words
 import org.json.JSONObject
@@ -9,14 +10,14 @@ import org.json.JSONObject
  * happens when a controller connects, the same for every game on this device, in `files/controls/connecting.json`. The
  * same two rows are at the foot of the new controller card ([NewPadCard]).
  */
-enum class AskWhen(val label: Int, val detail: Int) {
+enum class AskWhen(val label: StrId, val detail: StrId) {
     Once(Str.connecting_ask_once, Str.connecting_ask_once_detail),
     Every(Str.connecting_ask_every, Str.connecting_ask_every_detail),
     Never(Str.connecting_ask_never, Str.connecting_ask_never_detail),
 }
 
 /** Where the built-in controls go when a controller takes their player. */
-enum class BuiltInTaken(val label: Int, val detail: Int) {
+enum class BuiltInTaken(val label: StrId, val detail: StrId) {
     Move(Str.connecting_builtin_move, Str.connecting_builtin_move_detail),
     Off(Str.connecting_builtin_off, Str.connecting_builtin_off_detail),
 }

@@ -1,5 +1,8 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.DrawableId
+import com.joeysretro.joey64.StrId
+
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
@@ -95,7 +98,7 @@ internal fun StateRequestPopup(ask: StateRequests.Ask, model: LibraryModel, onAn
     }
 }
 
-private data class AnswerRow(val answer: Answer, val icon: Int, val label: Int, val detail: Int?)
+private data class AnswerRow(val answer: Answer, val icon: DrawableId, val label: StrId, val detail: StrId?)
 
 private val ROWS = listOf(
     AnswerRow(Answer.Yes, Drawables.ic_send, Str.staterq_yes, Str.staterq_yes_detail),

@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.video
 
+import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Str
 import android.content.Context
 import com.joeysretro.joey64.R
@@ -61,11 +62,11 @@ object ResNote {
     val RUN_AHEAD = Str.resnote_run_ahead
 
     /** Run-ahead's note for this device's Resolution [note] and GPU [familyKey], or null. */
-    fun runAhead(note: Int?, familyKey: String? = null): Int? =
+    fun runAhead(note: StrId?, familyKey: String? = null): StrId? =
         if (note == GPU || note == GPU1X || note == RAM || duo(familyKey)) RUN_AHEAD else null
 
     /** Run-ahead's note for this device ([of]'s memory and GPU). */
-    fun runAhead(context: Context): Int? = runAhead(of(context), family(context))
+    fun runAhead(context: Context): StrId? = runAhead(of(context), family(context))
 
     /** Whether the GPU of [familyKey] is the Duo's Adreno 722 (middle tier for Resolution, run-ahead note kept). */
     fun duo(familyKey: String?): Boolean = familyKey == "adreno722"
@@ -81,7 +82,7 @@ object ResNote {
     }
 
     /** Whether [note] gets the "Use 2x and the Sharp look" line, shown while the setting isn't already 2x + Sharp. */
-    fun sharpLink(note: Int?, resolution: String, look: String) = note == GPU4X && !(resolution == "2" && (look == "sharp" || look == "auto"))
+    fun sharpLink(note: StrId?, resolution: String, look: String) = note == GPU4X && !(resolution == "2" && (look == "sharp" || look == "auto"))
 
     /** 2.2 GB, in bytes, as ActivityManager's totalMem counts them. */
     const val RAM_LIMIT = 2_200L * 1024 * 1024
@@ -100,7 +101,7 @@ object ResNote {
     }
 
     /** The note (a string resource) for a device with [totalMem] bytes and the GPU [familyKey], or null for none. */
-    fun text(totalMem: Long, familyKey: String?): Int? = when {
+    fun text(totalMem: Long, familyKey: String?): StrId? = when {
         lowRam(totalMem) -> RAM
         familyKey == "adreno610" || familyKey == "adreno613" -> GPU1X
         lowGpu(familyKey) -> GPU
@@ -110,7 +111,7 @@ object ResNote {
     }
 
     /** This device's note (reads the memory and the kept GPU; cheap enough for the main thread). */
-    fun of(context: Context): Int? = text(totalMem(context), family(context))
+    fun of(context: Context): StrId? = text(totalMem(context), family(context))
 
     /** This device's GPU family key: the one the game screen kept, else kgsl's. */
     fun family(context: Context): String? =

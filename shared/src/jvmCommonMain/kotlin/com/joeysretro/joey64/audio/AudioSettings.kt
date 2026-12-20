@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.audio
 
+import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.JLog
@@ -29,7 +30,7 @@ enum class AudioKey(val key: String, val default: String) {
     }
 }
 
-data class AudioChoice(val value: String, val label: Int, val detail: Int? = null, val experimental: Boolean = false) {
+data class AudioChoice(val value: String, val label: StrId, val detail: StrId? = null, val experimental: Boolean = false) {
     fun label(words: Words): String = words.get(label)
     fun detail(words: Words): String? = detail?.let { words.get(it) }
 }

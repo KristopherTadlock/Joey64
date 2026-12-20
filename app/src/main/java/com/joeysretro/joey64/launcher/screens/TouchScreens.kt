@@ -59,7 +59,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.stringResource
 import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.text.rememberWords
@@ -122,8 +121,8 @@ internal fun TouchControlsPage(
     val words = rememberWords()
     val (title, help) = touchRowHelp(words, focused)
     val now = when (focused) {
-        TouchSettings.ROW_SHOW -> stringResource(t.show.label); TouchSettings.ROW_HIDE -> TouchSettings.hideLabel(words, t.hideAfter)
-        TouchSettings.ROW_STICK -> stringResource(t.stick.label); TouchSettings.ROW_OPACITY -> "${t.opacity}%"; TouchSettings.ROW_SENS -> "${t.sensitivity}%"
+        TouchSettings.ROW_SHOW -> resString(t.show.label); TouchSettings.ROW_HIDE -> TouchSettings.hideLabel(words, t.hideAfter)
+        TouchSettings.ROW_STICK -> resString(t.stick.label); TouchSettings.ROW_OPACITY -> "${t.opacity}%"; TouchSettings.ROW_SENS -> "${t.sensitivity}%"
         TouchSettings.ROW_DEAD -> "${t.deadZone}%"; TouchSettings.ROW_FULL -> "${t.fullAt}%"; else -> null
     }
     val info = com.joeysretro.joey64.launcher.components.PanelInfo(title, help, lines = listOfNotNull(now?.let { words.get(Str.touch_panel_now) to it }))
@@ -140,19 +139,19 @@ internal fun TouchControlsPage(
             val off = resString(Str.common_off)
             val edit = resString(Str.touch_value_edit) + "  ›"
             SectionLabel(resString(Str.touch_section_showing))
-            TRow(resString(Str.touch_row_show), TouchSettings.ROW_SHOW, stringResource(t.show.label) + "  ›", focused, changed, onFocused) { onPopup(TouchSettings.ROW_SHOW) }
+            TRow(resString(Str.touch_row_show), TouchSettings.ROW_SHOW, resString(t.show.label) + "  ›", focused, changed, onFocused) { onPopup(TouchSettings.ROW_SHOW) }
             TStepRow(resString(Str.touch_row_opacity), TouchSettings.ROW_OPACITY, "${t.opacity}%", focused, changed, onFocused) { d ->
                 onSet(t.copy(opacity = TouchSettings.step(TouchSettings.OPACITY_STEPS, t.opacity, d))) }
             TRow(resString(Str.touch_row_haptics), TouchSettings.ROW_HAPTICS, if (t.haptics) on else off, focused, changed, onFocused) { onSet(t.copy(haptics = !t.haptics)) }
             TRow(resString(Str.touch_row_hide), TouchSettings.ROW_HIDE, TouchSettings.hideLabel(words, t.hideAfter) + "  ›", focused, changed, onFocused) { onPopup(TouchSettings.ROW_HIDE) }
             SectionLabel(resString(Str.touch_section_layouts))
-            TRow(resString(Str.touch_preset_land), "tPresetLand", stringResource(t.preset(false).label) + "  ›", focused, changed, onFocused) { onPopup("tPresetLand") }
-            TRow(resString(Str.touch_preset_port), "tPresetPort", stringResource(t.preset(true).label) + "  ›", focused, changed, onFocused) { onPopup("tPresetPort") }
+            TRow(resString(Str.touch_preset_land), "tPresetLand", resString(t.preset(false).label) + "  ›", focused, changed, onFocused) { onPopup("tPresetLand") }
+            TRow(resString(Str.touch_preset_port), "tPresetPort", resString(t.preset(true).label) + "  ›", focused, changed, onFocused) { onPopup("tPresetPort") }
             TRow(resString(Str.touch_row_landscape), TouchSettings.ROW_LANDSCAPE, edit, focused, changed, onFocused) { onEdit(false) }
             TRow(resString(Str.touch_row_portrait), TouchSettings.ROW_PORTRAIT, edit, focused, changed, onFocused) { onEdit(true) }
             TRow(resString(Str.touch_row_reset_layouts), "tResetLayouts", null, focused, changed, onFocused) { onPopup("tResetLayouts") }
             SectionLabel(resString(Str.touch_section_stick))
-            TRow(resString(Str.touch_row_stick), TouchSettings.ROW_STICK, stringResource(t.stick.label) + "  ›", focused, changed, onFocused) { onPopup(TouchSettings.ROW_STICK) }
+            TRow(resString(Str.touch_row_stick), TouchSettings.ROW_STICK, resString(t.stick.label) + "  ›", focused, changed, onFocused) { onPopup(TouchSettings.ROW_STICK) }
             TStepRow(resString(Str.touch_row_sensitivity), TouchSettings.ROW_SENS, "${t.sensitivity}%", focused, changed, onFocused) { d ->
                 onSet(t.copy(sensitivity = TouchSettings.step(TouchSettings.SENS_STEPS, t.sensitivity, d))) }
             TStepRow(resString(Str.touch_row_dead_zone), TouchSettings.ROW_DEAD, "${t.deadZone}%", focused, changed, onFocused) { d ->
@@ -416,7 +415,7 @@ private fun ControlSheet(ctl: TouchControl, pageOpacity: Int, onSize: (Int) -> U
         SheetSlider(resString(Str.touch_sheet_size), ctl.size, TouchLayouts.SIZE_MIN, TouchLayouts.SIZE_MAX, 10, onSize)
         SheetSlider(resString(Str.touch_sheet_opacity), ctl.opacity ?: pageOpacity, 10, 100, 10, onOpacity)
         Row(Modifier.padding(start = 70.dp, top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BarButton(stringResource(if (ctl.hidden) Str.touch_sheet_show else Str.touch_sheet_hide), onClick = onHide)
+            BarButton(resString(if (ctl.hidden) Str.touch_sheet_show else Str.touch_sheet_hide), onClick = onHide)
             BarButton(resString(Str.touch_sheet_same_size), onClick = onSameSize)
         }
     }

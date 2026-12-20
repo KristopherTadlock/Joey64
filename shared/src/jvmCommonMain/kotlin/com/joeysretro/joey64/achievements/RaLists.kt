@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.achievements
 
+import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.ingame.SlotDates
@@ -120,19 +121,19 @@ data class RaSet(val id: Int, val title: String, val achievements: Int, val unlo
 }
 
 /** The games page's Show popup (approved ach2.html): one filter and one sort. [label]: its name in strings.xml. */
-enum class GameFilter(val label: Int) {
+enum class GameFilter(val label: StrId) {
     All(Str.ach_filter_all_games), InProgress(Str.ach_filter_in_progress), Beaten(Str.ach_filter_beaten),
     Mastered(Str.ach_filter_mastered), NotStarted(Str.ach_filter_not_started)
 }
-enum class GameSort(val label: Int) {
+enum class GameSort(val label: StrId) {
     RecentlyPlayed(Str.ach_sort_recently_played), Name(Str.ach_sort_name), MostComplete(Str.ach_sort_most_complete)
 }
 /** One game's Show popup (approved ach2.html, Rarest first from ach3.html). */
-enum class AchFilter(val label: Int) {
+enum class AchFilter(val label: StrId) {
     All(Str.ach_filter_all), Unlocked(Str.ach_filter_unlocked), Locked(Str.ach_filter_locked),
     Missable(Str.ach_filter_missable), AlmostThere(Str.ach_filter_almost_there)
 }
-enum class AchSort(val label: Int) {
+enum class AchSort(val label: StrId) {
     RaOrder(Str.ach_sort_ra_order), MostPoints(Str.ach_sort_most_points), RecentlyUnlocked(Str.ach_sort_recently_unlocked),
     Rarest(Str.ach_sort_rarest)
 }

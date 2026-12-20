@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Str
 import android.content.Intent
@@ -116,7 +117,7 @@ fun ScreenshotsScreen(g: SavesGame, onHints: (List<Hint>) -> Unit,
         onDispose { ControlBus.pop(handler) }
     }
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
-    fun w(id: Int, vararg args: Any) = words.get(id, *args)
+    fun w(id: StrId, vararg args: Any) = words.get(id, *args)
     // Keyed on the words: the hints follow a language change.
     LaunchedEffect(words) { onHints(listOf(Hint("A", w(Str.hint_view)), Hint("Start", w(Str.hint_options)), Hint("B", w(Str.hint_back)))) }
     // After each read (a delete changes the grid): land on the page again, not the rail.

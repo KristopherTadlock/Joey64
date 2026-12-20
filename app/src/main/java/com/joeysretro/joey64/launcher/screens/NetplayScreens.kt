@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.DrawableId
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Str
 import androidx.compose.foundation.basicMarquee
@@ -256,7 +257,7 @@ private fun RowHeading(title: String, line: String) {
 
 /** An action at the top of the page: icon, name and a grey line, as one stop. */
 @Composable
-private fun ActionCard(icon: Int, title: String, line: String, modifier: Modifier = Modifier, onFocused: () -> Unit, onClick: () -> Unit) {
+private fun ActionCard(icon: DrawableId, title: String, line: String, modifier: Modifier = Modifier, onFocused: () -> Unit, onClick: () -> Unit) {
     val c = JoeyTheme.colors
     val (source, focused) = rememberFocusState()
     LaunchedEffect(focused) { if (focused) onFocused() }

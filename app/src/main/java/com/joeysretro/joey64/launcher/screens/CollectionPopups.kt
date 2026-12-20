@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Str
 import androidx.compose.foundation.focusGroup
@@ -222,4 +223,4 @@ internal fun viewLabel(v: LibraryView): String = when (v) {
 }
 
 /** A filter's name in Show and on the Filter chip. */
-internal fun filterLabel(f: AutoFilter): Int = f.label
+internal fun filterLabel(f: AutoFilter): StrId = f.label

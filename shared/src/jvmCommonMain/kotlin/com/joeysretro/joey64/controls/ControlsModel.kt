@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.controls
 
+import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.platform.PadAxis
 import com.joeysretro.joey64.platform.PadKey
 
@@ -75,7 +76,7 @@ sealed interface PadInput {
 }
 
 /** What moves the N64 stick. With the D-pad on the stick (either D-pad choice) the D-pad no longer presses the N64 D-pad. */
-enum class StickSource(val label: Int, val detail: Int? = null, val usesDPad: Boolean = false) {
+enum class StickSource(val label: StrId, val detail: StrId? = null, val usesDPad: Boolean = false) {
     LeftStick(Str.controls_stick_left), RightStick(Str.controls_stick_right),
     DPad(Str.controls_stick_dpad, Str.controls_stick_dpad_detail, usesDPad = true),
     /** Stick feel mockup screen 8 (2026-11-07): both move it, the D-pad at full tilt while held. */
@@ -87,13 +88,13 @@ enum class StickSource(val label: Int, val detail: Int? = null, val usesDPad: Bo
  * core's game list (PakDb). [Transfer] is set for one game only and reads the Game Boy game picked for it
  * (PlayerSetup.gbGame; approved paks mockup 2026-11-08, scratchpad build_paks2.py).
  */
-enum class Pak(val label: Int, val core: String?) {
+enum class Pak(val label: StrId, val core: String?) {
     Auto(Str.paks_auto, null), Controller(Str.paks_controller, "memory"), Rumble(Str.paks_rumble, "rumble"),
     Transfer(Str.paks_transfer, "transfer"), None(Str.paks_none, "none")
 }
 
 /** Where a player's Rumble Pak shakes (approved paks mockup 2026-11-08, screen 3). */
-enum class RumbleOn(val label: Int, val detail: Int) {
+enum class RumbleOn(val label: StrId, val detail: StrId) {
     Controller(Str.controls_rumble_controller, Str.controls_rumble_controller_detail),
     Device(Str.controls_rumble_device, Str.controls_rumble_device_detail),
     Off(Str.common_off, Str.controls_rumble_off_detail),
@@ -315,7 +316,7 @@ data class ControlsSet(val players: List<PlayerSetup>) {
 }
 
 /** What a hotkey does (approved Hotkeys page; seven more in the approved hotkeys mockup, 2026-11-07). */
-enum class HotkeyAction(val label: Int, /** null: not set until the user picks a button. */ val default: Int?, /** Pressed on its own by default, without the hotkey button ([Hotkeys.alone] has the user's choice). */ val aloneByDefault: Boolean = false) {
+enum class HotkeyAction(val label: StrId, /** null: not set until the user picks a button. */ val default: Int?, /** Pressed on its own by default, without the hotkey button ([Hotkeys.alone] has the user's choice). */ val aloneByDefault: Boolean = false) {
     Save(Str.hotkeys_action_save, PadKey.BUTTON_R1),
     Load(Str.hotkeys_action_load, PadKey.BUTTON_L1),
     NextSlot(Str.hotkeys_action_next_slot, PadKey.DPAD_RIGHT),
@@ -367,20 +368,20 @@ enum class HotkeyAction(val label: Int, /** null: not set until the user picks a
 }
 
 /** How the fast-forward hotkey works (approved fast-forward popup, 2026-11-07). */
-enum class FastForwardMode(val label: Int, val detail: Int, val experimental: Boolean = false) {
+enum class FastForwardMode(val label: StrId, val detail: StrId, val experimental: Boolean = false) {
     Toggle(Str.hotkeys_mode_toggle, Str.hotkeys_mode_toggle_detail),
     Hold(Str.hotkeys_mode_hold, Str.hotkeys_mode_hold_detail),
     Adaptive(Str.hotkeys_mode_adaptive, Str.hotkeys_mode_adaptive_detail, experimental = true),
 }
 
 /** How the slow motion hotkey works (approved Slow motion and Rewind mockup, 2026-11-08): no Adaptive. */
-enum class SlowMode(val label: Int, val detail: Int) {
+enum class SlowMode(val label: StrId, val detail: StrId) {
     Toggle(Str.hotkeys_mode_toggle, Str.hotkeys_mode_toggle_detail),
     Hold(Str.hotkeys_mode_hold, Str.hotkeys_mode_hold_detail),
 }
 
 /** Where Quit game goes after the auto slot is written (approved Quit game popup, 2026-11-07). */
-enum class QuitTo(val label: Int, val detail: Int, val menuRow: Int) {
+enum class QuitTo(val label: StrId, val detail: StrId, val menuRow: StrId) {
     Library(Str.hotkeys_quit_to_library, Str.hotkeys_quit_to_library_detail, Str.hotkeys_quit_to_library_row),
     Exit(Str.hotkeys_quit_to_exit, Str.hotkeys_quit_to_exit_detail, Str.hotkeys_quit_to_exit_row),
 }

@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.voice
 
+import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Str
 import android.content.Context
 import com.joeysretro.joey64.JLog
@@ -22,7 +23,7 @@ object SpeechModels {
     /** One model: [file] on joey64-data, its [md5] and [bytes]; [md5] null = not published yet (the game plays without voice). */
     data class Model(val lang: String, val name: String, val file: String, val md5: String?, val bytes: Long,
                      /** The language as shown ("English"), and with its article in a sentence ("an English"); [name] is for logs. */
-                     val label: Int = 0, val withArticle: Int = 0) {
+                     val label: StrId, val withArticle: StrId) {
         /** "40 MB", as the card says it. */
         val mb: Long get() = (bytes + 500_000) / 1_000_000
     }
@@ -74,7 +75,7 @@ object SpeechModels {
     fun partBytes(context: Context, m: Model) = File(root(context), "${m.lang}.zip.part").let { if (it.isFile) it.length() else 0L }
 
     /** Why a download stopped: [why] in English for the log, [res] (with [arg]) said on the failed card. */
-    class Failed(val why: String, val res: Int, val arg: Any? = null, cause: Throwable? = null) : IOException(why, cause)
+    class Failed(val why: String, val res: StrId, val arg: Any? = null, cause: Throwable? = null) : IOException(why, cause)
 
     /**
      * Downloads [m] (carrying on from a kept part), checks it and unpacks it; [progress] gets bytes so far and the whole

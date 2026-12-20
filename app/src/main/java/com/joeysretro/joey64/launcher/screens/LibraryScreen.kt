@@ -1,5 +1,8 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.StrId
+import com.joeysretro.joey64.DrawableId
+
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
@@ -809,7 +812,7 @@ internal fun PickStartPopup(gameTitle: String, states: List<com.joeysretro.joey6
 
 /** One row of [CarryOnPopup]: the state's small picture (or an icon), its name and date. */
 @Composable
-private fun CarryOnRow(title: String, detail: String, picture: androidx.compose.ui.graphics.ImageBitmap?, icon: Int?, modifier: Modifier, onClick: () -> Unit) {
+private fun CarryOnRow(title: String, detail: String, picture: androidx.compose.ui.graphics.ImageBitmap?, icon: DrawableId?, modifier: Modifier, onClick: () -> Unit) {
     val c = JoeyTheme.colors
     com.joeysretro.joey64.launcher.components.JoeyRow(title, modifier, detail = detail, leading = {
         Box(Modifier.size(52.dp, 39.dp).clip(RoundedCornerShape(3.dp)).background(c.chip), contentAlignment = Alignment.Center) {
@@ -834,7 +837,7 @@ internal fun quitAgo(at: Long, now: Long, w: com.joeysretro.joey64.launcher.text
 }
 
 /** Sort by's name on the Library's Sort chip. */
-internal fun sortLabel(s: com.joeysretro.joey64.launcher.library.SortBy): Int = s.label
+internal fun sortLabel(s: com.joeysretro.joey64.launcher.library.SortBy): StrId = s.label
 
 /**
  * After a game closed without quitting (approved problem screens, 2026-11-05): carry on from the

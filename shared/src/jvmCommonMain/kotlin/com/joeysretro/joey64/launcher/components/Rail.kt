@@ -1,5 +1,8 @@
 package com.joeysretro.joey64.launcher.components
 
+import com.joeysretro.joey64.DrawableId
+import com.joeysretro.joey64.StrId
+
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.text.resString
@@ -31,7 +34,7 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
 /** A place the rail leads to. Only the ones that are built are shown. */
 // Continue (the last game from its auto slot) was the first place until 2026-11-11: removed, it read as the way to the library and started Mario Kart 64 instead. The library's Continue on Play stays.
-enum class RailPlace(val icon: Int, val label: Int, /** The panel's help while its tab on the bar has focus (F5). */ val help: Int) {
+enum class RailPlace(val icon: DrawableId, val label: StrId, /** The panel's help while its tab on the bar has focus (F5). */ val help: StrId) {
     Library(Drawables.ic_rail_library, Str.rail_library, Str.rail_library_help),
     Search(Drawables.ic_rail_search, Str.rail_search, Str.rail_search_help),
     /** Every open Netplay room (approved netplay6 mockup 2026-11-10). */

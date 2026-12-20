@@ -65,15 +65,16 @@ object TestWords : Words {
         }?.name ?: error("no resource $id in ${cls.simpleName}")
     }
 
-    override fun get(id: Int, vararg args: Any): String {
-        val text = strings[nameOf(Str::class.java, id)] ?: error("not in strings.xml: ${nameOf(Str::class.java, id)}")
+    override fun get(id: StrId, vararg args: Any): String {
+        com.joeysretro.joey64.launcher.text.checkResArgs(id, args)
+        val text = strings[nameOf(Str::class.java, id.value)] ?: error("not in strings.xml: ${nameOf(Str::class.java, id.value)}")
         return if (args.isEmpty()) text else String.format(Locale.US, text, *args)
     }
 
-    override fun plural(id: Int, count: Int, vararg args: Any): String {
-        val name = nameOf(Plurals::class.java, id)
+    override fun plural(id: PluralId, count: Int, vararg args: Any): String {
+        val name = nameOf(Plurals::class.java, id.value)
         val forms = plurals[name] ?: error("not in strings.xml: $name")
         val text = (if (count == 1) forms["one"] else null) ?: forms.getValue("other")
-        return String.format(Locale.US, text, *args)
+        return if (args.isEmpty()) text else String.format(Locale.US, text, *args)
     }
 }

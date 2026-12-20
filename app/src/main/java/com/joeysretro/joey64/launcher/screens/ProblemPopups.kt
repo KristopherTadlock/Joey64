@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.R
 import androidx.compose.foundation.layout.Column
@@ -39,7 +40,7 @@ internal fun StartFailedPopup(model: LibraryModel) {
     var details by remember(f) { mutableStateOf(false) }
     val c = JoeyTheme.colors
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
-    fun w(id: Int, vararg args: Any) = words.get(id, *args)
+    fun w(id: StrId, vararg args: Any) = words.get(id, *args)
     JoeyDialog(
         onDismiss = { model.startFailedSeen() },
         hints = if (details) listOf(Hint("A", w(Str.hint_ok)), Hint("B", w(Str.hint_back)))
@@ -96,7 +97,7 @@ internal fun NetEndedPopup(model: LibraryModel) {
     val context = LocalContext.current
     val turned = n.need == com.joeysretro.joey64.launcher.GameStartFailed.Need.NetTurnedDown
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
-    fun w(id: Int, vararg args: Any) = words.get(id, *args)
+    fun w(id: StrId, vararg args: Any) = words.get(id, *args)
     JoeyDialog(
         onDismiss = { model.netEndedSeen() },
         hints = when {
@@ -179,7 +180,7 @@ internal fun LostFolderPopup(model: LibraryModel) {
     val folders = store.settings.collectAsStateWithLifecycle(initialValue = null).value?.romFolders.orEmpty().map { it.toUri() }
     val picker = rememberBiosPicker(ask.tree) { uri -> uri?.let { model.lostChosen(it, folders) } }
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
-    fun w(id: Int, vararg args: Any) = words.get(id, *args)
+    fun w(id: StrId, vararg args: Any) = words.get(id, *args)
     JoeyDialog(onDismiss = { model.lostNotNow() }, hints = listOf(Hint("A", w(Str.hint_select)), Hint("B", w(Str.hint_not_now))), width = 470.dp) {
         key(ask) { Column {
             LandAgain()

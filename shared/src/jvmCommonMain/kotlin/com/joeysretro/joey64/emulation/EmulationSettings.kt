@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.emulation
 
+import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.JLog
@@ -56,7 +57,7 @@ enum class EmuKey(val key: String, val default: String) {
     }
 }
 
-data class EmuChoice(val value: String, val label: Int, val detail: Int? = null) {
+data class EmuChoice(val value: String, val label: StrId, val detail: StrId? = null) {
     fun label(words: Words): String = words.get(label)
     fun detail(words: Words): String? = detail?.let { words.get(it) }
 }

@@ -1,12 +1,13 @@
 package com.joeysretro.joey64.launcher.library
 
+import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Str
 import android.content.Context
 import com.joeysretro.joey64.launcher.data.GameCollection
 import com.joeysretro.joey64.launcher.data.LibraryGame
 
 /** The filters that fill themselves (approved Show popup, 2026-11-04). */
-enum class AutoFilter(val label: Int) {
+enum class AutoFilter(val label: StrId) {
     /** Games that take four players or more, from libretro-database's player counts. */
     FourPlayers(com.joeysretro.joey64.Str.library_filter_four_players),
     /** Games not in No-Intro's list (the box-art table): hacks, translations, homebrew. */

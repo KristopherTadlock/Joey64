@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.components.TwoColumns
@@ -210,7 +211,7 @@ private val TOGGLES = setOf("st", "sh", "rs", "hk", "sp", "pc", "su", "gd", "ach
 
 /** What a pop-up switch covers, with an example of each, and what shows even with it off (approved mockup popups5m, screens 1-5). */
 private fun covers(words: Words, row: String): Pair<List<Pair<String, String>>, String?> {
-    fun w(k: Int, v: Int) = words.get(k) to words.get(v)
+    fun w(k: StrId, v: StrId) = words.get(k) to words.get(v)
     return when (row) {
     "hk" -> listOf(w(Str.onscreen_cover_volume, Str.onscreen_cover_volume_eg), w(Str.onscreen_cover_resolution, Str.onscreen_cover_resolution_eg),
         w(Str.onscreen_cover_turbo, Str.onscreen_cover_turbo_eg), w(Str.onscreen_cover_stats, Str.onscreen_cover_stats_eg),

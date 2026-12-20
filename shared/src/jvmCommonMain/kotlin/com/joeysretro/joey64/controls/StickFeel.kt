@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.controls
 
+import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Str
 import org.json.JSONObject
 import kotlin.math.abs
@@ -10,14 +11,14 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Controls › Stick feel's Response curve (approved mockup 2026-11-07, screen 3). */
-enum class StickCurve(val label: Int, val detail: Int, val power: Float) {
+enum class StickCurve(val label: StrId, val detail: StrId, val power: Float) {
     Linear(Str.stickfeel_curve_linear, Str.stickfeel_curve_linear_detail, 1f),
     Precise(Str.stickfeel_curve_precise, Str.stickfeel_curve_precise_detail, 1.8f),
     Quick(Str.stickfeel_curve_quick, Str.stickfeel_curve_quick_detail, 0.6f),
 }
 
 /** Controls › Stick feel's Invert (screen 5). */
-enum class StickInvert(val label: Int, val detail: Int?, val x: Boolean, val y: Boolean) {
+enum class StickInvert(val label: StrId, val detail: StrId?, val x: Boolean, val y: Boolean) {
     Off(Str.common_off, null, false, false),
     UpDown(Str.stickfeel_invert_up_down, Str.stickfeel_invert_up_down_detail, false, true),
     LeftRight(Str.stickfeel_invert_left_right, null, true, false),
