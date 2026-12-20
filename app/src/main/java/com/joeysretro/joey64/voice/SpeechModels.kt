@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.voice
 
+import com.joeysretro.joey64.Str
 import android.content.Context
 import com.joeysretro.joey64.JLog
 import java.io.File
@@ -27,10 +28,10 @@ object SpeechModels {
     }
 
     val ENGLISH = Model("en", "English", "vosk-model-small-en-us-0.15.zip", "09ab50ccd62b674cbaa231b825f9c1cb", 41_205_931,
-        com.joeysretro.joey64.R.string.speech_lang_english, com.joeysretro.joey64.R.string.speech_lang_english_article)
+        com.joeysretro.joey64.Str.speech_lang_english, com.joeysretro.joey64.Str.speech_lang_english_article)
     // Issue #18 (2026-12-06): vosk-model-small-ja-0.22 as alphacephei publishes it, unchanged.
     val JAPANESE = Model("ja", "Japanese", "vosk-model-small-ja-0.22.zip", "0e3163dd62dfb0d823353718ac3cbf79", 49_704_573,
-        com.joeysretro.joey64.R.string.speech_lang_japanese, com.joeysretro.joey64.R.string.speech_lang_japanese_article)
+        com.joeysretro.joey64.Str.speech_lang_japanese, com.joeysretro.joey64.Str.speech_lang_japanese_article)
 
     /**
      * The model a game's header code needs: Hey You, Pikachu! (NPGE, NPGP...) English; Japan's Pikachuu Genki de Chuu
@@ -110,7 +111,7 @@ object SpeechModels {
             if (dst.exists() && !dst.renameTo(old)) { File(dst, ".ok").delete(); dst.deleteRecursively() }
             if (!File(stage, m.lang).renameTo(dst)) {
                 if (!dst.exists() && old.exists()) old.renameTo(dst)   // the old one back: the game keeps it
-                throw Failed("Couldn't unpack the speech model.", com.joeysretro.joey64.R.string.speech_failed_unpack)
+                throw Failed("Couldn't unpack the speech model.", com.joeysretro.joey64.Str.speech_failed_unpack)
             }
         }
         old.deleteRecursively()
@@ -166,35 +167,35 @@ object SpeechModels {
      * when [alive] stopped it (the part is kept).
      */
     internal fun fetch(rootDir: File, url: String, m: Model, progress: (Long, Long) -> Unit, alive: () -> Boolean): Boolean {
-        val md5 = m.md5 ?: throw Failed("This speech model isn't available yet.", com.joeysretro.joey64.R.string.speech_failed_not_available)
+        val md5 = m.md5 ?: throw Failed("This speech model isn't available yet.", com.joeysretro.joey64.Str.speech_failed_not_available)
         val root = rootDir.apply { mkdirs() }
         val part = File(root, "${m.lang}.zip.part")
         var have = if (part.isFile) part.length() else 0L
         if (have > m.bytes) { part.delete(); have = 0 }
         if (have < m.bytes) {
-            val c = try { URL(url).openConnection() as HttpURLConnection } catch (e: IOException) { throw Failed(NO_NET, com.joeysretro.joey64.R.string.speech_no_net, cause = e) }
+            val c = try { URL(url).openConnection() as HttpURLConnection } catch (e: IOException) { throw Failed(NO_NET, com.joeysretro.joey64.Str.speech_no_net, cause = e) }
             try {
                 c.connectTimeout = 15_000; c.readTimeout = 30_000
                 if (have > 0) c.setRequestProperty("Range", "bytes=$have-")
-                val code = try { c.responseCode } catch (e: IOException) { throw Failed(NO_NET, com.joeysretro.joey64.R.string.speech_no_net, cause = e) }
+                val code = try { c.responseCode } catch (e: IOException) { throw Failed(NO_NET, com.joeysretro.joey64.Str.speech_no_net, cause = e) }
                 when {
                     code == 206 -> {}
                     code == 200 -> { if (have > 0) JLog.i(TAG, "${m.name} speech model: the server sent it whole, starting again"); have = 0 }
-                    code == 416 && have > 0 -> { part.delete(); throw Failed("The download broke off. Try again starts it again.", com.joeysretro.joey64.R.string.speech_failed_broke_off) }
-                    else -> throw Failed("The server answered $code. Try again later.", com.joeysretro.joey64.R.string.speech_failed_server, code)
+                    code == 416 && have > 0 -> { part.delete(); throw Failed("The download broke off. Try again starts it again.", com.joeysretro.joey64.Str.speech_failed_broke_off) }
+                    else -> throw Failed("The server answered $code. Try again later.", com.joeysretro.joey64.Str.speech_failed_server, code)
                 }
                 JLog.i(TAG, "${m.name} speech model: downloading from ${if (have > 0) "byte $have" else "the start"}")
                 progress(have, m.bytes)
                 // Only the network side says "no internet" (audit 0.2.12 app minor: a full storage said it too); a
                 // write that fails is a plain IOException, which the library card shows as the storage message.
-                val input = try { c.inputStream } catch (e: IOException) { throw Failed(NO_NET, com.joeysretro.joey64.R.string.speech_no_net, cause = e) }
+                val input = try { c.inputStream } catch (e: IOException) { throw Failed(NO_NET, com.joeysretro.joey64.Str.speech_no_net, cause = e) }
                 input.use {
                     java.io.FileOutputStream(part, have > 0).use { out ->
                         val buf = ByteArray(64 * 1024)
                         var lastShown = 0L
                         while (true) {
                             if (!alive()) return false
-                            val n = try { input.read(buf) } catch (e: IOException) { throw Failed(NO_NET, com.joeysretro.joey64.R.string.speech_no_net, cause = e) }
+                            val n = try { input.read(buf) } catch (e: IOException) { throw Failed(NO_NET, com.joeysretro.joey64.Str.speech_no_net, cause = e) }
                             if (n < 0) break
                             out.write(buf, 0, n)
                             have += n
@@ -207,7 +208,7 @@ object SpeechModels {
         progress(have, m.bytes)
         if (part.length() != m.bytes || md5Of(part) != md5) {
             part.delete()
-            throw Failed("The download came out wrong. Try again starts it again.", com.joeysretro.joey64.R.string.speech_failed_wrong)
+            throw Failed("The download came out wrong. Try again starts it again.", com.joeysretro.joey64.Str.speech_failed_wrong)
         }
         unpack(part, root, m)
         part.delete()
@@ -222,7 +223,7 @@ object SpeechModels {
         zip.inputStream().use { unpackTo(it, tmp) }
         val dst = File(root, m.lang)
         dst.deleteRecursively()
-        if (!tmp.renameTo(dst)) throw Failed("Couldn't unpack the speech model.", com.joeysretro.joey64.R.string.speech_failed_unpack)
+        if (!tmp.renameTo(dst)) throw Failed("Couldn't unpack the speech model.", com.joeysretro.joey64.Str.speech_failed_unpack)
         File(dst, ".ok").writeText(m.file)
     }
 
@@ -235,7 +236,7 @@ object SpeechModels {
                 val rest = e.name.replace('\\', '/').substringAfter('/', "")
                 if (rest.isEmpty()) continue
                 val f = File(dir, rest)
-                if (!f.canonicalPath.startsWith(base)) throw Failed("The speech model's zip isn't right.", com.joeysretro.joey64.R.string.speech_failed_bad_zip)
+                if (!f.canonicalPath.startsWith(base)) throw Failed("The speech model's zip isn't right.", com.joeysretro.joey64.Str.speech_failed_bad_zip)
                 if (e.isDirectory) f.mkdirs() else { f.parentFile?.mkdirs(); f.outputStream().use { z.copyTo(it) } }
             }
         }
@@ -247,7 +248,7 @@ object SpeechModels {
         return d.digest().joinToString("") { "%02x".format(it) }
     }
 
-    /** For the log; the card says R.string.speech_no_net. */
+    /** For the log; the card says Str.speech_no_net. */
     const val NO_NET = "No internet connection. Joey64 needs it once; after that, Pikachu hears you offline."
     private const val TAG = "SpeechModels"
 }

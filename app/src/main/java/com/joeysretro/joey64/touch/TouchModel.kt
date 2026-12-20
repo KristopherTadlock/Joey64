@@ -1,7 +1,7 @@
 package com.joeysretro.joey64.touch
 
+import com.joeysretro.joey64.Str
 import androidx.annotation.StringRes
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.controls.N64Button
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.controls.StickFeel
@@ -23,10 +23,10 @@ import kotlin.math.min
  * and in portrait the controls keep their place above the bottom edge.
  */
 enum class TouchKind(@StringRes val label: Int) {
-    L(com.joeysretro.joey64.R.string.touch_kind_l), R(com.joeysretro.joey64.R.string.touch_kind_r), Z(com.joeysretro.joey64.R.string.touch_kind_z), Start(com.joeysretro.joey64.R.string.touch_kind_start), Menu(com.joeysretro.joey64.R.string.touch_kind_menu),
-    Stick(com.joeysretro.joey64.R.string.touch_kind_stick), C(com.joeysretro.joey64.R.string.touch_kind_c), B(com.joeysretro.joey64.R.string.touch_kind_b), A(com.joeysretro.joey64.R.string.touch_kind_a),
-    DPad(com.joeysretro.joey64.R.string.touch_kind_dpad), FastForward(com.joeysretro.joey64.R.string.touch_kind_fast_forward), SaveState(com.joeysretro.joey64.R.string.touch_kind_save_state),
-    LoadState(com.joeysretro.joey64.R.string.touch_kind_load_state), Screenshot(com.joeysretro.joey64.R.string.touch_kind_screenshot), Macro(com.joeysretro.joey64.R.string.touch_kind_macro);
+    L(com.joeysretro.joey64.Str.touch_kind_l), R(com.joeysretro.joey64.Str.touch_kind_r), Z(com.joeysretro.joey64.Str.touch_kind_z), Start(com.joeysretro.joey64.Str.touch_kind_start), Menu(com.joeysretro.joey64.Str.touch_kind_menu),
+    Stick(com.joeysretro.joey64.Str.touch_kind_stick), C(com.joeysretro.joey64.Str.touch_kind_c), B(com.joeysretro.joey64.Str.touch_kind_b), A(com.joeysretro.joey64.Str.touch_kind_a),
+    DPad(com.joeysretro.joey64.Str.touch_kind_dpad), FastForward(com.joeysretro.joey64.Str.touch_kind_fast_forward), SaveState(com.joeysretro.joey64.Str.touch_kind_save_state),
+    LoadState(com.joeysretro.joey64.Str.touch_kind_load_state), Screenshot(com.joeysretro.joey64.Str.touch_kind_screenshot), Macro(com.joeysretro.joey64.Str.touch_kind_macro);
 
     val added: Boolean get() = ordinal >= DPad.ordinal
 
@@ -66,7 +66,7 @@ data class TouchControl(
     }
 
     /** What the editor's sheet calls it ("Z button", or the macro's name). */
-    fun title(words: Words): String = if (kind == TouchKind.Macro) macro ?: words.get(R.string.touch_kind_macro) else words.get(kind.label)
+    fun title(words: Words): String = if (kind == TouchKind.Macro) macro ?: words.get(Str.touch_kind_macro) else words.get(kind.label)
 
     /** Same control (the editor keeps its pick across edits): the kind, and the macro for a macro button. */
     fun sameAs(o: TouchControl) = kind == o.kind && macro == o.macro
@@ -293,23 +293,23 @@ object TouchLayouts {
 }
 
 enum class TouchPreset(@StringRes val label: Int, @StringRes val info: Int) {
-    Automatic(R.string.touch_preset_auto, R.string.touch_preset_auto_info),
-    Classic(R.string.touch_preset_classic, R.string.touch_preset_classic_info),
-    Compact(R.string.touch_preset_compact, R.string.touch_preset_compact_info),
-    Large(R.string.touch_preset_large, R.string.touch_preset_large_info),
-    Custom(R.string.touch_preset_custom, R.string.touch_preset_custom_info),
+    Automatic(Str.touch_preset_auto, Str.touch_preset_auto_info),
+    Classic(Str.touch_preset_classic, Str.touch_preset_classic_info),
+    Compact(Str.touch_preset_compact, Str.touch_preset_compact_info),
+    Large(Str.touch_preset_large, Str.touch_preset_large_info),
+    Custom(Str.touch_preset_custom, Str.touch_preset_custom_info),
 }
 
 enum class TouchShow(@StringRes val label: Int, @StringRes val detail: Int) {
-    NoController(R.string.touch_show_no_controller, R.string.touch_show_no_controller_detail),
-    Always(R.string.touch_show_always, R.string.touch_show_always_detail),
-    Never(R.string.touch_show_never, R.string.touch_show_never_detail),
+    NoController(Str.touch_show_no_controller, Str.touch_show_no_controller_detail),
+    Always(Str.touch_show_always, Str.touch_show_always_detail),
+    Never(Str.touch_show_never, Str.touch_show_never_detail),
 }
 
 enum class TouchStick(@StringRes val label: Int, @StringRes val detail: Int) {
-    Fixed(R.string.touch_stick_fixed, R.string.touch_stick_fixed_detail),
-    Recentre(R.string.touch_stick_recentre, R.string.touch_stick_recentre_detail),
-    LeftHalf(R.string.touch_stick_left_half, R.string.touch_stick_left_half_detail),
+    Fixed(Str.touch_stick_fixed, Str.touch_stick_fixed_detail),
+    Recentre(Str.touch_stick_recentre, Str.touch_stick_recentre_detail),
+    LeftHalf(Str.touch_stick_left_half, Str.touch_stick_left_half_detail),
 }
 
 /** Settings › Controls › Touch controls (mockup screen 8), All games or one game. Null layouts: the approved ones. */
@@ -413,7 +413,7 @@ data class TouchSettings(
         val DEAD_STEPS = listOf(0, 2, 4, 6, 8, 10, 12, 15, 20, 25, 30)
         val FULL_STEPS = (50..100 step 5).toList()
         val HIDE_STEPS = listOf(0, 5, 10, 30)
-        fun hideLabel(words: Words, s: Int) = if (s == 0) words.get(R.string.touch_hide_never) else words.get(R.string.touch_hide_after, s)
+        fun hideLabel(words: Words, s: Int) = if (s == 0) words.get(Str.touch_hide_never) else words.get(Str.touch_hide_after, s)
 
         fun fromJson(o: JSONObject): TouchSettings {
             val d = TouchSettings()

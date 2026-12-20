@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.netplay
 
+import com.joeysretro.joey64.FontRes
 import android.app.Activity
 import android.content.Context
 import android.graphics.Canvas
@@ -65,7 +66,7 @@ class NetChip(private val activity: Activity, private val wm: WindowManager) {
         var players: List<NetPlayer> = emptyList()
         private val d = ctx.resources.displayMetrics.density
         private val sp = ctx.resources.displayMetrics.scaledDensity
-        private val font = try { androidx.core.content.res.ResourcesCompat.getFont(ctx, com.joeysretro.joey64.R.font.rubik_variable) } catch (e: Exception) { null }
+        private val font = try { androidx.core.content.res.ResourcesCompat.getFont(ctx, com.joeysretro.joey64.FontRes.rubik_variable) } catch (e: Exception) { null }
         private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = LABEL; textSize = 11.5f * sp; typeface = font }
         private val ping = Paint(label).apply { typeface = android.graphics.Typeface.create(font, 600, false) }
         private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BG }

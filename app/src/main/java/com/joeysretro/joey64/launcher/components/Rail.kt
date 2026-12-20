@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.components
 
+import com.joeysretro.joey64.Drawables
+import com.joeysretro.joey64.Str
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
@@ -27,20 +29,19 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
 /** A place the rail leads to. Only the ones that are built are shown. */
 // Continue (the last game from its auto slot) was the first place until 2026-11-11: removed, it read as the way to the library and started Mario Kart 64 instead. The library's Continue on Play stays.
 enum class RailPlace(@DrawableRes val icon: Int, @StringRes val label: Int, /** The panel's help while its tab on the bar has focus (F5). */ @StringRes val help: Int) {
-    Library(R.drawable.ic_rail_library, R.string.rail_library, R.string.rail_library_help),
-    Search(R.drawable.ic_rail_search, R.string.rail_search, R.string.rail_search_help),
+    Library(Drawables.ic_rail_library, Str.rail_library, Str.rail_library_help),
+    Search(Drawables.ic_rail_search, Str.rail_search, Str.rail_search_help),
     /** Every open Netplay room (approved netplay6 mockup 2026-11-10). */
-    Netplay(R.drawable.ic_rail_netplay, R.string.rail_netplay, R.string.rail_netplay_help),
+    Netplay(Drawables.ic_rail_netplay, Str.rail_netplay, Str.rail_netplay_help),
     /** Only while signed in to RetroAchievements (approved: no signed-out state). */
-    Achievements(R.drawable.ic_trophy, R.string.rail_achievements, R.string.rail_achievements_help),
-    Controls(R.drawable.ic_rail_controls, R.string.rail_controls, R.string.rail_controls_help),
-    Settings(R.drawable.ic_rail_settings, R.string.rail_settings, R.string.rail_settings_help),
+    Achievements(Drawables.ic_trophy, Str.rail_achievements, Str.rail_achievements_help),
+    Controls(Drawables.ic_rail_controls, Str.rail_controls, Str.rail_controls_help),
+    Settings(Drawables.ic_rail_settings, Str.rail_settings, Str.rail_settings_help),
 }
 
 /**
@@ -102,7 +103,7 @@ fun LauncherRail(selected: RailPlace, focus: BarFocus, modifier: Modifier = Modi
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The tabs' height (2026-11-13; was 32 dp).
-        Image(painterResource(R.drawable.rail_logo), contentDescription = "Joey64", modifier = Modifier.padding(end = 12.dp).size(TOP_ITEM_HEIGHT))
+        Image(painterResource(Drawables.rail_logo), contentDescription = "Joey64", modifier = Modifier.padding(end = 12.dp).size(TOP_ITEM_HEIGHT))
         for (place in places) TopItem(place, place == selected, enabled,
             Modifier.focusRequester(requesters.getValue(place)).onFocusChanged { if (it.isFocused) onPlaceFocused(place) }) { onSelect(place) }
     }
@@ -161,6 +162,6 @@ private fun BottomItem(place: RailPlace, on: Boolean, enabled: Boolean, modifier
 /** The JOEY64 wordmark, in the theme's version (the shadow is navy in light mode). */
 @Composable
 fun Wordmark(modifier: Modifier = Modifier, width: androidx.compose.ui.unit.Dp = 250.dp) {
-    val res = if (JoeyTheme.colors.isDark) R.drawable.wordmark_dark else R.drawable.wordmark_light
+    val res = if (JoeyTheme.colors.isDark) Drawables.wordmark_dark else Drawables.wordmark_light
     Image(painterResource(res), contentDescription = "Joey64", modifier = modifier.width(width))
 }

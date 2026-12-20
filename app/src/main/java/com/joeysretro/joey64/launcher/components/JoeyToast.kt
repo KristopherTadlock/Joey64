@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.components
 
+import com.joeysretro.joey64.Drawables
 import android.graphics.BitmapFactory
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
@@ -40,7 +41,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -130,7 +130,7 @@ fun JoeyToast(
                 Box(Modifier.fillMaxHeight().fillMaxWidth(bar.coerceIn(0f, 1f)).background(c.gold, RoundedCornerShape(3.dp)))
             }
             if (extra != null) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(R.drawable.ic_wifi_off), contentDescription = null, tint = c.textDim, modifier = Modifier.size(13.dp))
+                Icon(painterResource(Drawables.ic_wifi_off), contentDescription = null, tint = c.textDim, modifier = Modifier.size(13.dp))
                 Text(extra, style = JoeyTheme.type.small, color = c.textDim, modifier = Modifier.padding(start = 5.dp))
             }
         }

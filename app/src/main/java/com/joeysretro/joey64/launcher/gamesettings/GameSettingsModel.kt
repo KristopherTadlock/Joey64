@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.gamesettings
 
+import com.joeysretro.joey64.Plurals
+import com.joeysretro.joey64.Str
 import android.content.Context
 import androidx.annotation.StringRes
 import com.joeysretro.joey64.R
@@ -28,7 +30,7 @@ import com.joeysretro.joey64.video.VideoStore
 import java.io.File
 
 /** The parts a game can have its own settings in. */
-enum class GamePart(@StringRes val label: Int) { Video(R.string.settings_tab_video), Emulation(R.string.settings_tab_emulation), Audio(R.string.settings_tab_audio), Controls(R.string.rail_controls) }
+enum class GamePart(@StringRes val label: Int) { Video(Str.settings_tab_video), Emulation(Str.settings_tab_emulation), Audio(Str.settings_tab_audio), Controls(Str.rail_controls) }
 
 /**
  * One row a game changed (Game settings' right column, approved mockup 2026-11-07): [row] is where
@@ -43,7 +45,7 @@ data class GameSummary(val changes: List<GameChange>, private val words: Words) 
     /** The library's and pause menu's value: "3 changed", or "Global" (2026-11-13: was "Same as All games"). */
     val label get() = changed(total)
     fun partLabel(p: GamePart) = changed(count(p))
-    private fun changed(n: Int) = if (n == 0) words.get(R.string.settings_global) else words.plural(R.plurals.game_settings_changed, n, n)
+    private fun changed(n: Int) = if (n == 0) words.get(Str.settings_global) else words.plural(Plurals.game_settings_changed, n, n)
 }
 
 /**
@@ -97,40 +99,40 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
         fun one(k: VideoKey, @StringRes name: Int, row: String) {
             if (k in own) out += GameChange(GamePart.Video, words.get(name), VideoChoices.label(words, k, g[k]), VideoChoices.label(words, k, all[k]), row)
         }
-        one(VideoKey.Resolution, R.string.video_row_resolution, "res")
-        one(VideoKey.Aspect, R.string.video_row_aspect, "asp")
-        one(VideoKey.Crop, R.string.video_row_crop, "crop")
-        one(VideoKey.Trim, R.string.crop_trim, "crop")
-        one(VideoKey.CropHow, R.string.crop_how, "crop")
-        one(VideoKey.Zoom, R.string.crop_how_zoom, "crop")
-        one(VideoKey.Widescreen, R.string.video_row_widescreen, "ws")
-        one(VideoKey.Fps, R.string.video_row_60fps, "fps")
-        one(VideoKey.Integer, R.string.video_row_integer, "int")
-        one(VideoKey.Orientation, R.string.video_row_orientation, "ori")
-        one(VideoKey.Cutout, R.string.video_row_cutout, "cut")
-        if (COLOUR.any { it in own }) out += GameChange(GamePart.Video, words.get(R.string.video_row_colour), colour(g), colour(all), "col")
+        one(VideoKey.Resolution, Str.video_row_resolution, "res")
+        one(VideoKey.Aspect, Str.video_row_aspect, "asp")
+        one(VideoKey.Crop, Str.video_row_crop, "crop")
+        one(VideoKey.Trim, Str.crop_trim, "crop")
+        one(VideoKey.CropHow, Str.crop_how, "crop")
+        one(VideoKey.Zoom, Str.crop_how_zoom, "crop")
+        one(VideoKey.Widescreen, Str.video_row_widescreen, "ws")
+        one(VideoKey.Fps, Str.video_row_60fps, "fps")
+        one(VideoKey.Integer, Str.video_row_integer, "int")
+        one(VideoKey.Orientation, Str.video_row_orientation, "ori")
+        one(VideoKey.Cutout, Str.video_row_cutout, "cut")
+        if (COLOUR.any { it in own }) out += GameChange(GamePart.Video, words.get(Str.video_row_colour), colour(g), colour(all), "col")
         // The Picture rows (settings audit 2026-12-10: a game's own shader, sides or overlay wasn't listed, so the page
         // said Global and Reset / Copy were greyed while the game played with its own).
-        if (SHADER.any { it in own }) out += GameChange(GamePart.Video, words.get(R.string.video_row_shader),
+        if (SHADER.any { it in own }) out += GameChange(GamePart.Video, words.get(Str.video_row_shader),
             com.joeysretro.joey64.video.Picture.rowLabel(words, g), com.joeysretro.joey64.video.Picture.rowLabel(words, all), "sh")
-        if (SIDES.any { it in own }) out += GameChange(GamePart.Video, words.get(R.string.video_row_sides),
+        if (SIDES.any { it in own }) out += GameChange(GamePart.Video, words.get(Str.video_row_sides),
             com.joeysretro.joey64.video.Picture.sidesLabel(words, g, false), com.joeysretro.joey64.video.Picture.sidesLabel(words, all, false), "sd")
-        if (OVERLAY.any { it in own }) out += GameChange(GamePart.Video, words.get(R.string.video_row_overlay),
+        if (OVERLAY.any { it in own }) out += GameChange(GamePart.Video, words.get(Str.video_row_overlay),
             com.joeysretro.joey64.video.Picture.overlayLabel(words, g), com.joeysretro.joey64.video.Picture.overlayLabel(words, all), "ov")
-        if (VideoKey.Sharpen in own || VideoKey.SharpenStrength in own) out += GameChange(GamePart.Video, words.get(R.string.video_row_sharpening), sharpenValue(words, g), sharpenValue(words, all), "shp")
-        if (VideoKey.TexPack in own) out += GameChange(GamePart.Video, words.get(R.string.texpack_title_one),
-            words.get(when { g[VideoKey.TexPack] == "off" -> R.string.texpack_none; g[VideoKey.TexPack] == "on" -> R.string.texpack_auto; else -> R.string.game_settings_pack_picked }),
-            words.get(if (all[VideoKey.TexPack] == "off") R.string.common_off else R.string.common_on), "tex")
-        one(VideoKey.Bfi, R.string.video_row_bfi, "bfi")
-        one(VideoKey.Renderer, R.string.video_row_renderer, "adv:renderer")
-        one(VideoKey.Driver, R.string.video_row_driver, "adv:driver")
-        one(VideoKey.Pacing, R.string.video_row_pacing, "adv:pacing")
+        if (VideoKey.Sharpen in own || VideoKey.SharpenStrength in own) out += GameChange(GamePart.Video, words.get(Str.video_row_sharpening), sharpenValue(words, g), sharpenValue(words, all), "shp")
+        if (VideoKey.TexPack in own) out += GameChange(GamePart.Video, words.get(Str.texpack_title_one),
+            words.get(when { g[VideoKey.TexPack] == "off" -> Str.texpack_none; g[VideoKey.TexPack] == "on" -> Str.texpack_auto; else -> Str.game_settings_pack_picked }),
+            words.get(if (all[VideoKey.TexPack] == "off") Str.common_off else Str.common_on), "tex")
+        one(VideoKey.Bfi, Str.video_row_bfi, "bfi")
+        one(VideoKey.Renderer, Str.video_row_renderer, "adv:renderer")
+        one(VideoKey.Driver, Str.video_row_driver, "adv:driver")
+        one(VideoKey.Pacing, Str.video_row_pacing, "adv:pacing")
         // Look is one row, though it sets several filters (approved mockup screen 2).
-        if (VideoKey.LOOK_KEYS.any { it in own }) out += GameChange(GamePart.Video, words.get(R.string.video_look), look(g), look(all), "filters:look")
-        one(VideoKey.Deinterlace, R.string.video_filter_di, "filters:di")
-        one(VideoKey.Supersample, R.string.video_filter_ss, "filters:ss")
-        one(VideoKey.NativeTexLod, R.string.video_filter_lod, "filters:lod")
-        one(VideoKey.NativeTexRect, R.string.video_filter_tr_row, "filters:tr")
+        if (VideoKey.LOOK_KEYS.any { it in own }) out += GameChange(GamePart.Video, words.get(Str.video_look), look(g), look(all), "filters:look")
+        one(VideoKey.Deinterlace, Str.video_filter_di, "filters:di")
+        one(VideoKey.Supersample, Str.video_filter_ss, "filters:ss")
+        one(VideoKey.NativeTexLod, Str.video_filter_lod, "filters:lod")
+        one(VideoKey.NativeTexRect, Str.video_filter_tr_row, "filters:tr")
         return out
     }
 
@@ -139,11 +141,11 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
         val all = EmuSettings.resolve(emu.all(), null)
         return EmuKey.entries.filter { it in own }.map { k ->
             GameChange(GamePart.Emulation, words.get(when (k) {
-                EmuKey.Overclock -> R.string.emulation_row_overclock; EmuKey.CpuCore -> R.string.emulation_row_cpu_core
-                EmuKey.ExpansionPak -> R.string.emulation_row_expansion_pak; EmuKey.Thermal -> R.string.emulation_row_thermal
-                EmuKey.RunAhead -> R.string.emulation_row_run_ahead; EmuKey.FrameSkip -> R.string.emulation_row_frame_skip
-                EmuKey.ViRefresh -> R.string.emulation_row_vi_refresh
-                EmuKey.SaveType -> R.string.emulation_row_save_type
+                EmuKey.Overclock -> Str.emulation_row_overclock; EmuKey.CpuCore -> Str.emulation_row_cpu_core
+                EmuKey.ExpansionPak -> Str.emulation_row_expansion_pak; EmuKey.Thermal -> Str.emulation_row_thermal
+                EmuKey.RunAhead -> Str.emulation_row_run_ahead; EmuKey.FrameSkip -> Str.emulation_row_frame_skip
+                EmuKey.ViRefresh -> Str.emulation_row_vi_refresh
+                EmuKey.SaveType -> Str.emulation_row_save_type
             }), EmuChoices.label(words, k, own.getValue(k)), EmuChoices.label(words, k, all[k]), k.name)
         }
     }
@@ -152,7 +154,7 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
         val own = audio.game(save).orEmpty()
         val all = AudioSettings.resolve(audio.all(), null)
         return AudioKey.PER_GAME.filter { it in own }.map { k ->
-            GameChange(GamePart.Audio, words.get(if (k == AudioKey.Volume) R.string.audio_row_volume else R.string.audio_row_latency),
+            GameChange(GamePart.Audio, words.get(if (k == AudioKey.Volume) Str.audio_row_volume else Str.audio_row_latency),
                 AudioChoices.label(words, k, own.getValue(k)), AudioChoices.label(words, k, all[k]), k.name)
         }
     }
@@ -166,7 +168,7 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
             val mine = g.players[p].copy(device = all.players[p].device)
             val base = all.players[p]
             val rows = mine.differences(base)
-            for (r in rows) out += GameChange(GamePart.Controls, words.get(R.string.game_settings_player_row, p + 1, rowName(r)), rowValue(mine, r), rowValue(base, r), "p$p")
+            for (r in rows) out += GameChange(GamePart.Controls, words.get(Str.game_settings_player_row, p + 1, rowName(r)), rowValue(mine, r), rowValue(base, r), "p$p")
         }
         return out
     }
@@ -183,25 +185,25 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
             com.joeysretro.joey64.touch.TouchSettings.ROW_DEAD -> pct(s.deadZone)
             com.joeysretro.joey64.touch.TouchSettings.ROW_FULL -> pct(s.fullAt)
             com.joeysretro.joey64.touch.TouchSettings.ROW_SLIDE -> onOff(s.slide)
-            else -> words.get(if (s === t) R.string.picture_its_own else R.string.settings_global)
+            else -> words.get(if (s === t) Str.picture_its_own else Str.settings_global)
         }
-        val names = listOf(com.joeysretro.joey64.touch.TouchSettings.ROW_SHOW to R.string.touch_row_show, com.joeysretro.joey64.touch.TouchSettings.ROW_OPACITY to R.string.touch_row_opacity,
-            com.joeysretro.joey64.touch.TouchSettings.ROW_HAPTICS to R.string.touch_row_haptics, com.joeysretro.joey64.touch.TouchSettings.ROW_HIDE to R.string.touch_row_hide,
-            com.joeysretro.joey64.touch.TouchSettings.ROW_LANDSCAPE to R.string.touch_row_landscape, com.joeysretro.joey64.touch.TouchSettings.ROW_PORTRAIT to R.string.touch_row_portrait,
-            com.joeysretro.joey64.touch.TouchSettings.ROW_STICK to R.string.touch_row_stick, com.joeysretro.joey64.touch.TouchSettings.ROW_SENS to R.string.touch_row_sensitivity,
-            com.joeysretro.joey64.touch.TouchSettings.ROW_DEAD to R.string.touch_row_dead_zone, com.joeysretro.joey64.touch.TouchSettings.ROW_FULL to R.string.touch_row_full_speed,
-            com.joeysretro.joey64.touch.TouchSettings.ROW_SLIDE to R.string.touch_row_slide)
-        return names.filter { it.first in ch }.map { (row, name) -> GameChange(GamePart.Controls, words.get(R.string.game_settings_touch_row, words.get(name)), v(t, row), v(all, row), "p0") }
+        val names = listOf(com.joeysretro.joey64.touch.TouchSettings.ROW_SHOW to Str.touch_row_show, com.joeysretro.joey64.touch.TouchSettings.ROW_OPACITY to Str.touch_row_opacity,
+            com.joeysretro.joey64.touch.TouchSettings.ROW_HAPTICS to Str.touch_row_haptics, com.joeysretro.joey64.touch.TouchSettings.ROW_HIDE to Str.touch_row_hide,
+            com.joeysretro.joey64.touch.TouchSettings.ROW_LANDSCAPE to Str.touch_row_landscape, com.joeysretro.joey64.touch.TouchSettings.ROW_PORTRAIT to Str.touch_row_portrait,
+            com.joeysretro.joey64.touch.TouchSettings.ROW_STICK to Str.touch_row_stick, com.joeysretro.joey64.touch.TouchSettings.ROW_SENS to Str.touch_row_sensitivity,
+            com.joeysretro.joey64.touch.TouchSettings.ROW_DEAD to Str.touch_row_dead_zone, com.joeysretro.joey64.touch.TouchSettings.ROW_FULL to Str.touch_row_full_speed,
+            com.joeysretro.joey64.touch.TouchSettings.ROW_SLIDE to Str.touch_row_slide)
+        return names.filter { it.first in ch }.map { (row, name) -> GameChange(GamePart.Controls, words.get(Str.game_settings_touch_row, words.get(name)), v(t, row), v(all, row), "p0") }
     }
 
     private fun rowName(r: String) = when (r) {
-        "Stick" -> words.get(R.string.controls_row_stick); "DeadZone" -> words.get(R.string.controls_row_dead_zone); "Pak" -> words.get(R.string.controls_row_pak)
-        in StickFeel.ROWS -> words.get(R.string.game_settings_stick_feel_row, feelLabel(words, r))
+        "Stick" -> words.get(Str.controls_row_stick); "DeadZone" -> words.get(Str.controls_row_dead_zone); "Pak" -> words.get(Str.controls_row_pak)
+        in StickFeel.ROWS -> words.get(Str.game_settings_stick_feel_row, feelLabel(words, r))
         else -> N64Button.entries.firstOrNull { it.name == r }?.let { b ->
             // The D-pad and C directions by their row's own word ("Up"), as before; the letters and Start are the N64's.
             when (b) {
-                N64Button.DUp, N64Button.CUp -> words.get(R.string.controls_dir_up); N64Button.DDown, N64Button.CDown -> words.get(R.string.controls_dir_down)
-                N64Button.DLeft, N64Button.CLeft -> words.get(R.string.controls_dir_left); N64Button.DRight, N64Button.CRight -> words.get(R.string.controls_dir_right)
+                N64Button.DUp, N64Button.CUp -> words.get(Str.controls_dir_up); N64Button.DDown, N64Button.CDown -> words.get(Str.controls_dir_down)
+                N64Button.DLeft, N64Button.CLeft -> words.get(Str.controls_dir_left); N64Button.DRight, N64Button.CRight -> words.get(Str.controls_dir_right)
                 else -> b.label
             }
         } ?: r
@@ -213,9 +215,9 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
         else -> N64Button.entries.firstOrNull { it.name == r }?.let { InputNames.list(words, s.inputs(it), null) } ?: ""
     }
 
-    private fun colour(v: VideoSettings) = words.get(if (COLOUR.all { v[it] == it.default }) R.string.video_colour_default else R.string.video_colour_changed)
-    private fun pct(n: Int) = words.get(R.string.game_settings_percent, n)
-    private fun onOff(on: Boolean) = words.get(if (on) R.string.common_on else R.string.common_off)
+    private fun colour(v: VideoSettings) = words.get(if (COLOUR.all { v[it] == it.default }) Str.video_colour_default else Str.video_colour_changed)
+    private fun pct(n: Int) = words.get(Str.game_settings_percent, n)
+    private fun onOff(on: Boolean) = words.get(if (on) Str.common_on else Str.common_off)
     private fun look(v: VideoSettings) = v.lookLabel(words)
 
     private companion object {

@@ -1,6 +1,6 @@
 package com.joeysretro.joey64.saves
 
-import com.joeysretro.joey64.R
+import com.joeysretro.joey64.Str
 import androidx.annotation.StringRes
 import android.content.Context
 import com.joeysretro.joey64.JLog
@@ -9,9 +9,9 @@ import java.io.File
 
 /** Settings › Saves › Continue on Play (approved Saves mockup, 2026-11-07: scratchpad build_saves.py). */
 enum class ContinueOnPlay(@StringRes val label: Int, @StringRes val detail: Int) {
-    Never(R.string.saves_choice_continue_never, R.string.saves_choice_continue_never_detail),
-    Ask(R.string.saves_choice_continue_ask, R.string.saves_choice_continue_ask_detail),
-    Always(R.string.saves_choice_continue_always, R.string.saves_choice_continue_always_detail),
+    Never(Str.saves_choice_continue_never, Str.saves_choice_continue_never_detail),
+    Ask(Str.saves_choice_continue_ask, Str.saves_choice_continue_ask_detail),
+    Always(Str.saves_choice_continue_always, Str.saves_choice_continue_always_detail),
 }
 
 /**
@@ -20,15 +20,15 @@ enum class ContinueOnPlay(@StringRes val label: Int, @StringRes val detail: Int)
  * newest state the player saved; with none, the game starts fresh.
  */
 enum class ContinueFrom(@StringRes val label: Int, @StringRes val detail: Int) {
-    Auto(R.string.saves_choice_from_auto, R.string.saves_choice_from_auto_detail),
-    Manual(R.string.saves_choice_from_manual, R.string.saves_choice_from_manual_detail),
+    Auto(Str.saves_choice_from_auto, Str.saves_choice_from_auto_detail),
+    Manual(Str.saves_choice_from_manual, Str.saves_choice_from_manual_detail),
 }
 
 /** Settings › Saves › Back up saves: when a game's save RAM is copied into `backups/`. */
 enum class BackupWhen(@StringRes val label: Int, @StringRes val detail: Int) {
-    OnStart(R.string.saves_choice_backups_on_start, R.string.saves_choice_backups_on_start_detail),
-    Daily(R.string.saves_choice_backups_daily, R.string.saves_choice_backups_daily_detail),
-    Off(R.string.common_off, R.string.saves_choice_backups_off_detail),
+    OnStart(Str.saves_choice_backups_on_start, Str.saves_choice_backups_on_start_detail),
+    Daily(Str.saves_choice_backups_daily, Str.saves_choice_backups_daily_detail),
+    Off(Str.common_off, Str.saves_choice_backups_off_detail),
 }
 
 /**

@@ -148,7 +148,7 @@ object GpuRules {
     /** The picker's words for [why] (Settings › Video › GPU driver). */
     @androidx.annotation.StringRes
     fun failedRes(why: String?): Int? = when (why) {
-        LOAD -> R.string.driver_failed_load; PRDP -> R.string.driver_failed_prdp; CPU -> R.string.driver_failed_cpu; OS -> R.string.driver_failed_os; else -> null
+        LOAD -> Str.driver_failed_load; PRDP -> Str.driver_failed_prdp; CPU -> Str.driver_failed_cpu; OS -> Str.driver_failed_os; else -> null
     }
 
     fun failedText(words: com.joeysretro.joey64.launcher.text.Words, why: String?): String? = failedRes(why)?.let { words.get(it) }

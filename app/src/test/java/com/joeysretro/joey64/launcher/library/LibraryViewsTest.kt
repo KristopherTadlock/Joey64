@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.library
 
+import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.data.GameCollection
 import com.joeysretro.joey64.launcher.data.LibraryGame
 import org.junit.Assert.assertEquals
@@ -32,9 +33,9 @@ class LibraryViewsTest {
     }
 
     private fun name(v: LibraryView): String = when (v) {
-        LibraryView.All -> com.joeysretro.joey64.TestWords.get(com.joeysretro.joey64.R.string.library_view_all)
-        LibraryView.Favourites -> com.joeysretro.joey64.TestWords.get(com.joeysretro.joey64.R.string.library_view_favourites)
-        LibraryView.Hidden -> com.joeysretro.joey64.TestWords.get(com.joeysretro.joey64.R.string.library_view_hidden)
+        LibraryView.All -> com.joeysretro.joey64.TestWords.get(com.joeysretro.joey64.Str.library_view_all)
+        LibraryView.Favourites -> com.joeysretro.joey64.TestWords.get(com.joeysretro.joey64.Str.library_view_favourites)
+        LibraryView.Hidden -> com.joeysretro.joey64.TestWords.get(com.joeysretro.joey64.Str.library_view_hidden)
         is LibraryView.Collection -> v.name
         is LibraryView.Filter -> com.joeysretro.joey64.TestWords.get(v.filter.label)
     }

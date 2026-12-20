@@ -1,6 +1,6 @@
 package com.joeysretro.joey64.onscreen
 
-import com.joeysretro.joey64.R
+import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.text.Words
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -48,30 +48,30 @@ object StatsText {
     /** The overlay's rows for [lines], top to bottom, as the approved Full screen shows them. */
     fun rows(w: Words, s: StatsSample, lines: Set<StatsLine>): List<StatsRow> {
         val out = ArrayList<StatsRow>()
-        val dot = w.get(R.string.common_separator)
+        val dot = w.get(Str.common_separator)
         val top = listOfNotNull(
-            if (StatsLine.Fps in lines) w.get(R.string.stats_fps, padded(f0(s.fps), 2)) else null,
-            if (StatsLine.Vps in lines) w.get(R.string.stats_vps, padded(f0(s.vps), 2)) else null,
-            if (StatsLine.Speed in lines) w.get(R.string.stats_percent, padded(f0(s.speed), 3)) else null)
+            if (StatsLine.Fps in lines) w.get(Str.stats_fps, padded(f0(s.fps), 2)) else null,
+            if (StatsLine.Vps in lines) w.get(Str.stats_vps, padded(f0(s.vps), 2)) else null,
+            if (StatsLine.Speed in lines) w.get(Str.stats_percent, padded(f0(s.speed), 3)) else null)
         if (top.isNotEmpty()) out += StatsRow(top.joinToString(dot))
         if (StatsLine.Graph in lines) {
-            if (s.frameMs != null) out += StatsRow(w.get(R.string.stats_frame_line, f1(s.frameMs)) + (s.slowestMs?.let { dot + w.get(R.string.stats_slowest_part, f1(it)) } ?: ""), dim = true)
+            if (s.frameMs != null) out += StatsRow(w.get(Str.stats_frame_line, f1(s.frameMs)) + (s.slowestMs?.let { dot + w.get(Str.stats_slowest_part, f1(it)) } ?: ""), dim = true)
             out += StatsRow("", graph = true)
         }
         if (StatsLine.Load in lines) {
-            val l = listOfNotNull(s.cpu?.let { w.get(R.string.stats_cpu, it) }, s.gpu?.let { w.get(R.string.stats_gpu, it) })
+            val l = listOfNotNull(s.cpu?.let { w.get(Str.stats_cpu, it) }, s.gpu?.let { w.get(Str.stats_gpu, it) })
             if (l.isNotEmpty()) out += StatsRow(l.joinToString(dot))
         }
         if (StatsLine.Battery in lines) {
-            val l = listOfNotNull(s.battery?.let { w.get(R.string.stats_battery, it) }, s.heatC?.let { w.get(R.string.stats_heat, it.roundToInt()) })
+            val l = listOfNotNull(s.battery?.let { w.get(Str.stats_battery, it) }, s.heatC?.let { w.get(Str.stats_heat, it.roundToInt()) })
             if (l.isNotEmpty()) out += StatsRow(l.joinToString(dot))
         }
         if (StatsLine.Ram in lines && s.ramUsedGb != null && s.ramTotalGb != null)
-            out += StatsRow(w.get(R.string.stats_ram, f1(s.ramUsedGb), s.ramTotalGb.roundToInt()))
+            out += StatsRow(w.get(Str.stats_ram, f1(s.ramUsedGb), s.ramTotalGb.roundToInt()))
         // The game's settings fold into one line here (mockup 2 screen 3): "Widescreen 16:9 · Run-ahead 2".
         if (StatsLine.Game in lines) {
             val g = s.game.filter { !(it.key == GameSetting.RESOLUTION && StatsLine.Renderer in lines && s.renderer.isNotEmpty()) }
-            if (g.isNotEmpty()) out += StatsRow(g.joinToString(dot) { w.get(R.string.stats_game_setting, it.name, it.value) })
+            if (g.isNotEmpty()) out += StatsRow(g.joinToString(dot) { w.get(Str.stats_game_setting, it.name, it.value) })
         }
         if (StatsLine.Device in lines && s.device.isNotEmpty()) out += StatsRow(s.device, dim = true)
         val run = listOfNotNull(
@@ -89,24 +89,24 @@ object StatsText {
     fun sideRows(w: Words, s: StatsSample, lines: Set<StatsLine>): List<StatsRow> {
         val out = ArrayList<StatsRow>()
         fun r(name: String, value: String) { out += StatsRow(name, value = value) }
-        fun pc(v: Any) = w.get(R.string.stats_percent, v)
-        if (StatsLine.Fps in lines) r(w.get(R.string.stats_name_fps), f0(s.fps))
-        if (StatsLine.Vps in lines) r(w.get(R.string.stats_name_vps), f0(s.vps))
-        if (StatsLine.Speed in lines) r(w.get(R.string.stats_name_speed), pc(f0(s.speed)))
+        fun pc(v: Any) = w.get(Str.stats_percent, v)
+        if (StatsLine.Fps in lines) r(w.get(Str.stats_name_fps), f0(s.fps))
+        if (StatsLine.Vps in lines) r(w.get(Str.stats_name_vps), f0(s.vps))
+        if (StatsLine.Speed in lines) r(w.get(Str.stats_name_speed), pc(f0(s.speed)))
         if (StatsLine.Graph in lines) {
-            s.frameMs?.let { r(w.get(R.string.stats_name_frame), w.get(R.string.stats_ms, f1(it))) }
-            s.slowestMs?.let { r(w.get(R.string.stats_name_slowest), f1(it)) }
+            s.frameMs?.let { r(w.get(Str.stats_name_frame), w.get(Str.stats_ms, f1(it))) }
+            s.slowestMs?.let { r(w.get(Str.stats_name_slowest), f1(it)) }
             out += StatsRow("", graph = true)
         }
-        if (StatsLine.Load in lines) { s.cpu?.let { r(w.get(R.string.stats_name_cpu), pc(it)) }; s.gpu?.let { r(w.get(R.string.stats_name_gpu), pc(it)) } }
+        if (StatsLine.Load in lines) { s.cpu?.let { r(w.get(Str.stats_name_cpu), pc(it)) }; s.gpu?.let { r(w.get(Str.stats_name_gpu), pc(it)) } }
         if (StatsLine.Battery in lines) {
-            s.battery?.let { r(w.get(R.string.stats_name_battery), pc(it)) }; s.heatC?.let { r(w.get(R.string.stats_name_heat), w.get(R.string.stats_heat, it.roundToInt())) }
+            s.battery?.let { r(w.get(Str.stats_name_battery), pc(it)) }; s.heatC?.let { r(w.get(Str.stats_name_heat), w.get(Str.stats_heat, it.roundToInt())) }
         }
         if (StatsLine.Ram in lines && s.ramUsedGb != null && s.ramTotalGb != null)
-            r(w.get(R.string.stats_name_ram), w.get(R.string.stats_ram_side, f1(s.ramUsedGb), s.ramTotalGb.roundToInt()))
+            r(w.get(Str.stats_name_ram), w.get(Str.stats_ram_side, f1(s.ramUsedGb), s.ramTotalGb.roundToInt()))
         val game = if (StatsLine.Game in lines) s.game else emptyList()
         if (game.isNotEmpty()) {
-            out += StatsRow("", gap = true); out += StatsRow(w.get(R.string.stats_this_game), heading = true)
+            out += StatsRow("", gap = true); out += StatsRow(w.get(Str.stats_this_game), heading = true)
             for (g in game) r(g.name, g.value)
         }
         val quiet = ArrayList<String>()

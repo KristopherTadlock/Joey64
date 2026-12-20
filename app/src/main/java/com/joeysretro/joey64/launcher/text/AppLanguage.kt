@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.text
 
+import com.joeysretro.joey64.Plurals
 import android.app.Activity
 import android.app.LocaleManager
 import android.content.Context
@@ -129,8 +130,8 @@ object AppLanguage {
         val english = needsEnglish(base.resources.configuration, base.resources)
         val picked = chosen(base).ifEmpty { "match system" }
         val sample = if (com.joeysretro.joey64.BuildConfig.DEBUG)
-            ", sample \"" + activity.resources.getQuantityString(R.plurals.ra_pop_points, 21, 21) + "\"" +
-                (if (english) " (device rules: \"" + base.resources.getQuantityString(R.plurals.ra_pop_points, 21, 21) + "\")" else "")
+            ", sample \"" + activity.resources.getQuantityString(Plurals.ra_pop_points, 21, 21) + "\"" +
+                (if (english) " (device rules: \"" + base.resources.getQuantityString(Plurals.ra_pop_points, 21, 21) + "\")" else "")
         else ""
         return "language: $device, setting $picked, text in $used" +
             (if (english) " (no translation: English plurals and digits)" else "") + sample

@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.Plurals
+import com.joeysretro.joey64.Str
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import com.joeysretro.joey64.R
@@ -98,25 +100,25 @@ fun FirstRunScreen(model: LibraryModel, initial: List<Uri> = emptyList(), onUse:
 
     SetupPage {
         when {
-            looking -> SetupHeading(stringResource(R.string.firstrun_looking))
+            looking -> SetupHeading(stringResource(Str.firstrun_looking))
             picked.isEmpty() && empty == null -> {
-                SetupHeading(stringResource(R.string.firstrun_title))
-                SetupBody(stringResource(R.string.firstrun_body))
+                SetupHeading(stringResource(Str.firstrun_title))
+                SetupBody(stringResource(Str.firstrun_body))
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
-                    JoeyButton(stringResource(R.string.firstrun_choose), primary = true, modifier = Modifier.initialFocus(), onClick = choose)
+                    JoeyButton(stringResource(Str.firstrun_choose), primary = true, modifier = Modifier.initialFocus(), onClick = choose)
                 }
             }
             picked.isEmpty() -> {
                 val e = empty!!
-                SetupHeading(stringResource(R.string.firstrun_none))
+                SetupHeading(stringResource(Str.firstrun_none))
                 if (e.place.isNotEmpty()) FolderBox(e.place, e.folders, Modifier.padding(top = 16.dp))
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
-                    JoeyButton(stringResource(R.string.firstrun_choose_another), primary = true, modifier = Modifier.initialFocus(), onClick = choose)
+                    JoeyButton(stringResource(Str.firstrun_choose_another), primary = true, modifier = Modifier.initialFocus(), onClick = choose)
                 }
             }
             else -> {
-                SetupHeading(if (picked.size == 1) stringResource(R.string.firstrun_found, pluralStringResource(R.plurals.firstrun_n64_games, picked[0].roms, picked[0].roms))
-                    else pluralStringResource(R.plurals.firstrun_found_folders, picked.size, picked.size))
+                SetupHeading(if (picked.size == 1) stringResource(Str.firstrun_found, pluralStringResource(Plurals.firstrun_n64_games, picked[0].roms, picked[0].roms))
+                    else pluralStringResource(Plurals.firstrun_found_folders, picked.size, picked.size))
                 // One width for every line: the widest folder's.
                 Column(
                     Modifier.padding(top = 16.dp).width(IntrinsicSize.Max),
@@ -125,8 +127,8 @@ fun FirstRunScreen(model: LibraryModel, initial: List<Uri> = emptyList(), onUse:
                     // On a phone the count and Remove can leave only a few letters for the path.
                     val narrow = LocalScreenLayout.current.widthDp < 480f
                     for (look in picked) {
-                        val count = pluralStringResource(R.plurals.firstrun_games, look.roms, look.roms)
-                        val remove = stringResource(R.string.firstrun_remove)
+                        val count = pluralStringResource(Plurals.firstrun_games, look.roms, look.roms)
+                        val remove = stringResource(Str.firstrun_remove)
                         val onRemove = { picked.remove(look); landing?.arm(); Unit }
                         if (narrow) {
                             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -146,11 +148,11 @@ fun FirstRunScreen(model: LibraryModel, initial: List<Uri> = emptyList(), onUse:
                             }
                         }
                     }
-                    AddLine(stringResource(R.string.firstrun_add_another), Modifier.fillMaxWidth(), onClick = choose)
+                    AddLine(stringResource(Str.firstrun_add_another), Modifier.fillMaxWidth(), onClick = choose)
                 }
-                empty?.let { SetupSmall(stringResource(R.string.firstrun_not_added, it.folders.lastOrNull() ?: it.place)) }
+                empty?.let { SetupSmall(stringResource(Str.firstrun_not_added, it.folders.lastOrNull() ?: it.place)) }
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
-                    JoeyButton(pluralStringResource(R.plurals.firstrun_use, picked.size), primary = true, modifier = Modifier.initialFocus()) {
+                    JoeyButton(pluralStringResource(Plurals.firstrun_use, picked.size), primary = true, modifier = Modifier.initialFocus()) {
                         onUse(picked.map { it.tree })
                     }
                 }

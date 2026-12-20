@@ -1,8 +1,8 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.Str
 import androidx.compose.ui.res.stringResource
 import com.joeysretro.joey64.launcher.text.rememberWords
-import com.joeysretro.joey64.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -30,14 +30,14 @@ import java.time.ZoneId
 fun FzAgainPopup(lastImport: Long, onAnswer: (Boolean) -> Unit) {
     val c = JoeyTheme.colors
     val words = rememberWords()
-    JoeyDialog(onDismiss = { onAnswer(false) }, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_not_now))), width = 470.dp) {
+    JoeyDialog(onDismiss = { onAnswer(false) }, hints = listOf(Hint("A", stringResource(Str.hint_select)), Hint("B", stringResource(Str.hint_not_now))), width = 470.dp) {
         Column {
-            PopupTitle(stringResource(R.string.fzagain_title))
+            PopupTitle(stringResource(Str.fzagain_title))
             PromptText(AnnotatedString(ImportText.fzAgain(words, ImportText.day(lastImport, ZoneId.systemDefault()))))
-            Text(stringResource(R.string.import_fz_again_later), style = JoeyTheme.type.small, color = c.textDim,
+            Text(stringResource(Str.import_fz_again_later), style = JoeyTheme.type.small, color = c.textDim,
                 modifier = Modifier.padding(start = 2.dp, top = 2.dp, bottom = 8.dp))
-            JoeyOption(stringResource(R.string.fzimport_choose), modifier = Modifier.initialFocus()) { onAnswer(true) }
-            JoeyOption(stringResource(R.string.fzagain_not_now)) { onAnswer(false) }
+            JoeyOption(stringResource(Str.fzimport_choose), modifier = Modifier.initialFocus()) { onAnswer(true) }
+            JoeyOption(stringResource(Str.fzagain_not_now)) { onAnswer(false) }
         }
     }
 }

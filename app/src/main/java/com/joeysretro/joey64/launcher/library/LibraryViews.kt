@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.library
 
+import com.joeysretro.joey64.Str
 import android.content.Context
 import com.joeysretro.joey64.launcher.data.GameCollection
 import com.joeysretro.joey64.launcher.data.LibraryGame
@@ -7,17 +8,17 @@ import com.joeysretro.joey64.launcher.data.LibraryGame
 /** The filters that fill themselves (approved Show popup, 2026-11-04). */
 enum class AutoFilter(@androidx.annotation.StringRes val label: Int) {
     /** Games that take four players or more, from libretro-database's player counts. */
-    FourPlayers(com.joeysretro.joey64.R.string.library_filter_four_players),
+    FourPlayers(com.joeysretro.joey64.Str.library_filter_four_players),
     /** Games not in No-Intro's list (the box-art table): hacks, translations, homebrew. */
-    Hacks(com.joeysretro.joey64.R.string.library_filter_hacks),
-    NeverPlayed(com.joeysretro.joey64.R.string.library_filter_never_played),
+    Hacks(com.joeysretro.joey64.Str.library_filter_hacks),
+    NeverPlayed(com.joeysretro.joey64.Str.library_filter_never_played),
     /** Games with a RetroAchievements set ([com.joeysretro.joey64.achievements.RaGameList]); listed while signed in. */
-    HasAchievements(com.joeysretro.joey64.R.string.library_filter_has_achievements),
+    HasAchievements(com.joeysretro.joey64.Str.library_filter_has_achievements),
     /** A widescreen code in the game's cheat lists (the kept index's flags), or a 16:9 mode of its own
      *  ([com.joeysretro.joey64.video.OwnWidescreen]). Queue 5aa, approved mockup widescreen5aa.png. */
-    HasWidescreen(com.joeysretro.joey64.R.string.library_filter_has_widescreen),
+    HasWidescreen(com.joeysretro.joey64.Str.library_filter_has_widescreen),
     /** A 60 fps code in the game's cheat lists. */
-    HasFps(com.joeysretro.joey64.R.string.library_filter_has_fps),
+    HasFps(com.joeysretro.joey64.Str.library_filter_has_fps),
 }
 
 /** What the library shows: one at a time, named on the Filter button (blue when it isn't All games). */

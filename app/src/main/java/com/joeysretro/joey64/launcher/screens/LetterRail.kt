@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.Drawables
+import com.joeysretro.joey64.Str
 import androidx.compose.ui.res.stringResource
 import android.view.KeyEvent
 import androidx.compose.foundation.background
@@ -80,7 +82,7 @@ object LibraryLetters {
         var from = 0
         if (favouritesFirst) {
             val n = list.indexOfFirst { !it.favourite }
-            if (n > 0) { entries += RailEntry("", RailIcon.Star, start = 0, lineAfter = true, word = com.joeysretro.joey64.R.string.letters_favourites); from = n }
+            if (n > 0) { entries += RailEntry("", RailIcon.Star, start = 0, lineAfter = true, word = com.joeysretro.joey64.Str.letters_favourites); from = n }
         }
         val rest = list.subList(from, list.size)
         fun letters(off: Int) {
@@ -91,7 +93,7 @@ object LibraryLetters {
         }
         fun played(icon: RailIcon, isPlayed: (LibraryGame) -> Boolean) {
             val n = rest.indexOfFirst { !isPlayed(it) }.let { if (it < 0) rest.size else it }
-            if (n > 0) entries += RailEntry("", icon, start = from, lineAfter = true, word = com.joeysretro.joey64.R.string.letters_played)
+            if (n > 0) entries += RailEntry("", icon, start = from, lineAfter = true, word = com.joeysretro.joey64.Str.letters_played)
             letters(from + n)
         }
         when (by) {
@@ -112,7 +114,7 @@ object LibraryLetters {
                     val m = if (d != null && !d.isBefore(firstMonth)) d.monthValue else 0
                     if (!seen.add((d?.year ?: 0) to m)) return@forEachIndexed
                     val entry = when {
-                        d == null -> RailEntry("", word = com.joeysretro.joey64.R.string.letters_older)
+                        d == null -> RailEntry("", word = com.joeysretro.joey64.Str.letters_older)
                         m == 0 -> RailEntry(d.year.toString())
                         else -> {
                             val label = labels.getValue(m)
@@ -179,13 +181,13 @@ data class RailPlan(val entries: List<RailEntry>, val months: Boolean) {
     }
 
     /** "Month" on a months rail, "Letter" on the others: the hint row's ▲▼. */
-    val hint: Int get() = if (months) com.joeysretro.joey64.R.string.hint_month else com.joeysretro.joey64.R.string.hint_letter
+    val hint: Int get() = if (months) com.joeysretro.joey64.Str.hint_month else com.joeysretro.joey64.Str.hint_letter
 }
 
 private fun RailIcon.drawable(): Int = when (this) {
-    RailIcon.Star -> R.drawable.ic_star
-    RailIcon.Clock -> R.drawable.ic_history
-    RailIcon.Hourglass -> R.drawable.ic_hourglass
+    RailIcon.Star -> Drawables.ic_star
+    RailIcon.Clock -> Drawables.ic_history
+    RailIcon.Hourglass -> Drawables.ic_hourglass
 }
 
 /**

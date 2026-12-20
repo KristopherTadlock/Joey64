@@ -1,6 +1,6 @@
 package com.joeysretro.joey64.launcher.library
 
-import com.joeysretro.joey64.R
+import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.data.LibraryGame
 import com.joeysretro.joey64.launcher.text.Words
 
@@ -32,7 +32,7 @@ object CopyLabels {
     /** The lines for one group of look-alike copies, given each one's name and header destination code, in order. */
     fun lines(words: Words, copies: List<Pair<String, Char?>>): List<String> {
         if (copies.isEmpty()) return emptyList()
-        val sep = words.get(R.string.common_separator)
+        val sep = words.get(Str.common_separator)
         // The name's own tags are data (No-Intro's English); the header's region and "Bad dump" are worded here.
         val parts = copies.map { (title, code) -> partsOf(title, code) }
         fun said(tag: String) = NICE_WORDS[tag]?.let { words.get(it) } ?: tag
@@ -70,21 +70,21 @@ object CopyLabels {
 
     /** The header's destination code as a region, for a name without a region tag (a file name, a hack). */
     private fun fromHeader(code: Char?): Int? = when (code) {
-        'E' -> R.string.region_usa
-        'N' -> R.string.region_canada
-        'A' -> R.string.copy_region_japan_usa
-        'J' -> R.string.region_japan
-        'P', 'X', 'Y', 'Z' -> R.string.region_europe
-        'D' -> R.string.region_germany
-        'F' -> R.string.region_france
-        'I' -> R.string.region_italy
-        'S' -> R.string.region_spain
-        'H' -> R.string.region_netherlands
-        'W' -> R.string.region_scandinavia
-        'U' -> R.string.region_australia
-        'B' -> R.string.region_brazil
-        'C' -> R.string.region_china
-        'K' -> R.string.region_korea
+        'E' -> Str.region_usa
+        'N' -> Str.region_canada
+        'A' -> Str.copy_region_japan_usa
+        'J' -> Str.region_japan
+        'P', 'X', 'Y', 'Z' -> Str.region_europe
+        'D' -> Str.region_germany
+        'F' -> Str.region_france
+        'I' -> Str.region_italy
+        'S' -> Str.region_spain
+        'H' -> Str.region_netherlands
+        'W' -> Str.region_scandinavia
+        'U' -> Str.region_australia
+        'B' -> Str.region_brazil
+        'C' -> Str.region_china
+        'K' -> Str.region_korea
         else -> null
     }
 
@@ -94,7 +94,7 @@ object CopyLabels {
     private val REGIONS = setOf("USA", "Europe", "Japan", "World", "Germany", "France", "Spain", "Italy", "Brazil", "Australia",
         "Korea", "China", "Asia", "Canada", "Netherlands", "Sweden", "Scandinavia", "UK", "Taiwan", "Hong Kong", "Russia", "Unknown")
     /** Tags said in words ("[b]" is a bad dump). */
-    private val NICE_WORDS = mapOf("b" to R.string.copy_bad_dump)
+    private val NICE_WORDS = mapOf("b" to Str.copy_bad_dump)
     /** Tags left out: "[!]", a good dump, tells nothing apart. */
     private val LEFT_OUT = setOf("!")
 }

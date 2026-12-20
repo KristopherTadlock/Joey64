@@ -1,5 +1,8 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.Drawables
+import com.joeysretro.joey64.Plurals
+import com.joeysretro.joey64.Str
 import android.view.KeyEvent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
@@ -22,7 +25,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.JLog
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.components.Hint
 import com.joeysretro.joey64.launcher.components.JoeyDialog
 import com.joeysretro.joey64.launcher.components.JoeyRow
@@ -91,9 +93,9 @@ fun GamesForPopup(
     asking?.let { g ->
         val own = info[g]
         val n = own?.changes ?: 0
-        ResetTabPopup(stringResource(R.string.games_for_remove_title, what),
-            pluralStringResource(R.plurals.games_for_remove_note, n, n, own?.title ?: g),
-            keep = stringResource(R.string.games_for_keep), reset = stringResource(R.string.games_for_remove), onDismiss = { asking = null; backTo = g; focusedGame = null }) {
+        ResetTabPopup(stringResource(Str.games_for_remove_title, what),
+            pluralStringResource(Plurals.games_for_remove_note, n, n, own?.title ?: g),
+            keep = stringResource(Str.games_for_keep), reset = stringResource(Str.games_for_remove), onDismiss = { asking = null; backTo = g; focusedGame = null }) {
             asking = null; backTo = ""
             onRemoved(g); games = gamesWithOwn(); focusedGame = null
             if (chosen(g)) onPick(null, null)
@@ -101,26 +103,26 @@ fun GamesForPopup(
         return
     }
     JoeyDialog(onDismiss = onDismiss, width = 470.dp,
-        hints = if (focusedGame != null) listOf(Hint("A", stringResource(R.string.hint_select)), Hint("X", stringResource(R.string.hint_remove)), Hint("B", stringResource(R.string.hint_close)))
-            else listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))),
+        hints = if (focusedGame != null) listOf(Hint("A", stringResource(Str.hint_select)), Hint("X", stringResource(Str.hint_remove)), Hint("B", stringResource(Str.hint_close)))
+            else listOf(Hint("A", stringResource(Str.hint_select)), Hint("B", stringResource(Str.hint_close))),
         onPadButton = { code ->
             val g = focusedGame
             if (code == KeyEvent.KEYCODE_BUTTON_X && g != null) asking = g
         }) {
         Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
             PopupTitle(title, subtitle)
-            JoeyRow(stringResource(R.string.games_for_global), Modifier.initialFocus(if (backTo != null) backTo == "" else !fromPick && target == null), detail = stringResource(R.string.games_for_global_detail),
+            JoeyRow(stringResource(Str.games_for_global), Modifier.initialFocus(if (backTo != null) backTo == "" else !fromPick && target == null), detail = stringResource(Str.games_for_global_detail),
                 trailing = if (target == null) { _ -> PickerTick() } else null) { onPick(null, null) }
             if (games.isNotEmpty()) PopupDivider()
             for (g in games) {
                 val own = info[g]
                 // "" until the count is read: the row keeps its height.
-                JoeyRow(own?.title ?: g, Modifier.initialFocus(if (backTo != null) backTo == g else !fromPick && chosen(g)), detail = own?.changes?.let { n -> pluralStringResource(R.plurals.games_for_changes, n, n) } ?: "",
+                JoeyRow(own?.title ?: g, Modifier.initialFocus(if (backTo != null) backTo == g else !fromPick && chosen(g)), detail = own?.changes?.let { n -> pluralStringResource(Plurals.games_for_changes, n, n) } ?: "",
                     onFocused = { if (it) focusedGame = g else if (focusedGame == g) focusedGame = null },
                     trailing = if (chosen(g)) { _ -> PickerTick() } else null) { onPick(own?.save ?: g, own?.title ?: g) }
             }
             PopupDivider()
-            JoeyRow(stringResource(R.string.games_for_pick_game), Modifier.initialFocus(backTo == null && fromPick), value = "›") { PickReturn.armed = true; onPickGame() }
+            JoeyRow(stringResource(Str.games_for_pick_game), Modifier.initialFocus(backTo == null && fromPick), value = "›") { PickReturn.armed = true; onPickGame() }
         }
     }
 }
@@ -151,14 +153,14 @@ fun PickGamePopup(subtitle: String, onDismiss: () -> Unit, excludeSave: String? 
             } catch (e: Exception) { JLog.e(TAG, "library: $e"); emptyList() }
         }
     }
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(Str.hint_select)), Hint("B", stringResource(Str.hint_close))), width = 470.dp) {
         Column {
-            PopupTitle(stringResource(R.string.games_for_pick_game), subtitle)
-            cantRead?.let { PopupNote(stringResource(R.string.games_for_cant_read, it)) }
+            PopupTitle(stringResource(Str.games_for_pick_game), subtitle)
+            cantRead?.let { PopupNote(stringResource(Str.games_for_cant_read, it)) }
             val list = games
             when {
-                list == null -> PopupNote(stringResource(R.string.games_for_reading))
-                list.isEmpty() -> PopupNote(stringResource(R.string.games_for_no_games))
+                list == null -> PopupNote(stringResource(Str.games_for_reading))
+                list.isEmpty() -> PopupNote(stringResource(Str.games_for_no_games))
                 else -> LazyColumn(Modifier.heightIn(max = 380.dp)) {
                     items(list, key = { it.id }) { g ->
                         JoeyRow(com.joeysretro.joey64.launcher.components.gameName(g.title), if (g == list.first()) Modifier.initialFocus() else Modifier) {
@@ -182,7 +184,7 @@ fun PickGamePopup(subtitle: String, onDismiss: () -> Unit, excludeSave: String? 
 
 @Composable
 fun PickerTick() {
-    Icon(painterResource(R.drawable.ic_tick), contentDescription = stringResource(R.string.collection_chosen), tint = JoeyTheme.colors.gold, modifier = Modifier.size(18.dp))
+    Icon(painterResource(Drawables.ic_tick), contentDescription = stringResource(Str.collection_chosen), tint = JoeyTheme.colors.gold, modifier = Modifier.size(18.dp))
 }
 
 /** A game with its own settings in a "<what> for" list: its real save name, title and how many rows it changes. */

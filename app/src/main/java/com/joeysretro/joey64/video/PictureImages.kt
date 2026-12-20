@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.video
 
+import com.joeysretro.joey64.FontRes
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -12,7 +13,6 @@ import android.provider.OpenableColumns
 import androidx.core.content.res.ResourcesCompat
 import com.joeysretro.joey64.Capped
 import com.joeysretro.joey64.JLog
-import com.joeysretro.joey64.R
 import java.io.File
 import java.nio.ByteBuffer
 
@@ -41,7 +41,7 @@ object PictureImages {
         var x = -h.toFloat()
         while (x < w) { c.drawLine(x, 0f, x + h, h.toFloat(), p); x += 12f * s }
         // The J64 mark, bottom left, in the app's Rubik black italic.
-        p.typeface = ResourcesCompat.getFont(context, R.font.rubik_black_italic)
+        p.typeface = ResourcesCompat.getFont(context, FontRes.rubik_black_italic)
         p.color = 0xFFF9D036.toInt()
         p.textSize = h * 0.034f
         c.drawText("J64", h * 0.03f, h - h * 0.03f, p)

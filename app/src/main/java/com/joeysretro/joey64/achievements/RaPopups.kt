@@ -1,8 +1,9 @@
 package com.joeysretro.joey64.achievements
 
+import com.joeysretro.joey64.Plurals
+import com.joeysretro.joey64.Str
 import android.content.Context
 import com.joeysretro.joey64.JLog
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.text.ContextWords
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.ingame.InGamePopup
@@ -21,17 +22,17 @@ object RaPopupText {
     /** How long the small ones stay at most (rcheevos hides a progress one itself, about 2 s after its last change). */
     const val SHORT_MS = 3_000L
 
-    private fun points(words: Words, n: Int) = words.plural(R.plurals.ra_pop_points, n, n)
+    private fun points(words: Words, n: Int) = words.plural(Plurals.ra_pop_points, n, n)
 
     /** "Achievement unlocked · *10 points* · 19 of 40", the name, its description; the offline line when the server didn't answer. */
     fun unlock(words: Words, a: JSONObject, game: JSONObject?, offline: Boolean, badge: File?): InGamePopup {
         val pts = points(words, a.optInt("points"))
         val label = game?.takeIf { it.optInt("achievements") > 0 }
-            ?.let { words.get(R.string.ra_pop_unlocked_of, pts, it.optInt("unlocked"), it.optInt("achievements")) }
-            ?: words.get(R.string.ra_pop_unlocked, pts)
+            ?.let { words.get(Str.ra_pop_unlocked_of, pts, it.optInt("unlocked"), it.optInt("achievements")) }
+            ?: words.get(Str.ra_pop_unlocked, pts)
         return InGamePopup("unlock-${a.optInt("id")}", InGamePopup.Kind.Achievement,
             label, a.optString("title"), a.optString("description"),
-            badge = badge, extra = if (offline) words.get(R.string.ra_pop_offline) else null)
+            badge = badge, extra = if (offline) words.get(Str.ra_pop_offline) else null)
     }
 
     /** "Time Trialist / 4 / 16": one at a time, each new count in place of the last. */
@@ -39,7 +40,7 @@ object RaPopupText {
         a.optString("title"), a.optString("progress"), "", badge = badge, compact = true, stayMs = SHORT_MS + 1_000)
 
     fun challengeFailed(words: Words, a: JSONObject, badge: File?) = InGamePopup("failed-${a.optInt("id")}", InGamePopup.Kind.ChallengeFailed,
-        words.get(R.string.ra_pop_challenge_failed), a.optString("title"), "", badge = badge, compact = true, stayMs = SHORT_MS)
+        words.get(Str.ra_pop_challenge_failed), a.optString("title"), "", badge = badge, compact = true, stayMs = SHORT_MS)
 
     /**
      * When a game starts (Settings › Game start summary; approved as built, 2026-11-07):
@@ -50,12 +51,12 @@ object RaPopupText {
         val n = game.optInt("achievements")
         val got = game.optInt("unlocked")
         val line = when {
-            n == 0 -> words.get(R.string.ra_pop_no_achievements)
-            got >= n -> words.get(R.string.ra_pop_all, n, game.optInt("points"))
-            else -> words.get(R.string.ra_pop_some, got, n, game.optInt("pointsUnlocked"), game.optInt("points"))
+            n == 0 -> words.get(Str.ra_pop_no_achievements)
+            got >= n -> words.get(Str.ra_pop_all, n, game.optInt("points"))
+            else -> words.get(Str.ra_pop_some, got, n, game.optInt("pointsUnlocked"), game.optInt("points"))
         }
         return InGamePopup("summary", InGamePopup.Kind.Game,
-            words.get(if (hardcore) R.string.ra_pop_banner_hardcore else R.string.ra_pop_banner_casual), game.optString("title"),
+            words.get(if (hardcore) Str.ra_pop_banner_hardcore else Str.ra_pop_banner_casual), game.optString("title"),
             if (full) line else "", badge = badge)
     }
 
@@ -65,11 +66,11 @@ object RaPopupText {
      */
     fun lbFailed(words: Words, lb: JSONObject, enabled: Boolean): InGamePopup? =
         if (enabled) InGamePopup("lb-${lb.optInt("id")}", InGamePopup.Kind.Leaderboard,
-            words.get(R.string.ra_pop_lb_failed), lb.optString("title"), "", compact = true, stayMs = SHORT_MS)
+            words.get(Str.ra_pop_lb_failed), lb.optString("title"), "", compact = true, stayMs = SHORT_MS)
         else null
 
     fun lbStarted(words: Words, lb: JSONObject) = InGamePopup("lb-${lb.optInt("id")}", InGamePopup.Kind.Leaderboard,
-        words.get(R.string.ra_pop_lb_started), lb.optString("title"), "", compact = true, stayMs = SHORT_MS)
+        words.get(Str.ra_pop_lb_started), lb.optString("title"), "", compact = true, stayMs = SHORT_MS)
 
     /**
      * The result: "Mario Raceway · *1:23.45*" over "Rank 12 of 340" (the scoreboard, once the server answers), adding
@@ -79,26 +80,26 @@ object RaPopupText {
         val line = when {
             board != null && board.optInt("rank") > 0 -> {
                 val best = board.optString("best").takeIf { it.isNotEmpty() && it != board.optString("submitted") }
-                if (best != null) words.get(R.string.ra_pop_lb_rank_best, board.optInt("rank"), board.optInt("entries"), best)
-                else words.get(R.string.ra_pop_lb_rank, board.optInt("rank"), board.optInt("entries"))
+                if (best != null) words.get(Str.ra_pop_lb_rank_best, board.optInt("rank"), board.optInt("entries"), best)
+                else words.get(Str.ra_pop_lb_rank, board.optInt("rank"), board.optInt("entries"))
             }
-            offline -> words.get(R.string.ra_pop_offline)
-            else -> words.get(R.string.ra_pop_lb_sending)
+            offline -> words.get(Str.ra_pop_offline)
+            else -> words.get(Str.ra_pop_lb_sending)
         }
         return InGamePopup("lb-${lb.optInt("id")}", InGamePopup.Kind.LeaderboardResult,
-            words.get(R.string.ra_pop_lb_result, lb.optString("title"), score), line, "", compact = true)
+            words.get(Str.ra_pop_lb_result, lb.optString("title"), score), line, "", compact = true)
     }
 
     /** The play's mode: the start banner has Hardcore in yellow (approved part B mockup 2026-11-16, screen 4), these in words. */
-    fun mode(words: Words, hardcore: Boolean = RaHardcore.on()) = words.get(if (hardcore) R.string.ra_pop_mode_hardcore else R.string.ra_pop_mode_casual)
+    fun mode(words: Words, hardcore: Boolean = RaHardcore.on()) = words.get(if (hardcore) Str.ra_pop_mode_hardcore else Str.ra_pop_mode_casual)
 
     /** "*Beaten* · Casual / Mario Tennis / Finished the game · 26 of 40 achievements" (after the unlock that beats it). */
-    fun beaten(words: Words, game: JSONObject, badge: File?) = InGamePopup("beaten", InGamePopup.Kind.Game, words.get(R.string.ra_pop_beaten, mode(words)),
-        game.optString("title"), words.get(R.string.ra_pop_beaten_line, game.optInt("unlocked"), game.optInt("achievements")),
+    fun beaten(words: Words, game: JSONObject, badge: File?) = InGamePopup("beaten", InGamePopup.Kind.Game, words.get(Str.ra_pop_beaten, mode(words)),
+        game.optString("title"), words.get(Str.ra_pop_beaten_line, game.optInt("unlocked"), game.optInt("achievements")),
         badge = badge, framed = true)
 
-    fun mastered(words: Words, game: JSONObject, badge: File?) = InGamePopup("mastered", InGamePopup.Kind.Game, words.get(R.string.ra_pop_mastered, mode(words)),
-        game.optString("title"), words.get(R.string.ra_pop_all, game.optInt("achievements"), game.optInt("points")),
+    fun mastered(words: Words, game: JSONObject, badge: File?) = InGamePopup("mastered", InGamePopup.Kind.Game, words.get(Str.ra_pop_mastered, mode(words)),
+        game.optString("title"), words.get(Str.ra_pop_all, game.optInt("achievements"), game.optInt("points")),
         badge = badge, framed = true)
 
     /** Every badge picture of the loaded game's list ([RaBridge.achievementList]), unlocked and locked, for Save badges for offline. */

@@ -1,7 +1,7 @@
 package com.joeysretro.joey64.controls
 
+import com.joeysretro.joey64.Str
 import androidx.annotation.StringRes
-import com.joeysretro.joey64.R
 import org.json.JSONObject
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -12,17 +12,17 @@ import kotlin.math.sqrt
 
 /** Controls › Stick feel's Response curve (approved mockup 2026-11-07, screen 3). */
 enum class StickCurve(@StringRes val label: Int, @StringRes val detail: Int, val power: Float) {
-    Linear(R.string.stickfeel_curve_linear, R.string.stickfeel_curve_linear_detail, 1f),
-    Precise(R.string.stickfeel_curve_precise, R.string.stickfeel_curve_precise_detail, 1.8f),
-    Quick(R.string.stickfeel_curve_quick, R.string.stickfeel_curve_quick_detail, 0.6f),
+    Linear(Str.stickfeel_curve_linear, Str.stickfeel_curve_linear_detail, 1f),
+    Precise(Str.stickfeel_curve_precise, Str.stickfeel_curve_precise_detail, 1.8f),
+    Quick(Str.stickfeel_curve_quick, Str.stickfeel_curve_quick_detail, 0.6f),
 }
 
 /** Controls › Stick feel's Invert (screen 5). */
 enum class StickInvert(@StringRes val label: Int, @StringRes val detail: Int?, val x: Boolean, val y: Boolean) {
-    Off(R.string.common_off, null, false, false),
-    UpDown(R.string.stickfeel_invert_up_down, R.string.stickfeel_invert_up_down_detail, false, true),
-    LeftRight(R.string.stickfeel_invert_left_right, null, true, false),
-    Both(R.string.stickfeel_invert_both, null, true, true),
+    Off(Str.common_off, null, false, false),
+    UpDown(Str.stickfeel_invert_up_down, Str.stickfeel_invert_up_down_detail, false, true),
+    LeftRight(Str.stickfeel_invert_left_right, null, true, false),
+    Both(Str.stickfeel_invert_both, null, true, true),
 }
 
 /**

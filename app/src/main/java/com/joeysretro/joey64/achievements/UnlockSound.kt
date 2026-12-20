@@ -1,12 +1,13 @@
 package com.joeysretro.joey64.achievements
 
+import com.joeysretro.joey64.RawRes
+import com.joeysretro.joey64.Str
 import androidx.annotation.StringRes
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
 import com.joeysretro.joey64.JLog
-import com.joeysretro.joey64.R
 import java.io.File
 
 /**
@@ -15,7 +16,7 @@ import java.io.File
  * file, which Joey64 copies to `files/sounds/` (a Settings folder, so backups carry it).
  */
 enum class UnlockSoundChoice(@StringRes val label: Int) {
-    None(R.string.ra_choice_sound_none), Chime(R.string.ra_choice_sound_chime), Ping(R.string.ra_choice_sound_ping), Coin(R.string.ra_choice_sound_coin), Own(R.string.ra_choice_sound_own);
+    None(Str.ra_choice_sound_none), Chime(Str.ra_choice_sound_chime), Ping(Str.ra_choice_sound_ping), Coin(Str.ra_choice_sound_coin), Own(Str.ra_choice_sound_own);
 
     companion object {
         fun of(name: String?, default: UnlockSoundChoice) = entries.firstOrNull { it.name == name } ?: default
@@ -40,9 +41,9 @@ object UnlockSound {
         val app = context.applicationContext
         val res = when (choice) {
             UnlockSoundChoice.None -> { stop(); return }
-            UnlockSoundChoice.Chime -> R.raw.unlock_chime
-            UnlockSoundChoice.Ping -> R.raw.unlock_ping
-            UnlockSoundChoice.Coin -> R.raw.unlock_coin
+            UnlockSoundChoice.Chime -> RawRes.unlock_chime
+            UnlockSoundChoice.Ping -> RawRes.unlock_ping
+            UnlockSoundChoice.Coin -> RawRes.unlock_coin
             UnlockSoundChoice.Own -> 0
         }
         if (volume <= 0) { stop(); return }
@@ -78,7 +79,7 @@ object UnlockSound {
         val part = File(target.parentFile, target.name + ".part")
         try {
             target.parentFile?.mkdirs()
-            val input = context.contentResolver.openInputStream(uri) ?: return context.getString(R.string.ra_sound_cant_open)
+            val input = context.contentResolver.openInputStream(uri) ?: return context.getString(Str.ra_sound_cant_open)
             var size = 0L
             input.use { inp ->
                 part.outputStream().use { out ->
@@ -87,7 +88,7 @@ object UnlockSound {
                         val n = inp.read(buf)
                         if (n < 0) break
                         size += n
-                        if (size > MAX_BYTES) return context.getString(R.string.ra_sound_too_big)
+                        if (size > MAX_BYTES) return context.getString(Str.ra_sound_too_big)
                         out.write(buf, 0, n)
                     }
                 }
@@ -96,12 +97,12 @@ object UnlockSound {
                 MediaPlayer().run { try { setDataSource(part.path); prepare(); duration } finally { release() } }
                 true
             } catch (e: Exception) { false }
-            if (!playable) return context.getString(R.string.ra_sound_cant_play)
-            if (!part.renameTo(target)) { target.delete(); if (!part.renameTo(target)) return context.getString(R.string.ra_sound_cant_keep) }
+            if (!playable) return context.getString(Str.ra_sound_cant_play)
+            if (!part.renameTo(target)) { target.delete(); if (!part.renameTo(target)) return context.getString(Str.ra_sound_cant_keep) }
             return null
         } catch (e: Exception) {
             JLog.e(TAG, "own sound import failed: $e")
-            return context.getString(R.string.ra_sound_cant_keep)
+            return context.getString(Str.ra_sound_cant_keep)
         } finally {
             part.delete()
         }

@@ -1,6 +1,6 @@
 package com.joeysretro.joey64.launcher.library
 
-import com.joeysretro.joey64.R
+import com.joeysretro.joey64.Str
 import androidx.annotation.StringRes
 import com.joeysretro.joey64.launcher.data.LibraryGame
 
@@ -12,27 +12,27 @@ import com.joeysretro.joey64.launcher.data.LibraryGame
 
 /** Sort by: Name (A to Z), Recently played (the default, 2026-11-11; never-played games after, A to Z), Most played (play time), Recently added. */
 enum class SortBy(@StringRes val label: Int, @StringRes val detail: Int) {
-    Name(R.string.library_sort_name, R.string.library_choice_sort_name_detail),
-    RecentlyPlayed(R.string.library_sort_recently_played, R.string.library_choice_sort_recently_played_detail),
-    MostPlayed(R.string.library_sort_most_played, R.string.library_choice_sort_most_played_detail),
-    RecentlyAdded(R.string.library_sort_recently_added, R.string.library_choice_sort_recently_added_detail),
+    Name(Str.library_sort_name, Str.library_choice_sort_name_detail),
+    RecentlyPlayed(Str.library_sort_recently_played, Str.library_choice_sort_recently_played_detail),
+    MostPlayed(Str.library_sort_most_played, Str.library_choice_sort_most_played_detail),
+    RecentlyAdded(Str.library_sort_recently_added, Str.library_choice_sort_recently_added_detail),
 }
 
 /** The Regions popup's ticks, from the ROM header's destination code (no file names needed). */
 enum class RegionGroup(@StringRes val label: Int, @StringRes val detail: Int?) {
-    USA(R.string.library_choice_region_usa, R.string.library_choice_region_usa_detail),
-    Europe(R.string.library_choice_region_europe, R.string.library_choice_region_europe_detail),
-    Japan(R.string.library_choice_region_japan, null),
-    Other(R.string.library_choice_region_other, R.string.library_choice_region_other_detail),
+    USA(Str.library_choice_region_usa, Str.library_choice_region_usa_detail),
+    Europe(Str.library_choice_region_europe, Str.library_choice_region_europe_detail),
+    Japan(Str.library_choice_region_japan, null),
+    Other(Str.library_choice_region_other, Str.library_choice_region_other_detail),
 }
 
-enum class CoverSize(@StringRes val label: Int, val delta: Int) { Small(R.string.library_choice_cover_small, 1), Medium(R.string.library_choice_cover_medium, 0), Large(R.string.library_choice_cover_large, -1) }
+enum class CoverSize(@StringRes val label: Int, val delta: Int) { Small(Str.library_choice_cover_small, 1), Medium(Str.library_choice_cover_medium, 0), Large(Str.library_choice_cover_large, -1) }
 
 /** Names: Off (the cover alone), Under the cover, or Only without box art (a game with no cover shows its name). */
 enum class NamesMode(@StringRes val label: Int, @StringRes val detail: Int) {
-    Off(R.string.common_off, R.string.library_choice_names_off_detail),
-    Under(R.string.library_choice_names_under, R.string.library_choice_names_under_detail),
-    NoArt(R.string.library_choice_names_no_art, R.string.library_choice_names_no_art_detail);
+    Off(Str.common_off, Str.library_choice_names_off_detail),
+    Under(Str.library_choice_names_under, Str.library_choice_names_under_detail),
+    NoArt(Str.library_choice_names_no_art, Str.library_choice_names_no_art_detail);
 
     companion object {
         /** Under the cover (2026-11-08, after a mockup with names on every cover; the mockup had drawn Off). */
@@ -41,7 +41,7 @@ enum class NamesMode(@StringRes val label: Int, @StringRes val detail: Int) {
 }
 
 /** Name style: Short "Conker's Bad Fur Day", Full "Conker's Bad Fur Day (Europe)" (the file's name). */
-enum class NameStyle(@StringRes val label: Int) { Short(R.string.library_choice_name_style_short), Full(R.string.library_choice_name_style_full) }
+enum class NameStyle(@StringRes val label: Int) { Short(Str.library_choice_name_style_short), Full(Str.library_choice_name_style_full) }
 
 /**
  * Betas and demos, under One version per game (approved mockup 1A, 2026-11-11; scratchpad
@@ -49,16 +49,16 @@ enum class NameStyle(@StringRes val label: Int) { Short(R.string.library_choice_
  * game, the default), get a tile each (On their own), or are left out of the library (Hidden: Search still has them).
  */
 enum class BetaMode(@StringRes val label: Int, @StringRes val detail: Int) {
-    WithGame(R.string.library_choice_betas_with_game, R.string.library_choice_betas_with_game_detail),
-    OwnTile(R.string.library_choice_betas_own_tile, R.string.library_choice_betas_own_tile_detail),
-    Hidden(R.string.library_choice_betas_hidden, R.string.library_choice_betas_hidden_detail),
+    WithGame(Str.library_choice_betas_with_game, Str.library_choice_betas_with_game_detail),
+    OwnTile(Str.library_choice_betas_own_tile, Str.library_choice_betas_own_tile_detail),
+    Hidden(Str.library_choice_betas_hidden, Str.library_choice_betas_hidden_detail),
 }
 
 /** Look for new games: when Joey64 starts (a quick check of sizes and dates, as before), once a day, or only on Look now. */
 enum class LookFor(@StringRes val label: Int, @StringRes val detail: Int) {
-    Start(R.string.library_choice_look_for_start, R.string.library_choice_look_for_start_detail),
-    Daily(R.string.library_choice_look_for_daily, R.string.library_choice_look_for_daily_detail),
-    Asked(R.string.library_choice_look_for_asked, R.string.library_choice_look_for_asked_detail),
+    Start(Str.library_choice_look_for_start, Str.library_choice_look_for_start_detail),
+    Daily(Str.library_choice_look_for_daily, Str.library_choice_look_for_daily_detail),
+    Asked(Str.library_choice_look_for_asked, Str.library_choice_look_for_asked_detail),
 }
 
 object LibraryArrange {
@@ -74,8 +74,8 @@ object LibraryArrange {
 
     /** The Regions row: "All regions" with every tick, else the ticked ones ("USA", "USA, Japan"). */
     fun regionsLabel(words: com.joeysretro.joey64.launcher.text.Words, on: Set<RegionGroup>): String =
-        if (on.containsAll(RegionGroup.entries)) words.get(R.string.library_regions_all)
-        else RegionGroup.entries.filter { it in on }.joinToString(words.get(R.string.library_regions_separator)) { words.get(it.label) }
+        if (on.containsAll(RegionGroup.entries)) words.get(Str.library_regions_all)
+        else RegionGroup.entries.filter { it in on }.joinToString(words.get(Str.library_regions_separator)) { words.get(it.label) }
 
     /** The library's order; Favourites first moves favourites to the top, each part in that order. */
     fun sort(games: List<LibraryGame>, by: SortBy, favouritesFirst: Boolean): List<LibraryGame> {

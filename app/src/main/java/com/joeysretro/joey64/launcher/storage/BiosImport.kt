@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.storage
 
+import com.joeysretro.joey64.Str
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -84,7 +85,7 @@ object BiosImport {
     /** The row's value: the Japan IPL there (the one retail disks need), else any other, "Set" for a file Joey64 doesn't know, else null (Not set). */
     fun label(words: com.joeysretro.joey64.launcher.text.Words, have: Map<String, Ipl?>): String? =
         (have["IPL_JPN.n64"] ?: KNOWN.map { it.file }.distinct().firstNotNullOfOrNull { have[it] })?.label
-            ?: if (have.isNotEmpty()) words.get(com.joeysretro.joey64.R.string.library_tab_bios_set) else null
+            ?: if (have.isNotEmpty()) words.get(com.joeysretro.joey64.Str.library_tab_bios_set) else null
 
     /** True when a disk can start: an IPL is in bios/ (the core picks it by the disk's region). */
     /** True when bios/ has what every retail (Japanese) disk starts from: IPL_JPN.n64, or IPL.n64, which the core falls back on. */

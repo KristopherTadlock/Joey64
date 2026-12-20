@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.video
 
+import com.joeysretro.joey64.Str
 import android.content.Context
 import com.joeysretro.joey64.R
 import java.io.File
@@ -32,9 +33,9 @@ import java.io.File
  * first game has started.
  */
 object ResNote {
-    val GPU = R.string.resnote_gpu
-    val GPU1X = R.string.resnote_gpu1x
-    val RAM = R.string.resnote_ram
+    val GPU = Str.resnote_gpu
+    val GPU1X = Str.resnote_gpu1x
+    val RAM = Str.resnote_ram
     // 4x and 8x stay choosable on a 2 GB device (2026-12-11; greyed and capped at 2x from 2026-12-06): the [RAM] note
     // says they will run out of memory (2026-12-12: the Pocket Block closed all 5 games at 4x on both builds). Pocket Block: Perfect Dark 4x killed at ~1.2 GB on every build, RG353P 4x 8 fps in swap.
 
@@ -48,16 +49,16 @@ object ResNote {
     }
 
     fun lowRam(context: Context) = lowRam(totalMem(context))
-    val GPU4X = R.string.resnote_gpu4x
+    val GPU4X = Str.resnote_gpu4x
     /** Warn about demanding games without guaranteeing a speed at a lower resolution. */
-    val GPU8X_HEAVIER = R.string.resnote_gpu8x_heavier
-    val SHARP_LINK = R.string.resnote_sharp_link
+    val GPU8X_HEAVIER = Str.resnote_gpu8x_heavier
+    val SHARP_LINK = Str.resnote_sharp_link
     /**
      * Settings › Emulation › Run-ahead's note (approved runahead mockup screen 2, 2026-11-17): the
      * same lower tier as [GPU] and [RAM] (Flip 2 frames 27-34 fps uncapped), and the Duo's Adreno 722 (4 frames 54-65),
      * which left that tier for [GPU4X]; not the rest of the middle tier.
      */
-    val RUN_AHEAD = R.string.resnote_run_ahead
+    val RUN_AHEAD = Str.resnote_run_ahead
 
     /** Run-ahead's note for this device's Resolution [note] and GPU [familyKey], or null. */
     fun runAhead(note: Int?, familyKey: String? = null): Int? =

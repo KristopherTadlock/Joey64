@@ -1,6 +1,6 @@
 package com.joeysretro.joey64.video
 
-import com.joeysretro.joey64.R
+import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.text.Words
 import android.content.Context
 import android.net.Uri
@@ -311,11 +311,11 @@ object Slang {
         val m = message.lowercase(Locale.ROOT)
         return when {
             "not in the picked folder" in m || "could not find" in m || "no such file" in m || "not found" in m || "missing" in m ->
-                words.get(R.string.slang_model_missing)
-            "isn't in this build" in m -> words.get(R.string.slang_model_no_librashader)
+                words.get(Str.slang_model_missing)
+            "isn't in this build" in m -> words.get(Str.slang_model_no_librashader)
             "compil" in m || "reflect" in m || "spirv" in m || "glsl" in m || "shader" in m ->
-                words.get(R.string.slang_model_cant_build)
-            else -> words.get(R.string.slang_model_couldnt_load)
+                words.get(Str.slang_model_cant_build)
+            else -> words.get(Str.slang_model_couldnt_load)
         }
     }
 }

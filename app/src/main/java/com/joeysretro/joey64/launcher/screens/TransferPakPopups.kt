@@ -1,5 +1,8 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.Drawables
+import com.joeysretro.joey64.Plurals
+import com.joeysretro.joey64.Str
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -57,14 +60,14 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun TransferSetupPopup(gameTitle: String, setup: PlayerSetup, row: String, onDismiss: () -> Unit,
                                 onGame: () -> Unit, onSave: () -> Unit) {
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_change)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(Str.hint_change)), Hint("B", stringResource(Str.hint_close))), width = 470.dp) {
         Column {
-            PopupTitle(stringResource(R.string.paks_transfer), stringResource(R.string.tpak_setup_sub, gameTitle))
-            JoeyRow(stringResource(R.string.tpak_row_game), Modifier.initialFocus(row == "game"),
-                value = (setup.gbGame?.let { GameBoyFiles.title(it.name) } ?: stringResource(R.string.controls_none)) + "  ›", onClick = onGame)
-            JoeyRow(stringResource(R.string.tpak_row_save), Modifier.initialFocus(row == "save"),
-                value = (setup.gbSave?.name ?: stringResource(R.string.tpak_new_save)) + "  ›", onClick = onSave)
-            PopupNote(stringResource(R.string.tpak_setup_note))
+            PopupTitle(stringResource(Str.paks_transfer), stringResource(Str.tpak_setup_sub, gameTitle))
+            JoeyRow(stringResource(Str.tpak_row_game), Modifier.initialFocus(row == "game"),
+                value = (setup.gbGame?.let { GameBoyFiles.title(it.name) } ?: stringResource(Str.controls_none)) + "  ›", onClick = onGame)
+            JoeyRow(stringResource(Str.tpak_row_save), Modifier.initialFocus(row == "save"),
+                value = (setup.gbSave?.name ?: stringResource(Str.tpak_new_save)) + "  ›", onClick = onSave)
+            PopupNote(stringResource(Str.tpak_setup_note))
         }
     }
 }
@@ -131,19 +134,19 @@ internal fun GameBoyListPopup(games: Boolean, setup: PlayerSetup,
     }
     val subtitle = when {
         found == null -> null
-        none && noneFit -> if (games) words.get(R.string.tpak_none_fit_games, n64Title) else words.get(R.string.tpak_none_fit_saves, n64Title)
-        none -> if (games) words.get(R.string.tpak_none_games) else words.get(R.string.tpak_none_saves)
-        !games && game != null -> words.get(R.string.tpak_for_game, GameBoyFiles.title(game.name))
-        else -> words.get(R.string.tpak_from, fromLabel(context, words, found!!, list.orEmpty()))
+        none && noneFit -> if (games) words.get(Str.tpak_none_fit_games, n64Title) else words.get(Str.tpak_none_fit_saves, n64Title)
+        none -> if (games) words.get(Str.tpak_none_games) else words.get(Str.tpak_none_saves)
+        !games && game != null -> words.get(Str.tpak_for_game, GameBoyFiles.title(game.name))
+        else -> words.get(Str.tpak_from, fromLabel(context, words, found!!, list.orEmpty()))
     }
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", words.get(R.string.hint_select)), Hint("B", words.get(R.string.hint_close))), width = 470.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", words.get(Str.hint_select)), Hint("B", words.get(Str.hint_close))), width = 470.dp) {
         val scroll = rememberScrollState()
         Column(Modifier.heightIn(max = 460.dp).verticalScroll(scroll)) {
-            PopupTitle(if (games) words.get(R.string.tpak_row_game) else words.get(R.string.tpak_row_save), subtitle)
-            if (found == null) PopupNote(words.get(R.string.tpak_looking))
-            else if (none && picker != null) JoeyRow(if (games) words.get(R.string.tpak_choose_gb_folder) else words.get(R.string.tpak_choose_saves_folder), Modifier.initialFocus(true),
-                detail = if (games) words.get(R.string.tpak_choose_gb_folder_detail)
-                    else words.get(R.string.tpak_choose_saves_folder_detail)) {
+            PopupTitle(if (games) words.get(Str.tpak_row_game) else words.get(Str.tpak_row_save), subtitle)
+            if (found == null) PopupNote(words.get(Str.tpak_looking))
+            else if (none && picker != null) JoeyRow(if (games) words.get(Str.tpak_choose_gb_folder) else words.get(Str.tpak_choose_saves_folder), Modifier.initialFocus(true),
+                detail = if (games) words.get(Str.tpak_choose_gb_folder_detail)
+                    else words.get(Str.tpak_choose_saves_folder_detail)) {
                 picker.launch(if (games) gamesPickerStart(context, romFolders) else SAVES_START)
             }
             for (f in list.orEmpty()) {
@@ -153,12 +156,12 @@ internal fun GameBoyListPopup(games: Boolean, setup: PlayerSetup,
                     trailing = if (on) { _ -> TickMark() } else null) { pick(f) }
             }
             if (!none) PopupDivider()
-            JoeyRow(if (games) words.get(R.string.controls_none) else words.get(R.string.tpak_new_save), Modifier.initialFocus(current == null && !(none && picker != null)),
-                detail = if (games) words.get(R.string.tpak_none_detail) else words.get(R.string.tpak_new_save_detail),
+            JoeyRow(if (games) words.get(Str.controls_none) else words.get(Str.tpak_new_save), Modifier.initialFocus(current == null && !(none && picker != null)),
+                detail = if (games) words.get(Str.tpak_none_detail) else words.get(Str.tpak_new_save_detail),
                 trailing = if (current == null) { _ -> TickMark() } else null) { pick(null) }
             if (canPick) ChooseFileRow(games) { pick(it) }
-            if (gbFolders.isNotEmpty()) JoeyRow(words.get(R.string.tpak_folders),
-                value = (if (gbFolders.size == 1) placeLabel(context, words, gbFolders[0]) else words.plural(R.plurals.tpak_folders_n, gbFolders.size, gbFolders.size)) + "  ›", onClick = onFolders)
+            if (gbFolders.isNotEmpty()) JoeyRow(words.get(Str.tpak_folders),
+                value = (if (gbFolders.size == 1) placeLabel(context, words, gbFolders[0]) else words.plural(Plurals.tpak_folders_n, gbFolders.size, gbFolders.size)) + "  ›", onClick = onFolders)
         }
     }
 }
@@ -188,20 +191,20 @@ internal fun GameBoyFoldersPopup(onDismiss: () -> Unit) {
     val picker = if (canPick) rememberGbFolderPicker(reconnect) { reconnect = null; scanned++ } else null
     removing?.let { tree ->
         val name = placeLabel(context, words, tree)
-        JoeyDialog(onDismiss = { removing = null }, hints = listOf(Hint("A", words.get(R.string.hint_select)), Hint("B", words.get(R.string.hint_close))), width = 470.dp) {
+        JoeyDialog(onDismiss = { removing = null }, hints = listOf(Hint("A", words.get(Str.hint_select)), Hint("B", words.get(Str.hint_close))), width = 470.dp) {
             Column {
                 val lost = picker != null && places[tree]?.readable == false
-                if (lost) PopupTitle(name, words.get(R.string.tpak_cant_read))
-                else PopupTitle(words.get(R.string.tpak_remove_title, name), words.get(R.string.tpak_remove_sub))
+                if (lost) PopupTitle(name, words.get(Str.tpak_cant_read))
+                else PopupTitle(words.get(Str.tpak_remove_title, name), words.get(Str.tpak_remove_sub))
                 if (lost && picker != null) {
-                    JoeyRow(words.get(R.string.problem_lost_choose_again)) {
+                    JoeyRow(words.get(Str.problem_lost_choose_again)) {
                         reconnect = tree
                         removing = null
                         picker.launch(gamesPickerStart(context, romFolders))
                     }
                 }
-                JoeyRow(words.get(R.string.tpak_keep_it), Modifier.initialFocus(true)) { removing = null }
-                JoeyRow(words.get(R.string.tpak_remove)) {
+                JoeyRow(words.get(Str.tpak_keep_it), Modifier.initialFocus(true)) { removing = null }
+                JoeyRow(words.get(Str.tpak_remove)) {
                     removing = null
                     scope.launch {
                         store.removeGbFolder(tree)
@@ -216,13 +219,13 @@ internal fun GameBoyFoldersPopup(onDismiss: () -> Unit) {
         }
         return
     }
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", words.get(R.string.hint_select)), Hint("B", words.get(R.string.hint_close))), width = 470.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", words.get(Str.hint_select)), Hint("B", words.get(Str.hint_close))), width = 470.dp) {
         Column {
-            PopupTitle(words.get(R.string.tpak_folders), words.get(R.string.tpak_folders_sub))
+            PopupTitle(words.get(Str.tpak_folders), words.get(Str.tpak_folders_sub))
             folders?.forEachIndexed { i, tree ->
                 JoeyRow(placeLabel(context, words, tree), Modifier.initialFocus(i == 0), detail = placeDetail(words, places[tree])) { removing = tree }
             }
-            if (picker != null) JoeyRow(words.get(R.string.tpak_add_folder), Modifier.initialFocus(folders?.isEmpty() == true)) { reconnect = null; picker.launch(gamesPickerStart(context, romFolders)) }
+            if (picker != null) JoeyRow(words.get(Str.tpak_add_folder), Modifier.initialFocus(folders?.isEmpty() == true)) { reconnect = null; picker.launch(gamesPickerStart(context, romFolders)) }
         }
     }
 }
@@ -259,7 +262,7 @@ private fun rememberGbFolderPicker(previous: String? = null, onAdded: () -> Unit
             SettingsStore(context).addGbFolder(uri.toString(), previous, readable)
             if (!readable) {
                 if (!hadGrant) RomFolders.releaseIfUnused(context, uri.toString())
-                android.widget.Toast.makeText(context, R.string.tpak_cant_read, android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(context, Str.tpak_cant_read, android.widget.Toast.LENGTH_SHORT).show()
                 return@launch
             }
             if (previous != null && previous != uri.toString()) RomFolders.releaseIfUnused(context, previous)
@@ -284,37 +287,37 @@ private suspend fun scanGameBoy(context: Context): GameBoyFiles.Scan {
 /** "SD card › ROMs": a picked folder, with its storage. */
 private fun placeLabel(context: Context, words: Words, tree: String): String = try {
     FolderNames.of(context, tree.toUri()).let { (listOf(it.place) + it.folders).joinToString(" › ") }
-} catch (e: Exception) { words.get(R.string.tpak_picked_folder) }
+} catch (e: Exception) { words.get(Str.tpak_picked_folder) }
 
 /** "RetroArch › saves › Gambatte": where a found file is, without its storage. */
 private fun pathLabel(context: Context, words: Words, from: GameBoyFiles.From): String = try {
     val f = FolderNames.of(context, from.tree.toUri())
     (f.folders + listOfNotNull(from.sub.ifEmpty { null })).ifEmpty { listOf(f.place) }.joinToString(" › ")
-} catch (e: Exception) { words.get(R.string.tpak_picked_folder) }
+} catch (e: Exception) { words.get(Str.tpak_picked_folder) }
 
 /** "SD card › ROMs › gb and gbc": the folders [shown] came from. */
 private fun fromLabel(context: Context, words: Words, scan: GameBoyFiles.Scan, shown: List<GameBoyFiles.Found>): String =
     shown.mapNotNull { scan.from[it.uri] }.groupBy { it.tree }.entries.joinToString("; ") { (tree, froms) ->
         val subs = froms.map { it.sub }.filter { it.isNotEmpty() }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
         placeLabel(context, words, tree) + if (subs.isEmpty()) "" else " › " + andList(words, subs)
-    }.ifEmpty { words.get(R.string.tpak_your_folders) }
+    }.ifEmpty { words.get(Str.tpak_your_folders) }
 
 /** "Games: 94, in its gb and gbc folders" / "Saves: in its Gambatte and mGBA folders". */
 private fun placeDetail(words: Words, p: GameBoyFiles.Place?): String = when {
-    p == null -> words.get(R.string.tpak_looking)
-    !p.readable -> words.get(R.string.tpak_cant_read)
-    p.games > 0 -> if (p.gameFolders.isEmpty()) words.get(R.string.tpak_games_n, p.games) else words.get(R.string.tpak_games_in, p.games, andList(words, p.gameFolders))
-    p.saves > 0 -> if (p.saveFolders.isEmpty()) words.get(R.string.tpak_saves_n, p.saves) else words.get(R.string.tpak_saves_in, andList(words, p.saveFolders))
-    else -> words.get(R.string.tpak_nothing_found)
+    p == null -> words.get(Str.tpak_looking)
+    !p.readable -> words.get(Str.tpak_cant_read)
+    p.games > 0 -> if (p.gameFolders.isEmpty()) words.get(Str.tpak_games_n, p.games) else words.get(Str.tpak_games_in, p.games, andList(words, p.gameFolders))
+    p.saves > 0 -> if (p.saveFolders.isEmpty()) words.get(Str.tpak_saves_n, p.saves) else words.get(Str.tpak_saves_in, andList(words, p.saveFolders))
+    else -> words.get(Str.tpak_nothing_found)
 }
 
 /** "a", "a and b", "a, b and c". */
 private fun andList(words: Words, items: List<String>): String =
-    if (items.size <= 1) items.joinToString() else items.dropLast(1).joinToString(", ") + words.get(R.string.controls_list_and) + items.last()
+    if (items.size <= 1) items.joinToString() else items.dropLast(1).joinToString(", ") + words.get(Str.controls_list_and) + items.last()
 
 @Composable
 private fun TickMark() {
-    Icon(painterResource(R.drawable.ic_tick), contentDescription = stringResource(R.string.controls_chosen), tint = JoeyTheme.colors.gold, modifier = Modifier.size(18.dp))
+    Icon(painterResource(Drawables.ic_tick), contentDescription = stringResource(Str.controls_chosen), tint = JoeyTheme.colors.gold, modifier = Modifier.size(18.dp))
 }
 
 /**
@@ -338,5 +341,5 @@ private fun ChooseFileRow(games: Boolean, onPicked: (GameBoyFiles.Found) -> Unit
         catch (e: Exception) { JLog.w("Joey64GameBoy", "no lasting permission for $name: $e") }
         onPicked(GameBoyFiles.Found(uri.toString(), name))
     }
-    JoeyRow(stringResource(R.string.tpak_choose_file), detail = wrong?.let { stringResource(if (games) R.string.tpak_not_gb_game else R.string.tpak_not_gb_save, it) }, detailWarn = true) { picker.launch(arrayOf("*/*")) }
+    JoeyRow(stringResource(Str.tpak_choose_file), detail = wrong?.let { stringResource(if (games) Str.tpak_not_gb_game else Str.tpak_not_gb_save, it) }, detailWarn = true) { picker.launch(arrayOf("*/*")) }
 }

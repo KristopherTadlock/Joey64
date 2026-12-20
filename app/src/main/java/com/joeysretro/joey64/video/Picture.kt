@@ -1,8 +1,8 @@
 package com.joeysretro.joey64.video
 
+import com.joeysretro.joey64.Str
 import androidx.annotation.StringRes
 import com.joeysretro.joey64.JLog
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.controls.ControlsStore
 import com.joeysretro.joey64.launcher.text.Words
 import org.json.JSONObject
@@ -31,30 +31,30 @@ data class ShaderDef(val id: String, val nativeId: Int, @StringRes val label: In
 
 object Shaders {
     private val PCT = (0..100 step 10).toList()
-    val SHARP = ShaderDef("sharp", 1, R.string.picture_choice_sharp, R.string.picture_choice_sharp_detail, emptyList())
-    val SMOOTH = ShaderDef("smooth", 2, R.string.picture_choice_smooth, R.string.picture_choice_smooth_detail, emptyList())
-    private fun scanlines(default: Int) = ShaderParam("scanlines", R.string.picture_choice_param_scanlines,
-        R.string.picture_choice_param_scanlines_detail, R.string.picture_param_scanlines, default, PCT)
-    private fun glow(default: Int) = ShaderParam("glow", R.string.picture_choice_param_glow, R.string.picture_choice_param_glow_detail,
-        R.string.picture_param_glow, default, PCT)
-    val CRT_LIGHT = ShaderDef("crt_light", 3, R.string.picture_choice_crt_light, R.string.picture_choice_crt_light_detail, listOf(
+    val SHARP = ShaderDef("sharp", 1, Str.picture_choice_sharp, Str.picture_choice_sharp_detail, emptyList())
+    val SMOOTH = ShaderDef("smooth", 2, Str.picture_choice_smooth, Str.picture_choice_smooth_detail, emptyList())
+    private fun scanlines(default: Int) = ShaderParam("scanlines", Str.picture_choice_param_scanlines,
+        Str.picture_choice_param_scanlines_detail, Str.picture_param_scanlines, default, PCT)
+    private fun glow(default: Int) = ShaderParam("glow", Str.picture_choice_param_glow, Str.picture_choice_param_glow_detail,
+        Str.picture_param_glow, default, PCT)
+    val CRT_LIGHT = ShaderDef("crt_light", 3, Str.picture_choice_crt_light, Str.picture_choice_crt_light_detail, listOf(
         scanlines(30), glow(10)))
-    val CRT_HEAVY = ShaderDef("crt_heavy", 4, R.string.picture_choice_crt_heavy, R.string.picture_choice_crt_heavy_detail, listOf(
+    val CRT_HEAVY = ShaderDef("crt_heavy", 4, Str.picture_choice_crt_heavy, Str.picture_choice_crt_heavy_detail, listOf(
         scanlines(60),
-        ShaderParam("mask", R.string.picture_choice_param_mask, R.string.picture_choice_param_mask_detail, R.string.picture_param_mask, 0,
-            listOf(0, 1, 2), listOf(R.string.picture_choice_mask_aperture, R.string.picture_choice_mask_slot, R.string.common_off)),
-        ShaderParam("curve", R.string.picture_choice_param_curve, R.string.picture_choice_param_curve_detail, R.string.picture_param_curve, 1,
-            listOf(0, 1, 2), listOf(R.string.common_off, R.string.picture_choice_curve_low, R.string.picture_choice_curve_high)),
+        ShaderParam("mask", Str.picture_choice_param_mask, Str.picture_choice_param_mask_detail, Str.picture_param_mask, 0,
+            listOf(0, 1, 2), listOf(Str.picture_choice_mask_aperture, Str.picture_choice_mask_slot, Str.common_off)),
+        ShaderParam("curve", Str.picture_choice_param_curve, Str.picture_choice_param_curve_detail, Str.picture_param_curve, 1,
+            listOf(0, 1, 2), listOf(Str.common_off, Str.picture_choice_curve_low, Str.picture_choice_curve_high)),
         glow(20),
-        ShaderParam("brightness", R.string.picture_choice_param_brightness, R.string.picture_choice_param_brightness_detail,
-            R.string.picture_param_brightness, 10, (0..30 step 5).toList(), signed = true)))
-    val LCD = ShaderDef("lcd", 5, R.string.picture_choice_lcd, R.string.picture_choice_lcd_detail, listOf(
-        ShaderParam("grid", R.string.picture_choice_param_grid, R.string.picture_choice_param_grid_detail, R.string.picture_param_grid, 50, PCT),
-        ShaderParam("ghosting", R.string.picture_choice_param_ghosting, R.string.picture_choice_param_ghosting_detail,
-            R.string.picture_param_ghosting, 30, PCT)))
-    val NTSC = ShaderDef("ntsc", 6, R.string.picture_choice_ntsc, R.string.picture_choice_ntsc_detail, listOf(
-        ShaderParam("blur", R.string.picture_choice_param_blur, R.string.picture_choice_param_blur_detail, R.string.picture_param_blur, 50, PCT),
-        ShaderParam("bleed", R.string.picture_choice_param_bleed, R.string.picture_choice_param_bleed_detail, R.string.picture_param_bleed, 50, PCT)))
+        ShaderParam("brightness", Str.picture_choice_param_brightness, Str.picture_choice_param_brightness_detail,
+            Str.picture_param_brightness, 10, (0..30 step 5).toList(), signed = true)))
+    val LCD = ShaderDef("lcd", 5, Str.picture_choice_lcd, Str.picture_choice_lcd_detail, listOf(
+        ShaderParam("grid", Str.picture_choice_param_grid, Str.picture_choice_param_grid_detail, Str.picture_param_grid, 50, PCT),
+        ShaderParam("ghosting", Str.picture_choice_param_ghosting, Str.picture_choice_param_ghosting_detail,
+            Str.picture_param_ghosting, 30, PCT)))
+    val NTSC = ShaderDef("ntsc", 6, Str.picture_choice_ntsc, Str.picture_choice_ntsc_detail, listOf(
+        ShaderParam("blur", Str.picture_choice_param_blur, Str.picture_choice_param_blur_detail, Str.picture_param_blur, 50, PCT),
+        ShaderParam("bleed", Str.picture_choice_param_bleed, Str.picture_choice_param_bleed_detail, Str.picture_param_bleed, 50, PCT)))
     val BUILT_IN = listOf(SHARP, SMOOTH, CRT_LIGHT, CRT_HEAVY, LCD, NTSC)
     fun of(id: String): ShaderDef? = BUILT_IN.firstOrNull { it.id == id }
     const val MAX_STACK = 4
@@ -73,7 +73,7 @@ data class ShaderSetup(val stack: List<String>, val params: Map<String, List<Int
     }
     fun label(words: Words): String = when {
         slang != null -> Slang.name(slang)
-        stack.isEmpty() -> words.get(R.string.picture_none)
+        stack.isEmpty() -> words.get(Str.picture_none)
         else -> stack.joinToString(" + ") { id -> Shaders.of(id)?.let { words.get(it.label) } ?: id }
     }
 
@@ -148,10 +148,10 @@ object Picture {
     fun autoSharp(resolution: Int, screenH: Int): Boolean = resolution == 1 && screenH > 0 && screenH % 240 != 0
 
     /** What Auto gives here: "Sharp pixels" or "None". */
-    fun autoGives(words: Words, autoSharp: Boolean) = words.get(if (autoSharp) Shaders.SHARP.label else R.string.picture_none)
+    fun autoGives(words: Words, autoSharp: Boolean) = words.get(if (autoSharp) Shaders.SHARP.label else Str.picture_none)
 
     /** What the Shader row and the list's Auto line say Auto gives here: "Sharp pixels on this screen". */
-    fun autoLabel(words: Words, autoSharp: Boolean) = words.get(R.string.picture_choice_auto_on_screen, autoGives(words, autoSharp))
+    fun autoLabel(words: Words, autoSharp: Boolean) = words.get(Str.picture_choice_auto_on_screen, autoGives(words, autoSharp))
 
     /**
      * The row's value: "Auto", "CRT heavy", "NTSC composite + CRT heavy", a preset's name, "Your own: crt-geom",
@@ -160,23 +160,23 @@ object Picture {
     fun rowLabel(words: Words, v: VideoSettings, failed: Set<String> = emptySet()): String {
         val value = v[VideoKey.Shader]
         return when {
-            Slang.isSlang(value) && value in failed -> words.get(R.string.picture_choice_didnt_load, Slang.name(value))
+            Slang.isSlang(value) && value in failed -> words.get(Str.picture_choice_didnt_load, Slang.name(value))
             else -> valueLabel(words, value)
         }
     }
 
     val SCALES = listOf(
-        VideoChoice("auto", R.string.picture_auto, R.string.picture_choice_scale_auto_detail), VideoChoice("game", R.string.picture_choice_scale_game),
-        VideoChoice("2", R.string.video_choice_2x), VideoChoice("3", R.string.video_choice_3x), VideoChoice("screen", R.string.picture_choice_scale_screen))
+        VideoChoice("auto", Str.picture_auto, Str.picture_choice_scale_auto_detail), VideoChoice("game", Str.picture_choice_scale_game),
+        VideoChoice("2", Str.video_choice_2x), VideoChoice("3", Str.video_choice_3x), VideoChoice("screen", Str.picture_choice_scale_screen))
     val SIDES = listOf(
-        VideoChoice("none", R.string.picture_none), VideoChoice("blur", R.string.picture_choice_sides_blur, R.string.picture_choice_sides_blur_detail),
-        VideoChoice("frame", R.string.picture_choice_sides_frame, R.string.picture_choice_sides_frame_detail),
-        VideoChoice("image", R.string.picture_your_own_image, R.string.picture_choice_sides_image_detail),
-        VideoChoice("retroarch", R.string.picture_choice_sides_retroarch, R.string.picture_choice_sides_retroarch_detail))
+        VideoChoice("none", Str.picture_none), VideoChoice("blur", Str.picture_choice_sides_blur, Str.picture_choice_sides_blur_detail),
+        VideoChoice("frame", Str.picture_choice_sides_frame, Str.picture_choice_sides_frame_detail),
+        VideoChoice("image", Str.picture_your_own_image, Str.picture_choice_sides_image_detail),
+        VideoChoice("retroarch", Str.picture_choice_sides_retroarch, Str.picture_choice_sides_retroarch_detail))
     /** Match each game's Games without one. */
     val SIDES_OTHER = SIDES.filter { it.value == "none" || it.value == "blur" || it.value == "frame" }
-    val COLOUR_BLIND = listOf(VideoChoice("off", R.string.common_off), VideoChoice("red", R.string.picture_choice_red_weak),
-        VideoChoice("green", R.string.picture_choice_green_weak), VideoChoice("blue", R.string.picture_choice_blue_weak))
+    val COLOUR_BLIND = listOf(VideoChoice("off", Str.common_off), VideoChoice("red", Str.picture_choice_red_weak),
+        VideoChoice("green", Str.picture_choice_green_weak), VideoChoice("blue", Str.picture_choice_blue_weak))
     val OPACITY_STEPS = (0..100 step 10).toList()
 
     /** True when the picture's shape leaves no sides (Widescreen or Stretch): the Sides row says "None at this shape". */
@@ -187,30 +187,30 @@ object Picture {
     }
 
     fun sidesLabel(words: Words, v: VideoSettings, widescreenOn: Boolean): String = when {
-        v[VideoKey.Sides] == "none" -> words.get(R.string.picture_none)
-        noSides(v, widescreenOn) -> words.get(R.string.picture_choice_none_at_shape)
-        v[VideoKey.Sides] == "image" -> v[VideoKey.SidesImage].ifEmpty { words.get(R.string.picture_your_own_image) }
+        v[VideoKey.Sides] == "none" -> words.get(Str.picture_none)
+        noSides(v, widescreenOn) -> words.get(Str.picture_choice_none_at_shape)
+        v[VideoKey.Sides] == "image" -> v[VideoKey.SidesImage].ifEmpty { words.get(Str.picture_your_own_image) }
         v[VideoKey.Sides] == "retroarch" -> raLabel(words, v[VideoKey.SidesRa])
-        else -> SIDES.firstOrNull { it.value == v[VideoKey.Sides] }?.label(words) ?: words.get(R.string.picture_none)
+        else -> SIDES.firstOrNull { it.value == v[VideoKey.Sides] }?.label(words) ?: words.get(Str.picture_none)
     }
 
     /** "RetroArch: Retro TV", "RetroArch: each game", or the choice's name before one is picked. */
     fun raLabel(words: Words, value: String): String =
-        if (RaOverlay.isOverlay(value) || RaOverlay.isMatch(value)) words.get(R.string.picture_choice_ra_named, raName(words, value))
-        else words.get(R.string.picture_choice_sides_retroarch)
+        if (RaOverlay.isOverlay(value) || RaOverlay.isMatch(value)) words.get(Str.picture_choice_ra_named, raName(words, value))
+        else words.get(Str.picture_choice_sides_retroarch)
 
     /** [raLabel] without "RetroArch: ": "Retro TV", "each game", or the choice's name before one is picked. */
     fun raName(words: Words, value: String): String = when {
         RaOverlay.isOverlay(value) -> RaOverlay.name(value)
-        RaOverlay.isMatch(value) -> words.get(R.string.picture_choice_ra_each_game)
-        else -> words.get(R.string.picture_choice_sides_retroarch)
+        RaOverlay.isMatch(value) -> words.get(Str.picture_choice_ra_each_game)
+        else -> words.get(Str.picture_choice_sides_retroarch)
     }
 
     /** A RetroArch overlay as the game gets it: the copied image's full path, where the game goes in it. */
     data class RaUse(val image: String, val place: Triple<Int, Int, Int>?)
 
     fun overlayLabel(words: Words, v: VideoSettings): String =
-        if (v[VideoKey.Overlay] == "off" || v[VideoKey.OverlayImage].isEmpty()) words.get(R.string.common_off) else v[VideoKey.OverlayImage]
+        if (v[VideoKey.Overlay] == "off" || v[VideoKey.OverlayImage].isEmpty()) words.get(Str.common_off) else v[VideoKey.OverlayImage]
 
     /** Place the game: left, top, width in tenths of a percent of the screen; null = centred. */
     fun place(v: VideoSettings): Triple<Int, Int, Int>? {
@@ -218,7 +218,7 @@ object Picture {
         return if (p.size == 3 && p[2] > 0) Triple(p[0], p[1], p[2]) else null
     }
     fun placeString(x: Int, y: Int, w: Int) = "$x,$y,$w"
-    fun placeLabel(words: Words, x: Int, y: Int, w: Int) = words.get(R.string.picture_choice_place, (x + 5) / 10, (y + 5) / 10, (w + 5) / 10)
+    fun placeLabel(words: Words, x: Int, y: Int, w: Int) = words.get(Str.picture_choice_place, (x + 5) / 10, (y + 5) / 10, (w + 5) / 10)
 
     /**
      * What the host gets for [v]. [setup] from [setup]. [ra]: with Sides on RetroArch overlay, the overlay this game
@@ -260,10 +260,10 @@ object Picture {
     }
 
     fun valueLabel(words: Words, value: String): String = when {
-        value == "auto" -> words.get(R.string.picture_auto)
-        value == "none" -> words.get(R.string.picture_none)
+        value == "auto" -> words.get(Str.picture_auto)
+        value == "none" -> words.get(Str.picture_none)
         value.startsWith(PRESET) -> value.removePrefix(PRESET)
-        Slang.isSlang(value) -> words.get(R.string.picture_your_own_named, Slang.name(value))
+        Slang.isSlang(value) -> words.get(Str.picture_your_own_named, Slang.name(value))
         else -> ShaderSetup(stackOf(value)).label(words)
     }
 }

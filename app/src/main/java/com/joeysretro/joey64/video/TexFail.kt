@@ -1,7 +1,8 @@
 package com.joeysretro.joey64.video
 
+import com.joeysretro.joey64.Plurals
+import com.joeysretro.joey64.Str
 import androidx.annotation.StringRes
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.text.Words
 
 /**
@@ -19,33 +20,33 @@ data class TexFail(val reason: Reason, val arg: String = "") {
      */
     enum class Reason(val code: String, val lead: Lead, @StringRes val words: Int, val legacy: String, val retried: Boolean = false) {
         /** [arg] ".zip" or ".7z". */
-        Damaged("damaged", Lead.Open, R.string.texpack_why_damaged, "Can't open it: the %s is damaged"),
-        Password("password", Lead.Open, R.string.texpack_why_password, "Can't open it: it needs a password"),
+        Damaged("damaged", Lead.Open, Str.texpack_why_damaged, "Can't open it: the %s is damaged"),
+        Password("password", Lead.Open, Str.texpack_why_password, "Can't open it: it needs a password"),
         /** The added file was deleted (a lasting failure, not tried again). */
-        Gone("gone", Lead.Open, R.string.texpack_why_gone, "Can't open it: the file isn't there any more"),
-        NoPack("nopack", Lead.Use, R.string.texpack_why_no_pack, "Can't use it: there's no texture pack in it"),
-        Outside("outside", Lead.Use, R.string.texpack_why_outside, "Can't use it: a name in it points outside the pack"),
+        Gone("gone", Lead.Open, Str.texpack_why_gone, "Can't open it: the file isn't there any more"),
+        NoPack("nopack", Lead.Use, Str.texpack_why_no_pack, "Can't use it: there's no texture pack in it"),
+        Outside("outside", Lead.Use, Str.texpack_why_outside, "Can't use it: a name in it points outside the pack"),
         /** Taking a file out stopped with too little left on Joey64's storage. */
-        NoRoom("noroom", Lead.None, R.string.texpack_why_no_room, "there isn't room for it", retried = true),
-        Unreadable("unreadable", Lead.None, R.string.texpack_why_unreadable, "the file can't be read", retried = true),
-        NotCopied("notcopied", Lead.None, R.string.texpack_why_not_copied, "the pack couldn't be copied", retried = true),
-        NotWritten("notwritten", Lead.None, R.string.texpack_why_not_written, "a file couldn't be written", retried = true),
+        NoRoom("noroom", Lead.None, Str.texpack_why_no_room, "there isn't room for it", retried = true),
+        Unreadable("unreadable", Lead.None, Str.texpack_why_unreadable, "the file can't be read", retried = true),
+        NotCopied("notcopied", Lead.None, Str.texpack_why_not_copied, "the pack couldn't be copied", retried = true),
+        NotWritten("notwritten", Lead.None, Str.texpack_why_not_written, "a file couldn't be written", retried = true),
         /** [arg]: the error's class name. */
-        Crashed("crashed", Lead.None, R.string.texpack_why_crashed, "it couldn't be converted (%s)"),
-        NotMade("notmade", Lead.None, R.string.texpack_why_not_made, "the pack file couldn't be made"),
-        NoHtc("nohtc", Lead.None, R.string.texpack_why_no_htc, "this version of Joey64 can't read HTC packs"),
-        NotWhole("notwhole", Lead.None, R.string.texpack_why_not_whole, "the pack in it isn't whole"),
-        NoPngs("nopngs", Lead.None, R.string.texpack_why_no_pngs, "no PNGs found in it"),
+        Crashed("crashed", Lead.None, Str.texpack_why_crashed, "it couldn't be converted (%s)"),
+        NotMade("notmade", Lead.None, Str.texpack_why_not_made, "the pack file couldn't be made"),
+        NoHtc("nohtc", Lead.None, Str.texpack_why_no_htc, "this version of Joey64 can't read HTC packs"),
+        NotWhole("notwhole", Lead.None, Str.texpack_why_not_whole, "the pack in it isn't whole"),
+        NoPngs("nopngs", Lead.None, Str.texpack_why_no_pngs, "no PNGs found in it"),
         /** A PNG pack's folder (copied from its grant). */
-        FolderUnreadable("folderunreadable", Lead.None, R.string.texpack_why_folder_unreadable, "the folder can't be read"),
+        FolderUnreadable("folderunreadable", Lead.None, Str.texpack_why_folder_unreadable, "the folder can't be read"),
         /** Removed while its PNGs were copied. */
-        Removed("removed", Lead.None, R.string.texpack_why_removed, "it was removed"),
+        Removed("removed", Lead.None, Str.texpack_why_removed, "it was removed"),
         /** [arg] "<failed>/<total>" (a plural on the total). */
         FilesNotCopied("filesnotcopied", Lead.None, 0, "%s files couldn't be copied"),
         /** Card 2's (a pick looked through; never saved). */
-        PickUnreadable("pickunreadable", Lead.None, R.string.texpack_why_pick_unreadable, "it can't be read"),
-        NotAPackFile("notapackfile", Lead.None, R.string.texpack_why_not_a_pack_file, "it isn't a .zip, .7z, .hts or .htc"),
-        AlreadyAdded("alreadyadded", Lead.None, R.string.texpack_why_already_added, "already added"),
+        PickUnreadable("pickunreadable", Lead.None, Str.texpack_why_pick_unreadable, "it can't be read"),
+        NotAPackFile("notapackfile", Lead.None, Str.texpack_why_not_a_pack_file, "it isn't a .zip, .7z, .hts or .htc"),
+        AlreadyAdded("alreadyadded", Lead.None, Str.texpack_why_already_added, "already added"),
         /** Saved text that matches no reason (shown as it was saved). */
         Other("other", Lead.None, 0, "%s"),
     }
@@ -58,7 +59,7 @@ data class TexFail(val reason: Reason, val arg: String = "") {
         Reason.Other -> if (cant) arg.substringAfter(": ") else arg
         Reason.FilesNotCopied -> {
             val (failed, total) = counts()
-            words.plural(R.plurals.texpack_why_files_not_copied, total, failed, total)
+            words.plural(Plurals.texpack_why_files_not_copied, total, failed, total)
         }
         Reason.Damaged, Reason.Crashed -> words.get(reason.words, arg)
         else -> words.get(reason.words)
@@ -66,8 +67,8 @@ data class TexFail(val reason: Reason, val arg: String = "") {
 
     /** The whole sentence: "Can't open it: the .zip is damaged". */
     fun text(words: Words): String = when (reason.lead) {
-        Lead.Open -> words.get(R.string.texpack_why_cant_open, short(words))
-        Lead.Use -> words.get(R.string.texpack_why_cant_use, short(words))
+        Lead.Open -> words.get(Str.texpack_why_cant_open, short(words))
+        Lead.Use -> words.get(Str.texpack_why_cant_use, short(words))
         Lead.None -> if (reason == Reason.Other) arg else short(words)
     }
 

@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher
 
+import com.joeysretro.joey64.Drawables
+import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.theme.ConsoleColour
 import com.joeysretro.joey64.launcher.theme.shellPage
 import com.joeysretro.joey64.launcher.settings.lastSettings
@@ -369,7 +371,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             var place by remember {
                 mutableStateOf(if (com.joeysretro.joey64.launcher.text.AppLanguage.takeReopen(context)) RailPlace.Settings else RailPlace.Library)
             }
-            val backHint = androidx.compose.ui.res.stringResource(R.string.hint_back)
+            val backHint = androidx.compose.ui.res.stringResource(Str.hint_back)
             var settingsHints by remember { mutableStateOf(listOf(Hint("B", backHint))) }
             var onRail by remember { mutableStateOf(false) }
             // Settings › Saves › Import from RetroArch: the first-run import pages again, then back to that tab.
@@ -608,7 +610,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                         // "<game> is back in the library" (approved D7 2026-11-11, screen 4): at the bottom for 3 s.
                         model.libraryNote.collectAsStateWithLifecycle().value?.let { note ->
                             LaunchedEffect(note) { kotlinx.coroutines.delay(3_000L); model.libraryNoteSeen() }
-                            com.joeysretro.joey64.launcher.components.JoeyToast(com.joeysretro.joey64.R.drawable.ic_circle_check, note.label, note.text, "",
+                            com.joeysretro.joey64.launcher.components.JoeyToast(com.joeysretro.joey64.Drawables.ic_circle_check, note.label, note.text, "",
                                 Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 12.dp))
                         }
                     }
@@ -634,24 +636,24 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             }
             // Sign in to RetroAchievements: B is Skip (approved D3), and the row says so (2026-11-29).
             val setupSkip = setupShown == null && !s.setupDone && folders.isNotEmpty() && !backToRoms && s.dataAsked && s.importAsked
-            val hSelect = androidx.compose.ui.res.stringResource(R.string.hint_select)
-            val hSearch = androidx.compose.ui.res.stringResource(R.string.hint_search)
+            val hSelect = androidx.compose.ui.res.stringResource(Str.hint_select)
+            val hSearch = androidx.compose.ui.res.stringResource(Str.hint_search)
             HintRow(when {
                 setupBack -> listOf(Hint("A", hSelect), Hint("B", backHint))
-                setupSkip -> listOf(Hint("A", hSelect), Hint("B", androidx.compose.ui.res.stringResource(R.string.hint_skip)))
+                setupSkip -> listOf(Hint("A", hSelect), Hint("B", androidx.compose.ui.res.stringResource(Str.hint_skip)))
                 !home || setupShown != null -> listOf(Hint("A", hSelect))
                 importAgain || fzAgain -> listOf(Hint("A", hSelect), Hint("B", backHint))
-                onRail -> listOf(Hint("A", androidx.compose.ui.res.stringResource(R.string.hint_open)))
+                onRail -> listOf(Hint("A", androidx.compose.ui.res.stringResource(Str.hint_open)))
                 // The held page keeps its hints too, until the options draw their own.
                 onPage || heldPage != null -> settingsHints
                 // The filter chip (it showed the grid's Play and Options, Thor 2026-11-12).
-                libraryChip -> listOf(Hint("A", androidx.compose.ui.res.stringResource(R.string.hint_change)), Hint("Y", hSearch, search = true))
+                libraryChip -> listOf(Hint("A", androidx.compose.ui.res.stringResource(Str.hint_change)), Hint("Y", hSearch, search = true))
                 searchChip -> listOf(Hint("A", hSearch))
                 letterRail != null -> listOf(Hint("▲▼", androidx.compose.ui.res.stringResource(letterRail!!)),
-                    Hint("A", androidx.compose.ui.res.stringResource(R.string.hint_jump)),
-                    Hint("◀", androidx.compose.ui.res.stringResource(R.string.hint_games)), Hint("B", backHint))
-                else -> listOf(Hint("A", androidx.compose.ui.res.stringResource(R.string.hint_play)),
-                    Hint("Start", androidx.compose.ui.res.stringResource(R.string.hint_options)), Hint("Y", hSearch, search = true))
+                    Hint("A", androidx.compose.ui.res.stringResource(Str.hint_jump)),
+                    Hint("◀", androidx.compose.ui.res.stringResource(Str.hint_games)), Hint("B", backHint))
+                else -> listOf(Hint("A", androidx.compose.ui.res.stringResource(Str.hint_play)),
+                    Hint("Start", androidx.compose.ui.res.stringResource(Str.hint_options)), Hint("Y", hSearch, search = true))
             }, end = tileEnd.takeIf { home && setupShown == null && !importAgain && !fzAgain && !onRail && !onPage && heldPage == null })
             if (home) updates.prompt.collectAsStateWithLifecycle().value?.let { UpdatePopup(it, updates) }
             com.joeysretro.joey64.launcher.screens.NeedsControllerPopup(model)
@@ -699,5 +701,5 @@ private fun UpdateChecks(updates: UpdateModel) {
 private fun UpdatedToast(updates: UpdateModel, modifier: Modifier) {
     val version = updates.updated.collectAsStateWithLifecycle().value ?: return
     LaunchedEffect(version) { delay(5_000L); updates.toastShown() }
-    JoeyToast(R.drawable.ic_circle_check, "Updated", "Joey64 is now $version", "What's new is in Settings \u203a About.", modifier)
+    JoeyToast(Drawables.ic_circle_check, "Updated", "Joey64 is now $version", "What's new is in Settings \u203a About.", modifier)
 }

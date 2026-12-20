@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.cheats
 
+import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.library.RomHeader
 import org.json.JSONArray
 import org.json.JSONObject
@@ -178,10 +179,10 @@ object CheatLogic {
         // The list's note is data, in the list's own English.
         val note = c.note?.trim()?.takeIf { it.isNotEmpty() }
         val main = if (c.gsButton) {
-            if (note == null) words.get(com.joeysretro.joey64.R.string.cheats_note_gs) else words.get(com.joeysretro.joey64.R.string.cheats_note_gs_with, lowerFirst(note))
+            if (note == null) words.get(com.joeysretro.joey64.Str.cheats_note_gs) else words.get(com.joeysretro.joey64.Str.cheats_note_gs_with, lowerFirst(note))
         } else note
-        return listOfNotNull(if (c.boot) words.get(com.joeysretro.joey64.R.string.cheats_note_boot) else null, main)
-            .joinToString(words.get(com.joeysretro.joey64.R.string.common_separator)).ifEmpty { null }
+        return listOfNotNull(if (c.boot) words.get(com.joeysretro.joey64.Str.cheats_note_boot) else null, main)
+            .joinToString(words.get(com.joeysretro.joey64.Str.common_separator)).ifEmpty { null }
     }
 
     /** "Press L to stop" -> "press L to stop"; "L to stop" and "GS Button" stay (a name or a button). */

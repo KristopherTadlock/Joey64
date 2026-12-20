@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.components
 
+import com.joeysretro.joey64.Drawables
+import com.joeysretro.joey64.Str
 import androidx.compose.foundation.background
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.input.pointer.pointerInput
@@ -118,7 +120,7 @@ fun JoeyRow(
         if (hostView.isInTouchMode) hostView.requestFocusFromTouch()
         if (runCatching { self.requestFocus() }.isSuccess) { seek.label = null; seek.lit = label }
     }
-    val ownSetting = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_game_own_setting)
+    val ownSetting = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.Str.row_game_own_setting)
     val lit = panel != null && seek != null && seek.lit == label
     Row(
         modifier = modifier
@@ -153,7 +155,7 @@ fun JoeyRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(marked(label, labelMatch), style = JoeyTheme.type.row, color = labelColor, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false))
-                if (lock) androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.R.drawable.ic_lock), contentDescription = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_locked),
+                if (lock) androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.Drawables.ic_lock), contentDescription = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.Str.row_locked),
                     tint = labelColor, modifier = Modifier.padding(start = 8.dp).size(14.dp))
                 if (experimental) ExperimentalTag()
                 if (dot) Box(Modifier.padding(start = 8.dp).size(6.dp).background(c.gold, androidx.compose.foundation.shape.CircleShape))
@@ -164,7 +166,7 @@ fun JoeyRow(
                     tint = gold, modifier = Modifier.padding(end = 4.dp).size(12.dp))
                 Text(androidx.compose.ui.text.buildAnnotatedString {
                     withStyle(androidx.compose.ui.text.SpanStyle(color = gold)) { append(detailLead) }
-                    if (detail != null) append(androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.common_separator) + detail)
+                    if (detail != null) append(androidx.compose.ui.res.stringResource(com.joeysretro.joey64.Str.common_separator) + detail)
                 }, style = JoeyTheme.type.small, color = rowTextColor(c, focused, c.textDim), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             else if (detail != null) Text(marked(detail, detailMatch), style = JoeyTheme.type.small,
@@ -225,7 +227,7 @@ private fun StepButton(step: Int, rowFocused: Boolean, row: FocusRequester) {
         row.requestFocus()
     }
     val glyph = if (step < 0) "◀" else "▶"
-    val stepWord = androidx.compose.ui.res.stringResource(if (step < 0) com.joeysretro.joey64.R.string.row_less else com.joeysretro.joey64.R.string.row_more)
+    val stepWord = androidx.compose.ui.res.stringResource(if (step < 0) com.joeysretro.joey64.Str.row_less else com.joeysretro.joey64.Str.row_more)
     Box(
         Modifier
             // The touch area is a little wider than the chip.
@@ -494,7 +496,7 @@ fun ThinBar(fraction: Float, modifier: Modifier = Modifier, height: androidx.com
 
 /** The Experimental tag (2026-11-08, the WIP tag's look): [JoeyRow]'s `experimental`. */
 @Composable
-fun ExperimentalTag() = RowTag(androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_experimental), JoeyTheme.colors.gold, JoeyTheme.colors.chip)
+fun ExperimentalTag() = RowTag(androidx.compose.ui.res.stringResource(com.joeysretro.joey64.Str.row_experimental), JoeyTheme.colors.gold, JoeyTheme.colors.chip)
 
 /** A small tag after an achievement's name (approved ach3.html): "Missable" orange with a warning sign. */
 @Composable

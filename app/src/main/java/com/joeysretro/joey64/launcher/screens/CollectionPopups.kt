@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.Drawables
+import com.joeysretro.joey64.Str
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.verticalScroll
@@ -23,7 +25,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.LibraryModel
 import com.joeysretro.joey64.launcher.components.ControllerTextField
 import com.joeysretro.joey64.launcher.components.Hint
@@ -48,7 +49,7 @@ import kotlinx.coroutines.launch
 internal fun TickCount(on: Boolean, count: Int?, focused: Boolean) {
     val c = JoeyTheme.colors
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (on) Icon(painterResource(R.drawable.ic_tick), contentDescription = stringResource(R.string.collection_chosen),
+        if (on) Icon(painterResource(Drawables.ic_tick), contentDescription = stringResource(Str.collection_chosen),
             tint = rowValueColor(c, focused), modifier = Modifier.size(16.dp))
         if (count != null) Text("$count", style = JoeyTheme.type.rowValue, color = rowTextColor(c, focused, c.textDim))
     }
@@ -89,25 +90,25 @@ fun ShowPopup(model: LibraryModel, onDismiss: () -> Unit) {
         return
     }
     if (naming) {
-        NamePopup(stringResource(R.string.collection_new_title), "", null, null, model, onDismiss = { naming = false; landOn = "new" }) { name -> model.newCollection(name, null) }
+        NamePopup(stringResource(Str.collection_new_title), "", null, null, model, onDismiss = { naming = false; landOn = "new" }) { name -> model.newCollection(name, null) }
         return
     }
     fun land(v: LibraryView, own: GameCollection?) = Modifier.initialFocus(if (landOn != null) own?.id == landOn else view == v)
 
     JoeyDialog(
         onDismiss = onDismiss,
-        hints = listOfNotNull(Hint("A", stringResource(R.string.hint_show)), if (focusedCollection != null) Hint("Start", stringResource(R.string.hint_options)) else null, Hint("B", stringResource(R.string.hint_close))),
+        hints = listOfNotNull(Hint("A", stringResource(Str.hint_show)), if (focusedCollection != null) Hint("Start", stringResource(Str.hint_options)) else null, Hint("B", stringResource(Str.hint_close))),
         onOptions = { focusedCollection?.let { options = it } },
         width = 420.dp,
     ) {
         Column {
-            PopupTitle(stringResource(R.string.collection_show_title))
+            PopupTitle(stringResource(Str.collection_show_title))
             JoeyRow(viewLabel(LibraryView.All), land(LibraryView.All, null),
                 trailing = { f -> TickCount(view == LibraryView.All, counts[LibraryView.All], f) }) { pick(LibraryView.All) }
             // One list, Down through every row (approved as drawn 2026-11-12, showlist_mock.png; it was two columns).
             androidx.compose.foundation.layout.Column(Modifier.weight(1f, fill = false).fillMaxWidth()
                 .focusRestorer().focusGroup().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-                GroupLabel(stringResource(R.string.collection_group_collections))
+                GroupLabel(stringResource(Str.collection_group_collections))
                 val list = listOf(LibraryView.Favourites) + collections.map { LibraryView.Collection(it.id, it.name) }
                 for (v in list) {
                     val own = (v as? LibraryView.Collection)?.let { GameCollection(it.id, it.name) }
@@ -116,8 +117,8 @@ fun ShowPopup(model: LibraryModel, onDismiss: () -> Unit) {
                         onLongClick = own?.let { { options = it } },
                         trailing = { f -> TickCount(view == v, counts[v], f) }) { pick(v) }
                 }
-                JoeyRow(stringResource(R.string.collection_new_row), Modifier.initialFocus(landOn == "new")) { naming = true }
-                GroupLabel(stringResource(R.string.collection_group_filters))
+                JoeyRow(stringResource(Str.collection_new_row), Modifier.initialFocus(landOn == "new")) { naming = true }
+                GroupLabel(stringResource(Str.collection_group_filters))
                 // Has achievements only while signed in to RetroAchievements (as the Achievements rows).
                 for (f in AutoFilter.entries.filter { it != AutoFilter.HasAchievements || signedIn }) {
                     val v = LibraryView.Filter(f)
@@ -138,14 +139,14 @@ private fun CollectionOptionsPopup(col: GameCollection, model: LibraryModel, onD
     var renaming by remember { mutableStateOf(false) }
     // Rename takes this card's place (F2 audit 3); done or B goes back to Show, as before.
     if (renaming) {
-        NamePopup(stringResource(R.string.collection_rename_title), col.name, null, col.id, model, onDismiss = onDismiss) { name -> model.renameCollection(col.id, name) }
+        NamePopup(stringResource(Str.collection_rename_title), col.name, null, col.id, model, onDismiss = onDismiss) { name -> model.renameCollection(col.id, name) }
         return
     }
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 340.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(Str.hint_select)), Hint("B", stringResource(Str.hint_close))), width = 340.dp) {
         Column {
             PopupTitle(col.name)
-            JoeyOption(stringResource(R.string.collection_rename), modifier = Modifier.initialFocus()) { renaming = true }
-            JoeyRow(stringResource(R.string.collection_delete), detail = stringResource(R.string.collection_delete_note)) { model.deleteCollection(col.id); onDismiss() }
+            JoeyOption(stringResource(Str.collection_rename), modifier = Modifier.initialFocus()) { renaming = true }
+            JoeyRow(stringResource(Str.collection_delete), detail = stringResource(Str.collection_delete_note)) { model.deleteCollection(col.id); onDismiss() }
         }
     }
 }
@@ -163,8 +164,8 @@ fun AddToCollectionBody(game: LibraryGame, model: LibraryModel, landOnNew: Boole
     // The game as it is now: Favourites is a column on it, read again after a change.
     val now = games.firstOrNull { it.id == game.id } ?: game
     Column {
-        PopupTitle(stringResource(R.string.collection_add_title), com.joeysretro.joey64.launcher.components.gameName(game.title))
-        JoeyRow(stringResource(R.string.library_view_favourites), Modifier.initialFocus(!landOnNew),
+        PopupTitle(stringResource(Str.collection_add_title), com.joeysretro.joey64.launcher.components.gameName(game.title))
+        JoeyRow(stringResource(Str.library_view_favourites), Modifier.initialFocus(!landOnNew),
             trailing = { f -> TickCount(now.favourite, games.count { it.favourite }, f) }) {
             model.setInCollection(now, null, !now.favourite)
         }
@@ -175,7 +176,7 @@ fun AddToCollectionBody(game: LibraryGame, model: LibraryModel, landOnNew: Boole
                 model.setInCollection(now, col.id, !inIt)
             }
         }
-        JoeyRow(stringResource(R.string.collection_new_row), Modifier.initialFocus(landOnNew), onClick = onNew)
+        JoeyRow(stringResource(Str.collection_new_row), Modifier.initialFocus(landOnNew), onClick = onNew)
     }
 }
 
@@ -198,12 +199,12 @@ fun NamePopup(title: String, initial: String, note: String?, renaming: Long?, mo
             else if (onSave(n)) onDismiss()
         }
     }
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_type)), Hint("B", stringResource(R.string.hint_close))), width = 460.dp, atTop = true) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(Str.hint_type)), Hint("B", stringResource(Str.hint_close))), width = 460.dp, atTop = true) {
         Column {
             PopupTitle(title)
-            ControllerTextField(name, { name = it; taken = null }, stringResource(R.string.collection_name), Modifier.initialFocus().padding(horizontal = 4.dp),
+            ControllerTextField(name, { name = it; taken = null }, stringResource(Str.collection_name), Modifier.initialFocus().padding(horizontal = 4.dp),
                 startTyping = true, onSubmit = ::save)
-            val line = taken?.let { stringResource(R.string.collection_name_taken, it) } ?: note
+            val line = taken?.let { stringResource(Str.collection_name_taken, it) } ?: note
             if (line != null) Text(line, style = JoeyTheme.type.small, color = if (taken != null) c.error else c.textDim,
                 modifier = Modifier.padding(start = JoeyTheme.spacing.rowPadH, top = 6.dp))
         }
@@ -213,9 +214,9 @@ fun NamePopup(title: String, initial: String, note: String?, renaming: Long?, mo
 /** What a library view is called on screen (the Filter chip, Show): a collection by its own name. */
 @Composable
 internal fun viewLabel(v: LibraryView): String = when (v) {
-    LibraryView.All -> stringResource(R.string.library_view_all)
-    LibraryView.Favourites -> stringResource(R.string.library_view_favourites)
-    LibraryView.Hidden -> stringResource(R.string.library_view_hidden)
+    LibraryView.All -> stringResource(Str.library_view_all)
+    LibraryView.Favourites -> stringResource(Str.library_view_favourites)
+    LibraryView.Hidden -> stringResource(Str.library_view_hidden)
     is LibraryView.Collection -> v.name
     is LibraryView.Filter -> stringResource(filterLabel(v.filter))
 }

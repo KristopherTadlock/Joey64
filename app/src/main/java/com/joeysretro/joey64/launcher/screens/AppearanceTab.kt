@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.Str
 import androidx.compose.runtime.DisposableEffect
 import com.joeysretro.joey64.launcher.theme.ConsoleColour
 import com.joeysretro.joey64.launcher.theme.LocalColourPreview
@@ -61,8 +62,8 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
     // One list with the panel beside it (approved 2026-11-11).
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
-    val colourTitle = stringResource(R.string.appearance_row_colours)
-    val colourText = stringResource(R.string.appearance_colours_text)
+    val colourTitle = stringResource(Str.appearance_row_colours)
+    val colourText = stringResource(Str.appearance_colours_text)
     val preview = LocalColourPreview.current
     val shells = ConsoleColour.entries
     var narrowPreview by remember { mutableStateOf<ConsoleColour?>(null) }
@@ -75,14 +76,14 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
         preview?.value = candidate
         onDispose { preview?.value = null }
     }
-    val themeTitle = stringResource(R.string.appearance_row_theme)
-    val popupsTitle = stringResource(R.string.appearance_row_popups)
-    val themeText = stringResource(R.string.appearance_theme_text)
-    val popupsText = stringResource(R.string.appearance_popups_text)
+    val themeTitle = stringResource(Str.appearance_row_theme)
+    val popupsTitle = stringResource(Str.appearance_row_popups)
+    val themeText = stringResource(Str.appearance_theme_text)
+    val popupsText = stringResource(Str.appearance_popups_text)
     // Language (approved langrow mockup 2026-12-07): Match system, English, then each translation, each in itself.
-    val langTitle = stringResource(R.string.appearance_row_language)
-    val langText = stringResource(R.string.appearance_language_text)
-    val langSystem = stringResource(R.string.appearance_choice_language_system)
+    val langTitle = stringResource(Str.appearance_row_language)
+    val langText = stringResource(Str.appearance_language_text)
+    val langSystem = stringResource(Str.appearance_choice_language_system)
     val language = remember { com.joeysretro.joey64.launcher.text.AppLanguage.chosen(context) }
     val langs = remember(language) {
         com.joeysretro.joey64.launcher.text.AppLanguage.choices().let { if (language in it) it else it + language }
@@ -106,13 +107,13 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
         com.joeysretro.joey64.launcher.components.PanelInfo(popupsTitle, popupsText,
             all.map { com.joeysretro.joey64.launcher.components.PanelChoice(words.get(it.label), on = it == s.popupTheme) }) { i -> scope.launch { store.setPopupTheme(all[i]) } }
     }
-    com.joeysretro.joey64.launcher.components.ListPanel(panel, info, listOf(Hint("A", stringResource(R.string.hint_change)), Hint("B", stringResource(R.string.hint_back))), onHints, modifier) {
-        SectionLabel(stringResource(R.string.appearance_section_language))
+    com.joeysretro.joey64.launcher.components.ListPanel(panel, info, listOf(Hint("A", stringResource(Str.hint_change)), Hint("B", stringResource(Str.hint_back))), onHints, modifier) {
+        SectionLabel(stringResource(Str.appearance_section_language))
         JoeyRow(langTitle, value = langName(language), sideways = true,
             modifier = Modifier.initialFocus(),
             onFocused = { if (it) focused = "lang" }) { if (!panel.enter()) picker = "lang" }
-        SectionLabel(stringResource(R.string.appearance_section_theme))
-        JoeyRow(stringResource(R.string.appearance_row_theme), value = stringResource(s.theme.label), sideways = true,
+        SectionLabel(stringResource(Str.appearance_section_theme))
+        JoeyRow(stringResource(Str.appearance_row_theme), value = stringResource(s.theme.label), sideways = true,
             onFocused = { if (it) focused = "theme" }) { if (!panel.enter()) picker = "theme" }
         JoeyRow(colourTitle, value = s.consoleColour.title, sideways = true,
             leading = { ShellSwatch(s.consoleColour) },
@@ -122,8 +123,8 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
                 picker = "colour"
             }
         }
-        SectionLabel(stringResource(R.string.appearance_section_during_play))
-        JoeyRow(stringResource(R.string.appearance_row_popups), value = stringResource(s.popupTheme.label), sideways = true,
+        SectionLabel(stringResource(Str.appearance_section_during_play))
+        JoeyRow(stringResource(Str.appearance_row_popups), value = stringResource(s.popupTheme.label), sideways = true,
             onFocused = { if (it) focused = "pop" }) { if (!panel.enter()) picker = "pop" }
     }
 
@@ -135,7 +136,7 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
             scope.launch { store.setTheme(t) }; picker = null
         }
         "colour" -> JoeyDialog(onDismiss = { picker = null }, hints = listOf(
-            Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close)))) {
+            Hint("A", stringResource(Str.hint_select)), Hint("B", stringResource(Str.hint_close)))) {
             Column {
                 PopupTitle(colourTitle, colourText)
                 for (shell in shells) {
@@ -159,7 +160,7 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
 @Composable
 private fun <T> ChoicePicker(title: String, choices: List<T>, current: T, label: (T) -> String, sub: String? = null,
                              onDismiss: () -> Unit, onPick: (T) -> Unit) {
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close)))) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(Str.hint_select)), Hint("B", stringResource(Str.hint_close)))) {
         Column {
             PopupTitle(title, sub) // the row's description (review sheet L9)
             for (c in choices) TickOption(label(c), c == current, modifier = if (c == current) Modifier.initialFocus() else Modifier) { onPick(c) }

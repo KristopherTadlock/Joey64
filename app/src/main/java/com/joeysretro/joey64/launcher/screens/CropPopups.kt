@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.Str
 import android.view.KeyEvent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -43,7 +44,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.components.DescriptionLine
 import com.joeysretro.joey64.launcher.components.Hint
 import com.joeysretro.joey64.launcher.components.JoeyDialog
@@ -66,10 +66,10 @@ import com.joeysretro.joey64.video.VideoStore
  */
 
 @Composable
-private fun cropHints() = listOf(Hint("A", stringResource(R.string.hint_pick)), Hint("◀▶", stringResource(R.string.hint_change)), Hint("B", stringResource(R.string.hint_close)))
+private fun cropHints() = listOf(Hint("A", stringResource(Str.hint_pick)), Hint("◀▶", stringResource(Str.hint_change)), Hint("B", stringResource(Str.hint_close)))
 
 /** The trim row's line under the popup. */
-private val TRIM_TEXT = R.string.crop_trim to R.string.crop_trim_help
+private val TRIM_TEXT = Str.crop_trim to Str.crop_trim_help
 
 /**
  * Trim the game's border (2026-11-12, on by default): A or ◀ ▶
@@ -77,12 +77,12 @@ private val TRIM_TEXT = R.string.crop_trim to R.string.crop_trim_help
  */
 @Composable
 private fun TrimRow(on: Boolean, short: Boolean, focusFirst: Boolean, onFocus: () -> Unit, onSet: (Boolean) -> Unit) {
-    JoeyRow(stringResource(R.string.crop_trim), Modifier.initialFocus(focusFirst).onPreviewKeyEvent { e ->
+    JoeyRow(stringResource(Str.crop_trim), Modifier.initialFocus(focusFirst).onPreviewKeyEvent { e ->
         val k = e.nativeKeyEvent
         if (k.keyCode != KeyEvent.KEYCODE_DPAD_LEFT && k.keyCode != KeyEvent.KEYCODE_DPAD_RIGHT) return@onPreviewKeyEvent false
         if (k.action == KeyEvent.ACTION_DOWN) onSet(!on)
         true
-    }, detail = if (short) null else stringResource(R.string.crop_trim_detail), value = stringResource(if (on) R.string.common_on else R.string.common_off),
+    }, detail = if (short) null else stringResource(Str.crop_trim_detail), value = stringResource(if (on) Str.common_on else Str.common_off),
         sideways = true, onFocused = { if (it) onFocus() }) { onSet(!on) }
     PopupDivider()
 }
@@ -99,27 +99,27 @@ private sealed interface CropFocus {
 /** The line under the popup for what has the focus. */
 private fun cropText(words: com.joeysretro.joey64.launcher.text.Words, f: CropFocus): Pair<String, String> = when (f) {
     CropFocus.Trim -> words.get(TRIM_TEXT.first) to words.get(TRIM_TEXT.second)
-    is CropFocus.How -> if (f.zoom) words.get(R.string.crop_how_zoom) to words.get(R.string.crop_how_zoom_help)
-        else words.get(R.string.crop_how_crop) to words.get(R.string.crop_how_crop_help)
+    is CropFocus.How -> if (f.zoom) words.get(Str.crop_how_zoom) to words.get(Str.crop_how_zoom_help)
+        else words.get(Str.crop_how_crop) to words.get(Str.crop_how_crop_help)
     is CropFocus.Amount -> when (val v = f.value) {
-        null -> words.get(R.string.crop_exact) to words.get(R.string.crop_exact_help)
-        "0" -> words.get(R.string.common_off) to words.get(R.string.crop_off_help)
+        null -> words.get(Str.crop_exact) to words.get(Str.crop_exact_help)
+        "0" -> words.get(Str.common_off) to words.get(Str.crop_off_help)
         else -> {
             // An Exact amount has no named choice: it reads as Exact (code audit 4, D-H1: `first` crashed).
-            val label = VideoChoices.crop.firstOrNull { it.value == v }?.label(words) ?: words.get(R.string.crop_exact)
+            val label = VideoChoices.crop.firstOrNull { it.value == v }?.label(words) ?: words.get(Str.crop_exact)
             label to when (v) {
-                "4" -> words.get(R.string.crop_4_help)
-                "8" -> words.get(R.string.crop_8_help)
-                else -> if (v.endsWith("%")) words.get(R.string.crop_pct_help, GameCrop.percentOf(v))
-                    else words.get(R.string.crop_n_help, v.toIntOrNull() ?: 0)
+                "4" -> words.get(Str.crop_4_help)
+                "8" -> words.get(Str.crop_8_help)
+                else -> if (v.endsWith("%")) words.get(Str.crop_pct_help, GameCrop.percentOf(v))
+                    else words.get(Str.crop_n_help, v.toIntOrNull() ?: 0)
             }
         }
     }
     is CropFocus.Size -> when (val n = f.percent) {
-        null -> words.get(R.string.crop_exact) to words.get(R.string.zoom_exact_help)
-        100 -> words.get(R.string.common_off) to words.get(R.string.zoom_off_help)
-        else -> (VideoChoices.zoom.firstOrNull { it.value == n.toString() }?.label(words) ?: words.get(R.string.crop_exact)) to
-            words.get(if (n < 100) R.string.zoom_smaller_help else R.string.zoom_n_help, n)
+        null -> words.get(Str.crop_exact) to words.get(Str.zoom_exact_help)
+        100 -> words.get(Str.common_off) to words.get(Str.zoom_off_help)
+        else -> (VideoChoices.zoom.firstOrNull { it.value == n.toString() }?.label(words) ?: words.get(Str.crop_exact)) to
+            words.get(if (n < 100) Str.zoom_smaller_help else Str.zoom_n_help, n)
     }
 }
 
@@ -127,13 +127,13 @@ private fun cropText(words: com.joeysretro.joey64.launcher.text.Words, f: CropFo
 @Composable
 private fun HowRows(zoom: Boolean, short: Boolean, onFocus: (Boolean) -> Unit, onPick: (Boolean) -> Unit) {
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
-    com.joeysretro.joey64.launcher.components.SectionLabel(stringResource(R.string.crop_how))
+    com.joeysretro.joey64.launcher.components.SectionLabel(stringResource(Str.crop_how))
     for (ch in VideoChoices.cropHow) {
         val z = ch.value == "zoom"
         JoeyRow(ch.label(words), detail = if (short) null else ch.detail(words),
             trailing = if (z == zoom) { _ -> PickerTick() } else null, onFocused = { if (it) onFocus(z) }) { onPick(z) }
     }
-    com.joeysretro.joey64.launcher.components.SectionLabel(stringResource(R.string.crop_how_much))
+    com.joeysretro.joey64.launcher.components.SectionLabel(stringResource(Str.crop_how_much))
 }
 
 /** A row whose ◀ ▶ steps through [steps] from [current]; A does nothing more (the value is set as it moves). */
@@ -168,11 +168,11 @@ private fun CropRows(current: String, short: Boolean, focusFirst: Boolean, onFoc
     for (ch in VideoChoices.crop) {
         val on = ch.value == current
         JoeyRow(ch.label(words), Modifier.initialFocus(focusFirst && on),
-            detail = if (short) (if (ch.value == "0") null else stringResource(R.string.crop_pct, GameCrop.percentOf(ch.value))) else ch.detail(words),
+            detail = if (short) (if (ch.value == "0") null else stringResource(Str.crop_pct, GameCrop.percentOf(ch.value))) else ch.detail(words),
             trailing = if (on) { _ -> PickerTick() } else null, onFocused = { if (it) onFocus(ch.value) }) { onPick(ch.value) }
     }
     val pct = GameCrop.percentOf(current)
-    ExactRow(stringResource(R.string.crop_exact), if (short) null else stringResource(R.string.crop_exact_detail), "$pct%",
+    ExactRow(stringResource(Str.crop_exact), if (short) null else stringResource(Str.crop_exact_detail), "$pct%",
         focusFirst && exact, exact, VideoChoices.CROP_STEPS, pct, onFocus = { onFocus(null) }) { onPick("$it%") }
 }
 
@@ -187,7 +187,7 @@ private fun ZoomRows(current: Int, short: Boolean, focusFirst: Boolean, onFocus:
         JoeyRow(ch.label(words), Modifier.initialFocus(focusFirst && on), detail = if (short) ch.detail(words) else ch.detail(words),
             trailing = if (on) { _ -> PickerTick() } else null, onFocused = { if (it) onFocus(n) }) { onPick(n) }
     }
-    ExactRow(stringResource(R.string.crop_exact), if (short) null else stringResource(R.string.zoom_exact_detail), "$current%",
+    ExactRow(stringResource(Str.crop_exact), if (short) null else stringResource(Str.zoom_exact_detail), "$current%",
         focusFirst && exact, exact, VideoChoices.ZOOM_STEPS, current, onFocus = { onFocus(null) }) { onPick(it) }
 }
 
@@ -244,14 +244,14 @@ private fun CropPreviews(img: ImageBitmap?, kept: FloatArray, screen: Float, wid
         modifier = Modifier.padding(6.dp).background(c.surface, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp))
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.width(width).aspectRatio(4f / 3f).clip(shape).background(c.page)) {
-            if (img != null) Image(img, contentDescription = stringResource(R.string.crop_preview_game_desc), contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
+            if (img != null) Image(img, contentDescription = stringResource(Str.crop_preview_game_desc), contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
             if (kept.any { it > 0f }) Canvas(Modifier.fillMaxSize()) {
                 val w = 2.dp.toPx()
                 drawRect(c.gold, topLeft = Offset(size.width * kept[0], size.height * kept[1]),
                     size = Size(size.width * (1f - kept[0] - kept[2]), size.height * (1f - kept[1] - kept[3])),
                     style = Stroke(width = w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))))
             }
-            Box(Modifier.align(Alignment.BottomStart)) { label(stringResource(R.string.crop_preview_game)) }
+            Box(Modifier.align(Alignment.BottomStart)) { label(stringResource(Str.crop_preview_game)) }
         }
         Box(Modifier.width(width).aspectRatio(screen.coerceIn(0.5f, 3f)).clip(shape).background(Color.Black)) {
             if (img != null) Canvas(Modifier.fillMaxSize()) {
@@ -268,7 +268,7 @@ private fun CropPreviews(img: ImageBitmap?, kept: FloatArray, screen: Float, wid
                         dstSize = IntSize(dw.toInt(), dh.toInt()))
                 }
             }
-            Box(Modifier.align(Alignment.BottomStart)) { label(stringResource(R.string.crop_preview_screen)) }
+            Box(Modifier.align(Alignment.BottomStart)) { label(stringResource(Str.crop_preview_screen)) }
         }
     }
 }
@@ -302,7 +302,7 @@ internal fun CropPopup(value: String, zoomOn: Boolean, zoom: Int, who: String, t
     }
     JoeyDialog(onDismiss = onDismiss, hints = cropHints(), width = 640.dp) {
         Column {
-            PopupTitle(stringResource(R.string.video_row_crop), com.joeysretro.joey64.launcher.components.gameName(who))
+            PopupTitle(stringResource(Str.video_row_crop), com.joeysretro.joey64.launcher.components.gameName(who))
             // What's left of the card, so the description line shows on a short screen too (as Shader's popup).
             Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f).heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
@@ -401,11 +401,11 @@ internal fun CropPanel(saveName: String, onDone: () -> Unit) {
     }
     JoeyDialog(onDismiss = onDone, sidePanel = true, width = 300.dp, hints = cropHints()) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            PopupTitle(stringResource(R.string.video_row_crop), stringResource(R.string.crop_panel_where))
+            PopupTitle(stringResource(Str.video_row_crop), stringResource(Str.crop_panel_where))
             Row(Modifier.padding(horizontal = 8.dp).padding(bottom = 4.dp)) {
-                com.joeysretro.joey64.launcher.components.PageChip(stringResource(R.string.crop_this_game), null, on = !allGames) { allGames = false }
+                com.joeysretro.joey64.launcher.components.PageChip(stringResource(Str.crop_this_game), null, on = !allGames) { allGames = false }
                 Spacer(Modifier.width(6.dp))
-                com.joeysretro.joey64.launcher.components.PageChip(stringResource(R.string.crop_global), null, on = allGames) { allGames = true }
+                com.joeysretro.joey64.launcher.components.PageChip(stringResource(Str.crop_global), null, on = allGames) { allGames = true }
             }
             TrimRow(trim, short = true, focusFirst = false, onFocus = { showKept() }, onSet = { saveTrim(it) })
             HowRows(zoomOn, short = true,

@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.ingame
 
+import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.TestWords
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -40,8 +41,8 @@ class SlotDatesTest {
     @Test fun withTimeFollowsTheDayNotTheWord() {
         val other = object : com.joeysretro.joey64.launcher.text.Words {
             override fun get(id: Int, vararg args: Any): String = when (id) {
-                com.joeysretro.joey64.R.string.slot_date_today -> "Heute " + args[0]
-                com.joeysretro.joey64.R.string.slot_date_today_with_time -> "Heute um " + args[0]
+                com.joeysretro.joey64.Str.slot_date_today -> "Heute " + args[0]
+                com.joeysretro.joey64.Str.slot_date_today_with_time -> "Heute um " + args[0]
                 else -> TestWords.get(id, *args)
             }
             override fun plural(id: Int, count: Int, vararg args: Any) = TestWords.plural(id, count, *args)
