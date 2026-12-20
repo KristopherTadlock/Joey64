@@ -52,7 +52,7 @@ Joey64 is being prepared for a second platform (see `docs/linux-port-design.md`)
 - `shared/src/commonMain` — platform-agnostic Kotlin: seam interfaces and pure models. No `java.*`, no Android. (Empty for now; the seams are named in `app/.../platform/Seams.kt` and move here as packages do.)
 - `shared/src/jvmCommonMain` — shared UI and feature logic as it moves across. JVM APIs (`java.io.File`, `org.json`) are fine; Android APIs are not. In `:app`, resource ids are named through `Str`/`Plurals`/`Drawables`, never `R` directly; shared code cannot use those yet (they are Android ids), which is why string-naming code still lives in `:app`.
 - `shared/src/androidMain` and `app/` — the Android shell: activities, services, SAF, Keystore, the native host glue.
-- Adding an English string: edit `strings.xml`, then rerun `python3 devtools/gen-res.py app/src/main/res > app/src/main/java/com/joeysretro/joey64/Res.kt` (the tests fail if `Res.kt` drifts). The shared module's generated resources need Python 3 on PATH (`python3`, `python` or `py`).
+- Adding an English string: edit `strings.xml`, then rerun `python3 devtools/gen-res.py app/src/main > app/src/main/java/com/joeysretro/joey64/Res.kt` (the tests fail if `Res.kt` drifts). The shared module's generated resources need Python 3 on PATH (`python3`, `python` or `py`).
 - `app/src/main/res/values/strings.xml` stays the one file translators edit. The shared module's Compose resources are generated from it at build time; never edit the generated copy.
 
 `./gradlew :app:testDebugUnitTest` runs the app tests and the shared module's tests. New shared code goes in `jvmCommonMain` unless it needs Android, and its tests move with it.
