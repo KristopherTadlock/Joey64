@@ -19,6 +19,31 @@ plugins {
     alias(libs.plugins.compose.multiplatform)
 }
 
+// Compose resources are generated from the Android res/values* files, the one
+// source of truth translators edit, into the JVM target only: Android keeps
+// reading its own resources and no generated copy is packaged in the APK.
+val generateComposeResources by tasks.registering(Exec::class) {
+    val resDir = layout.projectDirectory.dir("../app/src/main/res")
+    val outDir = layout.buildDirectory.dir("generated/joeyComposeResources")
+    inputs.dir(resDir)
+    inputs.file(layout.projectDirectory.file("../devtools/gen-compose-resources.py"))
+    outputs.dir(outDir)
+    commandLine(
+        "python3",
+        layout.projectDirectory.file("../devtools/gen-compose-resources.py").asFile.absolutePath,
+        resDir.asFile.absolutePath,
+        outDir.get().asFile.absolutePath,
+    )
+}
+
+compose.resources {
+    publicResClass = true
+    packageOfResClass = "com.joeysretro.joey64.shared.generated.resources"
+    generateResClass = always
+    customDirectory("jvmMain", layout.buildDirectory.dir("generated/joeyComposeResources"))
+}
+
+
 kotlin {
     androidTarget {
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
@@ -102,3 +127,6 @@ android {
     buildFeatures { compose = true }
     lint { disable += "MissingTranslation" }
 }
+
+tasks.matching { it.name.contains("ResourceAccessors") || it.name.contains("XmlValueResources") || it.name == "compileKotlinJvm" || it.name == "jvmProcessResources" }
+    .configureEach { dependsOn(generateComposeResources) }
