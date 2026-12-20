@@ -1322,3 +1322,54 @@ Core recorded in `core-version.txt`: joey64-core branch
 `.so` not committed. thimsy-os pins the v0.2.14 APK as its Android
 default N64 emulator (hotkeys F2/F4/F6/F8, first-run seeding); none of
 that is upstream-shaped and none of it enters these PRs.
+
+## Appendix: PR 1 implementation notes and deviations
+
+Recorded as PR 1 landed, where the implementation differs from the design
+above or adds a mechanism the design did not name. The PR description
+carries the same list for reviewers who do not read this far.
+
+- **Sequential resource ids (§4.7).** Shared code names strings, plurals,
+  drawables and fonts by generated sequential ids (`Str`, `Plurals`,
+  `Drawables`, `FontRes`, in strings.xml order), not by `R` ids. On Android
+  a generated `ResTable` translates an id back to the exact `R` id it always
+  was; on the JVM target a generated `ResJvm` maps it to the Compose
+  resource. Nothing persists these ids. A unit test compares all three
+  generated files against the resources in order, so partial regeneration
+  fails the test run. Float format specs (`%1$.1f`), which Compose resources
+  cannot express, are recorded by the generator in a table the JVM
+  `resString`/`resPlural` actuals apply; Android formatting is untouched.
+- **KeyValueStore seam (beyond seam 3).** Seam 3 covers DataStore; the many
+  `SharedPreferences` sites got their own seam, `KeyValueStore`, mirroring
+  the SharedPreferences contract 1:1 (editor batches, apply/commit, typed
+  `all()`), with an Android actual that delegates without caching, so the
+  `shared_prefs/*.xml` files are byte-identical.
+- **LibraryDb executor seam.** `LibraryDb`'s logic moved to `jvmCommonMain`
+  over a `SqlExecutor`/`SqlSession`/`RowCursor` seam; the Android actual is
+  the same `SQLiteOpenHelper` (schema, WAL, foreign keys, upgrade steps
+  verbatim), so `library.db` is unchanged.
+- **Seams live in `jvmCommonMain`, not all in `commonMain` (§4.4).** The
+  seam interfaces that need `File`/`InputStream` forced the file's source
+  set; several seams that could be in `commonMain` (Clipboard, UrlOpener,
+  PickedFolder, PadInfo, CredentialStore) sit beside them for now and can
+  move down when a non-JVM target exists. `Words`, `JLog`, `PadKey`/`PadAxis`
+  and the `KeyValueStore`/`SqlExecutor` contracts are in `commonMain`.
+- **JVM actuals exist in PR 1 (§4.2).** The compile-only `jvm()` target has
+  real actuals where they are trivial (resource text, float formatting) and
+  named stubs where PR 2 owns the work (`resPainter`, `resFontFamily`,
+  back handling). Generated Compose resources live in a `customDirectory`
+  under `build/generated`, not in `commonMain/composeResources`, so Android
+  never packages the resources runtime.
+- **Screens mostly stay in `:app` for now.** The theme, first components
+  and all clean logic packages moved; the screens and `JoeyDialog` are held
+  because their focus/popup/key behaviour cannot be verified without a
+  device, and moving them unverified would break PR 1's unchanged
+  guarantee. They move package by package as each is device-checked, or in
+  PR 2 behind the same seams. Seams with no call site yet (`AppDirs`,
+  `BuildInfo`, `PickedFolder`, `PadInfo`, `ShareService`) are the design's
+  named seams awaiting their packages; each is listed in the PR description.
+- **Lint/NewApi is not yet in the gate (§4.2, §9).** `minSdk = 29` is pinned
+  on `:shared` so lint can catch desktop-JVM APIs absent on the oldest
+  Android, but nothing runs lint yet; wiring it (and fixing what it finds in
+  pre-existing code) is left as a named follow-up rather than silently
+  expanding PR 1.
