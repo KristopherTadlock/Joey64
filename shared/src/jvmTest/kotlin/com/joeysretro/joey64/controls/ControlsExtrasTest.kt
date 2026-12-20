@@ -1,6 +1,6 @@
 package com.joeysretro.joey64.controls
 
-import android.view.KeyEvent
+import com.joeysretro.joey64.platform.PadKey
 import com.joeysretro.joey64.TestWords as W
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,9 +25,9 @@ class ControlsExtrasTest {
         p.setTriggers(0f, 0f)                 // let go: still held
         assertEquals(zBit, p.buttons())
         assertEquals(setOf(N64Button.Z), p.latched())
-        p.key(KeyEvent.KEYCODE_BUTTON_A, true) // other buttons work as always
+        p.key(PadKey.BUTTON_A, true) // other buttons work as always
         assertEquals(zBit or aBit, p.buttons())
-        p.key(KeyEvent.KEYCODE_BUTTON_A, false)
+        p.key(PadKey.BUTTON_A, false)
         assertEquals(zBit, p.buttons())
         p.setTriggers(1f, 0f)                 // tapped again: let go
         assertEquals(0, p.buttons())
@@ -52,7 +52,7 @@ class ControlsExtrasTest {
         assertEquals("Z, R", latchLabel(W, setOf(N64Button.R, N64Button.Z)))
         assertEquals("C up", latchLabel(W, setOf(N64Button.CUp)))
         assertEquals("Z held · tap Z to let go", heldLine(W, setOf(N64Button.Z)))
-        val m = Macro("Fast text", KeyEvent.KEYCODE_BUTTON_THUMBR, repeat = true, steps = listOf(
+        val m = Macro("Fast text", PadKey.BUTTON_THUMBR, repeat = true, steps = listOf(
             MacroStep(setOf(N64Button.A)), MacroStep(frames = 4), MacroStep(setOf(N64Button.A)), MacroStep(frames = 4), MacroStep(setOf(N64Button.A))))
         assertEquals("A, wait, A, wait, A · repeats while held", m.summary(W))
         assertEquals("Nothing", MacroStep(frames = 4).label(W))
@@ -71,7 +71,7 @@ class ControlsExtrasTest {
     }
 
     @Test fun macroForKeyNeedsAButtonAndAPress() {
-        val r3 = KeyEvent.KEYCODE_BUTTON_THUMBR
+        val r3 = PadKey.BUTTON_THUMBR
         val ms = listOf(
             Macro("Only waits", r3, steps = listOf(MacroStep(frames = 4))),
             Macro("Spin", r3, withHotkey = true, steps = listOf(MacroStep(stick = setOf(StickDir.Left)))),
@@ -79,13 +79,13 @@ class ControlsExtrasTest {
         )
         assertEquals("Jump", Macro.forKey(ms, r3, false)?.name)
         assertEquals("Spin", Macro.forKey(ms, r3, true)?.name)
-        assertNull(Macro.forKey(ms, KeyEvent.KEYCODE_BUTTON_Y, false))
+        assertNull(Macro.forKey(ms, PadKey.BUTTON_Y, false))
     }
 
     @Test fun extrasRoundTripAndDot() {
         val base = ControlsSet.defaults().players[0]
         val s = base.copy(latch = setOf(N64Button.Z, N64Button.R), macros = listOf(
-            Macro("Spin jump", KeyEvent.KEYCODE_BUTTON_Y, withHotkey = true, steps = listOf(
+            Macro("Spin jump", PadKey.BUTTON_Y, withHotkey = true, steps = listOf(
                 MacroStep(stick = setOf(StickDir.Left), frames = 3), MacroStep(setOf(N64Button.B), frames = 60)))))
         assertEquals(s, PlayerSetup.fromJson(s.toJson(), base))
         assertEquals(setOf("Tap", "Macros"), s.differences(base))
@@ -106,7 +106,7 @@ class ControlsExtrasTest {
     @Test fun profilesSaveLoadRenameDelete() {
         val store = ControlsStore(tmp.root)
         val e = ControlsEditor(store, null, byPos)
-        val r1 = PadInput.Key(KeyEvent.KEYCODE_BUTTON_R1)
+        val r1 = PadInput.Key(PadKey.BUTTON_R1)
         e.set(0, e.shown.players[0].with(N64Button.A, r1).copy(latch = setOf(N64Button.Z), deadZone = 20, pak = Pak.Rumble))
         e.saveProfile(0, " Mario Kart ", "8BitDo pad", 1000L)
         e.saveProfile(0, "Shooters", "Built-in controls", 2000L)
@@ -191,7 +191,7 @@ class ControlsExtrasTest {
     @Test fun blankMacroIsOnlyOneWithNothingSet() {
         assertTrue(Macro("Macro 1").blank)
         assertTrue(Macro("Macro 1", steps = listOf(MacroStep())).blank)
-        assertFalse(Macro("Macro 1", key = KeyEvent.KEYCODE_BUTTON_L1).blank)
+        assertFalse(Macro("Macro 1", key = PadKey.BUTTON_L1).blank)
         assertFalse(Macro("Macro 1", steps = listOf(MacroStep(buttons = setOf(N64Button.A)))).blank)
     }
 }

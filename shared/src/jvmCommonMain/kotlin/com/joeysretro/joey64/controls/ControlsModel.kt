@@ -1,10 +1,10 @@
 package com.joeysretro.joey64.controls
 
+import com.joeysretro.joey64.platform.PadAxis
+import com.joeysretro.joey64.platform.PadKey
+
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
-import android.view.KeyEvent
-import android.view.MotionEvent
-import androidx.annotation.StringRes
 import com.joeysretro.joey64.launcher.text.Words
 import org.json.JSONArray
 import org.json.JSONObject
@@ -38,12 +38,12 @@ enum class N64Button(val label: String, val retroBit: Int) {
 
 /**
  * One thing on a controller. D-pads that report a hat and triggers that report an axis arrive as
- * their key ([KeyEvent.KEYCODE_DPAD_UP], [KeyEvent.KEYCODE_BUTTON_L2]): the game screen turns them
+ * their key ([PadKey.DPAD_UP], [PadKey.BUTTON_L2]): the game screen turns them
  * into keys first, so a binding never depends on which way a pad reports them.
  */
 sealed interface PadInput {
     data class Key(val code: Int) : PadInput
-    /** A stick direction: [axis] is [MotionEvent.AXIS_X], `AXIS_Y`, `AXIS_Z` or `AXIS_RZ` (right stick). */
+    /** A stick direction: [axis] is [PadAxis.X], `AXIS_Y`, `AXIS_Z` or `AXIS_RZ` (right stick). */
     data class Axis(val axis: Int, val positive: Boolean) : PadInput
 
     fun encode(): String = when (this) {
@@ -59,23 +59,23 @@ sealed interface PadInput {
         }
 
         val RIGHT_STICK = mapOf(
-            N64Button.CUp to Axis(MotionEvent.AXIS_RZ, false), N64Button.CDown to Axis(MotionEvent.AXIS_RZ, true),
-            N64Button.CLeft to Axis(MotionEvent.AXIS_Z, false), N64Button.CRight to Axis(MotionEvent.AXIS_Z, true),
+            N64Button.CUp to Axis(PadAxis.RZ, false), N64Button.CDown to Axis(PadAxis.RZ, true),
+            N64Button.CLeft to Axis(PadAxis.Z, false), N64Button.CRight to Axis(PadAxis.Z, true),
         )
         /** The C buttons on the left stick (approved csticks mockup 2026-12-14), the N64 stick then on the right. */
         val LEFT_STICK = mapOf(
-            N64Button.CUp to Axis(MotionEvent.AXIS_Y, false), N64Button.CDown to Axis(MotionEvent.AXIS_Y, true),
-            N64Button.CLeft to Axis(MotionEvent.AXIS_X, false), N64Button.CRight to Axis(MotionEvent.AXIS_X, true),
+            N64Button.CUp to Axis(PadAxis.Y, false), N64Button.CDown to Axis(PadAxis.Y, true),
+            N64Button.CLeft to Axis(PadAxis.X, false), N64Button.CRight to Axis(PadAxis.X, true),
         )
         val DPAD_KEYS = mapOf(
-            N64Button.DUp to Key(KeyEvent.KEYCODE_DPAD_UP), N64Button.DDown to Key(KeyEvent.KEYCODE_DPAD_DOWN),
-            N64Button.DLeft to Key(KeyEvent.KEYCODE_DPAD_LEFT), N64Button.DRight to Key(KeyEvent.KEYCODE_DPAD_RIGHT),
+            N64Button.DUp to Key(PadKey.DPAD_UP), N64Button.DDown to Key(PadKey.DPAD_DOWN),
+            N64Button.DLeft to Key(PadKey.DPAD_LEFT), N64Button.DRight to Key(PadKey.DPAD_RIGHT),
         )
     }
 }
 
 /** What moves the N64 stick. With the D-pad on the stick (either D-pad choice) the D-pad no longer presses the N64 D-pad. */
-enum class StickSource(@StringRes val label: Int, @StringRes val detail: Int? = null, val usesDPad: Boolean = false) {
+enum class StickSource(val label: Int, val detail: Int? = null, val usesDPad: Boolean = false) {
     LeftStick(Str.controls_stick_left), RightStick(Str.controls_stick_right),
     DPad(Str.controls_stick_dpad, Str.controls_stick_dpad_detail, usesDPad = true),
     /** Stick feel mockup screen 8 (2026-11-07): both move it, the D-pad at full tilt while held. */
@@ -87,13 +87,13 @@ enum class StickSource(@StringRes val label: Int, @StringRes val detail: Int? = 
  * core's game list (PakDb). [Transfer] is set for one game only and reads the Game Boy game picked for it
  * (PlayerSetup.gbGame; approved paks mockup 2026-11-08, scratchpad build_paks2.py).
  */
-enum class Pak(@StringRes val label: Int, val core: String?) {
+enum class Pak(val label: Int, val core: String?) {
     Auto(Str.paks_auto, null), Controller(Str.paks_controller, "memory"), Rumble(Str.paks_rumble, "rumble"),
     Transfer(Str.paks_transfer, "transfer"), None(Str.paks_none, "none")
 }
 
 /** Where a player's Rumble Pak shakes (approved paks mockup 2026-11-08, screen 3). */
-enum class RumbleOn(@StringRes val label: Int, @StringRes val detail: Int) {
+enum class RumbleOn(val label: Int, val detail: Int) {
     Controller(Str.controls_rumble_controller, Str.controls_rumble_controller_detail),
     Device(Str.controls_rumble_device, Str.controls_rumble_device_detail),
     Off(Str.common_off, Str.controls_rumble_off_detail),
@@ -135,8 +135,8 @@ data class PlayerSetup(
      */
     val cHold: PadInput.Key? = null,
     /** The Transfer Pak's Game Boy game and save (a game's own only); a null save starts a new one. */
-    val gbGame: com.joeysretro.joey64.controls.GameBoyFiles.Found? = null,
-    val gbSave: com.joeysretro.joey64.controls.GameBoyFiles.Found? = null,
+    val gbGame: GbFound? = null,
+    val gbSave: GbFound? = null,
     /**
      * More inputs that also press an N64 button, after [buttons]' own (several controls on one button, approved multimap
      * mockup A, 2026-11-17): up to [MAX_INPUTS] in all. Any of them presses it ("A or R2").
@@ -240,7 +240,7 @@ data class PlayerSetup(
         val RUMBLE_STRENGTHS = (10..100 step 10).toList()
 
         private fun found(o: JSONObject?) = o?.optString("uri")?.takeIf { it.isNotEmpty() }?.let {
-            com.joeysretro.joey64.controls.GameBoyFiles.Found(it, o.optString("name"))
+            GbFound(it, o.optString("name"))
         }
 
         fun fromJson(o: JSONObject, fallback: PlayerSetup): PlayerSetup {
@@ -315,14 +315,14 @@ data class ControlsSet(val players: List<PlayerSetup>) {
 }
 
 /** What a hotkey does (approved Hotkeys page; seven more in the approved hotkeys mockup, 2026-11-07). */
-enum class HotkeyAction(@StringRes val label: Int, /** null: not set until the user picks a button. */ val default: Int?, /** Pressed on its own by default, without the hotkey button ([Hotkeys.alone] has the user's choice). */ val aloneByDefault: Boolean = false) {
-    Save(Str.hotkeys_action_save, KeyEvent.KEYCODE_BUTTON_R1),
-    Load(Str.hotkeys_action_load, KeyEvent.KEYCODE_BUTTON_L1),
-    NextSlot(Str.hotkeys_action_next_slot, KeyEvent.KEYCODE_DPAD_RIGHT),
-    PrevSlot(Str.hotkeys_action_prev_slot, KeyEvent.KEYCODE_DPAD_LEFT),
+enum class HotkeyAction(val label: Int, /** null: not set until the user picks a button. */ val default: Int?, /** Pressed on its own by default, without the hotkey button ([Hotkeys.alone] has the user's choice). */ val aloneByDefault: Boolean = false) {
+    Save(Str.hotkeys_action_save, PadKey.BUTTON_R1),
+    Load(Str.hotkeys_action_load, PadKey.BUTTON_L1),
+    NextSlot(Str.hotkeys_action_next_slot, PadKey.DPAD_RIGHT),
+    PrevSlot(Str.hotkeys_action_prev_slot, PadKey.DPAD_LEFT),
     /** 5% steps, saved as Settings › Audio's Volume (the game's own if it has one). */
-    VolumeUp(Str.hotkeys_action_volume_up, KeyEvent.KEYCODE_DPAD_UP),
-    VolumeDown(Str.hotkeys_action_volume_down, KeyEvent.KEYCODE_DPAD_DOWN),
+    VolumeUp(Str.hotkeys_action_volume_up, PadKey.DPAD_UP),
+    VolumeDown(Str.hotkeys_action_volume_down, PadKey.DPAD_DOWN),
     /** Settings › Audio's All games Mute. */
     Mute(Str.hotkeys_action_mute, null),
     /** Resolution one step up or down for this play only, parallel-RDP only. */
@@ -332,21 +332,21 @@ enum class HotkeyAction(@StringRes val label: Int, /** null: not set until the u
     NextShader(Str.hotkeys_action_next_shader, null),
     /** The shader off for this play, and on again. Not set by default. */
     ShaderToggle(Str.hotkeys_action_shader_toggle, null),
-    PauseMenu(Str.hotkeys_action_pause_menu, KeyEvent.KEYCODE_BACK, aloneByDefault = true),
+    PauseMenu(Str.hotkeys_action_pause_menu, PadKey.BACK, aloneByDefault = true),
     /** Stops the game with no menu until pressed again. */
     Pause(Str.hotkeys_action_pause, null),
     /** Paused: one more frame, still paused. Running: pauses, as Pause does (2026-11-07, next to Pause). */
     FrameAdvance(Str.hotkeys_action_frame_advance, null),
     /** Hotkey button + R2 (2026-11-07; was R3 on its own). */
-    FastForward(Str.hotkeys_action_fast_forward, KeyEvent.KEYCODE_BUTTON_R2),
+    FastForward(Str.hotkeys_action_fast_forward, PadKey.BUTTON_R2),
     /** Slows the game to [Hotkeys.slowSpeed] (approved Slow motion and Rewind mockup, 2026-11-08). Not set by default. */
     SlowMotion(Str.hotkeys_action_slow_motion, null),
     /** Held: the game goes back in time while [Hotkeys.rewindOn] records (same mockup). Hotkey button + L2, the mirror of Fast-forward. */
-    Rewind(Str.hotkeys_action_rewind, KeyEvent.KEYCODE_BUTTON_L2),
+    Rewind(Str.hotkeys_action_rewind, PadKey.BUTTON_L2),
     /** Not set by default (2026-11-13; was hotkey button + Y). */
     Screenshot(Str.hotkeys_action_screenshot, null),
     /** Steps Settings › On screen › Stats: Off, Simple, Full, Custom (approved Stats overlay mockup, 2026-11-07). */
-    Stats(Str.hotkeys_action_stats, KeyEvent.KEYCODE_BUTTON_X),
+    Stats(Str.hotkeys_action_stats, PadKey.BUTTON_X),
     /** Opens the pause menu's Achievements page; B goes back to the game. */
     Achievements(Str.hotkeys_action_achievements, null),
     /** Approved turbo and undo mockups (2026-11-08): all Not set. */
@@ -363,31 +363,31 @@ enum class HotkeyAction(@StringRes val label: Int, /** null: not set until the u
     /** Not set by default (2026-11-07). */
     Reset(Str.hotkeys_action_reset, null),
     /** Hotkey button + Start (2026-11-07; was + B, and Start was Reset). */
-    Quit(Str.hotkeys_action_quit, KeyEvent.KEYCODE_BUTTON_START),
+    Quit(Str.hotkeys_action_quit, PadKey.BUTTON_START),
 }
 
 /** How the fast-forward hotkey works (approved fast-forward popup, 2026-11-07). */
-enum class FastForwardMode(@StringRes val label: Int, @StringRes val detail: Int, val experimental: Boolean = false) {
+enum class FastForwardMode(val label: Int, val detail: Int, val experimental: Boolean = false) {
     Toggle(Str.hotkeys_mode_toggle, Str.hotkeys_mode_toggle_detail),
     Hold(Str.hotkeys_mode_hold, Str.hotkeys_mode_hold_detail),
     Adaptive(Str.hotkeys_mode_adaptive, Str.hotkeys_mode_adaptive_detail, experimental = true),
 }
 
 /** How the slow motion hotkey works (approved Slow motion and Rewind mockup, 2026-11-08): no Adaptive. */
-enum class SlowMode(@StringRes val label: Int, @StringRes val detail: Int) {
+enum class SlowMode(val label: Int, val detail: Int) {
     Toggle(Str.hotkeys_mode_toggle, Str.hotkeys_mode_toggle_detail),
     Hold(Str.hotkeys_mode_hold, Str.hotkeys_mode_hold_detail),
 }
 
 /** Where Quit game goes after the auto slot is written (approved Quit game popup, 2026-11-07). */
-enum class QuitTo(@StringRes val label: Int, @StringRes val detail: Int, @StringRes val menuRow: Int) {
+enum class QuitTo(val label: Int, val detail: Int, val menuRow: Int) {
     Library(Str.hotkeys_quit_to_library, Str.hotkeys_quit_to_library_detail, Str.hotkeys_quit_to_library_row),
     Exit(Str.hotkeys_quit_to_exit, Str.hotkeys_quit_to_exit_detail, Str.hotkeys_quit_to_exit_row),
 }
 
 /** The hotkey button (held) and each hotkey's second button; null is cleared. */
 data class Hotkeys(
-    val button: Int = KeyEvent.KEYCODE_BUTTON_SELECT,
+    val button: Int = PadKey.BUTTON_SELECT,
     val keys: Map<HotkeyAction, Int?> = HotkeyAction.entries.associateWith { it.default },
     val ffMode: FastForwardMode = FastForwardMode.Toggle,
     /** Fast-forward's top speed in percent, one of [FF_SPEEDS]. */
@@ -476,7 +476,7 @@ data class Hotkeys(
         fun rewindMb(seconds: Int, every: Int): Int = (seconds * 60 / every * REWIND_KB_PER_MOMENT + 512) / 1024
 
         /** L2 and R2: the buttons that are analog triggers on a pad with them (BRAKE/LTRIGGER, GAS/RTRIGGER). */
-        fun hasPressure(code: Int?) = code == KeyEvent.KEYCODE_BUTTON_L2 || code == KeyEvent.KEYCODE_BUTTON_R2
+        fun hasPressure(code: Int?) = code == PadKey.BUTTON_L2 || code == PadKey.BUTTON_R2
 
         /** Adaptive's speed in percent for a trigger pressed [depth] (0 to 1): normal speed up to [top] at a full press. */
         fun adaptiveSpeed(depth: Float, top: Int): Int {
@@ -486,16 +486,16 @@ data class Hotkeys(
 
         private fun migrated(a: HotkeyAction, v: Int?): Int? = when (a) {
             HotkeyAction.FastForward -> a.default  // it was a button on its own; now it's a hotkey
-            HotkeyAction.Reset -> v.takeIf { it != KeyEvent.KEYCODE_BUTTON_START }
-            HotkeyAction.Quit -> if (v == KeyEvent.KEYCODE_BUTTON_B) a.default else v
+            HotkeyAction.Reset -> v.takeIf { it != PadKey.BUTTON_START }
+            HotkeyAction.Quit -> if (v == PadKey.BUTTON_B) a.default else v
             else -> v
         }
 
         /** Version 5's move: the old defaults of the two actions that are Not set now (with the hotkey button, as they were). */
         private fun unmapped5(a: HotkeyAction, v: Int?, alone: Boolean): Int? = when {
             alone -> v
-            a == HotkeyAction.Screenshot && v == KeyEvent.KEYCODE_BUTTON_Y -> null
-            a == HotkeyAction.GameShark && v == KeyEvent.KEYCODE_BUTTON_THUMBL -> null
+            a == HotkeyAction.Screenshot && v == PadKey.BUTTON_Y -> null
+            a == HotkeyAction.GameShark && v == PadKey.BUTTON_THUMBL -> null
             else -> v
         }
 

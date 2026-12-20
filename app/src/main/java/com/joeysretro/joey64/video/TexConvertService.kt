@@ -84,6 +84,7 @@ class TexConvertService : Service() {
     // Its notification's words: English plurals and digits where there's no translation (AppLanguage, issue #10).
     override fun attachBaseContext(base: android.content.Context) {
         super.attachBaseContext(com.joeysretro.joey64.launcher.text.AppLanguage.wrap(base))
+        com.joeysretro.joey64.AndroidShell.install()
     }
 
     private var worker: Thread? = null

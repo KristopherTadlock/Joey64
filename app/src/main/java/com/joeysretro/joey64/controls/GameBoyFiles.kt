@@ -28,9 +28,6 @@ object GameBoyFiles {
     /** Folder names read for Game Boy files (any case). */
     val FOLDER_NAMES = setOf("gb", "gbc", "gameboy", "game boy", "gameboy color", "game boy color", "gameboycolor")
 
-    /** A Game Boy game or save: its document [uri] (as a string, how PlayerSetup keeps it) and file [name]. */
-    data class Found(val uri: String, val name: String)
-
     /** "Pokémon Gold (USA)" from "Pokémon Gold (USA).gbc" or ".zip". */
     fun title(name: String) = name.substringBeforeLast('.')
 
@@ -44,7 +41,7 @@ object GameBoyFiles {
      * The save that goes with [game] by default: one in [saves] with the same title, .sav first, then .srm. Null: none
      * (the game starts with a new save).
      */
-    fun saveFor(game: Found, saves: List<Found>): Found? {
+    fun saveFor(game: GbFound, saves: List<GbFound>): GbFound? {
         val t = title(game.name)
         return saves.filter { title(it.name).equals(t, ignoreCase = true) }.minByOrNull { if (it.name.endsWith(".sav", true)) 0 else 1 }
     }
@@ -82,7 +79,7 @@ object GameBoyFiles {
     data class Place(val games: Int, val gameFolders: List<String>, val saves: Int, val saveFolders: List<String>, val readable: Boolean)
 
     /** What [scan] found: games and saves by name, where each one is (by URI) and each picked folder's share. */
-    data class Scan(val games: List<Found>, val saves: List<Found>, val from: Map<String, From>, val places: Map<String, Place>)
+    data class Scan(val games: List<GbFound>, val saves: List<GbFound>, val from: Map<String, From>, val places: Map<String, Place>)
 
     /**
      * Games and saves in [trees] (the ROM folders) and [gbTrees] (the Game Boy folders), read as [foldersToRead] says.
@@ -90,7 +87,7 @@ object GameBoyFiles {
      * folder holds every system's saves) count only when named like a game found ([namedLike]).
      */
     fun scan(context: Context, trees: List<Uri>, gbTrees: List<Uri> = emptyList()): Scan {
-        class Hit(val f: Found, val from: From, val gbDir: Boolean)
+        class Hit(val f: GbFound, val from: From, val gbDir: Boolean)
         val games = ArrayList<Hit>(); val saves = ArrayList<Hit>()
         val unreadable = HashSet<String>()
         for ((tree, gbFolder) in trees.map { it to false } + gbTrees.map { it to true }) {
@@ -115,17 +112,17 @@ object GameBoyFiles {
                     val uri = DocumentsContract.buildDocumentUriUsingTree(tree, c.docId).toString()
                     val from = From(tree.toString(), sub)
                     when {
-                        isSave(c.name) -> saves += Hit(Found(uri, c.name), from, gbDir)
+                        isSave(c.name) -> saves += Hit(GbFound(uri, c.name), from, gbDir)
                         // Zips only in gb folders: anywhere else they're other systems' games, and each is opened to look.
                         isGame(c.name) && (!c.name.endsWith(".zip", true) || (gbDir && zipHasGame(context, Uri.parse(uri)))) ->
-                            games += Hit(Found(uri, c.name), from, gbDir)
+                            games += Hit(GbFound(uri, c.name), from, gbDir)
                     }
                 }
             }
         }
         val titles = games.map { title(it.f.name) }
         val keptSaves = saves.filter { h -> h.gbDir || titles.any { namedLike(h.f.name, it) } }
-        val byName = compareBy<Found, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
+        val byName = compareBy<GbFound, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
         val from = (games + keptSaves).associate { it.f.uri to it.from }
         val places = (trees + gbTrees).map { it.toString() }.distinct().associateWith { t ->
             val g = games.filter { it.from.tree == t }; val sv = keptSaves.filter { it.from.tree == t }

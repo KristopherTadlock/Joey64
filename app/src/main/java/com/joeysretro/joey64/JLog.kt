@@ -13,16 +13,15 @@ object AndroidLogSink : LogSink {
     }
 }
 
-/** Logging from the Kotlin side, through the same native sink as the host's lines. */
-object JLog {
-    /** The sink lines go to; each shell installs its own at start. */
-    @Volatile var sink: LogSink = AndroidLogSink
-
-    fun i(tag: String, msg: String) = line(Log.INFO, tag, msg)
-    fun w(tag: String, msg: String) = line(Log.WARN, tag, msg)
-    fun e(tag: String, msg: String) = line(Log.ERROR, tag, msg)
-    private fun line(prio: Int, tag: String, msg: String): Int {
-        sink.line(prio, tag, msg)
-        return 0
+/**
+ * What every Android entry point installs before anything logs or shows words: the native
+ * session-log sink for JLog, and the ResTable translation from shared resource ids to R ids.
+ * Activities and the service call it from attachBaseContext, the receiver from onReceive.
+ */
+object AndroidShell {
+    fun install() {
+        JLog.sink = AndroidLogSink
+        ResTable.install()
+        com.joeysretro.joey64.controls.InputNames.platformName = android.view.KeyEvent::keyCodeToString
     }
 }

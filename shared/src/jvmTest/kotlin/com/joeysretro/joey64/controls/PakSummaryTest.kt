@@ -21,8 +21,8 @@ class PakSummaryTest {
     }
 
     @Test fun transferKeyOnlyForATransferPakWithAGame() {
-        val gb = GameBoyFiles.Found("content://gb/blue", "Pokemon Blue.gb")
-        val sav = GameBoyFiles.Found("content://gb/blue.sav", "Pokemon Blue.sav")
+        val gb = GbFound("content://gb/blue", "Pokemon Blue.gb")
+        val sav = GbFound("content://gb/blue.sav", "Pokemon Blue.sav")
         val p = ControlsSet.defaults().players[0]
         assertEquals("", PakSummary.transferKey(p.copy(pak = Pak.Rumble, gbGame = gb)))
         assertEquals("", PakSummary.transferKey(p.copy(pak = Pak.Transfer)))
@@ -33,7 +33,7 @@ class PakSummaryTest {
     }
 
     @Test fun pluggedWithAControllerOrATransferPakGame() {
-        val gb = GameBoyFiles.Found("content://gb/blue", "Pokemon Blue.gb")
+        val gb = GbFound("content://gb/blue", "Pokemon Blue.gb")
         val p = ControlsSet.defaults().players[0]
         val none = p.copy(device = DeviceChoice.None)
         org.junit.Assert.assertTrue(p.plugged)

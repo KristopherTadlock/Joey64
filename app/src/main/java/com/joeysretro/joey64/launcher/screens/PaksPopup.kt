@@ -41,15 +41,15 @@ private data class PakFacts(val md5: String?, val auto: Pak?, val cpOnly: Boolea
 
 private fun pakFacts(context: Context, saveName: String): PakFacts = try {
     val md5 = LibraryDb.get(context).gameWithFile(saveName, GameStates::saveNameOf)?.md5
-    PakFacts(md5, PakDb.auto(PakDb.load(context), PakDb.loadTransferAuto(context), md5), PakDb.controllerOnly(PakDb.loadControllerOnly(context), md5),
-        com.joeysretro.joey64.controls.TransferPakDb.groupOf(com.joeysretro.joey64.controls.TransferPakDb.load(context), md5))
+    PakFacts(md5, PakDb.auto(PakDb.load(com.joeysretro.joey64.platform.AndroidBundledAssets(context)), PakDb.loadTransferAuto(com.joeysretro.joey64.platform.AndroidBundledAssets(context)), md5), PakDb.controllerOnly(PakDb.loadControllerOnly(com.joeysretro.joey64.platform.AndroidBundledAssets(context)), md5),
+        com.joeysretro.joey64.controls.TransferPakDb.groupOf(com.joeysretro.joey64.controls.TransferPakDb.load(com.joeysretro.joey64.platform.AndroidBundledAssets(context)), md5))
 } catch (e: Exception) { JLog.e(TAG, "paks: can't look up $saveName: $e"); PakFacts(null, null, false, null) }
 
 /** The Paks row's value for [saveName] (PakSummary.label), read off the main thread. */
 internal fun paksLabel(context: Context, saveName: String): String {
-    val set = ControlsStore(context).forGame(saveName)
+    val set = ControlsStore(java.io.File(context.filesDir, "controls")).forGame(saveName)
     val md5 = pakFacts(context, saveName).md5
-    val rumble = PakDb.load(context); val cpOnly = PakDb.loadControllerOnly(context); val transfer = PakDb.loadTransferAuto(context)
+    val rumble = PakDb.load(com.joeysretro.joey64.platform.AndroidBundledAssets(context)); val cpOnly = PakDb.loadControllerOnly(com.joeysretro.joey64.platform.AndroidBundledAssets(context)); val transfer = PakDb.loadTransferAuto(com.joeysretro.joey64.platform.AndroidBundledAssets(context))
     return PakSummary.label(ContextWords(context), set.players.map { p -> if (!p.plugged) null else PakDb.resolve(p.pak, rumble, transfer, cpOnly, md5) })
 }
 
@@ -72,7 +72,7 @@ private sealed interface PaksCard {
 fun PaksPopup(saveName: String, gameTitle: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val words = rememberWords()
-    val store = remember { ControlsStore(context) }
+    val store = remember { ControlsStore(java.io.File(context.filesDir, "controls")) }
     val editor = remember(saveName) {
         ControlsEditor(store, saveName) { setup -> PadDevices.autoSetup(PadDevices.deviceFor(setup.device), setup.device, keep = null) }
     }

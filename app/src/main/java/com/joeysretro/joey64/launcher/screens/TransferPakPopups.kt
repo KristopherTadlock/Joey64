@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.size
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.R
 import com.joeysretro.joey64.controls.GameBoyFiles
+import com.joeysretro.joey64.controls.GbFound
 import com.joeysretro.joey64.controls.PlayerSetup
 import com.joeysretro.joey64.launcher.components.Hint
 import com.joeysretro.joey64.launcher.components.JoeyDialog
@@ -88,8 +89,8 @@ internal fun GameBoyListPopup(games: Boolean, setup: PlayerSetup,
                               /** The Game Boy games this N64 game takes ([com.joeysretro.joey64.controls.TransferPakDb]); null: any. */
                               group: String? = null, n64Title: String = "",
                               onDismiss: () -> Unit, onFolders: () -> Unit,
-                              onDefaultSave: (GameBoyFiles.Found) -> Unit = {},
-                              onPick: (GameBoyFiles.Found?, GameBoyFiles.Found?) -> Unit) {
+                              onDefaultSave: (GbFound) -> Unit = {},
+                              onPick: (GbFound?, GbFound?) -> Unit) {
     val context = LocalContext.current
     val words = rememberWords()
     // Rows that change after a scan (the folder row, the pick) take focus again (the popup's landing).
@@ -128,7 +129,7 @@ internal fun GameBoyListPopup(games: Boolean, setup: PlayerSetup,
     val list = inFolders?.let { l -> if (current != null && l.none { it.uri == current.uri }) listOf(current) + l else l }
     // Nothing in the folders (a file picked elsewhere doesn't count): the folder row comes first.
     val none = inFolders?.isEmpty() == true
-    fun pick(f: GameBoyFiles.Found?) {
+    fun pick(f: GbFound?) {
         if (!games) { onPick(f, null); return }
         onPick(f, f?.let { GameBoyFiles.saveFor(it, found?.saves.orEmpty()) })
     }
@@ -296,7 +297,7 @@ private fun pathLabel(context: Context, words: Words, from: GameBoyFiles.From): 
 } catch (e: Exception) { words.get(Str.tpak_picked_folder) }
 
 /** "SD card › ROMs › gb and gbc": the folders [shown] came from. */
-private fun fromLabel(context: Context, words: Words, scan: GameBoyFiles.Scan, shown: List<GameBoyFiles.Found>): String =
+private fun fromLabel(context: Context, words: Words, scan: GameBoyFiles.Scan, shown: List<GbFound>): String =
     shown.mapNotNull { scan.from[it.uri] }.groupBy { it.tree }.entries.joinToString("; ") { (tree, froms) ->
         val subs = froms.map { it.sub }.filter { it.isNotEmpty() }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
         placeLabel(context, words, tree) + if (subs.isEmpty()) "" else " › " + andList(words, subs)
@@ -325,7 +326,7 @@ private fun TickMark() {
  * it (code audit 3, p2 L11: the popup looked as if nothing happened).
  */
 @Composable
-private fun ChooseFileRow(games: Boolean, onPicked: (GameBoyFiles.Found) -> Unit) {
+private fun ChooseFileRow(games: Boolean, onPicked: (GbFound) -> Unit) {
     val context = LocalContext.current
     var wrong by remember { mutableStateOf<String?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -339,7 +340,7 @@ private fun ChooseFileRow(games: Boolean, onPicked: (GameBoyFiles.Found) -> Unit
         wrong = null
         try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         catch (e: Exception) { JLog.w("Joey64GameBoy", "no lasting permission for $name: $e") }
-        onPicked(GameBoyFiles.Found(uri.toString(), name))
+        onPicked(GbFound(uri.toString(), name))
     }
     JoeyRow(resString(Str.tpak_choose_file), detail = wrong?.let { resString(if (games) Str.tpak_not_gb_game else Str.tpak_not_gb_save, it) }, detailWarn = true) { picker.launch(arrayOf("*/*")) }
 }

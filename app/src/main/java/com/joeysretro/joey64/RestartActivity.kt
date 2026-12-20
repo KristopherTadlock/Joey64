@@ -15,6 +15,7 @@ class RestartActivity : Activity() {
     // English plurals and digits where the app has no translation for the device's language (AppLanguage, issue #10).
     override fun attachBaseContext(base: android.content.Context) {
         super.attachBaseContext(base)
+        AndroidShell.install()
         com.joeysretro.joey64.launcher.text.AppLanguage.apply(this, base)
     }
 

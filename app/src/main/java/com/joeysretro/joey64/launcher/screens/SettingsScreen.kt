@@ -312,7 +312,7 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
                     SettingsTab.Emulation -> {
                         emuStore.saveAll(emptyMap())
                         // Its Speed rows live in hotkeys.json: "every row" means them too (code audit 4, E1-M3).
-                        com.joeysretro.joey64.controls.ControlsStore(context).let { it.saveHotkeys(it.hotkeys().withSpeedDefaults()) }
+                        com.joeysretro.joey64.controls.ControlsStore(java.io.File(context.filesDir, "controls")).let { it.saveHotkeys(it.hotkeys().withSpeedDefaults()) }
                     }
                     SettingsTab.Audio -> audioStore.saveAll(emptyMap())
                     SettingsTab.OnScreen -> {

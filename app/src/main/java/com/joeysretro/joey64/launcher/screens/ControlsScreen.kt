@@ -270,7 +270,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
     val c = JoeyTheme.colors
     val s = JoeyTheme.spacing
     val store = remember(context) {
-        val store = ControlsStore(context)
+        val store = ControlsStore(java.io.File(context.filesDir, "controls"))
         if (store.hasAll()) PadDevices.fixStickless(store.all())?.let { store.saveAll(it); JLog.i(TAG, "controls: this device has no sticks, moved to the stickless setup") }
         PadDevices.fixToggleFaceOnce(store) { JLog.i(TAG, it) }
         store
@@ -364,9 +364,9 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             try {
                 val game = LibraryDb.get(context).gameWithFile(t, GameStates::saveNameOf)
                 val md5 = game?.md5
-                autoPak = PakDb.auto(PakDb.load(context), PakDb.loadTransferAuto(context), md5)
-                cpOnly = PakDb.controllerOnly(PakDb.loadControllerOnly(context), md5)
-                tpakGroup = com.joeysretro.joey64.controls.TransferPakDb.groupOf(com.joeysretro.joey64.controls.TransferPakDb.load(context), md5)
+                autoPak = PakDb.auto(PakDb.load(com.joeysretro.joey64.platform.AndroidBundledAssets(context)), PakDb.loadTransferAuto(com.joeysretro.joey64.platform.AndroidBundledAssets(context)), md5)
+                cpOnly = PakDb.controllerOnly(PakDb.loadControllerOnly(com.joeysretro.joey64.platform.AndroidBundledAssets(context)), md5)
+                tpakGroup = com.joeysretro.joey64.controls.TransferPakDb.groupOf(com.joeysretro.joey64.controls.TransferPakDb.load(com.joeysretro.joey64.platform.AndroidBundledAssets(context)), md5)
             } catch (e: Exception) { JLog.e(TAG, "Auto pak: can't look up $t: $e") }
         }
     }

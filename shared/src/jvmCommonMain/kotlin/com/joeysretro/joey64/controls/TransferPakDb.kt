@@ -1,6 +1,5 @@
 package com.joeysretro.joey64.controls
 
-import android.content.Context
 import com.joeysretro.joey64.JLog
 import java.text.Normalizer
 
@@ -15,8 +14,8 @@ import java.text.Normalizer
 object TransferPakDb {
     @Volatile private var table: Map<String, String>? = null
 
-    fun load(context: Context): Map<String, String> = table ?: try {
-        context.assets.open("tpakdb.tsv").bufferedReader().useLines { lines ->
+    fun load(assets: com.joeysretro.joey64.platform.BundledAssets): Map<String, String> = table ?: try {
+        assets.open("tpakdb.tsv").bufferedReader().useLines { lines ->
             lines.filter { it.isNotBlank() && !it.startsWith("#") }.mapNotNull { l ->
                 val c = l.split('\t'); if (c.size < 2) null else c[0].trim().lowercase() to c[1].trim()
             }.toMap()
@@ -30,7 +29,7 @@ object TransferPakDb {
 
     /** The file name's words, lower case, accents dropped: "Pokémon - Gelbe Edition" -> pokemon, gelbe, edition. */
     internal fun words(name: String): List<String> {
-        val base = GameBoyFiles.title(name.substringAfterLast('/'))
+        val base = name.substringAfterLast('/').substringBeforeLast('.')
         val plain = Normalizer.normalize(base, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase()
         return plain.split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
     }

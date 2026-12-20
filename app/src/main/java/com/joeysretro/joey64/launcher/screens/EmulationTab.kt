@@ -68,7 +68,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
     var speedPopup by remember { mutableStateOf<String?>(null) }
     // The Speed group (approved emuspeed_mock.png, 2026-11-11): the same settings as Controls › Hotkeys'
     // Fast-forward, Slow motion and Rewind popups, in hotkeys.json; the same for every game.
-    val controls = remember { com.joeysretro.joey64.controls.ControlsStore(context) }
+    val controls = remember { com.joeysretro.joey64.controls.ControlsStore(java.io.File(context.filesDir, "controls")) }
     var hk by remember { mutableStateOf(controls.hotkeys()) }
     fun setHk(f: (com.joeysretro.joey64.controls.Hotkeys) -> com.joeysretro.joey64.controls.Hotkeys) {
         val h = f(controls.hotkeys()); controls.saveHotkeys(h); hk = h

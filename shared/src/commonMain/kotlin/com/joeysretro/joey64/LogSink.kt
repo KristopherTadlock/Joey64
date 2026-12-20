@@ -6,6 +6,6 @@ package com.joeysretro.joey64
  * the callers'; a sink only carries the line. Priorities are Android's Log
  * constants (INFO 4, WARN 5, ERROR 6), kept canonical so lines match across shells.
  */
-interface LogSink {
+fun interface LogSink {
     fun line(prio: Int, tag: String, msg: String)
 }

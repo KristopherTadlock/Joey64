@@ -1,8 +1,9 @@
 package com.joeysretro.joey64.controls
 
+import com.joeysretro.joey64.platform.PadAxis
+import com.joeysretro.joey64.platform.PadKey
+
 import com.joeysretro.joey64.Str
-import android.view.KeyEvent
-import android.view.MotionEvent
 import com.joeysretro.joey64.launcher.text.Words
 
 /**
@@ -11,6 +12,9 @@ import com.joeysretro.joey64.launcher.text.Words
  * pad's face codes are known ([face] non-null); for N64-style pads the plain name is clearer.
  */
 object InputNames {
+    /** The platform's own name for a key code (Android: KeyEvent.keyCodeToString), installed by the shell. */
+    @Volatile var platformName: (Int) -> String = { "KEYCODE_$it" }
+
     /** A cleared row. No dash glyph: UI strings have no em or en dashes (project rule). */
     val NOT_SET = Str.controls_not_set
 
@@ -50,36 +54,36 @@ object InputNames {
         val bottom = Str.controls_face_bottom; val right = Str.controls_face_right
         val left = Str.controls_face_left; val top = Str.controls_face_top
         val where = when (face) {
-            AutoMap.FaceCodes.POSITION -> mapOf(KeyEvent.KEYCODE_BUTTON_A to bottom, KeyEvent.KEYCODE_BUTTON_B to right,
-                KeyEvent.KEYCODE_BUTTON_X to left, KeyEvent.KEYCODE_BUTTON_Y to top)
-            AutoMap.FaceCodes.NINTENDO_LABELS -> mapOf(KeyEvent.KEYCODE_BUTTON_A to right, KeyEvent.KEYCODE_BUTTON_B to bottom,
-                KeyEvent.KEYCODE_BUTTON_X to top, KeyEvent.KEYCODE_BUTTON_Y to left)
+            AutoMap.FaceCodes.POSITION -> mapOf(PadKey.BUTTON_A to bottom, PadKey.BUTTON_B to right,
+                PadKey.BUTTON_X to left, PadKey.BUTTON_Y to top)
+            AutoMap.FaceCodes.NINTENDO_LABELS -> mapOf(PadKey.BUTTON_A to right, PadKey.BUTTON_B to bottom,
+                PadKey.BUTTON_X to top, PadKey.BUTTON_Y to left)
             null -> emptyMap()
         }
         val name = when (code) {
-            KeyEvent.KEYCODE_BUTTON_A -> if (xbox) "B" else "A"; KeyEvent.KEYCODE_BUTTON_B -> if (xbox) "A" else "B"
-            KeyEvent.KEYCODE_BUTTON_X -> if (xbox) "Y" else "X"; KeyEvent.KEYCODE_BUTTON_Y -> if (xbox) "X" else "Y"
-            KeyEvent.KEYCODE_BUTTON_C -> "C"; KeyEvent.KEYCODE_BUTTON_Z -> "Z"
-            KeyEvent.KEYCODE_BUTTON_L1 -> "L1"; KeyEvent.KEYCODE_BUTTON_R1 -> "R1"
-            KeyEvent.KEYCODE_BUTTON_L2 -> "L2"; KeyEvent.KEYCODE_BUTTON_R2 -> "R2"
-            KeyEvent.KEYCODE_BUTTON_THUMBL -> "L3"; KeyEvent.KEYCODE_BUTTON_THUMBR -> "R3"
-            KeyEvent.KEYCODE_BUTTON_START -> "Start"; KeyEvent.KEYCODE_BUTTON_SELECT -> "Select"
-            KeyEvent.KEYCODE_BUTTON_MODE -> "Home"; KeyEvent.KEYCODE_BACK -> "Back"
-            KeyEvent.KEYCODE_DPAD_UP -> words.get(Str.controls_key_dpad_up); KeyEvent.KEYCODE_DPAD_DOWN -> words.get(Str.controls_key_dpad_down)
-            KeyEvent.KEYCODE_DPAD_LEFT -> words.get(Str.controls_key_dpad_left); KeyEvent.KEYCODE_DPAD_RIGHT -> words.get(Str.controls_key_dpad_right)
-            KeyEvent.KEYCODE_DPAD_CENTER -> words.get(Str.controls_key_dpad_centre)
-            in KeyEvent.KEYCODE_BUTTON_1..KeyEvent.KEYCODE_BUTTON_16 -> words.get(Str.controls_key_button_n, code - KeyEvent.KEYCODE_BUTTON_1 + 1)
+            PadKey.BUTTON_A -> if (xbox) "B" else "A"; PadKey.BUTTON_B -> if (xbox) "A" else "B"
+            PadKey.BUTTON_X -> if (xbox) "Y" else "X"; PadKey.BUTTON_Y -> if (xbox) "X" else "Y"
+            PadKey.BUTTON_C -> "C"; PadKey.BUTTON_Z -> "Z"
+            PadKey.BUTTON_L1 -> "L1"; PadKey.BUTTON_R1 -> "R1"
+            PadKey.BUTTON_L2 -> "L2"; PadKey.BUTTON_R2 -> "R2"
+            PadKey.BUTTON_THUMBL -> "L3"; PadKey.BUTTON_THUMBR -> "R3"
+            PadKey.BUTTON_START -> "Start"; PadKey.BUTTON_SELECT -> "Select"
+            PadKey.BUTTON_MODE -> "Home"; PadKey.BACK -> "Back"
+            PadKey.DPAD_UP -> words.get(Str.controls_key_dpad_up); PadKey.DPAD_DOWN -> words.get(Str.controls_key_dpad_down)
+            PadKey.DPAD_LEFT -> words.get(Str.controls_key_dpad_left); PadKey.DPAD_RIGHT -> words.get(Str.controls_key_dpad_right)
+            PadKey.DPAD_CENTER -> words.get(Str.controls_key_dpad_centre)
+            in PadKey.BUTTON_1..PadKey.BUTTON_16 -> words.get(Str.controls_key_button_n, code - PadKey.BUTTON_1 + 1)
             // Android's own name for the key.
-            else -> KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_").lowercase().replaceFirstChar { it.uppercase() }.replace('_', ' ')
+            else -> platformName(code).removePrefix("KEYCODE_").lowercase().replaceFirstChar { it.uppercase() }.replace('_', ' ')
         }
         return where[code]?.let { words.get(Str.controls_face_with_place, name, words.get(it)) } ?: name
     }
 
     fun axis(words: Words, a: PadInput.Axis): String = when (a.axis) {
-        MotionEvent.AXIS_Z -> words.get(if (a.positive) Str.controls_axis_r_right else Str.controls_axis_r_left)
-        MotionEvent.AXIS_RZ -> words.get(if (a.positive) Str.controls_axis_r_down else Str.controls_axis_r_up)
-        MotionEvent.AXIS_X -> words.get(if (a.positive) Str.controls_axis_l_right else Str.controls_axis_l_left)
-        MotionEvent.AXIS_Y -> words.get(if (a.positive) Str.controls_axis_l_down else Str.controls_axis_l_up)
+        PadAxis.Z -> words.get(if (a.positive) Str.controls_axis_r_right else Str.controls_axis_r_left)
+        PadAxis.RZ -> words.get(if (a.positive) Str.controls_axis_r_down else Str.controls_axis_r_up)
+        PadAxis.X -> words.get(if (a.positive) Str.controls_axis_l_right else Str.controls_axis_l_left)
+        PadAxis.Y -> words.get(if (a.positive) Str.controls_axis_l_down else Str.controls_axis_l_up)
         else -> words.get(Str.controls_axis_n, a.axis, if (a.positive) "+" else "-")
     }
 

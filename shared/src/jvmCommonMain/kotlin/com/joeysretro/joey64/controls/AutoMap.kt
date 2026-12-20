@@ -1,7 +1,8 @@
 package com.joeysretro.joey64.controls
 
-import android.view.KeyEvent
-import android.view.MotionEvent
+import com.joeysretro.joey64.platform.PadAxis
+import com.joeysretro.joey64.platform.PadKey
+
 
 /**
  * Auto map (approved mockup, screen 4): a player's buttons set by where they sit on the
@@ -14,31 +15,31 @@ object AutoMap {
     enum class FaceCodes { POSITION, NINTENDO_LABELS }
 
     fun byPosition(device: DeviceChoice, face: FaceCodes): PlayerSetup {
-        val bottom = if (face == FaceCodes.POSITION) KeyEvent.KEYCODE_BUTTON_A else KeyEvent.KEYCODE_BUTTON_B
-        val left = if (face == FaceCodes.POSITION) KeyEvent.KEYCODE_BUTTON_X else KeyEvent.KEYCODE_BUTTON_Y
+        val bottom = if (face == FaceCodes.POSITION) PadKey.BUTTON_A else PadKey.BUTTON_B
+        val left = if (face == FaceCodes.POSITION) PadKey.BUTTON_X else PadKey.BUTTON_Y
         val b = HashMap<N64Button, PadInput?>()
         b[N64Button.A] = PadInput.Key(bottom)
         b[N64Button.B] = PadInput.Key(left)
-        b[N64Button.Z] = PadInput.Key(KeyEvent.KEYCODE_BUTTON_L2)
-        b[N64Button.Start] = PadInput.Key(KeyEvent.KEYCODE_BUTTON_START)
-        b[N64Button.L] = PadInput.Key(KeyEvent.KEYCODE_BUTTON_L1)
-        b[N64Button.R] = PadInput.Key(KeyEvent.KEYCODE_BUTTON_R1)
+        b[N64Button.Z] = PadInput.Key(PadKey.BUTTON_L2)
+        b[N64Button.Start] = PadInput.Key(PadKey.BUTTON_START)
+        b[N64Button.L] = PadInput.Key(PadKey.BUTTON_L1)
+        b[N64Button.R] = PadInput.Key(PadKey.BUTTON_R1)
         b.putAll(PadInput.DPAD_KEYS)
         b.putAll(PadInput.RIGHT_STICK)
         return PlayerSetup(device, b)
     }
 
     /** The button Hold for C buttons gets by default. */
-    const val C_HOLD = KeyEvent.KEYCODE_BUTTON_R2
+    const val C_HOLD = PadKey.BUTTON_R2
 
     /** The four face buttons as the C buttons, each where an N64 pad has it: top C-up, bottom C-down, left, right. */
     fun faceC(face: FaceCodes): Map<N64Button, PadInput> {
         val n = face == FaceCodes.NINTENDO_LABELS
         return mapOf(
-            N64Button.CUp to PadInput.Key(if (n) KeyEvent.KEYCODE_BUTTON_X else KeyEvent.KEYCODE_BUTTON_Y),
-            N64Button.CDown to PadInput.Key(if (n) KeyEvent.KEYCODE_BUTTON_B else KeyEvent.KEYCODE_BUTTON_A),
-            N64Button.CLeft to PadInput.Key(if (n) KeyEvent.KEYCODE_BUTTON_Y else KeyEvent.KEYCODE_BUTTON_X),
-            N64Button.CRight to PadInput.Key(if (n) KeyEvent.KEYCODE_BUTTON_A else KeyEvent.KEYCODE_BUTTON_B),
+            N64Button.CUp to PadInput.Key(if (n) PadKey.BUTTON_X else PadKey.BUTTON_Y),
+            N64Button.CDown to PadInput.Key(if (n) PadKey.BUTTON_B else PadKey.BUTTON_A),
+            N64Button.CLeft to PadInput.Key(if (n) PadKey.BUTTON_Y else PadKey.BUTTON_X),
+            N64Button.CRight to PadInput.Key(if (n) PadKey.BUTTON_A else PadKey.BUTTON_B),
         )
     }
 
@@ -169,28 +170,28 @@ object PadTable {
 
     /** Linux button numbers as Android numbers them (Generic.kl), for a gamepad (BTN_SOUTH...) and a joystick (BTN_TRIGGER...). */
     private val PAD = intArrayOf(
-        KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_C, KeyEvent.KEYCODE_BUTTON_X,
-        KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_Z, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1,
-        KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_START,
-        KeyEvent.KEYCODE_BUTTON_MODE, KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR,
+        PadKey.BUTTON_A, PadKey.BUTTON_B, PadKey.BUTTON_C, PadKey.BUTTON_X,
+        PadKey.BUTTON_Y, PadKey.BUTTON_Z, PadKey.BUTTON_L1, PadKey.BUTTON_R1,
+        PadKey.BUTTON_L2, PadKey.BUTTON_R2, PadKey.BUTTON_SELECT, PadKey.BUTTON_START,
+        PadKey.BUTTON_MODE, PadKey.BUTTON_THUMBL, PadKey.BUTTON_THUMBR,
     )
-    private val JOY = IntArray(16) { KeyEvent.KEYCODE_BUTTON_1 + it }
+    private val JOY = IntArray(16) { PadKey.BUTTON_1 + it }
 
     private val NAMES = mapOf(
-        "A" to KeyEvent.KEYCODE_BUTTON_A, "B" to KeyEvent.KEYCODE_BUTTON_B, "C" to KeyEvent.KEYCODE_BUTTON_C,
-        "X" to KeyEvent.KEYCODE_BUTTON_X, "Y" to KeyEvent.KEYCODE_BUTTON_Y, "Z" to KeyEvent.KEYCODE_BUTTON_Z,
-        "L1" to KeyEvent.KEYCODE_BUTTON_L1, "R1" to KeyEvent.KEYCODE_BUTTON_R1, "L2" to KeyEvent.KEYCODE_BUTTON_L2,
-        "R2" to KeyEvent.KEYCODE_BUTTON_R2, "SELECT" to KeyEvent.KEYCODE_BUTTON_SELECT, "START" to KeyEvent.KEYCODE_BUTTON_START,
-        "MODE" to KeyEvent.KEYCODE_BUTTON_MODE, "THUMBL" to KeyEvent.KEYCODE_BUTTON_THUMBL, "THUMBR" to KeyEvent.KEYCODE_BUTTON_THUMBR,
+        "A" to PadKey.BUTTON_A, "B" to PadKey.BUTTON_B, "C" to PadKey.BUTTON_C,
+        "X" to PadKey.BUTTON_X, "Y" to PadKey.BUTTON_Y, "Z" to PadKey.BUTTON_Z,
+        "L1" to PadKey.BUTTON_L1, "R1" to PadKey.BUTTON_R1, "L2" to PadKey.BUTTON_L2,
+        "R2" to PadKey.BUTTON_R2, "SELECT" to PadKey.BUTTON_SELECT, "START" to PadKey.BUTTON_START,
+        "MODE" to PadKey.BUTTON_MODE, "THUMBL" to PadKey.BUTTON_THUMBL, "THUMBR" to PadKey.BUTTON_THUMBR,
     )
-    private val AXES = mapOf("Z" to MotionEvent.AXIS_Z, "RZ" to MotionEvent.AXIS_RZ)
+    private val AXES = mapOf("Z" to PadAxis.Z, "RZ" to PadAxis.RZ)
 
     private fun resolve(m: Map<N64Button, String>, numbering: IntArray): Map<N64Button, PadInput> = buildMap {
         for ((b, t) in m) {
             when {
                 t == "RS" -> putAll(PadInput.RIGHT_STICK)
                 t.startsWith("#") -> t.drop(1).toIntOrNull()?.let { n -> numbering.getOrNull(n)?.let { put(b, PadInput.Key(it)) } }
-                t.length > 1 && t[0] == 'B' && t.drop(1).all(Char::isDigit) -> put(b, PadInput.Key(KeyEvent.KEYCODE_BUTTON_1 + t.drop(1).toInt() - 1))
+                t.length > 1 && t[0] == 'B' && t.drop(1).all(Char::isDigit) -> put(b, PadInput.Key(PadKey.BUTTON_1 + t.drop(1).toInt() - 1))
                 t.endsWith("+") || t.endsWith("-") -> AXES[t.dropLast(1)]?.let { put(b, PadInput.Axis(it, t.endsWith("+"))) }
                 else -> NAMES[t]?.let { put(b, PadInput.Key(it)) }
             }

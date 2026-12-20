@@ -130,13 +130,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     // English plurals and digits where the app has no translation for the device's language (AppLanguage, issue #10).
     override fun attachBaseContext(base: android.content.Context) {
         super.attachBaseContext(base)
+        com.joeysretro.joey64.AndroidShell.install()
         com.joeysretro.joey64.launcher.text.AppLanguage.apply(this, base)
     }
 
     private var folderReserved = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        com.joeysretro.joey64.ResTable.install()
         com.joeysretro.joey64.video.ScreenRefresh.update(this)
         super.onCreate(savedInstanceState)
         folderReserved = com.joeysretro.joey64.launcher.storage.DataFolderMove.openGame()
@@ -4687,7 +4687,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     // map, and is kept there. The core runs with independent C buttons (alt-map), so each N64 button is
     // its own RetroPad bit; the N64 stick goes to the core's left analog, its right analog stays still
     // (C buttons on a stick are bindings). Stick reach is calibrated per device (Controllers.StickCal).
-    private val controlsStore by lazy { ControlsStore(this) }
+    private val controlsStore by lazy { ControlsStore(java.io.File(filesDir, "controls")) }
     private var controls = ControlsSet.defaults()
     private val players = Array(4) { PlayerInput(controls.players[it]) }
     /** deviceId to player (-1: no player has it). */
@@ -4796,9 +4796,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Stick feel's Range and octagon gate reach past 80: the core maps 32767 to 120 (PlayerInput.toRetroStick).
         NativeBridge.setOption("mupen64plus-astick-sensitivity", "150")
         val md5 = gameMd5
-        val rumbleGames by lazy { PakDb.load(this) }
-        val cpOnlyGames by lazy { PakDb.loadControllerOnly(this) }
-        val transferGames by lazy { PakDb.loadTransferAuto(this) }
+        val rumbleGames by lazy { PakDb.load(com.joeysretro.joey64.platform.AndroidBundledAssets(this)) }
+        val cpOnlyGames by lazy { PakDb.loadControllerOnly(com.joeysretro.joey64.platform.AndroidBundledAssets(this)) }
+        val transferGames by lazy { PakDb.loadTransferAuto(com.joeysretro.joey64.platform.AndroidBundledAssets(this)) }
         for (i in 0..3) {
             val p = controls.players[i]
             // The Bio Sensor (Tetris 64) takes the pak slot on Auto: no Rumble or Controller Pak there.
@@ -4915,9 +4915,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         for (i in 1..3) if (controls.players[i].plugged) ports = ports or (1 shl i)
         if (ports != portsPresent) { portsPresent = ports; NativeBridge.setPortsPresent(ports) }
         val md5 = gameMd5
-        val rumbleGames by lazy { PakDb.load(this) }
-        val cpOnlyGames by lazy { PakDb.loadControllerOnly(this) }
-        val transferGames by lazy { PakDb.loadTransferAuto(this) }
+        val rumbleGames by lazy { PakDb.load(com.joeysretro.joey64.platform.AndroidBundledAssets(this)) }
+        val cpOnlyGames by lazy { PakDb.loadControllerOnly(com.joeysretro.joey64.platform.AndroidBundledAssets(this)) }
+        val transferGames by lazy { PakDb.loadTransferAuto(com.joeysretro.joey64.platform.AndroidBundledAssets(this)) }
         for (i in 0..3) {
             val p = controls.players[i]
             if (PakDb.bioSensor(i, p.pak, md5)) continue // still the Bio Sensor, set at start

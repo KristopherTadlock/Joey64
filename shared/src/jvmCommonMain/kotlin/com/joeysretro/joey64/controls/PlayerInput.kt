@@ -1,7 +1,8 @@
 package com.joeysretro.joey64.controls
 
-import android.view.KeyEvent
-import android.view.MotionEvent
+import com.joeysretro.joey64.platform.PadAxis
+import com.joeysretro.joey64.platform.PadKey
+
 import kotlin.math.sqrt
 
 /**
@@ -86,18 +87,18 @@ class PlayerInput(setup: PlayerSetup) {
         else LATCHABLE.filter { latchedOn and (1 shl it.retroBit) != 0 }.toSet()
 
     private fun isHeld(code: Int): Boolean = code in held || when (code) {
-        KeyEvent.KEYCODE_DPAD_UP -> hatKeys and 1 != 0
-        KeyEvent.KEYCODE_DPAD_DOWN -> hatKeys and 2 != 0
-        KeyEvent.KEYCODE_DPAD_LEFT -> hatKeys and 4 != 0
-        KeyEvent.KEYCODE_DPAD_RIGHT -> hatKeys and 8 != 0
-        KeyEvent.KEYCODE_BUTTON_L2 -> triggerKeys and 1 != 0
-        KeyEvent.KEYCODE_BUTTON_R2 -> triggerKeys and 2 != 0
+        PadKey.DPAD_UP -> hatKeys and 1 != 0
+        PadKey.DPAD_DOWN -> hatKeys and 2 != 0
+        PadKey.DPAD_LEFT -> hatKeys and 4 != 0
+        PadKey.DPAD_RIGHT -> hatKeys and 8 != 0
+        PadKey.BUTTON_L2 -> triggerKeys and 1 != 0
+        PadKey.BUTTON_R2 -> triggerKeys and 2 != 0
         else -> false
     }
 
     private fun axisValue(axis: Int): Float = when (axis) {
-        MotionEvent.AXIS_X -> axes[0]; MotionEvent.AXIS_Y -> axes[1]
-        MotionEvent.AXIS_Z -> axes[2]; MotionEvent.AXIS_RZ -> axes[3]
+        PadAxis.X -> axes[0]; PadAxis.Y -> axes[1]
+        PadAxis.Z -> axes[2]; PadAxis.RZ -> axes[3]
         else -> 0f
     }
 
@@ -148,14 +149,14 @@ class PlayerInput(setup: PlayerSetup) {
     }
 
     private fun dpad(): Pair<Float, Float> {
-        val x = (if (isHeld(KeyEvent.KEYCODE_DPAD_RIGHT)) 1f else 0f) - (if (isHeld(KeyEvent.KEYCODE_DPAD_LEFT)) 1f else 0f)
-        val y = (if (isHeld(KeyEvent.KEYCODE_DPAD_DOWN)) 1f else 0f) - (if (isHeld(KeyEvent.KEYCODE_DPAD_UP)) 1f else 0f)
+        val x = (if (isHeld(PadKey.DPAD_RIGHT)) 1f else 0f) - (if (isHeld(PadKey.DPAD_LEFT)) 1f else 0f)
+        val y = (if (isHeld(PadKey.DPAD_DOWN)) 1f else 0f) - (if (isHeld(PadKey.DPAD_UP)) 1f else 0f)
         return x to y
     }
 
     companion object {
         private fun maskOf(bs: Set<N64Button>) = bs.fold(0) { m, b -> m or (1 shl b.retroBit) }
-        private val DPAD_CODES = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
+        private val DPAD_CODES = setOf(PadKey.DPAD_UP, PadKey.DPAD_DOWN, PadKey.DPAD_LEFT, PadKey.DPAD_RIGHT)
 
         /** A round dead zone: inside [percent] of the reach is still, outside is scaled so full reach stays full. */
         fun deadZone(x: Float, y: Float, percent: Int): Pair<Float, Float> {

@@ -1,7 +1,7 @@
 package com.joeysretro.joey64.controls
 
 import com.joeysretro.joey64.TestWords
-import android.view.KeyEvent
+import com.joeysretro.joey64.platform.PadKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -13,7 +13,7 @@ class ControlsEditorTest {
     @get:Rule val tmp = TemporaryFolder()
 
     private val byPos: (PlayerSetup) -> PlayerSetup = { AutoMap.byPosition(it.device, AutoMap.FaceCodes.POSITION) }
-    private val r1 = PadInput.Key(KeyEvent.KEYCODE_BUTTON_R1)
+    private val r1 = PadInput.Key(PadKey.BUTTON_R1)
 
     @Test fun allGamesEditsSaveAndResetToAutoMap() {
         val store = ControlsStore(tmp.root)
@@ -22,7 +22,7 @@ class ControlsEditorTest {
         assertEquals(r1, store.all().players[0].buttons[N64Button.A])
         assertTrue(e.changed(0).isEmpty()) // no dots on All games
         e.resetRow(0, "A"); e.resetRow(0, "DeadZone")
-        assertEquals(PadInput.Key(KeyEvent.KEYCODE_BUTTON_A), store.all().players[0].buttons[N64Button.A])
+        assertEquals(PadInput.Key(PadKey.BUTTON_A), store.all().players[0].buttons[N64Button.A])
         assertEquals(10, store.all().players[0].deadZone)
     }
 
@@ -82,7 +82,7 @@ class ControlsEditorTest {
         assertEquals(setOf("Z"), e.changed(0))
         assertEquals(1, e.changeCount("Mario Kart 64 (USA)"))
         assertEquals(r1, store.forGame("Mario Kart 64 (USA)").players[0].buttons[N64Button.Z])
-        assertEquals(PadInput.Key(KeyEvent.KEYCODE_BUTTON_L2), store.all().players[0].buttons[N64Button.Z])
+        assertEquals(PadInput.Key(PadKey.BUTTON_L2), store.all().players[0].buttons[N64Button.Z])
         // Use All games
         e.resetRow(0, "Z")
         assertTrue(e.changed(0).isEmpty())
@@ -95,12 +95,12 @@ class ControlsEditorTest {
         val e = ControlsEditor(store, null, byPos)
         val before = e.shown.players[0]
         e.set(0, before.with(N64Button.A, r1).copy(deadZone = 25, stick = StickSource.DPad))
-        e.setHotkeys(e.hotkeys.copy(button = KeyEvent.KEYCODE_BUTTON_THUMBL))
+        e.setHotkeys(e.hotkeys.copy(button = PadKey.BUTTON_THUMBL))
         e.resetPlayer(0)
         val after = store.all().players[0]
         assertEquals(byPos(before).copy(device = before.device), after)
         assertEquals(before.device, after.device)
-        assertEquals(KeyEvent.KEYCODE_BUTTON_THUMBL, store.hotkeys().button) // hotkeys aren't a player's
+        assertEquals(PadKey.BUTTON_THUMBL, store.hotkeys().button) // hotkeys aren't a player's
     }
 
     @Test fun resetPlayerOnAGameUsesAllGamesAndDropsTheFileWhenNothingIsLeft() {
@@ -150,7 +150,7 @@ class ControlsEditorTest {
     @Test fun hotkeysAreKept() {
         val store = ControlsStore(tmp.root)
         val e = ControlsEditor(store, null, byPos)
-        e.setHotkeys(e.hotkeys.copy(button = KeyEvent.KEYCODE_BUTTON_THUMBL))
-        assertEquals(KeyEvent.KEYCODE_BUTTON_THUMBL, ControlsEditor(store, "x", byPos).hotkeys.button)
+        e.setHotkeys(e.hotkeys.copy(button = PadKey.BUTTON_THUMBL))
+        assertEquals(PadKey.BUTTON_THUMBL, ControlsEditor(store, "x", byPos).hotkeys.button)
     }
 }

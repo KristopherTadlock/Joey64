@@ -213,11 +213,11 @@ class LauncherActivity : ComponentActivity() {
     // English plurals and digits where the app has no translation for the device's language (AppLanguage, issue #10).
     override fun attachBaseContext(base: android.content.Context) {
         super.attachBaseContext(base)
+        com.joeysretro.joey64.AndroidShell.install()
         com.joeysretro.joey64.launcher.text.AppLanguage.apply(this, base)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        com.joeysretro.joey64.ResTable.install()
         com.joeysretro.joey64.video.ScreenRefresh.update(this)
         super.onCreate(savedInstanceState)
         com.joeysretro.joey64.Controllers.init(this)

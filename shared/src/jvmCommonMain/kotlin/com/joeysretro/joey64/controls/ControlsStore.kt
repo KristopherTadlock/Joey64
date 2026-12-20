@@ -1,6 +1,5 @@
 package com.joeysretro.joey64.controls
 
-import android.content.Context
 import com.joeysretro.joey64.JLog
 import org.json.JSONObject
 import java.io.File
@@ -20,7 +19,6 @@ import java.io.File
  * Written whole (`.part`, then renamed). A file that can't be read is logged and the defaults used.
  */
 class ControlsStore(private val dir: File) {
-    constructor(context: Context) : this(File(context.filesDir, "controls"))
 
     private val all = File(dir, "all.json")
     private val games = File(dir, "games")
@@ -36,7 +34,7 @@ class ControlsStore(private val dir: File) {
     }
 
     /**
-     * Controllers (by [android.view.InputDevice.descriptor]) Joey64 has given a player or seen in a game, `seen.txt`, one a
+     * Controllers (by the platform pad descriptor) Joey64 has given a player or seen in a game, `seen.txt`, one a
      * line. Only a controller not in it is given to a free player at its first press (2026-11-17: a player set to None
      * got the pad back at its next press), so None stays None for one seen before.
      */
@@ -240,8 +238,8 @@ object PakDb {
     /** [md5]'s game takes the N64 Mouse in port 1. */
     fun mouse(md5: String?) = md5 != null && md5.lowercase() in MOUSE_GAMES
 
-    fun load(context: Context): Set<String> = rumble ?: try {
-        context.assets.open("pakdb.tsv").bufferedReader().useLines { lines ->
+    fun load(assets: com.joeysretro.joey64.platform.BundledAssets): Set<String> = rumble ?: try {
+        assets.open("pakdb.tsv").bufferedReader().useLines { lines ->
             lines.map { it.trim().lowercase() }.filter { it.length == 32 && !it.startsWith("#") }.toHashSet()
         }
     } catch (e: Exception) {
@@ -251,8 +249,8 @@ object PakDb {
     @Volatile private var transferAuto: Set<String>? = null
 
     /** Games whose only pak is the Transfer Pak (assets/tpakauto.tsv: Pokemon Stadium; 2026-11-17). */
-    fun loadTransferAuto(context: Context): Set<String> = transferAuto ?: try {
-        context.assets.open("tpakauto.tsv").bufferedReader().useLines { lines ->
+    fun loadTransferAuto(assets: com.joeysretro.joey64.platform.BundledAssets): Set<String> = transferAuto ?: try {
+        assets.open("tpakauto.tsv").bufferedReader().useLines { lines ->
             lines.map { it.trim().lowercase() }.filter { it.length == 32 && !it.startsWith("#") }.toHashSet()
         }
     } catch (e: Exception) {
@@ -285,8 +283,8 @@ object PakDb {
      * 2026-11-16: a game without Rumble Pak support gets the Controller Pak as its only pak).
      * They read any pak as a Controller Pak: Cruis'n USA with a Rumble Pak stops at "ERROR ACCESSING PAK!".
      */
-    fun loadControllerOnly(context: Context): Set<String> = cpOnly ?: try {
-        context.assets.open("pakonly.tsv").bufferedReader().useLines { lines ->
+    fun loadControllerOnly(assets: com.joeysretro.joey64.platform.BundledAssets): Set<String> = cpOnly ?: try {
+        assets.open("pakonly.tsv").bufferedReader().useLines { lines ->
             lines.map { it.trim().lowercase() }.filter { it.length == 32 && !it.startsWith("#") }.toHashSet()
         }
     } catch (e: Exception) {
