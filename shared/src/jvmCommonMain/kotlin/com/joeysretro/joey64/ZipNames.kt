@@ -21,7 +21,7 @@ import java.nio.charset.CoderResult
 object ZipNames : Charset("x-joey64-zip-names", null) {
     // ZipInputStream silently reports end of archive if the first local header has
     // a preamble. Probe only a bounded prefix, then keep the ordinary entry checks.
-    internal fun romZip(input: java.io.InputStream): java.util.zip.ZipInputStream {
+    fun romZip(input: java.io.InputStream): java.util.zip.ZipInputStream {
         val stream = input.buffered()
         val limit = 4096
         stream.mark(limit + 4)
@@ -50,7 +50,7 @@ object ZipNames : Charset("x-joey64-zip-names", null) {
         throw java.util.zip.ZipException("invalid ZIP entry name").apply { initCause(e) }
     }
 
-    internal fun malformedUtf8(bytes: ByteArray): Boolean = try {
+    fun malformedUtf8(bytes: ByteArray): Boolean = try {
         Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes))
         false
     } catch (_: CharacterCodingException) {

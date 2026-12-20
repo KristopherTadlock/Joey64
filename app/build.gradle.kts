@@ -192,6 +192,7 @@ kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarg
 // Versions are the ones already in the local Gradle cache; JoeyOS's BOM 2026.06.01 is newer.
 dependencies {
     implementation(platform(libs.compose.bom))
+    implementation(project(":shared"))
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.graphics)
     implementation(libs.compose.foundation)

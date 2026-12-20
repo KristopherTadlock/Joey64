@@ -21,6 +21,9 @@ interface NativeFdSpace {
 
 /** A descriptor for [path] in this space, or null where the space cannot give one. */
 fun FileSpace.openFd(path: List<String>, mode: String): ParcelFileDescriptor? = when (this) {
+    is ReadOnlySpace ->
+        if (mode == "r") inner.openFd(path, mode)
+        else throw UnsupportedOperationException("read-only: ${path.joinToString("/")}")
     is NativeFdSpace -> openFd(path, mode)
     is DirSpace -> {
         val f = path.fold(root) { file, seg -> File(file, seg) }

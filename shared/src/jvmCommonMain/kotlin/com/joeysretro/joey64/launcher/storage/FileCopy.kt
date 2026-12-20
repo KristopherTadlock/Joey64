@@ -198,11 +198,8 @@ object FileCopy {
  * Another app's folder (RetroArch's), seen read-only: Joey64 reads and copies from it and the
  * type makes any write, rename or delete fail, so a mistake can't touch the other app's files.
  */
-class ReadOnlySpace(private val inner: FileSpace) : FileSpace by inner, NativeFdSpace {
+class ReadOnlySpace(val inner: FileSpace) : FileSpace by inner {
     override fun openWrite(path: List<String>): OutputStream = throw UnsupportedOperationException("read-only: ${path.joinToString("/")}")
     override fun rename(path: List<String>, newName: String): Boolean = throw UnsupportedOperationException("read-only: ${path.joinToString("/")}")
     override fun delete(path: List<String>): Boolean = throw UnsupportedOperationException("read-only: ${path.joinToString("/")}")
-    override fun openFd(path: List<String>, mode: String) =
-        if (mode == "r") inner.openFd(path, mode)
-        else throw UnsupportedOperationException("read-only: ${path.joinToString("/")}")
 }
