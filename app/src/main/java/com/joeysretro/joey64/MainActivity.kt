@@ -1265,11 +1265,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun kgslModel(): String? = try { File("/sys/class/kgsl/kgsl-3d0/gpu_model").readText().trim().takeIf { it.isNotEmpty() } } catch (_: Exception) { null }
 
     private fun trialStore() = object : GpuTrial.Store {
-        val prefs = getSharedPreferences("gpu_trial", MODE_PRIVATE)
+        val prefs = com.joeysretro.joey64.platform.AndroidKeyValueStores(this@MainActivity).open("gpu_trial")
         override fun get(key: String) = prefs.getString(key, null)
         // commit: on disk before the start that may crash
         override fun put(key: String, value: String?) { prefs.edit().putString(key, value).commit() }
-        override fun keys(): Set<String> = prefs.all.keys
+        override fun keys(): Set<String> = prefs.all().keys
     }
 
     /** GpuRules' switches, unless --es env (a variable) or --es opts (a core option, applied after these) sets them. */
@@ -3503,7 +3503,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var raPopups: com.joeysretro.joey64.achievements.RaPopups? = null
     private var raCache: com.joeysretro.joey64.achievements.RaCache? = null
     private var menuOpen = false
-    private val slotPrefs by lazy { getSharedPreferences("states", Context.MODE_PRIVATE) }
+    private val slotPrefs by lazy { com.joeysretro.joey64.platform.AndroidKeyValueStores(this).open("states") }
 
     /** The slot Save state saves to: the last one saved to or loaded, per game; Slot 1 at first. */
     private fun currentSlot(): Int = states?.let { slotPrefs.getInt("slot/" + it.saveName, 1) }?.coerceIn(1, StateSlots.SLOT_MAX) ?: 1
@@ -4693,7 +4693,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** deviceId to player (-1: no player has it). */
     private val playerOfDevice = HashMap<Int, Int>()
     private val stickCals = HashMap<Int, Controllers.StickCal>()
-    private val stickPrefs by lazy { getSharedPreferences("sticks", Context.MODE_PRIVATE) }
+    private val stickPrefs by lazy { com.joeysretro.joey64.platform.AndroidKeyValueStores(this).open("sticks") }
     /** Players whose port is plugged in this session (the core's ports are set as the game loads). */
     private var portsPresent = 1
 

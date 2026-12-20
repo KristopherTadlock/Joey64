@@ -1,6 +1,5 @@
 package com.joeysretro.joey64
 
-import android.content.SharedPreferences
 import android.view.InputDevice
 import android.view.KeyEvent
 
@@ -175,7 +174,7 @@ object Controllers {
      * clamped to the unit circle. Reach starts at the profile's guess and only grows; it is kept per
      * device (InputDevice.descriptor) across launches.
      */
-    class StickCal(private val key: String, start: Float, prefs: SharedPreferences) {
+    class StickCal(private val key: String, start: Float, prefs: com.joeysretro.joey64.platform.KeyValueStore) {
         // [axis pair][x+, x-, y+, y-]
         private val reach = Array(2) { s -> FloatArray(4) { i -> prefs.getFloat("$key:$s:$i", start) } }
         private var changed = false
@@ -196,7 +195,7 @@ object Controllers {
             return cx to cy
         }
 
-        fun save(prefs: SharedPreferences) {
+        fun save(prefs: com.joeysretro.joey64.platform.KeyValueStore) {
             if (!changed) return
             val e = prefs.edit()
             for (s in 0..1) for (i in 0..3) e.putFloat("$key:$s:$i", reach[s][i])
