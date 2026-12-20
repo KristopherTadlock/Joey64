@@ -114,11 +114,11 @@ object ResNote {
 
     /** This device's GPU family key: the one the game screen kept, else kgsl's. */
     fun family(context: Context): String? =
-        context.getSharedPreferences("device", Context.MODE_PRIVATE).getString(PREF, null) ?: kgslFamily()
+        com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open("device").getString(PREF, null) ?: kgslFamily()
 
     /** The game screen keeps the GPU it found ([com.joeysretro.joey64.GpuRules.familyKey]) for [of]. */
     fun remember(context: Context, familyKey: String) {
-        context.getSharedPreferences("device", Context.MODE_PRIVATE).edit().putString(PREF, familyKey).apply()
+        com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open("device").edit().putString(PREF, familyKey).apply()
     }
 
     private fun kgslFamily(): String? = try {

@@ -354,7 +354,7 @@ object RaBridge {
         else -> SignInState.Failed("RetroAchievements didn't sign you in. Try again later.")
     }
 
-    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open(PREFS)
     private fun avatarFile(context: Context) = File(File(context.filesDir, "ra"), "avatar.png")
 
     /** The account picture for the Account block, kept so it shows offline too. */

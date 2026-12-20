@@ -99,7 +99,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
         }
     }
     val needsPak = ExpansionPak.needed(code)
-    val smoother = remember { context.getSharedPreferences("device", android.content.Context.MODE_PRIVATE).let { p ->
+    val smoother = remember { com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open("device").let { p ->
         if (p.contains("smoother")) p.getBoolean("smoother", false) else null } }
 
     // From the store, not this composition's maps: the Y handler and popups can hold an older composition's

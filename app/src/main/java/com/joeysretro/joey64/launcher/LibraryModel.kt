@@ -579,7 +579,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             if (got > 0) com.joeysretro.joey64.launcher.boxart.CoverImages.changed()
             waitingForNetwork = outcome is BoxArt.Outcome.Offline
             if (outcome is BoxArt.Outcome.Offline) {
-                val prefs = getApplication<Application>().getSharedPreferences("box_art", android.content.Context.MODE_PRIVATE)
+                val prefs = com.joeysretro.joey64.platform.AndroidKeyValueStores(getApplication<Application>()).open("box_art")
                 if (newGames || !prefs.getBoolean("offline_shown", false)) {
                     prefs.edit().putBoolean("offline_shown", true).apply()
                     _offline.value = true
@@ -665,7 +665,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     // Play time (Details): from the launcher starting a game to the launcher being back in front.
     // Counted in uptime, which stops while the device sleeps, so a game left paused with the
     // screen off doesn't count. Kept in prefs: the launcher's process can be gone by then.
-    private val plays get() = getApplication<Application>().getSharedPreferences("plays", android.content.Context.MODE_PRIVATE)
+    private val plays get() = com.joeysretro.joey64.platform.AndroidKeyValueStores(getApplication<Application>()).open("plays")
 
     private fun started(game: LibraryGame) {
         plays.edit().putLong("game", game.id).putLong("uptime", android.os.SystemClock.uptimeMillis())
@@ -741,7 +741,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
      * shared pair from before is still read when its state matches.
      */
     private fun minutesBefore(app: Application, saveName: String, savedAt: Long): Int {
-        val kept = app.getSharedPreferences("recovery", android.content.Context.MODE_PRIVATE)
+        val kept = com.joeysretro.joey64.platform.AndroidKeyValueStores(app).open("recovery")
         fun keptFor(suffix: String) = kept.getLong("closed_at$suffix", 0L).takeIf { it > 0 && kept.getLong("saved_at$suffix", 0L) == savedAt }
         val closedAt = keptFor(":$saveName") ?: keptFor("") ?: if (android.os.Build.VERSION.SDK_INT < 30) null else try {
             app.getSystemService(android.app.ActivityManager::class.java)
@@ -1616,7 +1616,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         netPrefs().edit().apply { if (name.isNullOrBlank()) remove("name") else putString("name", name.take(16)) }.apply()
     }
 
-    private fun netPrefs() = getApplication<Application>().getSharedPreferences("netplay", android.content.Context.MODE_PRIVATE)
+    private fun netPrefs() = com.joeysretro.joey64.platform.AndroidKeyValueStores(getApplication<Application>()).open("netplay")
     private fun deviceModel(): String {
         val m = android.os.Build.MODEL.orEmpty(); val maker = android.os.Build.MANUFACTURER.orEmpty()
         return if (m.startsWith(maker, ignoreCase = true) || maker.isBlank()) m else "$maker $m"

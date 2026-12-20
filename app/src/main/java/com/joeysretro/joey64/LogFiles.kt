@@ -150,7 +150,7 @@ object LogFiles {
     /** Earlier runs' ends that Android recorded and we have not saved yet. */
     private fun previousExits(ctx: Context, dir: File) {
         if (Build.VERSION.SDK_INT < 30) { JLog.i(TAG, "previous exits: needs Android 11"); return }
-        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val prefs = com.joeysretro.joey64.platform.AndroidKeyValueStores(ctx).open(PREFS)
         val seen = prefs.getLong(LAST_EXIT, 0L)
         val am = ctx.getSystemService(ActivityManager::class.java)
         val exits = try { am.getHistoricalProcessExitReasons(null, 0, 10) } catch (e: Exception) { JLog.e(TAG, "previous exits: $e"); return }

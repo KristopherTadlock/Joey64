@@ -147,7 +147,7 @@ object ReportSender {
         // The library scan (LibraryRecords), with the first report too.
         val library = if (once) null else LibraryRecords.waiting(ctx)?.let { o -> ReportJson.libraryEvent(o.record)?.let { o to it } }
 
-        val devicePrefs = ctx.getSharedPreferences("device", Context.MODE_PRIVATE)
+        val devicePrefs = com.joeysretro.joey64.platform.AndroidKeyValueStores(ctx).open("device")
         val app = AppUpdates.installedVersion(ctx)
         val outcome = deliver(
             root = ReportFiles.dir(ctx), once = once, sessions = sessions, headers = headers,

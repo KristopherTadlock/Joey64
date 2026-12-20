@@ -127,7 +127,7 @@ object StateRequests {
 
     // ---- On the device ----
 
-    private fun prefs(ctx: Context) = ctx.getSharedPreferences("state_requests", Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = com.joeysretro.joey64.platform.AndroidKeyValueStores(ctx).open("state_requests")
 
     fun prefsOf(ctx: Context, wanted: Map<String, Wanted>): Prefs {
         val p = prefs(ctx)

@@ -645,7 +645,7 @@ private data class AboutInfo(val core: String, val coreDetail: String, val coreS
         private fun name() = if (Build.MODEL.startsWith(Build.MANUFACTURER, ignoreCase = true)) Build.MODEL else "${maker()} ${Build.MODEL}"
 
         /** The renderer MainActivity picked at the last game start, or a note that none has run yet. */
-        fun renderer(context: Context): String = when (context.getSharedPreferences("device", Context.MODE_PRIVATE).getString("renderer", null)) {
+        fun renderer(context: Context): String = when (com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open("device").getString("renderer", null)) {
             "parallel" -> "parallel-RDP · Vulkan"
             "gliden64" -> "GLideN64 · OpenGL ES"
             else -> context.strText(Str.about_renderer_none)
