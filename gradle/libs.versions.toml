@@ -1,7 +1,12 @@
 # Version catalog: the one place Android and the shared module import
-# their versions from (docs/linux-port-design.md section 4.7), so the
-# two targets cannot drift onto different Kotlin/Compose/DataStore
-# lines. Versions are unchanged from the inline ones they replace.
+# their versions from (docs/linux-port-design.md section 4.7).
+# Versions started as exact copies of the inline ones they replaced;
+# DataStore 1.1.7, Compose Multiplatform and coroutines are PR 1 lines.
+# compose-bom and compose-multiplatform must move together: CMP 1.8.2 is
+# the line whose Android artifacts match BOM 2025.06.00 (Compose 1.8.2 /
+# Material3 1.3.2); bump one alone and the targets split Compose runtimes.
+# compose-* library entries carry no version (BOM-supplied in :app);
+# :shared gets Compose from the CMP pin, so do not add libs.compose.* there.
 [versions]
 agp = "8.13.2"
 kotlin = "2.2.21"

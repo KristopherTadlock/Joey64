@@ -37,8 +37,10 @@ class ComposeResourcesParityTest {
 
     private fun convert(text: String): String {
         var out = text
+        if (out.length >= 2 && out.startsWith("\"") && out.endsWith("\"")) out = out.substring(1, out.length - 1)
         if (Regex("%\\d+\\$[a-zA-Z]").containsMatchIn(out)) out = out.replace("%%", "%")
-        return out.replace("\\'", "'").replace("\\\"", "\"").replace("\\\\", "\\")
+        return out.replace("\\n", "\n").replace("\\t", "\t")
+            .replace("\\'", "'").replace("\\\"", "\"").replace("\\\\", "\\")
     }
 
     @Test
@@ -47,7 +49,9 @@ class ComposeResourcesParityTest {
         val generated = File("build/generated/joeyComposeResources")
         val locales = res.listFiles { f -> f.name.startsWith("values") && File(f, "strings.xml").exists() }
             .orEmpty().map { it.name }.sorted()
-        assertEquals(listOf("values", "values-zh-rCN", "values-zh-rTW"), locales)
+        // Any locale a translator adds is checked the same way; the list is
+        // discovered, not hardcoded, so a new translation needs no test edit.
+        assertEquals(true, locales.contains("values"))
         for (locale in locales) {
             val android = entries(File(res, "$locale/strings.xml"))
             val compose = entries(File(generated, "$locale/strings.xml"))

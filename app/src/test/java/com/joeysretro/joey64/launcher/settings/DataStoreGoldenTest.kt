@@ -22,7 +22,11 @@ import java.nio.file.Files
  * on every installed copy, so a newer DataStore must read that file as-is, and
  * what it writes must stay readable if the upgrade is rolled back. The fixture
  * beside this test (datastore-1.0.0.preferences_pb) was written by 1.0.0 with
- * the values below; the keys are SettingsStore's real ones.
+ * the values below. theme/rom_folders/download_box_art are SettingsStore's
+ * real keys; last_look_day is deliberately not (the real key is
+ * library_last_look_day), so the write test also proves unknown keys survive
+ * an edit untouched. Rollback (1.0.0 reading a 1.1.7-written file) is not
+ * covered here and is owed on device.
  */
 class DataStoreGoldenTest {
     private val theme = stringPreferencesKey("theme")

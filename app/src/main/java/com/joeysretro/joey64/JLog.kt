@@ -25,7 +25,7 @@ object AndroidLogSink : LogSink {
 /** Logging from the Kotlin side, through the same native sink as the host's lines. */
 object JLog {
     /** The sink lines go to; each shell installs its own at start. */
-    var sink: LogSink = AndroidLogSink
+    @Volatile var sink: LogSink = AndroidLogSink
 
     fun i(tag: String, msg: String) = line(Log.INFO, tag, msg)
     fun w(tag: String, msg: String) = line(Log.WARN, tag, msg)

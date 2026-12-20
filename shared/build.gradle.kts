@@ -28,8 +28,14 @@ val generateComposeResources by tasks.registering(Exec::class) {
     inputs.dir(resDir)
     inputs.file(layout.projectDirectory.file("../devtools/gen-compose-resources.py"))
     outputs.dir(outDir)
+    // python3 on Linux/macOS, python/py on the maintainer's Windows setup.
+    val python = listOf("python3", "python", "py").firstOrNull { name ->
+        System.getenv("PATH").orEmpty().split(File.pathSeparator)
+            .any { dir -> File(dir, name).canExecute() || File(dir, "$name.exe").canExecute() }
+    } ?: "python3"
+    doFirst { outDir.get().asFile.deleteRecursively() }
     commandLine(
-        "python3",
+        python,
         layout.projectDirectory.file("../devtools/gen-compose-resources.py").asFile.absolutePath,
         resDir.asFile.absolutePath,
         outDir.get().asFile.absolutePath,
@@ -57,12 +63,16 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(compose.components.resources)
+            // Compile-only: the generated Res class references these types,
+            // but the resources runtime must not ship in the Android APK
+            // (it brings a manifest ContentProvider). jvmMain adds the real
+            // dependency, where the generated resources actually live.
+            compileOnly(compose.components.resources)
             implementation(libs.datastore.preferences.core)
             implementation(libs.kotlinx.coroutines.core)
         }
 
-        // The bulk of the shared code: java.io.File and org.json are JVM APIs,
+        // The bulk of the shared code: File and org.json are JVM APIs,
         // so it cannot live in commonMain. org.json is compile-only here: on
         // Android the framework copy must stay the one that runs (a bundled
         // copy would shadow it), and the JVM target adds the real jar itself.
@@ -94,6 +104,10 @@ kotlin {
             dependsOn(jvmCommonMain)
             dependencies {
                 implementation(libs.org.json)
+                // Only the JVM target carries generated Compose resources in
+                // PR 1; Android reads its own res/values and must not gain
+                // the resources runtime in the APK.
+                implementation(compose.components.resources)
             }
         }
 

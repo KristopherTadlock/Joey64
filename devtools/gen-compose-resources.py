@@ -30,9 +30,13 @@ FORMAT_ARG = re.compile(r"%\d+\$[a-zA-Z]")
 def convert(text):
     if text is None:
         return ""
+    # Android strips surrounding quotes (they only protect edge spaces).
+    if len(text) >= 2 and text.startswith('"') and text.endswith('"'):
+        text = text[1:-1]
     if FORMAT_ARG.search(text):
         text = text.replace("%%", "%")
-    return text.replace("\\'", "'").replace('\\"', '"').replace("\\\\", "\\")
+    return (text.replace("\\n", "\n").replace("\\t", "\t")
+            .replace("\\'", "'").replace('\\"', '"').replace("\\\\", "\\"))
 
 
 def inner_text(elem):

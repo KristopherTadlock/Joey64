@@ -202,4 +202,5 @@ class ReadOnlySpace(val inner: FileSpace) : FileSpace by inner {
     override fun openWrite(path: List<String>): OutputStream = throw UnsupportedOperationException("read-only: ${path.joinToString("/")}")
     override fun rename(path: List<String>, newName: String): Boolean = throw UnsupportedOperationException("read-only: ${path.joinToString("/")}")
     override fun delete(path: List<String>): Boolean = throw UnsupportedOperationException("read-only: ${path.joinToString("/")}")
+    override fun setModified(path: List<String>, time: Long): Boolean = throw UnsupportedOperationException("read-only: ${path.joinToString("/")}")
 }
