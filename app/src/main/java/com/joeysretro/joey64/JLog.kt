@@ -2,15 +2,6 @@ package com.joeysretro.joey64
 
 import android.util.Log
 
-/**
- * Where log lines go (docs/linux-port-design.md section 4.4, seam 9): the session
- * log and logcat on Android, stderr and the session log on Linux. The format is
- * the callers'; a sink only carries the line.
- */
-interface LogSink {
-    fun line(prio: Int, tag: String, msg: String)
-}
-
 /** Android's sink: the native session-log sink first, logcat when there is no native library. */
 object AndroidLogSink : LogSink {
     override fun line(prio: Int, tag: String, msg: String) {
