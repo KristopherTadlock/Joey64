@@ -23,5 +23,8 @@ object AndroidShell {
         JLog.sink = AndroidLogSink
         ResTable.install()
         com.joeysretro.joey64.controls.InputNames.platformName = android.view.KeyEvent::keyCodeToString
+        com.joeysretro.joey64.launcher.boxart.ScreenScraper.scrambledDevId = BuildConfig.SS_DEV_ID
+        com.joeysretro.joey64.launcher.boxart.ScreenScraper.scrambledDevPassword = BuildConfig.SS_DEV_PASSWORD
+        com.joeysretro.joey64.launcher.boxart.ScreenScraper.versionName = BuildConfig.VERSION_NAME
     }
 }

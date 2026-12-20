@@ -1,6 +1,5 @@
 package com.joeysretro.joey64.launcher.boxart
 
-import com.joeysretro.joey64.BuildConfig
 import com.joeysretro.joey64.Capped
 import org.json.JSONObject
 import java.io.FileNotFoundException
@@ -25,11 +24,16 @@ object ScreenScraper {
     private fun unscramble(hex: String): String =
         String(ByteArray(hex.length / 2) { i -> (hex.substring(i * 2, i * 2 + 2).toInt(16) xor KEY[i % KEY.length].code).toByte() })
 
-    private val devId by lazy { unscramble(BuildConfig.SS_DEV_ID) }
-    private val devPassword by lazy { unscramble(BuildConfig.SS_DEV_PASSWORD) }
+    /** The scrambled developer login and version, installed by the shell from its build config. */
+    @Volatile var scrambledDevId: String = ""
+    @Volatile var scrambledDevPassword: String = ""
+    @Volatile var versionName: String = ""
+
+    private val devId by lazy { unscramble(scrambledDevId) }
+    private val devPassword by lazy { unscramble(scrambledDevPassword) }
 
     /** False in a build made without the login: no box art can be looked up. */
-    val usable: Boolean get() = BuildConfig.SS_DEV_ID.isNotEmpty() && BuildConfig.SS_DEV_PASSWORD.isNotEmpty()
+    val usable: Boolean get() = scrambledDevId.isNotEmpty() && scrambledDevPassword.isNotEmpty()
 
     /** Not looked up for now: the server is busy, closed to accountless callers, or today's quota is used. Try later. */
     class Busy(val code: Int) : IOException("ScreenScraper answered $code")
@@ -72,7 +76,7 @@ object ScreenScraper {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 10_000
         c.readTimeout = 30_000
-        c.setRequestProperty("User-Agent", "Joey64/${BuildConfig.VERSION_NAME}")
+        c.setRequestProperty("User-Agent", "Joey64/$versionName")
         try {
             return readResponse(c, what)
         } finally {

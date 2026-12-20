@@ -13,7 +13,6 @@ import android.view.View
 import android.view.WindowManager
 
 /** One player in the room, from [com.joeysretro.joey64.NativeBridge.netplayPlayers]. */
-data class NetPlayer(val player: Int, val name: String, val pingMs: Int)
 
 object NetPlayers {
     /** "1|Odin3|5;2|Odin2 Portal|118" -> players by number; "" (no list yet) -> none. */

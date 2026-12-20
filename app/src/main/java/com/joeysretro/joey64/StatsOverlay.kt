@@ -372,7 +372,7 @@ private class StatsView(context: Context) : View(context) {
                 r.value != null -> {
                     val baseline = y + (h - (sValue.descent() - sValue.ascent())) / 2 - sValue.ascent()
                     canvas.drawText(r.text, left, baseline, sName)
-                    canvas.drawText(r.value, right - sValue.measureText(r.value), baseline, sValue)
+                    canvas.drawText(r.value!!, right - sValue.measureText(r.value!!), baseline, sValue)
                 }
                 else -> {
                     val p = if (r.heading) sHead else sQuiet
