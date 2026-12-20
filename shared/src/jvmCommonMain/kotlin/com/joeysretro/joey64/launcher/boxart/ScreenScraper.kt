@@ -29,8 +29,8 @@ object ScreenScraper {
     @Volatile var scrambledDevPassword: String = ""
     @Volatile var versionName: String = ""
 
-    private val devId by lazy { unscramble(scrambledDevId) }
-    private val devPassword by lazy { unscramble(scrambledDevPassword) }
+    private val devId: String get() = unscramble(scrambledDevId)
+    private val devPassword: String get() = unscramble(scrambledDevPassword)
 
     /** False in a build made without the login: no box art can be looked up. */
     val usable: Boolean get() = scrambledDevId.isNotEmpty() && scrambledDevPassword.isNotEmpty()

@@ -84,6 +84,12 @@ private const val TEST_NAME = "joey64-check"
 class LauncherCheckActivity : ComponentActivity() {
     private val keys = KeyNormaliser { super.dispatchKeyEvent(it) }
 
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(base)
+        com.joeysretro.joey64.AndroidShell.install()
+        com.joeysretro.joey64.launcher.text.AppLanguage.apply(this, base)
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean = keys.dispatch(event)
 
     override fun onCreate(savedInstanceState: Bundle?) {
