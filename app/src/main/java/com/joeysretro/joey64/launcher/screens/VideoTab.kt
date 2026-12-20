@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.data.get
+
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.components.PopupRows
 import com.joeysretro.joey64.launcher.components.TwoColumns

@@ -22,6 +22,7 @@ import com.joeysretro.joey64.launcher.boxart.coverStartAllowed
 import com.joeysretro.joey64.states.GameStates
 import com.joeysretro.joey64.states.StateSlots
 import com.joeysretro.joey64.launcher.data.LibraryDb
+import com.joeysretro.joey64.launcher.data.get
 import com.joeysretro.joey64.launcher.settings.SettingsStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.withLock

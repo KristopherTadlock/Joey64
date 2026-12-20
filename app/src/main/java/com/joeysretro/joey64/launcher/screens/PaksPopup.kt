@@ -30,6 +30,7 @@ import com.joeysretro.joey64.launcher.components.LocalFocusLanding
 import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.data.LibraryDb
+import com.joeysretro.joey64.launcher.data.get
 import com.joeysretro.joey64.states.GameStates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

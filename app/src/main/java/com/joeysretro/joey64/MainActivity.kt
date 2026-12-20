@@ -1,5 +1,7 @@
 package com.joeysretro.joey64
 
+import com.joeysretro.joey64.launcher.data.get
+
 import com.joeysretro.joey64.launcher.text.pluralText
 import com.joeysretro.joey64.launcher.text.strText
 import kotlinx.coroutines.cancel

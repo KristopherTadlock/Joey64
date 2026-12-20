@@ -7,6 +7,7 @@ import androidx.annotation.StringRes
 import android.content.Context
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.launcher.data.LibraryDb
+import com.joeysretro.joey64.launcher.data.get
 import com.joeysretro.joey64.launcher.settings.SettingsStore
 import com.joeysretro.joey64.launcher.settings.GameBoyFolders
 import com.joeysretro.joey64.launcher.storage.DataKind

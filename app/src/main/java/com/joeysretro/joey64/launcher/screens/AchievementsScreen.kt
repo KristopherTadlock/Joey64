@@ -79,6 +79,7 @@ import com.joeysretro.joey64.launcher.components.rememberBadge
 import com.joeysretro.joey64.launcher.controls.Control
 import com.joeysretro.joey64.launcher.controls.ControlBus
 import com.joeysretro.joey64.launcher.data.LibraryDb
+import com.joeysretro.joey64.launcher.data.get
 import com.joeysretro.joey64.launcher.ingame.SlotDates
 import com.joeysretro.joey64.launcher.ingame.boldParts
 import com.joeysretro.joey64.launcher.text.Words

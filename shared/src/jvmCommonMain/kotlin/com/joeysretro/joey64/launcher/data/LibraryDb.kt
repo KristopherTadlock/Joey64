@@ -1,11 +1,9 @@
 package com.joeysretro.joey64.launcher.data
 
 import com.joeysretro.joey64.launcher.storage.RomFolderRules
-import android.content.ContentValues
-import android.content.Context
-import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteOpenHelper
-import androidx.core.database.sqlite.transaction
+import com.joeysretro.joey64.platform.Conflict
+import com.joeysretro.joey64.platform.RowValues
+import com.joeysretro.joey64.platform.SqlExecutor
 import com.joeysretro.joey64.launcher.library.FoundRom
 import com.joeysretro.joey64.launcher.library.KnownFile
 import com.joeysretro.joey64.launcher.library.RomHeader
@@ -197,21 +195,6 @@ object LibrarySchema {
     )
 
     /**
-     * One upgrade step, safe to run again (0.2.11 audit low: no onDowngrade). Every step only adds (a table, an index, a
-     * nullable column) or marks files to read again, so a tester going back to an older build keeps the newer database
-     * as it is ([LibraryDb.onDowngrade]); when they update again the steps after the old version run a second time,
-     * and what's already there is passed over instead of stopping the launcher.
-     */
-    fun step(db: android.database.sqlite.SQLiteDatabase, sql: String) {
-        try {
-            db.execSQL(sql)
-        } catch (e: android.database.SQLException) {
-            val m = e.message.orEmpty()
-            if ("duplicate column name" !in m && "already exists" !in m) throw e
-        }
-    }
-
-    /**
      * Version 10 (2026-11-30): no new columns. Files kept as not N64 ROMs are read once more, since the scan now
      * tells a zip or 7z by its first bytes too (a player's Ocarina of Time was a zip renamed .z64, report 278).
      */
@@ -304,75 +287,29 @@ data class ArtLookup(val gameId: Long, val md5: String, val fileName: String, va
 data class GameFile(val uri: String, val treeUri: String, val name: String)
 
 /**
- * The launcher's database. One instance per process ([get]); SQLiteOpenHelper serialises access.
- * Write-ahead logging, so the library can read while a scan writes, and foreign keys on (SQLite
- * leaves them off by default).
+ * The launcher's database. One instance per process (the Android shell's
+ * LibraryDb.get); the executor serialises access. Write-ahead logging, so
+ * the library can read while a scan writes, and foreign keys on (SQLite
+ * leaves them off by default) are the Android helper's onConfigure.
  */
-class LibraryDb private constructor(context: Context) :
-    SQLiteOpenHelper(context, NAME, null, LibrarySchema.VERSION) {
-
-    override fun onConfigure(db: SQLiteDatabase) {
-        db.setForeignKeyConstraintsEnabled(true)
-        db.enableWriteAheadLogging()
-    }
-
-    override fun onCreate(db: SQLiteDatabase) {
-        for (sql in LibrarySchema.V1 + LibrarySchema.V2 + LibrarySchema.V3 + LibrarySchema.V4 + LibrarySchema.V5 + LibrarySchema.V6 + LibrarySchema.V7 + LibrarySchema.V8 + LibrarySchema.V9) db.execSQL(sql)
-    }
-
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Version 1 is the first. Each later version adds a step here; nothing is ever dropped
-        // and rebuilt, since play time and collections can't be scanned back.
-        if (oldVersion < 2) for (sql in LibrarySchema.V2) LibrarySchema.step(db, sql)
-        if (oldVersion < 3) {
-            for (sql in LibrarySchema.V3) LibrarySchema.step(db, sql)
-            // Read every file again (a size no file has), so the new columns fill in. Games, play
-            // time and covers stay: they're keyed by MD5.
-            db.execSQL("UPDATE files SET size = -1")
-        }
-        if (oldVersion < 4) {
-            for (sql in LibrarySchema.V4) LibrarySchema.step(db, sql)
-            db.execSQL("UPDATE files SET size = -1")
-        }
-        if (oldVersion < 5) for (sql in LibrarySchema.V5) LibrarySchema.step(db, sql)
-        if (oldVersion < 6) for (sql in LibrarySchema.V6) LibrarySchema.step(db, sql)
-        if (oldVersion < 7) for (sql in LibrarySchema.V7) LibrarySchema.step(db, sql)
-        if (oldVersion < 8) {
-            for (sql in LibrarySchema.V8) LibrarySchema.step(db, sql)
-            db.execSQL("UPDATE files SET size = -1")
-        }
-        if (oldVersion < 9) for (sql in LibrarySchema.V9) LibrarySchema.step(db, sql)
-        if (oldVersion < 10) db.execSQL(LibrarySchema.REREAD_NOT_ROMS)
-        // A later version that adds a header column: its SQL, then db.execSQL(LibrarySchema.REREAD_HEADER).
-        // Every step goes through LibrarySchema.step and only adds, so a database a downgrade left can be upgraded again.
-    }
-
-    /**
-     * A build older than the database (a tester going back a version): keep it. The newer versions only added nullable
-     * columns, tables and indexes the older code doesn't read, and play time and collections can't be scanned back;
-     * SQLiteOpenHelper's default threw and the launcher couldn't open the library (0.2.11 audit low). Updating again
-     * runs the newer steps once more through [LibrarySchema.step].
-     */
-    override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        com.joeysretro.joey64.JLog.i("LibraryDb", "library database $oldVersion kept for this older build ($newVersion)")
-    }
+class LibraryDb(val db: SqlExecutor) {
 
     /** The library's game id for ROM MD5 [md5] (.z64 order), or null when it isn't a library game. */
     fun gameIdByMd5(md5: String): Long? =
-        readableDatabase.rawQuery("SELECT id FROM games WHERE md5 = ?", arrayOf(md5.lowercase())).use { c -> if (c.moveToFirst()) c.getLong(0) else null }
+        db.readSession().query("SELECT id FROM games WHERE md5 = ?", listOf(md5.lowercase())).use { c -> if (c.moveToFirst()) c.getLong(0) else null }
 
     /** Adds a finished play session and keeps the game's total and last-played in step. */
     fun recordPlay(gameId: Long, startedAt: Long, seconds: Long) {
         if (seconds <= 0) return
-        writableDatabase.transaction {
-            insertOrThrow("play_sessions", null, ContentValues().apply {
+        db.writeSession().transaction {
+            insert("play_sessions", RowValues().apply {
                 put("game_id", gameId)
                 put("started_at", startedAt)
                 put("seconds", seconds)
-            })
-            execSQL(
+            }, Conflict.Throw)
+            exec(
                 "UPDATE games SET play_seconds = play_seconds + ?, last_played_at = MAX(IFNULL(last_played_at, 0), ?) WHERE id = ?",
-                arrayOf<Any>(seconds, startedAt + seconds * 1000, gameId),
+                listOf<Any>(seconds, startedAt + seconds * 1000, gameId),
             )
         }
     }
@@ -383,9 +320,9 @@ class LibraryDb private constructor(context: Context) :
      * art aren't in it: the scan finds them again.
      */
     fun exportLists(): org.json.JSONObject {
-        val db = readableDatabase
+        val db = db.readSession()
         val games = org.json.JSONArray()
-        db.rawQuery("SELECT g.md5, g.crc32, g.header_id, g.title, g.added_at, g.last_played_at, g.favorite, g.hidden_at, g.picked_at, a.kind" +
+        db.query("SELECT g.md5, g.crc32, g.header_id, g.title, g.added_at, g.last_played_at, g.favorite, g.hidden_at, g.picked_at, a.kind" +
             " FROM games g LEFT JOIN box_art a ON a.game_id = g.id", null).use { c ->
             while (c.moveToNext()) games.put(org.json.JSONObject().apply {
                 put("md5", c.getString(0)); put("crc32", c.getString(1)); if (!c.isNull(2)) put("header_id", c.getString(2))
@@ -398,15 +335,15 @@ class LibraryDb private constructor(context: Context) :
             })
         }
         val sessions = org.json.JSONArray()
-        db.rawQuery("SELECT g.md5, s.started_at, s.seconds FROM play_sessions s JOIN games g ON g.id = s.game_id", null).use { c ->
+        db.query("SELECT g.md5, s.started_at, s.seconds FROM play_sessions s JOIN games g ON g.id = s.game_id", null).use { c ->
             while (c.moveToNext()) sessions.put(org.json.JSONArray().put(c.getString(0)).put(c.getLong(1)).put(c.getLong(2)))
         }
         val collections = org.json.JSONArray()
-        db.rawQuery("SELECT id, name, position, created_at FROM collections ORDER BY position", null).use { c ->
+        db.query("SELECT id, name, position, created_at FROM collections ORDER BY position", null).use { c ->
             while (c.moveToNext()) {
                 val list = org.json.JSONArray()
-                db.rawQuery("SELECT g.md5 FROM collection_games cg JOIN games g ON g.id = cg.game_id WHERE cg.collection_id = ? ORDER BY cg.position",
-                    arrayOf(c.getLong(0).toString())).use { g -> while (g.moveToNext()) list.put(g.getString(0)) }
+                db.query("SELECT g.md5 FROM collection_games cg JOIN games g ON g.id = cg.game_id WHERE cg.collection_id = ? ORDER BY cg.position",
+                    listOf(c.getLong(0).toString())).use { g -> while (g.moveToNext()) list.put(g.getString(0)) }
                 collections.put(org.json.JSONObject().apply { put("name", c.getString(1)); put("position", c.getInt(2)); put("created_at", c.getLong(3)); put("games", list) })
             }
         }
@@ -419,31 +356,31 @@ class LibraryDb private constructor(context: Context) :
      * out again), and a collection of the same name gets the backup's games. Games not in the backup stay.
      */
     fun importLists(o: org.json.JSONObject, now: Long = System.currentTimeMillis()) {
-        writableDatabase.transaction {
-            fun idOf(md5: String) = rawQuery("SELECT id FROM games WHERE md5 = ?", arrayOf(md5)).use { c -> if (c.moveToFirst()) c.getLong(0) else null }
+        db.writeSession().transaction {
+            fun idOf(md5: String) = query("SELECT id FROM games WHERE md5 = ?", listOf(md5)).use { c -> if (c.moveToFirst()) c.getLong(0) else null }
             val games = o.optJSONArray("games") ?: org.json.JSONArray()
             for (i in 0 until games.length()) {
                 val g = games.getJSONObject(i)
                 val md5 = g.optString("md5").lowercase().takeIf { it.length == 32 } ?: continue
-                insertWithOnConflict("games", null, ContentValues().apply {
+                insert("games", RowValues().apply {
                     put("md5", md5); put("crc32", g.optString("crc32")); if (g.has("header_id")) put("header_id", g.optString("header_id"))
                     put("title", g.optString("title", md5)); put("added_at", g.optLong("added_at", now))
-                }, SQLiteDatabase.CONFLICT_IGNORE)
-                update("games", ContentValues().apply {
+                }, Conflict.Ignore)
+                update("games", RowValues().apply {
                     put("favorite", if (g.optBoolean("favorite")) 1 else 0)
                     if (g.has("hidden_at")) put("hidden_at", g.optLong("hidden_at")) else putNull("hidden_at")
                     // A backup from before Versions keeps the picks made here.
                     if (g.has("picked_at")) put("picked_at", g.optLong("picked_at"))
-                }, "md5 = ?", arrayOf(md5))
+                }, "md5 = ?", listOf(md5))
                 // No box art comes back; a backup that carries the choices ("art_choices") and doesn't hide this
                 // game's cover takes a No box art made here away, so it is looked up again.
                 val id = idOf(md5) ?: continue
                 if (g.optString("art") == ArtKind.Hidden.db) {
-                    val row = ContentValues().apply { put("kind", ArtKind.Hidden.db) }
-                    if (update("box_art", row, "game_id = ?", arrayOf(id.toString())) == 0)
-                        insertOrThrow("box_art", null, row.apply { put("game_id", id); put("checked_at", 0L) })
+                    val row = RowValues().apply { put("kind", ArtKind.Hidden.db) }
+                    if (update("box_art", row, "game_id = ?", listOf(id.toString())) == 0)
+                        insert("box_art", row.apply { put("game_id", id); put("checked_at", 0L) }, Conflict.Throw)
                 } else if (o.optBoolean("art_choices")) {
-                    delete("box_art", "game_id = ? AND kind = ?", arrayOf(id.toString(), ArtKind.Hidden.db))
+                    delete("box_art", "game_id = ? AND kind = ?", listOf(id.toString(), ArtKind.Hidden.db))
                 }
             }
             val touched = mutableSetOf<Long>()
@@ -452,31 +389,31 @@ class LibraryDb private constructor(context: Context) :
                 val s = sessions.optJSONArray(i) ?: continue
                 val id = idOf(s.optString(0).lowercase()) ?: continue
                 val at = s.optLong(1); val sec = s.optLong(2)
-                val have = rawQuery("SELECT 1 FROM play_sessions WHERE game_id = ? AND started_at = ?", arrayOf(id.toString(), at.toString())).use { it.moveToFirst() }
+                val have = query("SELECT 1 FROM play_sessions WHERE game_id = ? AND started_at = ?", listOf(id.toString(), at.toString())).use { it.moveToFirst() }
                 if (!have && sec > 0) {
-                    insertOrThrow("play_sessions", null, ContentValues().apply { put("game_id", id); put("started_at", at); put("seconds", sec) })
+                    insert("play_sessions", RowValues().apply { put("game_id", id); put("started_at", at); put("seconds", sec) }, Conflict.Throw)
                     touched += id
                 }
             }
-            for (id in touched) execSQL(
+            for (id in touched) exec(
                 "UPDATE games SET play_seconds = (SELECT IFNULL(SUM(seconds), 0) FROM play_sessions WHERE game_id = ?1)," +
                     " last_played_at = MAX(IFNULL(last_played_at, 0), (SELECT IFNULL(MAX(started_at + seconds * 1000), 0) FROM play_sessions WHERE game_id = ?1)) WHERE id = ?1",
-                arrayOf<Any>(id))
+                listOf<Any>(id))
             val collections = o.optJSONArray("collections") ?: org.json.JSONArray()
             for (i in 0 until collections.length()) {
                 val c = collections.getJSONObject(i)
                 val name = c.optString("name").takeIf { it.isNotBlank() } ?: continue
-                var cid = rawQuery("SELECT id FROM collections WHERE name = ?", arrayOf(name)).use { r -> if (r.moveToFirst()) r.getLong(0) else null }
+                var cid = query("SELECT id FROM collections WHERE name = ?", listOf(name)).use { r -> if (r.moveToFirst()) r.getLong(0) else null }
                 if (cid == null) {
-                    val pos = rawQuery("SELECT IFNULL(MAX(position), -1) + 1 FROM collections", null).use { r -> r.moveToFirst(); r.getInt(0) }
-                    cid = insertOrThrow("collections", null, ContentValues().apply { put("name", name); put("position", pos); put("created_at", c.optLong("created_at", now)) })
+                    val pos = query("SELECT IFNULL(MAX(position), -1) + 1 FROM collections", null).use { r -> r.moveToFirst(); r.getInt(0) }
+                    cid = insert("collections", RowValues().apply { put("name", name); put("position", pos); put("created_at", c.optLong("created_at", now)) }, Conflict.Throw)
                 }
-                delete("collection_games", "collection_id = ?", arrayOf(cid.toString()))
+                delete("collection_games", "collection_id = ?", listOf(cid.toString()))
                 val list = c.optJSONArray("games") ?: org.json.JSONArray()
                 var p = 0
                 for (k in 0 until list.length()) {
                     val id = idOf(list.optString(k).lowercase()) ?: continue
-                    insertWithOnConflict("collection_games", null, ContentValues().apply { put("collection_id", cid); put("game_id", id); put("position", p++) }, SQLiteDatabase.CONFLICT_IGNORE)
+                    insert("collection_games", RowValues().apply { put("collection_id", cid); put("game_id", id); put("position", p++) }, Conflict.Ignore)
                 }
             }
         }
@@ -484,13 +421,13 @@ class LibraryDb private constructor(context: Context) :
 
     /** Each game's files' names (game id, file name), for counting their saves (LibraryModel's save counts). */
     fun gameFileNames(): List<Pair<Long, String>> =
-        readableDatabase.rawQuery("SELECT game_id, name FROM files WHERE game_id IS NOT NULL", null).use { c ->
+        db.readSession().query("SELECT game_id, name FROM files WHERE game_id IS NOT NULL", null).use { c ->
             buildList { while (c.moveToNext()) add(c.getLong(0) to c.getString(1)) }
         }
 
     /** Every file the library knows, for the scan to compare against (ScanPlanner). */
     fun knownFiles(): List<KnownFile> =
-        readableDatabase.rawQuery("SELECT uri, tree_uri, size, modified, game_id, reread FROM files", null).use { c ->
+        db.readSession().query("SELECT uri, tree_uri, size, modified, game_id, reread FROM files", null).use { c ->
             buildList {
                 while (c.moveToNext()) add(KnownFile(c.getString(0), c.getString(1), c.getLong(2), c.getLong(3), if (c.isNull(4)) null else c.getLong(4),
                     headerOnly = c.getString(5) == "header"))
@@ -502,16 +439,16 @@ class LibraryDb private constructor(context: Context) :
      * and clears the file's mark. A 64DD disk ([header] null: no cartridge header) only has its mark cleared.
      */
     fun saveHeader(uri: String, gameId: Long, header: RomHeader?) {
-        writableDatabase.transaction {
-            if (header != null) update("games", ContentValues().apply {
+        db.writeSession().transaction {
+            if (header != null) update("games", RowValues().apply {
                 put("header_id", header.gameCode)
                 put("region", header.region.code.code)
                 put("revision", header.revision)
                 put("header_name", header.packName)
                 if (header.crc1 == 0L && header.crc2 == 0L) putNull("header_key")
                 else put("header_key", com.joeysretro.joey64.cheats.CheatLogic.keyOf(header))
-            }, "id = ?", arrayOf(gameId.toString()))
-            execSQL("UPDATE files SET reread = NULL WHERE uri = ?", arrayOf<Any>(uri))
+            }, "id = ?", listOf(gameId.toString()))
+            exec("UPDATE files SET reread = NULL WHERE uri = ?", listOf<Any>(uri))
         }
     }
 
@@ -523,17 +460,17 @@ class LibraryDb private constructor(context: Context) :
      */
     fun saveRead(file: FoundRom, info: RomInfo?, title: String, now: Long): Long? {
         var gameId: Long? = null
-        writableDatabase.transaction {
+        db.writeSession().transaction {
             if (info != null) {
-                insertWithOnConflict("games", null, ContentValues().apply {
+                insert("games", RowValues().apply {
                     put("md5", info.md5)
                     put("crc32", info.crc32)
                     put("header_id", info.header.gameCode)
                     put("title", title)
                     put("added_at", now)
-                }, SQLiteDatabase.CONFLICT_IGNORE)
-                gameId = rawQuery("SELECT id FROM games WHERE md5 = ?", arrayOf(info.md5)).use { c -> if (c.moveToFirst()) c.getLong(0) else null }
-                update("games", ContentValues().apply {
+                }, Conflict.Ignore)
+                gameId = query("SELECT id FROM games WHERE md5 = ?", listOf(info.md5)).use { c -> if (c.moveToFirst()) c.getLong(0) else null }
+                update("games", RowValues().apply {
                     put("header_id", info.header.gameCode)
                     put("region", info.header.region.code.code)
                     put("revision", info.header.revision)
@@ -542,9 +479,9 @@ class LibraryDb private constructor(context: Context) :
                     // A 64DD disk has no header CRCs, so no cheat-list key (every disk would share 00000000-00000000-4A).
                     if (info.header.crc1 == 0L && info.header.crc2 == 0L) putNull("header_key")
                     else put("header_key", com.joeysretro.joey64.cheats.CheatLogic.keyOf(info.header))
-                }, "md5 = ?", arrayOf(info.md5))
+                }, "md5 = ?", listOf(info.md5))
             }
-            val row = ContentValues().apply {
+            val row = RowValues().apply {
                 put("uri", file.uri)
                 put("tree_uri", file.treeUri)
                 put("name", file.name)
@@ -554,29 +491,29 @@ class LibraryDb private constructor(context: Context) :
                 put("seen_at", now)
                 putNull("reread")   // a whole read fills every column
             }
-            if (update("files", row, "uri = ?", arrayOf(file.uri)) == 0) insertOrThrow("files", null, row)
+            if (update("files", row, "uri = ?", listOf(file.uri)) == 0) insert("files", row, Conflict.Throw)
         }
         return gameId
     }
 
     fun markSeen(uris: Collection<String>, now: Long) {
         if (uris.isEmpty()) return
-        writableDatabase.transaction {
-            for (u in uris) execSQL("UPDATE files SET seen_at = ? WHERE uri = ?", arrayOf<Any>(now, u))
+        db.writeSession().transaction {
+            for (u in uris) exec("UPDATE files SET seen_at = ? WHERE uri = ?", listOf<Any>(now, u))
         }
     }
 
     /** Files that left their folder. Their games stay (play time and collections can't be scanned back); the library lists games with a file. */
     /** Games per ROM folder (tree URI), files not read yet or not ROMs left out. */
     fun gamesPerFolder(): Map<String, Int> =
-        readableDatabase.rawQuery("SELECT tree_uri, COUNT(DISTINCT game_id) FROM files WHERE game_id IS NOT NULL GROUP BY tree_uri", null).use { c ->
+        db.readSession().query("SELECT tree_uri, COUNT(DISTINCT game_id) FROM files WHERE game_id IS NOT NULL GROUP BY tree_uri", null).use { c ->
             buildMap { while (c.moveToNext()) put(c.getString(0), c.getInt(1)) }
         }
 
     /** Games in [treeUri] that no other folder has: the ones that leave the library with it. */
     fun gamesOnlyIn(treeUri: String): Int =
-        readableDatabase.rawQuery("SELECT COUNT(DISTINCT f.game_id) FROM files f WHERE f.tree_uri = ? AND f.game_id IS NOT NULL" +
-            " AND NOT EXISTS (SELECT 1 FROM files o WHERE o.game_id = f.game_id AND o.tree_uri <> ?)", arrayOf(treeUri, treeUri)).use { c ->
+        db.readSession().query("SELECT COUNT(DISTINCT f.game_id) FROM files f WHERE f.tree_uri = ? AND f.game_id IS NOT NULL" +
+            " AND NOT EXISTS (SELECT 1 FROM files o WHERE o.game_id = f.game_id AND o.tree_uri <> ?)", listOf(treeUri, treeUri)).use { c ->
             if (c.moveToFirst()) c.getInt(0) else 0
         }
 
@@ -584,38 +521,38 @@ class LibraryDb private constructor(context: Context) :
     fun gamesOnlyInAny(trees: Set<String>): Set<Long> {
         if (trees.isEmpty()) return emptySet()
         val marks = trees.joinToString(",") { "?" }
-        return readableDatabase.rawQuery("SELECT game_id FROM files WHERE game_id IS NOT NULL GROUP BY game_id" +
-            " HAVING SUM(CASE WHEN tree_uri IN ($marks) THEN 0 ELSE 1 END) = 0", trees.toTypedArray()).use { c ->
+        return db.readSession().query("SELECT game_id FROM files WHERE game_id IS NOT NULL GROUP BY game_id" +
+            " HAVING SUM(CASE WHEN tree_uri IN ($marks) THEN 0 ELSE 1 END) = 0", trees.toList()).use { c ->
             buildSet { while (c.moveToNext()) add(c.getLong(0)) }
         }
     }
 
     /** A ROM folder taken off the list: its files go, its games stay (play time, favourites). */
     fun forgetFolder(treeUri: String) {
-        writableDatabase.delete("files", "tree_uri = ?", arrayOf(treeUri))
+        db.writeSession().delete("files", "tree_uri = ?", listOf(treeUri))
     }
 
     /** Removes the files of every folder but [trees] (nothing when [trees] is empty); how many went. */
     fun forgetFoldersBut(trees: Set<String>): Int {
         if (trees.isEmpty()) return 0
-        val known = readableDatabase.rawQuery("SELECT DISTINCT tree_uri FROM files", null).use { c ->
+        val known = db.readSession().query("SELECT DISTINCT tree_uri FROM files", null).use { c ->
             buildList { while (c.moveToNext()) if (!c.isNull(0)) add(c.getString(0)) }
         }
         var n = 0
-        for (t in known) if (t !in trees) n += writableDatabase.delete("files", "tree_uri = ?", arrayOf(t))
+        for (t in known) if (t !in trees) n += db.writeSession().delete("files", "tree_uri = ?", listOf(t))
         return n
     }
 
     fun forgetFiles(uris: Collection<String>) {
         if (uris.isEmpty()) return
-        writableDatabase.transaction {
-            for (u in uris) delete("files", "uri = ?", arrayOf(u))
+        db.writeSession().transaction {
+            for (u in uris) delete("files", "uri = ?", listOf(u))
         }
     }
 
     /** The library: every game with at least one file in a ROM folder, by title; hidden ones too ([LibraryGame.hiddenAt]). */
     fun libraryGames(): List<LibraryGame> =
-        readableDatabase.rawQuery(
+        db.readSession().query(
             "SELECT g.id, g.title, g.md5, a.kind, g.crc32, g.last_played_at IS NOT NULL, g.favorite, g.header_key, g.header_id," +
                 " g.last_played_at, g.play_seconds, g.added_at, g.region, g.revision, g.hidden_at, g.picked_at, g.header_name FROM games g LEFT JOIN box_art a ON a.game_id = g.id" +
                 " WHERE EXISTS (SELECT 1 FROM files f WHERE f.game_id = g.id) ORDER BY g.title COLLATE NOCASE",
@@ -635,13 +572,13 @@ class LibraryDb private constructor(context: Context) :
 
     /** The user's collections, oldest first (Favourites isn't one; see [setFavourite]). */
     fun collections(): List<GameCollection> =
-        readableDatabase.rawQuery("SELECT id, name FROM collections ORDER BY position, id", null).use { c ->
+        db.readSession().query("SELECT id, name FROM collections ORDER BY position, id", null).use { c ->
             buildList { while (c.moveToNext()) add(GameCollection(c.getLong(0), c.getString(1))) }
         }
 
     /** Which games each collection holds: collection id to game ids. */
     fun collectionGames(): Map<Long, Set<Long>> =
-        readableDatabase.rawQuery("SELECT collection_id, game_id FROM collection_games", null).use { c ->
+        db.readSession().query("SELECT collection_id, game_id FROM collection_games", null).use { c ->
             val m = HashMap<Long, MutableSet<Long>>()
             while (c.moveToNext()) m.getOrPut(c.getLong(0)) { HashSet() }.add(c.getLong(1))
             m
@@ -649,27 +586,27 @@ class LibraryDb private constructor(context: Context) :
 
     /** Hide game (Settings › Library › Hidden games shows it again): [at] when, null to show it. */
     fun setHidden(gameId: Long, at: Long?) {
-        writableDatabase.execSQL("UPDATE games SET hidden_at = ? WHERE id = ?", arrayOf<Any?>(at, gameId))
+        db.writeSession().exec("UPDATE games SET hidden_at = ? WHERE id = ?", listOf<Any?>(at, gameId))
     }
 
     /** Versions › Select: the copy its game's tile plays from now on (until another is played or picked). */
     fun setPicked(gameId: Long, at: Long) {
-        writableDatabase.execSQL("UPDATE games SET picked_at = ? WHERE id = ?", arrayOf<Any?>(at, gameId))
+        db.writeSession().exec("UPDATE games SET picked_at = ? WHERE id = ?", listOf<Any?>(at, gameId))
     }
 
     fun setFavourite(gameId: Long, on: Boolean) {
-        writableDatabase.execSQL("UPDATE games SET favorite = ? WHERE id = ?", arrayOf<Any>(if (on) 1 else 0, gameId))
+        db.writeSession().exec("UPDATE games SET favorite = ? WHERE id = ?", listOf<Any>(if (on) 1 else 0, gameId))
     }
 
     /** Puts [gameId] in collection [collectionId], or takes it out. */
     fun setInCollection(collectionId: Long, gameId: Long, on: Boolean) {
-        writableDatabase.transaction {
-            if (on) insertWithOnConflict("collection_games", null, ContentValues().apply {
+        db.writeSession().transaction {
+            if (on) insert("collection_games", RowValues().apply {
                 put("collection_id", collectionId)
                 put("game_id", gameId)
                 put("position", System.currentTimeMillis())
-            }, SQLiteDatabase.CONFLICT_IGNORE)
-            else delete("collection_games", "collection_id = ? AND game_id = ?", arrayOf(collectionId.toString(), gameId.toString()))
+            }, Conflict.Ignore)
+            else delete("collection_games", "collection_id = ? AND game_id = ?", listOf(collectionId.toString(), gameId.toString()))
         }
     }
 
@@ -683,35 +620,35 @@ class LibraryDb private constructor(context: Context) :
     /** A new collection named [name] (trimmed), last in the list; null when the name is taken. */
     fun newCollection(name: String, now: Long = System.currentTimeMillis()): Long? {
         if (name.isBlank() || nameTaken(name)) return null
-        return writableDatabase.insertOrThrow("collections", null, ContentValues().apply {
+        return db.writeSession().insert("collections", RowValues().apply {
             put("name", name.trim())
             put("position", now)
             put("created_at", now)
-        })
+        }, Conflict.Throw)
     }
 
     fun renameCollection(id: Long, name: String): Boolean {
         if (name.isBlank() || nameTaken(name, except = id)) return false
-        writableDatabase.update("collections", ContentValues().apply { put("name", name.trim()) }, "id = ?", arrayOf(id.toString()))
+        db.writeSession().update("collections", RowValues().apply { put("name", name.trim()) }, "id = ?", listOf(id.toString()))
         return true
     }
 
     /** Deletes the collection only; its games stay in the library. */
     fun deleteCollection(id: Long) {
-        writableDatabase.delete("collections", "id = ?", arrayOf(id.toString()))
+        db.writeSession().delete("collections", "id = ?", listOf(id.toString()))
     }
 
     /** The library game with a file whose [nameOf] (its save name) is [saveName]: whose recovery state it is. */
     /** The newest file name (of a game) whose [nameOf] is [key], or null. */
     fun fileNameWith(key: String, nameOf: (String) -> String): String? =
-        readableDatabase.rawQuery("SELECT name FROM files WHERE game_id IS NOT NULL ORDER BY seen_at DESC", null).use { c ->
+        db.readSession().query("SELECT name FROM files WHERE game_id IS NOT NULL ORDER BY seen_at DESC", null).use { c ->
             var found: String? = null
             while (found == null && c.moveToNext()) c.getString(0).let { if (nameOf(it) == key) found = it }
             found
         }
 
     fun gameWithFile(saveName: String, nameOf: (String) -> String): LibraryGame? {
-        val id = readableDatabase.rawQuery("SELECT name, game_id FROM files WHERE game_id IS NOT NULL ORDER BY seen_at DESC", null).use { c ->
+        val id = db.readSession().query("SELECT name, game_id FROM files WHERE game_id IS NOT NULL ORDER BY seen_at DESC", null).use { c ->
             var found: Long? = null
             while (found == null && c.moveToNext()) if (nameOf(c.getString(0)) == saveName) found = c.getLong(1)
             found
@@ -720,11 +657,11 @@ class LibraryDb private constructor(context: Context) :
     }
 
     fun details(gameId: Long): GameDetails? =
-        readableDatabase.rawQuery(
+        db.readSession().query(
             "SELECT g.title, g.md5, (SELECT f.name FROM files f WHERE f.game_id = g.id ORDER BY f.seen_at DESC LIMIT 1)," +
                 " g.region, g.revision, g.rom_size, g.last_played_at, g.play_seconds, a.kind, a.cover" +
                 " FROM games g LEFT JOIN box_art a ON a.game_id = g.id WHERE g.id = ?",
-            arrayOf(gameId.toString()),
+            listOf(gameId.toString()),
         ).use { c ->
             if (!c.moveToFirst()) null
             else GameDetails(
@@ -737,10 +674,10 @@ class LibraryDb private constructor(context: Context) :
 
     /** The user's Change box art choice: [kind] Custom, Hidden, or Downloaded again; the downloaded cover's name stays. */
     fun chooseArt(gameId: Long, kind: ArtKind) {
-        writableDatabase.transaction {
-            val row = ContentValues().apply { put("kind", kind.db) }
-            if (update("box_art", row, "game_id = ?", arrayOf(gameId.toString())) == 0) {
-                insertOrThrow("box_art", null, row.apply { put("game_id", gameId); put("checked_at", 0L) })
+        db.writeSession().transaction {
+            val row = RowValues().apply { put("kind", kind.db) }
+            if (update("box_art", row, "game_id = ?", listOf(gameId.toString())) == 0) {
+                insert("box_art", row.apply { put("game_id", gameId); put("checked_at", 0L) }, Conflict.Throw)
             }
         }
     }
@@ -751,11 +688,11 @@ class LibraryDb private constructor(context: Context) :
      * Library games only.
      */
     fun artToLookUp(listedAt: Long): List<ArtLookup> =
-        readableDatabase.rawQuery(
+        db.readSession().query(
             "SELECT g.id, g.md5, (SELECT f.name FROM files f WHERE f.game_id = g.id ORDER BY f.seen_at DESC LIMIT 1) n, g.crc32, g.rom_size" +
                 " FROM games g LEFT JOIN box_art a ON a.game_id = g.id" +
                 " WHERE n IS NOT NULL AND (a.kind IS NULL OR (a.kind = 'none' AND (a.checked_at < ? OR a.cover IS NULL))) ORDER BY g.title COLLATE NOCASE",
-            arrayOf(listedAt.toString()),
+            listOf(listedAt.toString()),
         ).use { c -> buildList { while (c.moveToNext()) add(ArtLookup(c.getLong(0), c.getString(1), c.getString(2).substringBeforeLast('.'), c.getString(3) ?: "", if (c.isNull(4)) 0 else c.getLong(4))) } }
 
     /**
@@ -764,7 +701,7 @@ class LibraryDb private constructor(context: Context) :
      * changes the kind only, so the cover it had is still in the row.
      */
     fun coverReports(): List<CoverReport> =
-        readableDatabase.rawQuery(
+        db.readSession().query(
             "SELECT g.md5, g.header_id, a.kind, a.cover, (SELECT f.name FROM files f WHERE f.game_id = g.id ORDER BY f.seen_at DESC LIMIT 1) n" +
                 " FROM games g JOIN box_art a ON a.game_id = g.id" +
                 " WHERE n IS NOT NULL AND ((a.kind = 'none' AND a.cover = 'screenscraper')" +
@@ -777,8 +714,8 @@ class LibraryDb private constructor(context: Context) :
     fun headersOf(md5s: Set<String>): Map<String, String> {
         if (md5s.isEmpty()) return emptyMap()
         return md5s.chunked(500).flatMap { chunk ->
-            readableDatabase.rawQuery("SELECT md5, header_id FROM games WHERE header_id IS NOT NULL AND md5 IN (" + chunk.joinToString(",") { "?" } + ")",
-                chunk.toTypedArray()).use { c -> buildList { while (c.moveToNext()) add(c.getString(0) to c.getString(1)) } }
+            db.readSession().query("SELECT md5, header_id FROM games WHERE header_id IS NOT NULL AND md5 IN (" + chunk.joinToString(",") { "?" } + ")",
+                chunk).use { c -> buildList { while (c.moveToNext()) add(c.getString(0) to c.getString(1)) } }
         }.toMap()
     }
 
@@ -786,17 +723,17 @@ class LibraryDb private constructor(context: Context) :
     fun artOfGames(md5s: Set<String>): List<ArtRow> {
         if (md5s.isEmpty()) return emptyList()
         return md5s.chunked(500).flatMap { chunk ->
-            readableDatabase.rawQuery(
+            db.readSession().query(
                 "SELECT g.id, g.md5, a.kind, a.cover FROM games g LEFT JOIN box_art a ON a.game_id = g.id" +
                     " WHERE g.md5 IN (" + chunk.joinToString(",") { "?" } + ") AND EXISTS (SELECT 1 FROM files f WHERE f.game_id = g.id)",
-                chunk.toTypedArray(),
+                chunk,
             ).use { c -> buildList { while (c.moveToNext()) add(ArtRow(c.getLong(0), c.getString(1), c.getString(2), c.getString(3))) } }
         }
     }
 
     /** Debug builds only (SHOW boxart-reset): downloaded and not-found covers are looked up again; custom and hidden stay. */
     fun debugForgetArt() {
-        writableDatabase.delete("box_art", "kind IN ('libretro', 'none')", null)
+        db.writeSession().delete("box_art", "kind IN ('libretro', 'none')", null)
     }
 
     /** Records what [gameId] shows; see [LibrarySchema.V2]. */
@@ -807,19 +744,15 @@ class LibraryDb private constructor(context: Context) :
     fun retryNone(md5s: Set<String>, before: Long): Int {
         if (md5s.isEmpty() || before <= 0) return 0
         var n = 0
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
+        db.writeSession().transaction {
             for (chunk in md5s.chunked(500)) {
-                db.compileStatement("UPDATE box_art SET checked_at = 0 WHERE kind = 'none' AND checked_at > 0 AND checked_at < ? " +
-                    "AND game_id IN (SELECT id FROM games WHERE md5 IN (" + chunk.joinToString(",") { "?" } + "))").use { st ->
-                    st.bindLong(1, before)
-                    chunk.forEachIndexed { i, m -> st.bindString(i + 2, m) }
-                    n += st.executeUpdateDelete()
-                }
+                n += execUpdate(
+                    "UPDATE box_art SET checked_at = 0 WHERE kind = 'none' AND checked_at > 0 AND checked_at < ? " +
+                        "AND game_id IN (SELECT id FROM games WHERE md5 IN (" + chunk.joinToString(",") { "?" } + "))",
+                    listOf<Any>(before) + chunk,
+                )
             }
-            db.setTransactionSuccessful()
-        } finally { db.endTransaction() }
+        }
         return n
     }
 
@@ -828,32 +761,32 @@ class LibraryDb private constructor(context: Context) :
      * its games when it starts, and a choice made while it ran was replaced when it got there (box-art audit 2026-11-22).
      */
     fun setLookedUpArt(gameId: Long, kind: String, cover: String?, checkedAt: Long) {
-        writableDatabase.transaction {
-            val row = ContentValues().apply { put("kind", kind); put("cover", cover); put("checked_at", checkedAt) }
-            if (update("box_art", row, "game_id = ? AND kind NOT IN (?, ?)", arrayOf(gameId.toString(), ArtKind.Custom.db, ArtKind.Hidden.db)) == 0)
-                insertWithOnConflict("box_art", null, row.apply { put("game_id", gameId) }, SQLiteDatabase.CONFLICT_IGNORE)
+        db.writeSession().transaction {
+            val row = RowValues().apply { put("kind", kind); put("cover", cover); put("checked_at", checkedAt) }
+            if (update("box_art", row, "game_id = ? AND kind NOT IN (?, ?)", listOf(gameId.toString(), ArtKind.Custom.db, ArtKind.Hidden.db)) == 0)
+                insert("box_art", row.apply { put("game_id", gameId) }, Conflict.Ignore)
         }
     }
 
     fun setArt(gameId: Long, kind: String, cover: String?, checkedAt: Long) {
-        writableDatabase.insertWithOnConflict("box_art", null, ContentValues().apply {
+        db.writeSession().insert("box_art", RowValues().apply {
             put("game_id", gameId)
             put("kind", kind)
             put("cover", cover)
             put("checked_at", checkedAt)
-        }, SQLiteDatabase.CONFLICT_REPLACE)
+        }, Conflict.Replace)
     }
 
     /** Games in the library whose header game code is [code] ("CFZJ"), most recently played first: a 64DD disk's cartridge. */
     fun gamesWithCode(code: String): List<LibraryGame> =
-        readableDatabase.rawQuery("SELECT g.id, g.title, g.md5 FROM games g WHERE g.header_id = ? " +
-            "AND EXISTS (SELECT 1 FROM files f WHERE f.game_id = g.id) ORDER BY g.last_played_at DESC", arrayOf(code)).use { c ->
+        db.readSession().query("SELECT g.id, g.title, g.md5 FROM games g WHERE g.header_id = ? " +
+            "AND EXISTS (SELECT 1 FROM files f WHERE f.game_id = g.id) ORDER BY g.last_played_at DESC", listOf(code)).use { c ->
             buildList { while (c.moveToNext()) add(LibraryGame(c.getLong(0), c.getString(1), c.getString(2))) }
         }
 
     /** A game's files, most recently seen first (the same ROM can sit in two folders). */
     fun filesOf(gameId: Long): List<GameFile> =
-        readableDatabase.rawQuery("SELECT uri, tree_uri, name FROM files WHERE game_id = ? ORDER BY seen_at DESC", arrayOf(gameId.toString())).use { c ->
+        db.readSession().query("SELECT uri, tree_uri, name FROM files WHERE game_id = ? ORDER BY seen_at DESC", listOf(gameId.toString())).use { c ->
             buildList { while (c.moveToNext()) add(GameFile(c.getString(0), c.getString(1), c.getString(2))) }
         }
 
@@ -864,73 +797,73 @@ class LibraryDb private constructor(context: Context) :
     private val reportableFile = RomFolderRules.sharedExtensions.joinToString(" AND ") { "name NOT LIKE '%.$it'" }
 
     fun notRomFiles(limit: Int): List<FileRow> =
-        readableDatabase.rawQuery("SELECT name, uri, size FROM files WHERE game_id IS NULL AND $reportableFile ORDER BY name LIMIT ?", arrayOf(limit.toString())).use { c ->
+        db.readSession().query("SELECT name, uri, size FROM files WHERE game_id IS NULL AND $reportableFile ORDER BY name LIMIT ?", listOf(limit.toString())).use { c ->
             buildList { while (c.moveToNext()) add(FileRow(c.getString(0), c.getString(1), c.getLong(2))) }
         }
 
     /** The not-ROM files of exactly [size] bytes (a 64DD IPL dump is 4 MiB), every one, by name. */
     fun notRomFilesOfSize(size: Long): List<FileRow> =
-        readableDatabase.rawQuery("SELECT name, uri, size, modified FROM files WHERE game_id IS NULL AND size = ? AND $reportableFile ORDER BY name", arrayOf(size.toString())).use { c ->
+        db.readSession().query("SELECT name, uri, size, modified FROM files WHERE game_id IS NULL AND size = ? AND $reportableFile ORDER BY name", listOf(size.toString())).use { c ->
             buildList { while (c.moveToNext()) add(FileRow(c.getString(0), c.getString(1), c.getLong(2), c.getLong(3))) }
         }
 
     /** Games with at least one file in a ROM folder: the library. */
     fun gameCount(): Int =
-        readableDatabase.rawQuery("SELECT COUNT(DISTINCT game_id) FROM files WHERE game_id IS NOT NULL", null).use { c -> c.moveToFirst(); c.getInt(0) }
+        db.readSession().query("SELECT COUNT(DISTINCT game_id) FROM files WHERE game_id IS NOT NULL", null).use { c -> c.moveToFirst(); c.getInt(0) }
 
     /**
      * The progress cache: the set of the game with RetroAchievements hash [md5], as rc_client gave it
      * ([game] its summary, [list] its achievements). False when the game isn't in the library.
      */
     fun saveAchievements(md5: String, game: org.json.JSONObject, list: String, now: Long = System.currentTimeMillis()): Boolean {
-        val db = writableDatabase
-        val id = db.rawQuery("SELECT id FROM games WHERE md5 = ?", arrayOf(md5.lowercase())).use { c -> if (c.moveToFirst()) c.getLong(0) else null }
+        val db = db.writeSession()
+        val id = db.query("SELECT id FROM games WHERE md5 = ?", listOf(md5.lowercase())).use { c -> if (c.moveToFirst()) c.getLong(0) else null }
             ?: return false
-        db.insertWithOnConflict("ra_sets", null, ContentValues().apply {
+        db.insert("ra_sets", RowValues().apply {
             put("game_id", id); put("ra_game_id", game.optInt("id")); put("title", game.optString("title"))
             put("achievements", game.optInt("achievements")); put("points", game.optInt("points"))
             put("earned", game.optInt("unlocked")); put("earned_hardcore", 0); put("fetched_at", now)
             put("badge", game.optString("badge")); put("game_json", game.toString()); put("list_json", list)
-        }, SQLiteDatabase.CONFLICT_REPLACE)
+        }, Conflict.Replace)
         return true
     }
 
     /**
      * The library's games whose achievements aren't kept yet, or were looked up ([RaLibraryFetch], marked "fetched")
-     * before [olderThan] or by an older look-up ([RaLibraryFetch.FETCH_VERSION]); rc_client's own progress from a play is
+     * before [olderThan] or by an older look-up (fetchVersion); rc_client's own progress from a play is
      * never replaced by a look-up.
      */
-    fun md5sNeedingSets(olderThan: Long): List<String> =
-        readableDatabase.rawQuery(
+    fun md5sNeedingSets(olderThan: Long, fetchVersion: Int): List<String> =
+        db.readSession().query(
             "SELECT g.md5 FROM games g WHERE g.md5 IS NOT NULL AND EXISTS (SELECT 1 FROM files f WHERE f.game_id = g.id)" +
                 " AND NOT EXISTS (SELECT 1 FROM ra_sets s WHERE s.game_id = g.id AND s.game_json IS NOT NULL" +
                 " AND (s.game_json NOT LIKE '%\"fetched\":true%' OR (s.fetched_at >= ?" +
-                " AND s.game_json LIKE '%\"fetchedV\":${com.joeysretro.joey64.achievements.RaLibraryFetch.FETCH_VERSION}%')))",
-            arrayOf("$olderThan"),
+                " AND s.game_json LIKE '%\"fetchedV\":$fetchVersion%')))",
+            listOf("$olderThan"),
         ).use { c -> buildList { while (c.moveToNext()) add(c.getString(0).lowercase()) } }
 
     /** A look-up's sets, unless a play kept rc_client's own in the meantime. */
     fun saveFetchedAchievements(md5: String, game: org.json.JSONObject, list: String): Boolean {
-        val own = readableDatabase.rawQuery(
+        val own = db.readSession().query(
             "SELECT 1 FROM ra_sets s JOIN games g ON g.id = s.game_id WHERE g.md5 = ? AND s.game_json IS NOT NULL AND s.game_json NOT LIKE '%\"fetched\":true%'",
-            arrayOf(md5.lowercase())).use { it.moveToFirst() }
+            listOf(md5.lowercase())).use { it.moveToFirst() }
         return !own && saveAchievements(md5, game, list)
     }
 
     /** Every cached set: (game id, its summary JSON, the game's last-played ms). */
     fun achievementGames(): List<Triple<Long, String, Long>> =
-        readableDatabase.rawQuery(
+        db.readSession().query(
             "SELECT s.game_id, s.game_json, COALESCE(g.last_played_at, 0) FROM ra_sets s JOIN games g ON g.id = s.game_id WHERE s.game_json IS NOT NULL", null,
         ).use { c -> buildList { while (c.moveToNext()) add(Triple(c.getLong(0), c.getString(1), c.getLong(2))) } }
 
     /** One game's cached set: (summary JSON, achievement list JSON, when it was kept), or null. */
     fun achievementsOf(gameId: Long): Triple<String, String, Long>? =
-        readableDatabase.rawQuery("SELECT game_json, list_json, fetched_at FROM ra_sets WHERE game_id = ? AND game_json IS NOT NULL", arrayOf("$gameId"))
+        db.readSession().query("SELECT game_json, list_json, fetched_at FROM ra_sets WHERE game_id = ? AND game_json IS NOT NULL", listOf("$gameId"))
             .use { c -> if (c.moveToFirst()) Triple(c.getString(0), c.getString(1) ?: "[]", c.getLong(2)) else null }
 
     /** Sign-out: the cached progress belonged to that account. */
     fun clearAchievementCache() {
-        writableDatabase.transaction {
+        db.writeSession().transaction {
             for (t in LibrarySchema.RA_CACHE) delete(t, null, null)
         }
     }
@@ -940,9 +873,5 @@ class LibraryDb private constructor(context: Context) :
         /** The built-in collection's name, which no other can take. */
         const val FAVOURITES = "Favourites"
 
-        @Volatile private var instance: LibraryDb? = null
-
-        fun get(context: Context): LibraryDb =
-            instance ?: synchronized(this) { instance ?: LibraryDb(context.applicationContext).also { instance = it } }
     }
 }

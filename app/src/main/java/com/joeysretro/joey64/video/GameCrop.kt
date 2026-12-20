@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.video
 
+import com.joeysretro.joey64.launcher.data.get
+
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.text.Words

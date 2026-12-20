@@ -46,6 +46,7 @@ import com.joeysretro.joey64.launcher.components.SectionLabel
 import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.controls.KeyNormaliser
 import com.joeysretro.joey64.launcher.data.LibraryDb
+import com.joeysretro.joey64.launcher.data.get
 import com.joeysretro.joey64.launcher.library.LibraryScanner
 import com.joeysretro.joey64.launcher.layout.LocalScreenLayout
 import com.joeysretro.joey64.launcher.layout.ProvideScreenLayout
@@ -387,19 +388,19 @@ private suspend fun keystoreCheck(store: SignInStore): String {
 }
 
 private fun databaseCheck(lib: LibraryDb): String {
-    val db = lib.writableDatabase
-    val version = db.rawQuery("SELECT sqlite_version()", null).use { it.moveToFirst(); it.getString(0) }
-    val wal = db.rawQuery("PRAGMA journal_mode", null).use { it.moveToFirst(); it.getString(0) }
-    val fk = db.rawQuery("PRAGMA foreign_keys", null).use { it.moveToFirst(); it.getInt(0) }
+    val db = lib.db.writeSession()
+    val version = db.query("SELECT sqlite_version()", null).use { it.moveToFirst(); it.getString(0) }
+    val wal = db.query("PRAGMA journal_mode", null).use { it.moveToFirst(); it.getString(0) }
+    val fk = db.query("PRAGMA foreign_keys", null).use { it.moveToFirst(); it.getInt(0) }
     val md5 = "$TEST_NAME-${System.currentTimeMillis()}"
-    val id = db.insertOrThrow("games", null, android.content.ContentValues().apply {
+    val id = db.insert("games", com.joeysretro.joey64.platform.RowValues().apply {
         put("md5", md5); put("crc32", "00000000"); put("title", "Joey64 check"); put("added_at", System.currentTimeMillis())
-    })
+    }, com.joeysretro.joey64.platform.Conflict.Throw)
     lib.recordPlay(id, System.currentTimeMillis(), 90)
     lib.recordPlay(id, System.currentTimeMillis(), 30)
-    val seconds = db.rawQuery("SELECT play_seconds FROM games WHERE id = ?", arrayOf(id.toString())).use { it.moveToFirst(); it.getLong(0) }
-    db.delete("games", "id = ?", arrayOf(id.toString()))
-    val leftSessions = db.rawQuery("SELECT COUNT(*) FROM play_sessions WHERE game_id = ?", arrayOf(id.toString())).use { it.moveToFirst(); it.getLong(0) }
+    val seconds = db.query("SELECT play_seconds FROM games WHERE id = ?", listOf(id.toString())).use { it.moveToFirst(); it.getLong(0) }
+    db.delete("games", "id = ?", listOf(id.toString()))
+    val leftSessions = db.query("SELECT COUNT(*) FROM play_sessions WHERE game_id = ?", listOf(id.toString())).use { it.moveToFirst(); it.getLong(0) }
     val ok = seconds == 120L && leftSessions == 0L && fk == 1 && wal.equals("wal", ignoreCase = true)
     return "${if (ok) "OK" else "FAILED"}: SQLite $version, $wal, play time $seconds s, sessions left $leftSessions"
 }
