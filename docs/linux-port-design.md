@@ -1329,16 +1329,24 @@ Recorded as PR 1 landed, where the implementation differs from the design
 above or adds a mechanism the design did not name. The PR description
 carries the same list for reviewers who do not read this far.
 
-- **Sequential resource ids (§4.7).** Shared code names strings, plurals,
-  drawables and fonts by generated sequential ids (`Str`, `Plurals`,
-  `Drawables`, `FontRes`, in strings.xml order), not by `R` ids. On Android
-  a generated `ResTable` translates an id back to the exact `R` id it always
+- **Typed resource ids (§4.7).** Shared code names strings, plurals,
+  drawables and fonts by generated ids (`Str`, `Plurals`, `Drawables`,
+  `FontRes`), not by `R` ids. Each id is a value class (`StrId`,
+  `PluralId`, `DrawableId`, `FontId`) wrapping a stable FNV-1a hash of the
+  resource name, so it cannot be passed to an Android API expecting an `R`
+  id (the first version used plain sequential `Int`s, and review found
+  call sites doing exactly that — `stringResource(Str.…)` compiles and
+  crashes) and inserting a string renumbers nothing. On Android a
+  generated `ResTable` translates an id back to the exact `R` id it always
   was; on the JVM target a generated `ResJvm` maps it to the Compose
-  resource. Nothing persists these ids. A unit test compares all three
-  generated files against the resources in order, so partial regeneration
-  fails the test run. Float format specs (`%1$.1f`), which Compose resources
-  cannot express, are recorded by the generator in a table the JVM
-  `resString`/`resPlural` actuals apply; Android formatting is untouched.
+  resource. Nothing persists these ids. A unit test re-derives the hashes,
+  checks the tables agree, audits that no generated id reaches an Android
+  API outside the actuals, and fails on dead resources. Float format specs
+  (`%1$.1f`), which Compose resources cannot express, are recorded by the
+  generator in a table the JVM `resString`/`resPlural` actuals apply.
+  Strings with a literal `%` (`formatted="false"`) are recorded too:
+  every resolver refuses format args for them, and the no-arg form never
+  runs the formatter, so a literal `%` cannot crash formatting.
 - **KeyValueStore seam (beyond seam 3).** Seam 3 covers DataStore; the many
   `SharedPreferences` sites got their own seam, `KeyValueStore`, mirroring
   the SharedPreferences contract 1:1 (editor batches, apply/commit, typed
@@ -1350,14 +1358,18 @@ carries the same list for reviewers who do not read this far.
   verbatim), so `library.db` is unchanged.
 - **Seams live in `jvmCommonMain`, not all in `commonMain` (§4.4).** The
   seam interfaces that need `File`/`InputStream` forced the file's source
-  set; several seams that could be in `commonMain` (Clipboard, UrlOpener,
-  PickedFolder, PadInfo, CredentialStore) sit beside them for now and can
-  move down when a non-JVM target exists. `Words`, `JLog`, `PadKey`/`PadAxis`
-  and the `KeyValueStore`/`SqlExecutor` contracts are in `commonMain`.
+  set; Clipboard and UrlOpener sit beside them for now and can move down
+  when a non-JVM target exists. `Words`, `JLog`, `PadKey`/`PadAxis` and the
+  `KeyValueStore`/`SqlExecutor` contracts are in `commonMain`. Only seams
+  with real call sites exist in PR 1 (BundledAssets, Clipboard, ShareService,
+  UrlOpener): the design's other seams (picked folder, pad identity, app
+  dirs, build info, credential store) arrive with PR 2's shell, where a
+  second implementation can show whether the shape fits.
 - **JVM actuals exist in PR 1 (§4.2).** The compile-only `jvm()` target has
-  real actuals where they are trivial (resource text, float formatting) and
-  named stubs where PR 2 owns the work (`resPainter`, `resFontFamily`,
-  back handling). Generated Compose resources live in a `customDirectory`
+  real actuals where they are trivial (resource text, float formatting, the
+  one-window token) and named stubs where PR 2 owns the work (`resPainter`
+  draws nothing, `resFontFamily` is the platform default, back handling is
+  a no-op). Generated Compose resources live in a `customDirectory`
   under `build/generated`, not in `commonMain/composeResources`, so Android
   never packages the resources runtime.
 - **Screens mostly stay in `:app` for now.** The theme, first components
@@ -1365,9 +1377,7 @@ carries the same list for reviewers who do not read this far.
   because their focus/popup/key behaviour cannot be verified without a
   device, and moving them unverified would break PR 1's unchanged
   guarantee. They move package by package as each is device-checked, or in
-  PR 2 behind the same seams. Seams with no call site yet (`AppDirs`,
-  `BuildInfo`, `PickedFolder`, `PadInfo`, `ShareService`) are the design's
-  named seams awaiting their packages; each is listed in the PR description.
+  PR 2 behind the same seams.
 - **Lint/NewApi is not yet in the gate (§4.2, §9).** `minSdk = 29` is pinned
   on `:shared` so lint can catch desktop-JVM APIs absent on the oldest
   Android, but nothing runs lint yet; wiring it (and fixing what it finds in

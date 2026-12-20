@@ -173,7 +173,7 @@ object FzImport {
     }
 
     /** The header name in a game folder's name, `THE MISSING LINK (U) B87B…61` -> `THE MISSING LINK`, or null. */
-    fun headerName(folder: String, md5: String): String? =
+    internal fun headerName(folder: String, md5: String): String? =
         folder.trim().removeSuffix(md5).removeSuffix(md5.lowercase()).trim().replace(Regex("""\s*\([^()]*\)$"""), "").trim().takeIf { it.isNotEmpty() }
 
     /** assets/fznames.tsv (devtools/make-fznames.py): ROM MD5 upper case to the GoodNames FZ may name its files by. */

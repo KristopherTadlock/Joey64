@@ -50,7 +50,7 @@ object ZipNames : Charset("x-joey64-zip-names", null) {
         throw java.util.zip.ZipException("invalid ZIP entry name").apply { initCause(e) }
     }
 
-    fun malformedUtf8(bytes: ByteArray): Boolean = try {
+    internal fun malformedUtf8(bytes: ByteArray): Boolean = try {
         Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes))
         false
     } catch (_: CharacterCodingException) {

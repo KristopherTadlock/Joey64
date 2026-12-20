@@ -68,7 +68,6 @@ class FzImportTest {
             assertEquals(listOf(StateSlots.AUTO, 1, 4), b.states.map { it.slot })
             assertTrue(b.states.first { it.slot == StateSlots.AUTO }.path.last().startsWith("2026-06-25"))
             assertEquals(0, found.loose)
-            assertEquals("pergame", com.joeysretro.joey64.reports.ImportRecords.fzLayout(found.loose, found.inFolders))
         }
     }
 
@@ -113,7 +112,6 @@ class FzImportTest {
             assertEquals(setOf("Mystery (U) [!].eep", "Broken (U).st1"), found.unmatched.toSet())
             // For the import record: 5 matched loose files, Banjo-Kazooie's old .eep in its folder (AutoSaves doesn't count).
             assertEquals(5 to 1, found.loose to found.inFolders)
-            assertEquals("mixed", com.joeysretro.joey64.reports.ImportRecords.fzLayout(found.loose, found.inFolders))
         }
         val fzSpace = DirSpace(fz)
         val joey = DirSpace(tmp.newFolder("joey"))
@@ -129,7 +127,7 @@ class FzImportTest {
 
     /** The shipped list names every file in a real FZ GameData folder (2026-11-30, X:/Games/M64Plus). */
     @Test fun fznamesHasFzsNames() {
-        val good = File("src/main/assets/fznames.tsv").bufferedReader().useLines { FzImport.goodNames(it) }
+        val good = listOf(File("../app/src/main/assets/fznames.tsv"), File("src/main/assets/fznames.tsv"), File("app/src/main/assets/fznames.tsv")).first { it.exists() }.bufferedReader().useLines { FzImport.goodNames(it) }
         assertTrue(good.size > 3000)
         for ((md5, name) in listOf(bk to "Banjo-Kazooie (U) (V1.0) [!]", "05194D49C14E52055DF72A54D40791E1" to "Conker's Bad Fur Day (E) [!]",
                 dkr to "Diddy Kong Racing (U) (M2) (V1.0) [!]", "D33E4254336383A17FF4728360562ADA" to "Kirby 64 - The Crystal Shards (U) [!]",

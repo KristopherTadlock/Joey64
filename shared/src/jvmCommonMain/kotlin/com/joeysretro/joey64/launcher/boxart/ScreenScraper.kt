@@ -84,7 +84,7 @@ object ScreenScraper {
         }
     }
 
-    fun readResponse(c: HttpURLConnection, what: String): ByteArray {
+    internal fun readResponse(c: HttpURLConnection, what: String): ByteArray {
         val code = c.responseCode
         // A stale media link means the same as NOMEDIA. Only classify an explicit
         // cover response here, never a failed file write or a missing game lookup.

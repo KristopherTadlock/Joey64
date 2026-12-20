@@ -51,7 +51,7 @@ private fun Color.mix(to: Color, amount: Float) = Color(
     red + (to.red - red) * amount, green + (to.green - green) * amount, blue + (to.blue - blue) * amount
 )
 
-fun ConsoleColour.palette(dark: Boolean): JoeyColors {
+internal fun ConsoleColour.palette(dark: Boolean): JoeyColors {
     val original = if (dark) DarkColors else LightColors
     if (this == ConsoleColour.Joey64) return original
     val shell = rgb(top)

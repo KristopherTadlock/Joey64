@@ -8,7 +8,7 @@ import com.joeysretro.joey64.launcher.storage.FileSpace
 /** Keep the old state and its picture together before replacing a slot, including Auto,
  * in backups/ under a common prefix. Removing that prefix restores the original slot names.
  * Serialize creation because some providers create duplicate folders on concurrent first use. */
-object ImportStateBackup {
+internal object ImportStateBackup {
     @Synchronized
     fun keep(space: FileSpace, name: String): Boolean = try {
         val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HHmmss", java.util.Locale.US).format(java.util.Date())

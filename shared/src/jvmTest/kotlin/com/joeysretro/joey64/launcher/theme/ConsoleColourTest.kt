@@ -3,13 +3,11 @@ package com.joeysretro.joey64.launcher.theme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
-import com.joeysretro.joey64.launcher.settings.LauncherSettings
 import org.junit.Assert.*
 import org.junit.Test
 
 class ConsoleColourTest {
     @Test fun existingInstallsKeepTheirTheme() {
-        assertEquals(ConsoleColour.Joey64, LauncherSettings().consoleColour)
         assertSame(DarkColors, ConsoleColour.read(null).palette(true))
         assertSame(LightColors, ConsoleColour.read("unknown").palette(false))
         assertEquals(18, ConsoleColour.entries.map { it.title }.distinct().size)

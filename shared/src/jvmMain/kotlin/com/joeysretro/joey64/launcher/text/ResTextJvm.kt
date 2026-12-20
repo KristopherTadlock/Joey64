@@ -38,9 +38,20 @@ actual fun resString(id: StrId, vararg args: Any): String {
 actual fun resPlural(id: PluralId, count: Int, vararg args: Any): String =
     pluralStringResource(ResJvm.plural(id), count, *formatFloats(ResJvm.pluralFloatFormats[id.value], args))
 
+/**
+ * Drawables have no JVM form yet (PR 2: vector drawables become Compose
+ * vectors). An empty painter, not an error: a shared component composing on
+ * the JVM (tests today, the shell tomorrow) must not crash for a missing
+ * icon.
+ */
 @Composable
-actual fun resPainter(id: DrawableId): Painter =
-    error("drawables have no JVM form yet (PR 2: vector drawables become Compose vectors)")
+actual fun resPainter(id: DrawableId): Painter = EmptyPainter
 
+private object EmptyPainter : Painter() {
+    override val intrinsicSize = androidx.compose.ui.geometry.Size.Unspecified
+    override fun androidx.compose.ui.graphics.drawscope.DrawScope.onDraw() {}
+}
+
+/** Bundled fonts have no JVM form yet either (PR 2); the platform default stands in. */
 actual fun resFontFamily(vararg specs: FontSpec): androidx.compose.ui.text.font.FontFamily =
     androidx.compose.ui.text.font.FontFamily.Default
