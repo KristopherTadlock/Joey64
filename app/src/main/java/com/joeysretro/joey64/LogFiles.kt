@@ -18,21 +18,6 @@ import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-/** Logging from the Kotlin side: logcat and the session log file, through the same native sink as the host's lines. */
-object JLog {
-    fun i(tag: String, msg: String) = line(Log.INFO, tag, msg)
-    fun w(tag: String, msg: String) = line(Log.WARN, tag, msg)
-    fun e(tag: String, msg: String) = line(Log.ERROR, tag, msg)
-    private fun line(prio: Int, tag: String, msg: String): Int {
-        // LinkageError: no native library (UnsatisfiedLinkError), or NativeBridge couldn't load it (NoClassDefFoundError
-        // in JVM unit tests, where android.util.Log is a stub that throws too).
-        try { NativeBridge.log(prio, tag, msg) } catch (e: LinkageError) {
-            try { Log.println(prio, tag, msg) } catch (e: RuntimeException) { println("$tag: $msg") }
-        }
-        return 0
-    }
-}
-
 /**
  * The logs a tester sends us (2026-11-06).
  * Each process start is one session in files/logs/, named <yyyyMMdd-HHmmss>-<pid>:
