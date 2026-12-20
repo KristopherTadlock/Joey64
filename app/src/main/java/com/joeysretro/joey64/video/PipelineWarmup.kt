@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.video
 
+import com.joeysretro.joey64.platform.kv
+
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -45,11 +47,11 @@ object PipelineWarmup {
     fun key(ctx: Context): String {
         val v = VideoStore(ctx).forGame(null)
         val install = ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime
-        val autoRan = com.joeysretro.joey64.platform.AndroidKeyValueStores(ctx).open("device").getString("driver", null) ?: "-"
+        val autoRan = ctx.kv("device").getString("driver", null) ?: "-"
         val system = Integer.toHexString(Build.FINGERPRINT.hashCode())
         // The picks noted as failed on this install (MainActivity's driver_failed): a pick failing after a warm-up moves
         // the game to Auto's driver, so the warm-up runs again for that one (Mobile 10).
-        val failed = failedKey(com.joeysretro.joey64.platform.AndroidKeyValueStores(ctx).open("device").getString("driver_failed", null), install.toString())
+        val failed = failedKey(ctx.kv("device").getString("driver_failed", null), install.toString())
         return "$install|${v[VideoKey.Renderer]}|${v[VideoKey.Driver]}|${v.int(VideoKey.Resolution)}|$autoRan|$system|${PipelineRecords.count(ctx)}|$failed"
     }
 
@@ -471,7 +473,7 @@ open class PipelineWarmupService : Service() {
         val pageSize = try { android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE) } catch (_: Exception) { 4096L }
         val chain = GpuRules.chain(systemFamily, Build.VERSION.SDK_INT, upscale, pageSize, cpuLse).value
         val auto = GpuRules.autoDriver(systemFamily, upscale).value
-        val devicePrefs = com.joeysretro.joey64.platform.AndroidKeyValueStores(ctx).open("device")
+        val devicePrefs = ctx.kv("device")
         val install = ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime.toString()
         // Settings' pick as MainActivity reads it: "bundled" is Auto's Turnip (else Gen8), then the failure map and the
         // CPU and Android checks for that id. A pick that failed or can't run here warms what the game will run instead:

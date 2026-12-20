@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.text
 
+import com.joeysretro.joey64.platform.kv
+
 import com.joeysretro.joey64.Plurals
 import android.app.Activity
 import android.app.LocaleManager
@@ -51,7 +53,7 @@ object AppLanguage {
             val list = context.getSystemService(LocaleManager::class.java)?.applicationLocales ?: return ""
             return if (list.isEmpty) "" else list[0].toLanguageTag()
         }
-        return com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open(PREFS).getString(KEY, "") ?: ""
+        return context.kv(PREFS).getString(KEY, "") ?: ""
     }
 
     /**
@@ -59,7 +61,7 @@ object AppLanguage {
      * recreated here (the game screen and other screens take it when they next open).
      */
     fun choose(activity: Activity, tag: String) {
-        com.joeysretro.joey64.platform.AndroidKeyValueStores(activity).open(PREFS).edit().putString(KEY, tag).putBoolean(REOPEN, true).commit()
+        activity.kv(PREFS).edit().putString(KEY, tag).putBoolean(REOPEN, true).commit()
         cache = null
         if (Build.VERSION.SDK_INT >= 33) {
             activity.getSystemService(LocaleManager::class.java)?.applicationLocales =
@@ -75,7 +77,7 @@ object AppLanguage {
     fun restore(context: Context, tag: String) {
         if (tag.isNotEmpty() && tag != "en" && tag !in available()) return
         if (tag == chosen(context)) return
-        com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open(PREFS).edit().putString(KEY, tag).commit()
+        context.kv(PREFS).edit().putString(KEY, tag).commit()
         cache = null
         if (Build.VERSION.SDK_INT >= 33) context.getSystemService(LocaleManager::class.java)?.applicationLocales =
             if (tag.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
@@ -83,7 +85,7 @@ object AppLanguage {
 
     /** True once after [choose]: the launcher that starts again in the new language opens on Settings, where it was. */
     fun takeReopen(context: Context): Boolean {
-        val p = com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open(PREFS)
+        val p = context.kv(PREFS)
         if (!p.getBoolean(REOPEN, false)) return false
         p.edit().putBoolean(REOPEN, false).apply()
         return true
@@ -92,7 +94,7 @@ object AppLanguage {
     /** Before Android 13: the picked language's locale, when it's English or a translation this build has. */
     private fun pickedOld(base: Context): Locale? {
         if (Build.VERSION.SDK_INT >= 33) return null
-        val tag = com.joeysretro.joey64.platform.AndroidKeyValueStores(base).open(PREFS).getString(KEY, "") ?: ""
+        val tag = base.kv(PREFS).getString(KEY, "") ?: ""
         return if (tag == "en" || tag in available()) Locale.forLanguageTag(tag) else null
     }
 

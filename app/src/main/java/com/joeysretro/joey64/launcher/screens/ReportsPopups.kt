@@ -103,8 +103,7 @@ fun SendReportsPopup(on: Boolean, onDismiss: () -> Unit, onSet: (Boolean) -> Uni
             androidx.compose.runtime.LaunchedEffect(copied) { if (copied) { kotlinx.coroutines.delay(3_000L); copied = false } }
             JoeyRow(resString(Str.reports_report_id), value = if (copied) resString(Str.about_copied) else shown,
                 detail = resString(Str.reports_id_line)) {
-                val clip = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                clip.setPrimaryClip(android.content.ClipData.newPlainText(words.get(Str.reports_report_id), shown))
+                com.joeysretro.joey64.platform.AndroidClipboard(ctx).setText(shown, words.get(Str.reports_report_id))
                 copied = true
             }
             JoeyRow(resString(Str.reports_make_new_id), value = if (reset) resString(Str.reports_new_id_made) else "›",

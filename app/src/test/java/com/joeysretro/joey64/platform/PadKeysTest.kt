@@ -3,8 +3,6 @@ package com.joeysretro.joey64.platform
 import android.view.KeyEvent
 import android.view.MotionEvent
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** PadKey/PadAxis are the persisted codes; they must stay Android's numbers exactly. */
@@ -44,18 +42,6 @@ class PadKeysTest {
         assertEquals(KeyEvent.KEYCODE_BUTTON_6, PadKey.BUTTON_6)
         assertEquals(KeyEvent.KEYCODE_BUTTON_7, PadKey.BUTTON_7)
         assertEquals(KeyEvent.KEYCODE_BUTTON_16, PadKey.BUTTON_16)
-    }
-
-    @Test fun gamepadButtonBoundaries() {
-        // KeyEvent.isGamepadButton's ranges (the stubbed android.jar cannot
-        // run it here, so the boundaries are pinned against the constants
-        // keysAreAndroids already proved equal to Android's).
-        for (code in listOf(PadKey.BUTTON_A, PadKey.BUTTON_MODE, PadKey.BUTTON_1, PadKey.BUTTON_16)) {
-            assertTrue("$code", PadKey.isGamepadButton(code))
-        }
-        for (code in listOf(PadKey.BUTTON_A - 1, PadKey.BUTTON_MODE + 1, PadKey.BUTTON_1 - 1, PadKey.BUTTON_16 + 1)) {
-            assertFalse("$code", PadKey.isGamepadButton(code))
-        }
     }
 
     @Test fun axesAreAndroids() {

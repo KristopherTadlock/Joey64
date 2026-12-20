@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher
 
+import com.joeysretro.joey64.platform.kv
+
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.theme.ConsoleColour
@@ -223,7 +225,7 @@ class LauncherActivity : ComponentActivity() {
         com.joeysretro.joey64.Controllers.init(this)
         applyTurn()
         // Settings' GPU driver lists only this GPU family's drivers (VideoChoices.driversFor).
-        com.joeysretro.joey64.video.VideoChoices.gpuFamily = com.joeysretro.joey64.video.VideoChoices.familyOf(com.joeysretro.joey64.platform.AndroidKeyValueStores(this).open("device"))
+        com.joeysretro.joey64.video.VideoChoices.gpuFamily = com.joeysretro.joey64.video.VideoChoices.familyOf(this.kv("device"))
         // Analog-only triggers press L2 / R2 for the library's pages (TriggerKeys.Callback).
         window.callback = com.joeysretro.joey64.controls.TriggerKeys.Callback(window.callback)
         // The session log (files/logs) starts here when the app opens to the launcher, so first run, the

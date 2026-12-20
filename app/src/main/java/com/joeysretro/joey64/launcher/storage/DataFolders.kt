@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.storage
 
+import com.joeysretro.joey64.platform.kv
+
 import android.content.Context
 import com.joeysretro.joey64.JLog
 import java.io.File
@@ -21,14 +23,14 @@ object DataFolders {
     val KINDS = listOf(DataKind.Saves, DataKind.States, DataKind.Screenshots, DataKind.Cheats, DataKind.Backups, DataKind.Bios, DataKind.Textures)
 
     /** The picked folder's tree URI, or null for Joey64's own storage. */
-    fun treeUri(context: Context): String? = com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open(PREFS).getString(KEY, null)
+    fun treeUri(context: Context): String? = context.kv(PREFS).getString(KEY, null)
 
     fun current(context: Context): DataFolder = DataFolder.of(context, treeUri(context))
 
     /** SharedPreferences changes memory even when its disk write fails. Put the
      * previous selection back before exposing a retry to the user. */
     fun set(context: Context, treeUri: String?): Boolean {
-        val prefs = com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open(PREFS)
+        val prefs = context.kv(PREFS)
         val previous = prefs.getString(KEY, null)
         fun write(value: String?) = prefs.edit().apply {
             if (value == null) remove(KEY) else putString(KEY, value)
@@ -68,7 +70,7 @@ object SrmSync {
     }
 
     private fun stamps(context: Context) = object : Stamps {
-        val p = com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open(PREFS)
+        val p = context.kv(PREFS)
         override fun get(key: String) = p.getLong(key, -1L)
         override fun put(key: String, at: Long) { p.edit().putLong(key, at).commit() }
         override fun text(key: String): String? = p.getString(key, null)
@@ -180,12 +182,12 @@ object SrmSync {
     /** [name]'s working copy went (the Saves page restored or deleted it): nothing about it is in step any more. */
     fun forgetFile(context: Context, name: String) {
         val k = key(name)
-        com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open(PREFS).edit().remove(k).remove("$k|size").remove("$k|mod")
+        context.kv(PREFS).edit().remove(k).remove("$k|size").remove("$k|mod")
             .remove("$k|held").remove("$k|heldIn").remove("$k|sha").commit()
     }
 
     /** The folder changed: nothing is in step with the new one yet. */
-    fun forget(context: Context) { com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open(PREFS).edit().clear().commit(); swapsSettledIn = null }
+    fun forget(context: Context) { context.kv(PREFS).edit().clear().commit(); swapsSettledIn = null }
 
     /** The folder whose cut-off replaces this process has put back ([pull]); null: none yet. */
     @Volatile private var swapsSettledIn: String? = null

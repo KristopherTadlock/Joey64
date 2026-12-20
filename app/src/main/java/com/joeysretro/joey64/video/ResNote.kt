@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.video
 
+import com.joeysretro.joey64.platform.kv
+
 import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Str
 import android.content.Context
@@ -115,11 +117,11 @@ object ResNote {
 
     /** This device's GPU family key: the one the game screen kept, else kgsl's. */
     fun family(context: Context): String? =
-        com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open("device").getString(PREF, null) ?: kgslFamily()
+        context.kv("device").getString(PREF, null) ?: kgslFamily()
 
     /** The game screen keeps the GPU it found ([com.joeysretro.joey64.GpuRules.familyKey]) for [of]. */
     fun remember(context: Context, familyKey: String) {
-        com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open("device").edit().putString(PREF, familyKey).apply()
+        context.kv("device").edit().putString(PREF, familyKey).apply()
     }
 
     private fun kgslFamily(): String? = try {

@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.video
 
+import com.joeysretro.joey64.platform.kv
+
 import com.joeysretro.joey64.launcher.storage.TextureDestination
 import com.joeysretro.joey64.launcher.data.get
 
@@ -125,7 +127,7 @@ object TexConvert {
     fun shouldAsk(context: Context): Boolean = Build.VERSION.SDK_INT >= 33 &&
         !com.joeysretro.joey64.launcher.layout.Tv.isTv(context) &&
         context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
-        !com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open(PREFS).getBoolean(ASKED, false)
+        !context.kv(PREFS).getBoolean(ASKED, false)
 
-    fun asked(context: Context) = com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open(PREFS).edit().putBoolean(ASKED, true).apply()
+    fun asked(context: Context) = context.kv(PREFS).edit().putBoolean(ASKED, true).apply()
 }

@@ -29,10 +29,10 @@ private val Context.signInStore: DataStore<Preferences> by preferencesDataStore(
  * A token restored onto another device (or after the app's keys were wiped) can't be decrypted;
  * [load] then answers null and the user signs in again.
  */
-class SignInStore(context: Context) : com.joeysretro.joey64.platform.CredentialStore {
+class SignInStore(context: Context) {
     private val store = context.applicationContext.signInStore
 
-    override suspend fun save(signIn: SignIn) {
+    suspend fun save(signIn: SignIn) {
         val sealed = KeystoreBox.seal(signIn.token.toByteArray(Charsets.UTF_8))
         store.edit {
             it[USER] = signIn.user
@@ -40,14 +40,14 @@ class SignInStore(context: Context) : com.joeysretro.joey64.platform.CredentialS
         }
     }
 
-    override suspend fun load(): SignIn? {
+    suspend fun load(): SignIn? {
         val p = store.data.first()
         val user = p[USER] ?: return null
         val token = p[TOKEN]?.let(KeystoreBox::open) ?: return null
         return SignIn(user, String(token, Charsets.UTF_8))
     }
 
-    override suspend fun clear() { store.edit { it.clear() } }
+    suspend fun clear() { store.edit { it.clear() } }
 
     private companion object {
         val USER = stringPreferencesKey("user")

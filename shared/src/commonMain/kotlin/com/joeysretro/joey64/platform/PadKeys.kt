@@ -42,8 +42,6 @@ object PadKey {
     const val BUTTON_7 = 194
     const val BUTTON_16 = 203
 
-    /** KeyEvent.isGamepadButton: BUTTON_A..BUTTON_MODE or BUTTON_1..BUTTON_16. */
-    fun isGamepadButton(code: Int): Boolean = code in BUTTON_A..BUTTON_MODE || code in BUTTON_1..BUTTON_16
 }
 
 object PadAxis {

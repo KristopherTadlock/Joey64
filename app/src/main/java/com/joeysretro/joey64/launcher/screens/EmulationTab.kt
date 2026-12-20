@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.platform.kv
+
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.components.PopupRows
 import androidx.compose.foundation.layout.Column
@@ -99,7 +101,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
         }
     }
     val needsPak = ExpansionPak.needed(code)
-    val smoother = remember { com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open("device").let { p ->
+    val smoother = remember { context.kv("device").let { p ->
         if (p.contains("smoother")) p.getBoolean("smoother", false) else null } }
 
     // From the store, not this composition's maps: the Y handler and popups can hold an older composition's

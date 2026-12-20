@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.staterequest
 
+import com.joeysretro.joey64.platform.kv
+
 import android.content.Context
 import com.joeysretro.joey64.BuildConfig
 import com.joeysretro.joey64.Capped
@@ -127,7 +129,7 @@ object StateRequests {
 
     // ---- On the device ----
 
-    private fun prefs(ctx: Context) = com.joeysretro.joey64.platform.AndroidKeyValueStores(ctx).open("state_requests")
+    private fun prefs(ctx: Context) = ctx.kv("state_requests")
 
     fun prefsOf(ctx: Context, wanted: Map<String, Wanted>): Prefs {
         val p = prefs(ctx)

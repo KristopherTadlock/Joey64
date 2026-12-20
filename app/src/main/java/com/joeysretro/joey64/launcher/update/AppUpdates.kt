@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.update
 
+import com.joeysretro.joey64.platform.kv
+
 import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
@@ -51,7 +53,7 @@ object AppUpdates {
     @Volatile private var failedInARow = 0
     @Volatile private var lastFailAt = 0L
 
-    private fun prefs(context: Context) = com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open(PREFS)
+    private fun prefs(context: Context) = context.kv(PREFS)
 
     fun installedVersion(context: Context): String =
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "0"

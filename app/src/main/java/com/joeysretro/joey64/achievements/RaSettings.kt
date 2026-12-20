@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.achievements
 
+import com.joeysretro.joey64.platform.kv
+
 import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Str
 import android.content.Context
@@ -87,7 +89,7 @@ object RaSettings {
     }
 
     private fun read(context: Context): RaOptions {
-        val p = com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open(PREFS)
+        val p = context.kv(PREFS)
         val d = RaOptions()
         return RaOptions(
             achievements = p.getBoolean("achievements", d.achievements),
@@ -118,7 +120,7 @@ object RaSettings {
      * goes On unless the user has set it before. A kept sign-in from an earlier version isn't one.
      */
     fun newSignIn(context: Context) {
-        val p = com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open(PREFS)
+        val p = context.kv(PREFS)
         if (p.contains("hardcore")) return
         update(context) { it.copy(hardcore = true) }
         JLog.i("RaSettings", "Hardcore on: a new sign-in")
@@ -134,7 +136,7 @@ object RaSettings {
     @Volatile private var hardcoreSet = false
 
     private fun write(context: Context, o: RaOptions) {
-        com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open(PREFS).edit()
+        context.kv(PREFS).edit()
             .putBoolean("achievements", o.achievements)
             .putBoolean("encore", o.encore)
             .putBoolean("spectator", o.spectator)

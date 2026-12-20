@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.platform.kv
+
 import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.launcher.data.get
 
@@ -895,7 +897,7 @@ private fun SharpenPopup(v: VideoSettings, onDismiss: () -> Unit, onSet: (VideoK
 }
 
 /** What Auto picked at the last game start (MainActivity writes it). */
-private fun lastPick(context: Context, what: String): String? = com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open("device").getString(what, null)
+private fun lastPick(context: Context, what: String): String? = context.kv("device").getString(what, null)
 
 /** Drivers picked here that didn't work on this device with this install (the game screen notes them; approved drvnote mockup 2026-11-15). */
 private fun failedDrivers(context: Context): Map<String, String> = try {

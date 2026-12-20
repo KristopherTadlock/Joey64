@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.library
 
+import com.joeysretro.joey64.platform.kv
+
 import com.joeysretro.joey64.launcher.storage.RomFolderRules
 import com.joeysretro.joey64.BuildConfig
 import java.io.File
@@ -96,7 +98,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
             files.mapTo(found) { FoundRom(it.uri.toString(), tree.toString(), it.name, it.size, it.modified) }
         }
         // Once after the 2026-12-16 ZIP name fix: zips an older scan kept as not ROMs get another read (ZIP_REREAD_KEY).
-        val scanPrefs = com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open(SCAN_PREFS)
+        val scanPrefs = context.kv(SCAN_PREFS)
         val rereadZips = !scanPrefs.getBoolean(ZIP_REREAD_KEY, false)
         val plan = ScanPlanner.plan(found, known, scanned, keepUnder, rereadZips)
         if (rereadZips) JLog.i(TAG, "looking again at the ${plan.recheck.size} zips kept as not ROMs (once, after the zip fix)")
@@ -284,7 +286,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
     private fun offerBios(dumps: List<LibraryDb.FileRow>) {
         if (dumps.isEmpty()) return
         val bios = com.joeysretro.joey64.launcher.storage.BiosImport
-        val prefs = com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open(SCAN_PREFS)
+        val prefs = context.kv(SCAN_PREFS)
         val offered = prefs.getStringSet(BIOS_OFFERED_KEY, emptySet()) ?: emptySet()
         val byKey = dumps.associateBy { "${it.uri}|${it.size}|${it.modified}" }
         val new = byKey.filterKeys { it !in offered }.values

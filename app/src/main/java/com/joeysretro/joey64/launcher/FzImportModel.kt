@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher
 
+import com.joeysretro.joey64.platform.kv
+
 import android.app.Application
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -172,7 +174,7 @@ class FzImportModel(app: Application) : AndroidViewModel(app) {
                     failedWhy = ImportRecords.reasons(why))))
                 JLog.i(TAG, "copied in ${android.os.SystemClock.elapsedRealtime() - t0} ms: $saves saves, $states states in Joey64, $failed failed, " +
                     "${replace.size} replaced, $kept kept")
-                com.joeysretro.joey64.platform.AndroidKeyValueStores(app).open(PREFS).edit()
+                app.kv(PREFS).edit()
                     .putLong("at", System.currentTimeMillis()).putInt("saves", saves).putInt("states", states)
                     .putBoolean(FLAT, true).apply()
                 FzStep.Done(saves, states, kept, failed, keptItems)
@@ -195,19 +197,19 @@ class FzImportModel(app: Application) : AndroidViewModel(app) {
          * answered (approved fzagain mockup 2026-11-30, joey64-notes docs/img/fzagain.png); else null.
          */
         fun askAgainAt(context: android.content.Context): Long? {
-            val p = com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open(PREFS)
+            val p = context.kv(PREFS)
             val at = p.getLong("at", 0L)
             return at.takeIf { it > 0 && !p.getBoolean(FLAT, false) && !p.getBoolean(AGAIN_ASKED, false) }
         }
 
         /** The card is asked once: either answer. */
         fun againAnswered(context: android.content.Context, go: Boolean) {
-            com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open(PREFS).edit().putBoolean(AGAIN_ASKED, true).apply()
+            context.kv(PREFS).edit().putBoolean(AGAIN_ASKED, true).apply()
             JLog.i(TAG, "import-again card: " + if (go) "Choose FZ folder" else "Not now")
         }
 
         fun lastImport(context: android.content.Context): LastImport? {
-            val p = com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open(PREFS)
+            val p = context.kv(PREFS)
             val at = p.getLong("at", 0L).takeIf { it > 0 } ?: return null
             return LastImport(at, p.getInt("saves", 0), p.getInt("states", 0))
         }

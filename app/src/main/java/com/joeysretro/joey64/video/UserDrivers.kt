@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.video
 
+import com.joeysretro.joey64.platform.kv
+
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.text.ContextWords
 import com.joeysretro.joey64.launcher.text.Words
@@ -207,7 +209,7 @@ object UserDrivers {
 
     /** This device's GPU vendor for added drivers, "adreno" or "mali"; null when not known yet or another. */
     fun vendor(context: Context): String? {
-        val key = com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open("device").getString("gpu_family", null)
+        val key = context.kv("device").getString("gpu_family", null)
             ?: try { File("/sys/class/kgsl/kgsl-3d0/gpu_model").takeIf { it.exists() }?.let { "adreno" } } catch (e: Exception) { null }
             ?: return null
         return when { key.startsWith("adreno") -> "adreno"; key.startsWith("mali") -> "mali"; else -> null }
@@ -216,7 +218,7 @@ object UserDrivers {
     /** Whether this device can add one (Adreno or Mali; true when the GPU isn't known yet). [gpu] names another GPU for the greyed line. */
     fun adreno(context: Context): Pair<Boolean, String?> {
         val words = ContextWords(context)
-        val key = com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open("device").getString("gpu_family", null)
+        val key = context.kv("device").getString("gpu_family", null)
             ?: try { File("/sys/class/kgsl/kgsl-3d0/gpu_model").takeIf { it.exists() }?.let { "adreno" } } catch (e: Exception) { null }
             ?: return true to null
         if (key.startsWith("adreno") || key.startsWith("mali")) return true to null

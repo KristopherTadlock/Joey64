@@ -3,12 +3,15 @@ package com.joeysretro.joey64.platform
 import android.content.Context
 import android.content.SharedPreferences
 
-/** KeyValueStores over SharedPreferences: a thin delegate, no caching of values or editors. */
-class AndroidKeyValueStores(context: Context) : KeyValueStores {
-    private val appContext = context.applicationContext
-    override fun open(name: String): KeyValueStore =
-        AndroidKeyValueStore(appContext.getSharedPreferences(name, Context.MODE_PRIVATE))
-}
+/**
+ * The named key-value store on this context: a thin SharedPreferences
+ * delegate, no caching of values or editors. Deliberately does not hop
+ * through applicationContext: base code called getSharedPreferences on the
+ * given context, and a device-protected-storage context must keep its own
+ * file. (No leak either way: the store holds only the SharedPreferences.)
+ */
+fun Context.kv(name: String): KeyValueStore =
+    AndroidKeyValueStore(getSharedPreferences(name, Context.MODE_PRIVATE))
 
 class AndroidKeyValueStore(private val prefs: SharedPreferences) : KeyValueStore {
     override fun getString(key: String, default: String?): String? = prefs.getString(key, default)

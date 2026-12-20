@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.saves
 
+import com.joeysretro.joey64.platform.kv
+
 import android.content.Context
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.launcher.storage.DataFolders
@@ -51,7 +53,7 @@ object SettingsMirror {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val PATH = listOf(DIR, FILE)
 
-    private fun prefs(context: Context) = com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open(PREFS)
+    private fun prefs(context: Context) = context.kv(PREFS)
 
     internal fun sha(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }

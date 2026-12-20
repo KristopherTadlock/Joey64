@@ -36,6 +36,3 @@ interface KeyValueStore {
     }
 }
 
-fun interface KeyValueStores {
-    fun open(name: String): KeyValueStore
-}

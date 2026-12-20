@@ -1,5 +1,7 @@
 package com.joeysretro.joey64
 
+import com.joeysretro.joey64.platform.kv
+
 import com.joeysretro.joey64.launcher.data.get
 
 import com.joeysretro.joey64.launcher.text.pluralText
@@ -151,7 +153,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         LogFiles.start(this, intent)
         Controllers.init(this)
         // The pause menu's Game settings lists only this GPU family's drivers too (VideoChoices.driversFor).
-        com.joeysretro.joey64.video.VideoChoices.gpuFamily = com.joeysretro.joey64.video.VideoChoices.familyOf(com.joeysretro.joey64.platform.AndroidKeyValueStores(this).open("device"))
+        com.joeysretro.joey64.video.VideoChoices.gpuFamily = com.joeysretro.joey64.video.VideoChoices.familyOf(this.kv("device"))
         // GammaOS Nano still holds the screens: nothing drawn here would show (2026-12-06).
         if (GammaOsNano.holdsScreens()) { JLog.w(TAG, GammaOsNano.WHY); finish(); return }
         if (gameLoaded && hasRom(intent)) { switching = true; afterLauncherSaved { if (!isDestroyed) switchGame() }; return }
@@ -260,7 +262,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         onScreen = onScreenStore.read()
         overlay?.onScreen = onScreen
         // Settings > About shows the renderer the last game started with (the launcher can't probe Vulkan itself).
-        com.joeysretro.joey64.platform.AndroidKeyValueStores(this).open("device").edit().putString("renderer", renderer).apply()
+        this.kv("device").edit().putString("renderer", renderer).apply()
         // The switches that differ by GPU (early acquire, single-threaded commands, lazy RDP worker, compile thread,
         // smoother timing, parallel-RDP synchronous): one table, GpuRules.settings, with the reasons. --es env/opts win.
         // joey64-data's switches.json can change a switch here for this GPU without a release (GpuSwitches).
@@ -269,7 +271,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             GammaOsNano.prop("ro.board.platform"), com.joeysretro.joey64.video.VideoKey.refreshRate, wantedUpscale(),
             GpuRules.equalCores(cpuinfo)), GpuSwitches.cached(this), gpuFamily))
         // Settings › Emulation's Overclock popup says what Auto gives here: smoother timing on this device or not.
-        com.joeysretro.joey64.platform.AndroidKeyValueStores(this).open("device").edit().putBoolean("smoother", android.system.Os.getenv("N64_SMOOTHER") == "1").apply()
+        this.kv("device").edit().putBoolean("smoother", android.system.Os.getenv("N64_SMOOTHER") == "1").apply()
         // Settings › Video: resolution and the N64 video filters (core options), the picture's shape, integer
         // scaling, black frames, colour and sharpening. The dev switches below still win.
         // A netplay room renders at 1x whatever is asked (the host answers the core so, 2026-11-10): the stats
@@ -755,7 +757,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // A driver picked in Settings that didn't work here before (approved drvnote mockup 2026-11-15): this start runs
         // Auto's pick instead (the one Auto last ran here, else Auto's first), and a pop-up says so. Settings keeps the pick.
         val install = packageManager.getPackageInfo(packageName, 0).lastUpdateTime.toString()
-        val devicePrefs = com.joeysretro.joey64.platform.AndroidKeyValueStores(this).open("device")
+        val devicePrefs = this.kv("device")
         val glideOnly = devString("renderer") == "gliden64" || video[com.joeysretro.joey64.video.VideoKey.Renderer] == "gliden64"
         val pickChecked = videoDriver != null && dev == null && devString("driver") == null && !glideOnly
         // A pick this CPU can't run (GpuRules.Driver.needsLse) is never loaded: it would end the app with SIGILL. Noted
@@ -946,7 +948,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // What Auto picks here, for Settings › Video's "Auto · ..." (the launcher can't probe Vulkan itself):
         // the renderer by GPU, and the driver that ran when nothing but Auto chose it (a dev driver in
         // files/drivers counts: it is what Auto uses then).
-        val prefs = com.joeysretro.joey64.platform.AndroidKeyValueStores(this).open("device").edit()
+        val prefs = this.kv("device").edit()
         prefs.putString("auto_renderer", if (parallelForGpu) "parallel" else "gliden64")
         if (devString("driver") == null && videoDriver == null) prefs.putString("driver", when {
             custom == null -> "system"
@@ -1123,7 +1125,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 GpuTrial(trialStore(), speedInstall, trialGpuName, trialChain.size).keep(v.level)
                 speedGood = v.level; speedTry = null
                 JLog.i(TAG, "GPU speed: ${chainName(v.level)} kept, faster than ${chainName(v.from)}")
-                com.joeysretro.joey64.platform.AndroidKeyValueStores(this).open("device").edit().putString("driver", trialChain.getOrNull(v.level)?.id).apply()
+                this.kv("device").edit().putString("driver", trialChain.getOrNull(v.level)?.id).apply()
                 if (popups) overlay?.show(InGamePopup("gpuspeed", InGamePopup.Kind.GpuOk, strText(Str.ingame_gpu_faster_found), chainName(v.level),
                     strText(Str.ingame_gpu_from_now_on)))
             }
@@ -1135,7 +1137,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             }
             GpuSpeed.Verdict.None -> {}
         }
-        speedNote()?.let { com.joeysretro.joey64.platform.AndroidKeyValueStores(this).open("device").edit().putString("speed_note", it).apply() }
+        speedNote()?.let { this.kv("device").edit().putString("speed_note", it).apply() }
     }
 
     /** The same start again (the same game, state and extras), for the trial's next driver. */
@@ -1155,7 +1157,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         i.removeExtra(EXTRA_TRIAL_TOKEN)
         if (outsideStart && outsideChecked && !pickingStart) {
             val tok = java.util.UUID.randomUUID().toString()
-            com.joeysretro.joey64.platform.AndroidKeyValueStores(this).open(TRIAL_RESTART_PREFS).edit()
+            this.kv(TRIAL_RESTART_PREFS).edit()
                 .putString("token", tok).putString("load", outsideLoad ?: "").commit()
             i.putExtra(EXTRA_TRIAL_TOKEN, tok)
         }
@@ -1267,7 +1269,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun kgslModel(): String? = try { File("/sys/class/kgsl/kgsl-3d0/gpu_model").readText().trim().takeIf { it.isNotEmpty() } } catch (_: Exception) { null }
 
     private fun trialStore() = object : GpuTrial.Store {
-        val prefs = com.joeysretro.joey64.platform.AndroidKeyValueStores(this@MainActivity).open("gpu_trial")
+        val prefs = this@MainActivity.kv("gpu_trial")
         override fun get(key: String) = prefs.getString(key, null)
         // commit: on disk before the start that may crash
         override fun put(key: String, value: String?) { prefs.edit().putString(key, value).commit() }
@@ -2590,7 +2592,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // again. Kept in prefs under a one-time token, so another app can't name a state through an extra.
         val tok = intent?.getStringExtra(EXTRA_TRIAL_TOKEN)
         if (tok != null) {
-            val p = com.joeysretro.joey64.platform.AndroidKeyValueStores(this).open(TRIAL_RESTART_PREFS)
+            val p = this.kv(TRIAL_RESTART_PREFS)
             val ok = p.getString("token", null) == tok
             val load = p.getString("load", null)
             p.edit().clear().commit()
@@ -2775,7 +2777,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      */
     private fun firstStartSinceUpdate(): Boolean = try {
         val pkg = packageManager.getPackageInfo(packageName, 0)
-        val prefs = com.joeysretro.joey64.platform.AndroidKeyValueStores(this).open("device")
+        val prefs = this.kv("device")
         val noted = prefs.getLong("play_install", 0L)
         prefs.edit().putLong("play_install", pkg.lastUpdateTime).apply()
         pkg.lastUpdateTime != pkg.firstInstallTime && noted != pkg.lastUpdateTime
@@ -2804,7 +2806,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             global[com.joeysretro.joey64.video.VideoKey.Renderer] !in setOf("auto", "")) return null
         // The last game start's GPU family, else (the first start after an install) the warm-up's own
         val family = com.joeysretro.joey64.video.PipelineWarmup.ruleFamily(
-            com.joeysretro.joey64.platform.AndroidKeyValueStores(this).open("device").getString("gpu_family", null), com.joeysretro.joey64.video.PipelineWarmup.family(this))
+            this.kv("device").getString("gpu_family", null), com.joeysretro.joey64.video.PipelineWarmup.family(this))
         // The first start after an install, before the warm-up has probed the GPU: no family yet. A game that has a rule on
         // some GPU then looks again in warmGate once the warm-up writes it (CX-1220-023).
         warmRulePending = family == null && GpuRules.ruleGames(listOfNotNull(launcherString(EXTRA_MD5))).isNotEmpty()
@@ -3114,7 +3116,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             NativeBridge.start(); started = true; owner = this; gameLoaded = true
             // No Vulkan GPU: the reports name the chip by the GL context's renderer (Android 10-11 has no SoC name).
             val gl = if (!parallel && gpuName.isEmpty()) NativeBridge.glInfo().split('|', limit = 2) else emptyList()
-            com.joeysretro.joey64.platform.AndroidKeyValueStores(this).open("device").edit().putString("report_gl", gl.getOrNull(0).orEmpty())
+            this.kv("device").edit().putString("report_gl", gl.getOrNull(0).orEmpty())
                 .putString("report_glver", gl.getOrNull(1).orEmpty()).apply()
             if (trial != null) fpsHandler.postDelayed(trialWatch, TRIAL_POLL_MS)
             prepStartedAt = android.os.SystemClock.elapsedRealtime(); fpsHandler.postDelayed(prepareWatch, PREP_POLL_MS)
@@ -3445,7 +3447,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             }
         }
         // The library's report with no session yet names the GPU and driver from here.
-        com.joeysretro.joey64.platform.AndroidKeyValueStores(this).open("device").edit().putString("report_gpu", gpuName.replace("(TM) ", "")).putString("report_driver", if (driverIdNow == "user") "User driver" else statsDriver).apply()
+        this.kv("device").edit().putString("report_gpu", gpuName.replace("(TM) ", "")).putString("report_driver", if (driverIdNow == "user") "User driver" else statsDriver).apply()
         beginEvidence(md5)
         session?.merge(base)
         session?.note("driverId", driverIdNow)
@@ -3505,7 +3507,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var raPopups: com.joeysretro.joey64.achievements.RaPopups? = null
     private var raCache: com.joeysretro.joey64.achievements.RaCache? = null
     private var menuOpen = false
-    private val slotPrefs by lazy { com.joeysretro.joey64.platform.AndroidKeyValueStores(this).open("states") }
+    private val slotPrefs by lazy { this.kv("states") }
 
     /** The slot Save state saves to: the last one saved to or loaded, per game; Slot 1 at first. */
     private fun currentSlot(): Int = states?.let { slotPrefs.getInt("slot/" + it.saveName, 1) }?.coerceIn(1, StateSlots.SLOT_MAX) ?: 1
@@ -4228,7 +4230,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val p = controls.players[0]
         val hold = p.cHold ?: return
         if (p.device != DeviceChoice.BuiltIn || !p.stick.usesDPad || !PadDevices.noSticks(PadDevices.builtIn())) return
-        val prefs = com.joeysretro.joey64.platform.AndroidKeyValueStores(this).open("device")
+        val prefs = this.kv("device")
         if (prefs.getBoolean("nosticks_note", false)) return
         prefs.edit().putBoolean("nosticks_note", true).apply()
         val words = com.joeysretro.joey64.launcher.text.ContextWords(this)
@@ -4695,7 +4697,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** deviceId to player (-1: no player has it). */
     private val playerOfDevice = HashMap<Int, Int>()
     private val stickCals = HashMap<Int, Controllers.StickCal>()
-    private val stickPrefs by lazy { com.joeysretro.joey64.platform.AndroidKeyValueStores(this).open("sticks") }
+    private val stickPrefs by lazy { this.kv("sticks") }
     /** Players whose port is plugged in this session (the core's ports are set as the game loads). */
     private var portsPresent = 1
 

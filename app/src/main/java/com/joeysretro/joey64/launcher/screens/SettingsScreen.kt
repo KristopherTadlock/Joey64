@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.platform.kv
+
 import com.joeysretro.joey64.launcher.text.strText
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Plurals
@@ -533,16 +535,11 @@ private fun shareLogs(context: Context, scope: kotlinx.coroutines.CoroutineScope
     sharingLogs = true
     scope.launch {
         try {
-            val uri = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching {
-                    val zip = com.joeysretro.joey64.LogFiles.zip(context)
-                    androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".launch", zip)
-                }.getOrNull()
+            val zip = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { com.joeysretro.joey64.LogFiles.zip(context) }.getOrNull()
             } ?: return@launch
-            val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("application/zip")
-                .putExtra(android.content.Intent.EXTRA_STREAM, uri).putExtra(android.content.Intent.EXTRA_SUBJECT, words.get(Str.about_logs_subject))
-                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            runCatching { context.startActivity(android.content.Intent.createChooser(send, null).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
+            com.joeysretro.joey64.platform.AndroidShareService(context)
+                .shareFile(zip, "application/zip", words.get(Str.about_logs_subject))
         } finally {
             sharingLogs = false
         }
@@ -640,7 +637,7 @@ private data class AboutInfo(val core: String, val coreDetail: String, val coreS
         private fun name() = if (Build.MODEL.startsWith(Build.MANUFACTURER, ignoreCase = true)) Build.MODEL else "${maker()} ${Build.MODEL}"
 
         /** The renderer MainActivity picked at the last game start, or a note that none has run yet. */
-        fun renderer(context: Context): String = when (com.joeysretro.joey64.platform.AndroidKeyValueStores(context).open("device").getString("renderer", null)) {
+        fun renderer(context: Context): String = when (context.kv("device").getString("renderer", null)) {
             "parallel" -> "parallel-RDP · Vulkan"
             "gliden64" -> "GLideN64 · OpenGL ES"
             else -> context.strText(Str.about_renderer_none)
