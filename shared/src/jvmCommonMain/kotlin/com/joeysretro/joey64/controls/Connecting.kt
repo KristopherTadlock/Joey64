@@ -1,7 +1,6 @@
 package com.joeysretro.joey64.controls
 
 import com.joeysretro.joey64.Str
-import androidx.annotation.StringRes
 import com.joeysretro.joey64.launcher.text.Words
 import org.json.JSONObject
 
@@ -10,14 +9,14 @@ import org.json.JSONObject
  * happens when a controller connects, the same for every game on this device, in `files/controls/connecting.json`. The
  * same two rows are at the foot of the new controller card ([NewPadCard]).
  */
-enum class AskWhen(@StringRes val label: Int, @StringRes val detail: Int) {
+enum class AskWhen(val label: Int, val detail: Int) {
     Once(Str.connecting_ask_once, Str.connecting_ask_once_detail),
     Every(Str.connecting_ask_every, Str.connecting_ask_every_detail),
     Never(Str.connecting_ask_never, Str.connecting_ask_never_detail),
 }
 
 /** Where the built-in controls go when a controller takes their player. */
-enum class BuiltInTaken(@StringRes val label: Int, @StringRes val detail: Int) {
+enum class BuiltInTaken(val label: Int, val detail: Int) {
     Move(Str.connecting_builtin_move, Str.connecting_builtin_move_detail),
     Off(Str.connecting_builtin_off, Str.connecting_builtin_off_detail),
 }
@@ -26,9 +25,9 @@ data class ConnectSettings(val ask: AskWhen = AskWhen.Every, val builtIn: BuiltI
     fun toJson(): JSONObject = JSONObject().put("ask", ask.name).put("builtIn", builtIn.name)
 
     companion object {
-        @StringRes val ASK_HELP = Str.connecting_ask_help
-        @StringRes val BUILT_IN_HELP = Str.connecting_builtin_help
-        @StringRes val TAB_HELP = Str.connecting_tab_help
+        val ASK_HELP = Str.connecting_ask_help
+        val BUILT_IN_HELP = Str.connecting_builtin_help
+        val TAB_HELP = Str.connecting_tab_help
 
         fun fromJson(o: JSONObject) = ConnectSettings(
             AskWhen.entries.firstOrNull { it.name == o.optString("ask") } ?: AskWhen.Every,

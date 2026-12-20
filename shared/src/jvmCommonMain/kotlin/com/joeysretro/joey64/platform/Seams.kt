@@ -34,12 +34,6 @@ interface CredentialStore {
     suspend fun clear()
 }
 
-/** Sealing a secret for storage; Android's actual is KeystoreBox. */
-interface SecretBox {
-    fun seal(plain: ByteArray): String
-    fun open(sealed: String): ByteArray?
-}
-
 /** Seam 8: sharing a file through the platform's share sheet. */
 interface ShareService {
     fun shareFile(file: File, mime: String, title: String)

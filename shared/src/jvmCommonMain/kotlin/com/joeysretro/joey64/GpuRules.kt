@@ -146,7 +146,6 @@ object GpuRules {
     fun failedLabel(why: String?): String? = when (why) { LOAD -> "Didn't load"; PRDP -> "Can't run parallel-RDP"; CPU -> "Needs a newer CPU"; OS -> "Needs a newer Android"; else -> null }
 
     /** The picker's words for [why] (Settings › Video › GPU driver). */
-    @androidx.annotation.StringRes
     fun failedRes(why: String?): Int? = when (why) {
         LOAD -> Str.driver_failed_load; PRDP -> Str.driver_failed_prdp; CPU -> Str.driver_failed_cpu; OS -> Str.driver_failed_os; else -> null
     }

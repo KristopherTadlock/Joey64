@@ -2,7 +2,6 @@ package com.joeysretro.joey64.controls
 
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
-import androidx.annotation.StringRes
 import com.joeysretro.joey64.launcher.text.Words
 import org.json.JSONArray
 import org.json.JSONObject
@@ -67,7 +66,7 @@ fun heldLine(words: Words, held: Set<N64Button>): String {
 }
 
 /** A stick direction in a macro step, at full tilt. */
-enum class StickDir(@StringRes val label: Int, val x: Int, val y: Int) {
+enum class StickDir(val label: Int, val x: Int, val y: Int) {
     Up(Str.extras_stick_up, 0, -1), Down(Str.extras_stick_down, 0, 1), Left(Str.extras_stick_left, -1, 0), Right(Str.extras_stick_right, 1, 0);
 }
 

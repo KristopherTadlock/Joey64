@@ -1,7 +1,6 @@
 package com.joeysretro.joey64.video
 
 import com.joeysretro.joey64.Str
-import androidx.annotation.StringRes
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.cheats.Cheat
 import com.joeysretro.joey64.cheats.CheatLogic
@@ -18,7 +17,7 @@ enum class ExtraKind(val flag: String) { Widescreen("widescreen"), Fps("60fps") 
  * (string resource), then the list's own [note].
  */
 data class ExtraVersion(val name: String, val label: String, val note: String?, val wip: Boolean, val codes: List<String>,
-                        val alone: Boolean = false, @StringRes val intro: Int? = null) {
+                        val alone: Boolean = false, val intro: Int? = null) {
     fun label(words: Words): String = if (alone) words.get(Str.common_on) else label
     fun detail(words: Words): String? = intro?.let { words.get(it) }?.let { a -> if (note == null) a else words.get(Str.gamecodes_join, a, note) } ?: note
 

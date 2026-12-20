@@ -37,6 +37,7 @@ class AndroidClipboard(context: Context) : Clipboard {
     }
 }
 
+/** Needs an Activity context: no NEW_TASK flag, matching the call sites this replaced. */
 class AndroidUrlOpener(private val context: Context) : UrlOpener {
     override fun open(url: String) {
         try {
@@ -46,14 +47,17 @@ class AndroidUrlOpener(private val context: Context) : UrlOpener {
     }
 }
 
+/** Needs an Activity context, as AndroidUrlOpener does. */
 class AndroidShareService(private val context: Context) : ShareService {
     override fun shareFile(file: java.io.File, mime: String, title: String) {
-        val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".launch", file)
-        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType(mime)
-            .putExtra(android.content.Intent.EXTRA_STREAM, uri)
-            .putExtra(android.content.Intent.EXTRA_SUBJECT, title)
-            .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // getUriForFile throws for a file outside the provider paths; the
+        // hand-rolled share this replaces caught that too.
         runCatching {
+            val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".launch", file)
+            val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType(mime)
+                .putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                .putExtra(android.content.Intent.EXTRA_SUBJECT, title)
+                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
             context.startActivity(android.content.Intent.createChooser(send, null)
                 .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION))
         }

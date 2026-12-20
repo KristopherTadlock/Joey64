@@ -1,7 +1,6 @@
 package com.joeysretro.joey64.netplay
 
 import com.joeysretro.joey64.Str
-import androidx.annotation.StringRes
 import com.joeysretro.joey64.controls.HotkeyAction
 import com.joeysretro.joey64.launcher.text.Words
 
@@ -73,7 +72,7 @@ object NetplayWords {
      * What a hotkey that does nothing in a room says (screen 6: "every player has to stay in step"), or null for one that
      * works in a room. Pause works: it pauses everyone, as the pause menu does.
      */
-    @StringRes fun blockedLine(action: HotkeyAction): Int? = when (action) {
+    fun blockedLine(action: HotkeyAction): Int? = when (action) {
         HotkeyAction.Save, HotkeyAction.Load, HotkeyAction.UndoLoad, HotkeyAction.UndoSave -> Str.netplay_blocked_states
         HotkeyAction.Reset -> Str.netplay_blocked_reset
         HotkeyAction.FastForward -> Str.netplay_blocked_ff

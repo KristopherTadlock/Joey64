@@ -43,7 +43,7 @@ val generateComposeResources by tasks.registering(Exec::class) {
 }
 
 compose.resources {
-    publicResClass = true
+    publicResClass = false
     packageOfResClass = "com.joeysretro.joey64.shared.generated.resources"
     generateResClass = always
     customDirectory("jvmMain", layout.buildDirectory.dir("generated/joeyComposeResources"))
@@ -68,7 +68,6 @@ kotlin {
             // (it brings a manifest ContentProvider). jvmMain adds the real
             // dependency, where the generated resources actually live.
             compileOnly(compose.components.resources)
-            implementation(libs.datastore.preferences.core)
             implementation(libs.kotlinx.coroutines.core)
         }
 
@@ -92,11 +91,8 @@ kotlin {
         androidMain {
             dependsOn(jvmCommonMain)
             dependencies {
-                implementation(libs.datastore.preferences)
                 implementation(libs.activity.compose)
-                implementation(libs.lifecycle.runtime.compose)
                 implementation(libs.core.ktx)
-                implementation(libs.documentfile)
             }
         }
 

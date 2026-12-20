@@ -30,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.platform.LocalContext
-import com.joeysretro.joey64.launcher.text.resPlural
 import com.joeysretro.joey64.launcher.text.resString
 import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.audio.AudioKey

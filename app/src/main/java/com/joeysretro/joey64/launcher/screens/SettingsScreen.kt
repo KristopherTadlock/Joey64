@@ -77,7 +77,6 @@ import com.joeysretro.joey64.launcher.update.UpdateModel.RowState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.joeysretro.joey64.JLog
-import androidx.annotation.StringRes
 import com.joeysretro.joey64.launcher.text.resPlural
 import com.joeysretro.joey64.launcher.text.resString
 import com.joeysretro.joey64.launcher.text.Words

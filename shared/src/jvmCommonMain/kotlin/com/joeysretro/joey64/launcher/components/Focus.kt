@@ -289,7 +289,7 @@ fun Modifier.pagedItem(pager: ListPager, index: Int): Modifier = composed {
 
 /** On a page (not in a popup window) a field being typed in takes Back first. */
 @Composable
-fun TypingBackHandler(typing: Boolean, inDialog: Boolean, stop: () -> Unit) {
+internal fun TypingBackHandler(typing: Boolean, inDialog: Boolean, stop: () -> Unit) {
     PlatformBackHandler(enabled = typing && !inDialog) { stop() }
 }
 

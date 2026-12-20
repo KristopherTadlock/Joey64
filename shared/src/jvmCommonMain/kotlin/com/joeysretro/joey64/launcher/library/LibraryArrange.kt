@@ -1,7 +1,6 @@
 package com.joeysretro.joey64.launcher.library
 
 import com.joeysretro.joey64.Str
-import androidx.annotation.StringRes
 import com.joeysretro.joey64.launcher.data.LibraryGame
 
 /*
@@ -11,7 +10,7 @@ import com.joeysretro.joey64.launcher.data.LibraryGame
  */
 
 /** Sort by: Name (A to Z), Recently played (the default, 2026-11-11; never-played games after, A to Z), Most played (play time), Recently added. */
-enum class SortBy(@StringRes val label: Int, @StringRes val detail: Int) {
+enum class SortBy(val label: Int, val detail: Int) {
     Name(Str.library_sort_name, Str.library_choice_sort_name_detail),
     RecentlyPlayed(Str.library_sort_recently_played, Str.library_choice_sort_recently_played_detail),
     MostPlayed(Str.library_sort_most_played, Str.library_choice_sort_most_played_detail),
@@ -19,17 +18,17 @@ enum class SortBy(@StringRes val label: Int, @StringRes val detail: Int) {
 }
 
 /** The Regions popup's ticks, from the ROM header's destination code (no file names needed). */
-enum class RegionGroup(@StringRes val label: Int, @StringRes val detail: Int?) {
+enum class RegionGroup(val label: Int, val detail: Int?) {
     USA(Str.library_choice_region_usa, Str.library_choice_region_usa_detail),
     Europe(Str.library_choice_region_europe, Str.library_choice_region_europe_detail),
     Japan(Str.library_choice_region_japan, null),
     Other(Str.library_choice_region_other, Str.library_choice_region_other_detail),
 }
 
-enum class CoverSize(@StringRes val label: Int, val delta: Int) { Small(Str.library_choice_cover_small, 1), Medium(Str.library_choice_cover_medium, 0), Large(Str.library_choice_cover_large, -1) }
+enum class CoverSize(val label: Int, val delta: Int) { Small(Str.library_choice_cover_small, 1), Medium(Str.library_choice_cover_medium, 0), Large(Str.library_choice_cover_large, -1) }
 
 /** Names: Off (the cover alone), Under the cover, or Only without box art (a game with no cover shows its name). */
-enum class NamesMode(@StringRes val label: Int, @StringRes val detail: Int) {
+enum class NamesMode(val label: Int, val detail: Int) {
     Off(Str.common_off, Str.library_choice_names_off_detail),
     Under(Str.library_choice_names_under, Str.library_choice_names_under_detail),
     NoArt(Str.library_choice_names_no_art, Str.library_choice_names_no_art_detail);
@@ -41,21 +40,21 @@ enum class NamesMode(@StringRes val label: Int, @StringRes val detail: Int) {
 }
 
 /** Name style: Short "Conker's Bad Fur Day", Full "Conker's Bad Fur Day (Europe)" (the file's name). */
-enum class NameStyle(@StringRes val label: Int) { Short(Str.library_choice_name_style_short), Full(Str.library_choice_name_style_full) }
+enum class NameStyle(val label: Int) { Short(Str.library_choice_name_style_short), Full(Str.library_choice_name_style_full) }
 
 /**
  * Betas and demos, under One version per game (approved mockup 1A, 2026-11-11; scratchpad
  * regional/build_versions.py): betas, protos, demos, kiosk and sample copies go in their game's Versions (With the
  * game, the default), get a tile each (On their own), or are left out of the library (Hidden: Search still has them).
  */
-enum class BetaMode(@StringRes val label: Int, @StringRes val detail: Int) {
+enum class BetaMode(val label: Int, val detail: Int) {
     WithGame(Str.library_choice_betas_with_game, Str.library_choice_betas_with_game_detail),
     OwnTile(Str.library_choice_betas_own_tile, Str.library_choice_betas_own_tile_detail),
     Hidden(Str.library_choice_betas_hidden, Str.library_choice_betas_hidden_detail),
 }
 
 /** Look for new games: when Joey64 starts (a quick check of sizes and dates, as before), once a day, or only on Look now. */
-enum class LookFor(@StringRes val label: Int, @StringRes val detail: Int) {
+enum class LookFor(val label: Int, val detail: Int) {
     Start(Str.library_choice_look_for_start, Str.library_choice_look_for_start_detail),
     Daily(Str.library_choice_look_for_daily, Str.library_choice_look_for_daily_detail),
     Asked(Str.library_choice_look_for_asked, Str.library_choice_look_for_asked_detail),

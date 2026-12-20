@@ -33,7 +33,6 @@ import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.text.rememberWords
-import com.joeysretro.joey64.launcher.text.resPlural
 import com.joeysretro.joey64.launcher.text.resString
 import com.joeysretro.joey64.launcher.components.DescriptionLine
 import com.joeysretro.joey64.launcher.components.Hint

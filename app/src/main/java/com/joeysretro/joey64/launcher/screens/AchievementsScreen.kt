@@ -46,7 +46,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.joeysretro.joey64.launcher.text.resPainter
-import com.joeysretro.joey64.launcher.text.resPlural
 import com.joeysretro.joey64.launcher.text.resString
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
