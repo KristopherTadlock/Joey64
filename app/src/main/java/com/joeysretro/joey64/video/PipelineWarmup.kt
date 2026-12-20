@@ -359,6 +359,13 @@ open class PipelineWarmupService : Service() {
     @Volatile private var warmDriver = "-"
     @Volatile private var warmScale = 0
 
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(base)
+        // :warm/:warm2 are their own processes: without this, JLog falls
+        // back to println and the warm-up's lines never reach the session log.
+        com.joeysretro.joey64.AndroidShell.install()
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

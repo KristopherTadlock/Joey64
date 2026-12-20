@@ -21,8 +21,8 @@ interface RowCursor : AutoCloseable {
     fun getLong(column: Int): Long
     /** 0 on SQL NULL, as Android's Cursor. */
     fun getInt(column: Int): Int
-    /** The text; SQL NULL comes back null despite the type, as Android's Cursor does. Guard with isNull. */
-    fun getString(column: Int): String
+    /** The text, or null on SQL NULL (as Android's Cursor and JDBC both return). */
+    fun getString(column: Int): String?
 }
 
 interface SqlSession {

@@ -63,12 +63,12 @@ class AndroidSqlSession(private val db: SQLiteDatabase) : SqlSession {
     override fun <T> transaction(block: SqlSession.() -> T): T = db.transaction { this@AndroidSqlSession.block() }
 }
 
-private class AndroidRowCursor(private val cursor: Cursor) : RowCursor {
+internal class AndroidRowCursor(private val cursor: Cursor) : RowCursor {
     override fun moveToFirst(): Boolean = cursor.moveToFirst()
     override fun moveToNext(): Boolean = cursor.moveToNext()
     override fun isNull(column: Int): Boolean = cursor.isNull(column)
     override fun getLong(column: Int): Long = cursor.getLong(column)
     override fun getInt(column: Int): Int = cursor.getInt(column)
-    override fun getString(column: Int): String = cursor.getString(column)
+    override fun getString(column: Int): String? = cursor.getString(column)
     override fun close() = cursor.close()
 }
