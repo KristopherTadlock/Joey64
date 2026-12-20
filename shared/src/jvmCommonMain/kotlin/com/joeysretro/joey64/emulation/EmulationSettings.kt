@@ -1,8 +1,6 @@
 package com.joeysretro.joey64.emulation
 
 import com.joeysretro.joey64.Str
-import android.content.Context
-import androidx.annotation.StringRes
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.controls.ControlsStore
@@ -58,7 +56,7 @@ enum class EmuKey(val key: String, val default: String) {
     }
 }
 
-data class EmuChoice(val value: String, @StringRes val label: Int, @StringRes val detail: Int? = null) {
+data class EmuChoice(val value: String, val label: Int, val detail: Int? = null) {
     fun label(words: Words): String = words.get(label)
     fun detail(words: Words): String? = detail?.let { words.get(it) }
 }
@@ -182,7 +180,7 @@ object PakPlay {
     /** A change of the row in game that asks to restart (fresh): only turning it off, never for a game that needs it. */
     fun asksRestart(atStart: String, now: String, needed: Boolean): Boolean = !needed && atStart != now && now == "off"
 
-    fun marker(context: Context, saveName: String): File = File(File(context.filesDir, "pakplay"), saveName)
+    fun marker(filesDir: File, saveName: String): File = File(File(filesDir, "pakplay"), saveName)
 }
 
 /**
@@ -264,7 +262,6 @@ data class EmuApply(val coreOptions: Map<String, String>, val env: Map<String, S
  * game's), so nobody's choice is lost.
  */
 class EmuStore(private val dir: File, private val videoDir: File?) {
-    constructor(context: Context) : this(File(context.filesDir, "emulation"), File(context.filesDir, "video"))
 
     private val allFile = File(dir, "all.json")
     private val games = File(dir, "games")

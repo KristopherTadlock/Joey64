@@ -186,11 +186,11 @@ internal fun PicturePopups(page: PicPage, ctx: PictureCtx, onPage: (PicPage?) ->
         is PicPage.Rename -> NameEntryPopup(resString(Str.picture_rename_title, page.name), page.name, null,
             taken = { n -> ctx.presets.any { it.name != page.name && it.name.equals(n, ignoreCase = true) } },
             onDismiss = { onPage(PicPage.Shader) }) { n ->
-            ctx.store.rename(page.name, n, VideoStore(context)); ctx.presetsChanged(); rows[PicPage.Shader] = Picture.PRESET + n; onPage(PicPage.Shader)
+            ctx.store.rename(page.name, n, VideoStore(java.io.File(context.filesDir, "video"))); ctx.presetsChanged(); rows[PicPage.Shader] = Picture.PRESET + n; onPage(PicPage.Shader)
         }
         is PicPage.Delete -> ResetTabPopup(resString(Str.picture_delete_title, page.name), resString(Str.picture_delete_note),
             resString(Str.picture_keep_it), resString(Str.picture_delete),
-            { onPage(PicPage.Shader) }) { ctx.store.delete(page.name, VideoStore(context)); ctx.presetsChanged(); onPage(PicPage.Shader) }
+            { onPage(PicPage.Shader) }) { ctx.store.delete(page.name, VideoStore(java.io.File(context.filesDir, "video"))); ctx.presetsChanged(); onPage(PicPage.Shader) }
         PicPage.Sides -> SidesPopup(ctx, rows, onPage)
         PicPage.RaOverlays -> RaOverlayPopup(ctx, onPage)
         is PicPage.Place -> PlacePopup(ctx, page.ra) { onPage(PicPage.Sides) }
@@ -983,7 +983,7 @@ private fun OverlayPopup(ctx: PictureCtx, onDone: () -> Unit) {
 internal fun PicturePanel(saveName: String, row: String, onChanged: () -> Unit, onDone: () -> Unit) {
     val pWords = rememberWords()
     val context = LocalContext.current
-    val store = remember { VideoStore(context) }
+    val store = remember { VideoStore(java.io.File(context.filesDir, "video")) }
     val pictures = remember { PictureStore(context) }
     var version by remember { mutableIntStateOf(0) }
     var allGames by remember { mutableStateOf(false) }

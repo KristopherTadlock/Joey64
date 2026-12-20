@@ -151,7 +151,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         LogFiles.start(this, intent)
         Controllers.init(this)
         // The pause menu's Game settings lists only this GPU family's drivers too (VideoChoices.driversFor).
-        com.joeysretro.joey64.video.VideoChoices.gpuFamily = com.joeysretro.joey64.video.VideoChoices.familyOf(this)
+        com.joeysretro.joey64.video.VideoChoices.gpuFamily = com.joeysretro.joey64.video.VideoChoices.familyOf(com.joeysretro.joey64.platform.AndroidKeyValueStores(this).open("device"))
         // GammaOS Nano still holds the screens: nothing drawn here would show (2026-12-06).
         if (GammaOsNano.holdsScreens()) { JLog.w(TAG, GammaOsNano.WHY); finish(); return }
         if (gameLoaded && hasRom(intent)) { switching = true; afterLauncherSaved { if (!isDestroyed) switchGame() }; return }
@@ -174,9 +174,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         JLog.w(TAG, "sustained performance mode supported: " +
             (getSystemService(POWER_SERVICE) as android.os.PowerManager).isSustainedPerformanceModeSupported)
         // Settings › Emulation for this game (before Video: it moves an older Video file's Thermal fallback over).
-        emuAtStart = com.joeysretro.joey64.emulation.EmuStore(this).forGame(earlySaveName())
+        emuAtStart = com.joeysretro.joey64.emulation.EmuStore(java.io.File(filesDir, "emulation"), java.io.File(filesDir, "video")).forGame(earlySaveName())
         // Settings › Video for this game (All games, then its own rows), read before anything starts.
-        video = com.joeysretro.joey64.video.VideoStore(this).forGame(earlySaveName())
+        video = com.joeysretro.joey64.video.VideoStore(java.io.File(filesDir, "video")).forGame(earlySaveName())
         videoAtStart = video
         applyWindowVideo()
         // Render straight into the activity's window, like RetroArch's NativeActivity, not a SurfaceView:
@@ -243,7 +243,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         applyGpuSettings(GpuRules.beforeDriver(Build.MODEL))
         // Frame pacing (Settings › Video), Thermal fallback and Run-ahead (Settings › Emulation) are read by the host
         // from the environment; --es env wins.
-        val audioLow = com.joeysretro.joey64.audio.AudioStore(this).forGame(earlySaveName()).latencyMode == 1
+        val audioLow = com.joeysretro.joey64.audio.AudioStore(java.io.File(filesDir, "audio")).forGame(earlySaveName()).latencyMode == 1
         for ((k, v) in com.joeysretro.joey64.video.VideoApply.of(video, true, audioLow = audioLow).env +com.joeysretro.joey64.emulation.EmuApply.of(emuAtStart, true, room = roomPlay).env)
             if (android.system.Os.getenv(k) == null) {
                 android.system.Os.setenv(k, v, true)
@@ -1781,7 +1781,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         updateSafeArea()
         // Which way: the game's own, else All games' unless Use it for is The library only (orient mockup 2026-12-07).
-        val store = com.joeysretro.joey64.video.VideoStore(this)
+        val store = com.joeysretro.joey64.video.VideoStore(java.io.File(filesDir, "video"))
         requestedOrientation = com.joeysretro.joey64.video.ScreenTurn.game(store.all(), earlySaveName()?.takeIf { it.isNotEmpty() }?.let { store.game(it) })
     }
 
@@ -1792,7 +1792,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * only at start (AT_START) keep the values the game started with until it starts again.
      */
     private fun applyGameSettings(saveName: String) {
-        val fresh = com.joeysretro.joey64.video.VideoStore(this).forGame(saveName)
+        val fresh = com.joeysretro.joey64.video.VideoStore(java.io.File(filesDir, "video")).forGame(saveName)
         val atStart = com.joeysretro.joey64.video.VideoKey.AT_START
         val next = com.joeysretro.joey64.video.VideoSettings(fresh.values.filterKeys { it !in atStart } + videoAtStart.values.filterKeys { it in atStart })
         val before = video
@@ -1817,7 +1817,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** The start-only rows whose saved value differs from the one the game started with: name (value) for each, in row order. */
     private fun pendingAtStart(saveName: String): List<Triple<String, String, String>> {
         val out = ArrayList<Triple<String, String, String>>()
-        val v = com.joeysretro.joey64.video.VideoStore(this).forGame(saveName)
+        val v = com.joeysretro.joey64.video.VideoStore(java.io.File(filesDir, "video")).forGame(saveName)
         for (k in com.joeysretro.joey64.video.VideoKey.entries) {
             if (k !in com.joeysretro.joey64.video.VideoKey.AT_START || v[k] == videoAtStart[k]) continue
             out += Triple("v:" + k.name, startRowName(k.name), com.joeysretro.joey64.video.VideoChoices.label(com.joeysretro.joey64.launcher.text.ContextWords(this), k, v[k]))
@@ -1830,7 +1830,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             com.joeysretro.joey64.video.SlangStore(this).wantsNative(v[com.joeysretro.joey64.video.VideoKey.Shader], com.joeysretro.joey64.video.PictureStore(this)) != slangNativeAtStart)
             out += Triple("v:Shader", strText(Str.video_row_shader),
                 com.joeysretro.joey64.video.Picture.valueLabel(com.joeysretro.joey64.launcher.text.ContextWords(this), v[com.joeysretro.joey64.video.VideoKey.Shader]))
-        val e = com.joeysretro.joey64.emulation.EmuStore(this).forGame(saveName)
+        val e = com.joeysretro.joey64.emulation.EmuStore(java.io.File(filesDir, "emulation"), java.io.File(filesDir, "video")).forGame(saveName)
         for (k in com.joeysretro.joey64.emulation.EmuKey.entries) {
             if (e[k] == emuAtStart[k]) continue
             // The Expansion Pak (E1): turned on, the play keeps its spot and the pak comes at the next fresh start; turned
@@ -1851,7 +1851,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         val start = audioAtStart
         if (start != null) {
-            val a = com.joeysretro.joey64.audio.AudioStore(this).forGame(saveName)
+            val a = com.joeysretro.joey64.audio.AudioStore(java.io.File(filesDir, "audio")).forGame(saveName)
             for (k in com.joeysretro.joey64.audio.AudioKey.entries) {
                 if (k !in com.joeysretro.joey64.audio.AudioKey.AT_START || a[k] == start[k]) continue
                 out += Triple("a:" + k.name, startRowName(k.name), com.joeysretro.joey64.audio.AudioChoices.label(com.joeysretro.joey64.launcher.text.ContextWords(this), k, a[k]))
@@ -3015,7 +3015,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         pakNeeded = pakNeededNow
         val pakOff = emuAtStart[com.joeysretro.joey64.emulation.EmuKey.ExpansionPak] == "off" && !pakNeededNow
         val fromState = startLoad() != null
-        val pakMark = com.joeysretro.joey64.emulation.PakPlay.marker(this, saveName)
+        val pakMark = com.joeysretro.joey64.emulation.PakPlay.marker(filesDir, saveName)
         val keepEight = !oldPakRestart && !roomPlay && com.joeysretro.joey64.emulation.PakPlay.keepEight(pakOff, fromState, pakMark.exists())
         if (keepEight) JLog.i(TAG, "Expansion Pak: off for this game, but this start loads a state of an 8 MB play: 8 MB until a fresh start")
         if (!oldPakRestart && !roomPlay) try {
@@ -3410,8 +3410,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (listOf("env", "opts", "renderer", "driver").any { intent?.hasExtra(it) == true }) { JLog.i(TAG, "reports: a dev start, not recorded"); return }
         val md5 = gameMd5 ?: return
         // Settings that differ from the defaults: Video's for this game (all of them count for speed), Audio's.
-        val v = com.joeysretro.joey64.video.VideoStore(this).forGame(saveName.ifEmpty { null })
-        val a = com.joeysretro.joey64.audio.AudioStore(this).forGame(saveName.ifEmpty { null })
+        val v = com.joeysretro.joey64.video.VideoStore(java.io.File(filesDir, "video")).forGame(saveName.ifEmpty { null })
+        val a = com.joeysretro.joey64.audio.AudioStore(java.io.File(filesDir, "audio")).forGame(saveName.ifEmpty { null })
         val settings = org.json.JSONObject()
         for (k in com.joeysretro.joey64.video.VideoKey.entries) if (v[k] != k.default) settings.put("video." + k.key, v[k])
         for (k in com.joeysretro.joey64.audio.AudioKey.entries) if (a[k] != k.default) settings.put("audio." + k.key, a[k])
@@ -3676,7 +3676,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             // The in-game Picture panel: its pick replaces this play's Next shader / Shader on/off.
             val name = states?.saveName ?: return
             playShader = null; shaderOff = false
-            applyPicture(com.joeysretro.joey64.video.VideoStore(this@MainActivity).forGame(name))
+            applyPicture(com.joeysretro.joey64.video.VideoStore(java.io.File(filesDir, "video")).forGame(name))
         }
         override fun closeGameSettings() {
             states?.let { applyGameSettings(it.saveName) }
@@ -3932,7 +3932,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** Settings › Audio's sound for this game, now (volume, mute, mono, fast-forward sound; latency stays as started). */
     private fun applyAudioNow(saveName: String): com.joeysretro.joey64.audio.AudioSettings {
-        val a = com.joeysretro.joey64.audio.AudioStore(this).forGame(saveName)
+        val a = com.joeysretro.joey64.audio.AudioStore(java.io.File(filesDir, "audio")).forGame(saveName)
         val start = audioAtStart ?: a
         NativeBridge.setAudio(a.volume, a.on(com.joeysretro.joey64.audio.AudioKey.Mute), a.on(com.joeysretro.joey64.audio.AudioKey.Mono), a.ffMode, start.latencyMode)
         return a
@@ -3941,7 +3941,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** 5% louder or quieter, saved where Settings › Audio would: the game's own Volume if it has one, else All games'. */
     private fun stepVolume(step: Int) {
         val save = states?.saveName ?: return
-        val store = com.joeysretro.joey64.audio.AudioStore(this)
+        val store = com.joeysretro.joey64.audio.AudioStore(java.io.File(filesDir, "audio"))
         val own = store.game(save)
         val gameHas = own?.containsKey(com.joeysretro.joey64.audio.AudioKey.Volume) == true
         val now = store.forGame(save).volume
@@ -3960,7 +3960,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** Settings › Audio's Mute (All games), off or on. */
     private fun toggleMute() {
         val save = states?.saveName ?: return
-        val store = com.joeysretro.joey64.audio.AudioStore(this)
+        val store = com.joeysretro.joey64.audio.AudioStore(java.io.File(filesDir, "audio"))
         val muted = !store.forGame(save).on(com.joeysretro.joey64.audio.AudioKey.Mute)
         store.saveAll(store.all() + (com.joeysretro.joey64.audio.AudioKey.Mute to if (muted) "on" else "off"))
         applyAudioNow(save)
@@ -5467,7 +5467,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** Settings › Audio for this game (All games, then its own Volume and Latency), before the stream opens. */
     private fun applyAudio(saveName: String?) {
-        val a = com.joeysretro.joey64.audio.AudioStore(this).forGame(saveName)
+        val a = com.joeysretro.joey64.audio.AudioStore(java.io.File(filesDir, "audio")).forGame(saveName)
         audioAtStart = a
         audioApps = a.on(com.joeysretro.joey64.audio.AudioKey.Apps)
         NativeBridge.setAudio(a.volume, a.on(com.joeysretro.joey64.audio.AudioKey.Mute), a.on(com.joeysretro.joey64.audio.AudioKey.Mono), a.ffMode, a.latencyMode)

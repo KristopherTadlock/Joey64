@@ -165,7 +165,7 @@ class LauncherActivity : ComponentActivity() {
     // goes on, and PNG packs still to convert start (a pack that waited for room is tried again).
     /** Screen orientation's Use it for (orient mockup 2026-12-07): the library held one way, or turning with the device. */
     fun applyTurn() {
-        requestedOrientation = com.joeysretro.joey64.video.ScreenTurn.library(com.joeysretro.joey64.video.VideoStore(this).all())
+        requestedOrientation = com.joeysretro.joey64.video.ScreenTurn.library(com.joeysretro.joey64.video.VideoStore(java.io.File(filesDir, "video")).all())
     }
 
     override fun onResume() {
@@ -223,7 +223,7 @@ class LauncherActivity : ComponentActivity() {
         com.joeysretro.joey64.Controllers.init(this)
         applyTurn()
         // Settings' GPU driver lists only this GPU family's drivers (VideoChoices.driversFor).
-        com.joeysretro.joey64.video.VideoChoices.gpuFamily = com.joeysretro.joey64.video.VideoChoices.familyOf(this)
+        com.joeysretro.joey64.video.VideoChoices.gpuFamily = com.joeysretro.joey64.video.VideoChoices.familyOf(com.joeysretro.joey64.platform.AndroidKeyValueStores(this).open("device"))
         // Analog-only triggers press L2 / R2 for the library's pages (TriggerKeys.Callback).
         window.callback = com.joeysretro.joey64.controls.TriggerKeys.Callback(window.callback)
         // The session log (files/logs) starts here when the app opens to the launcher, so first run, the
@@ -244,7 +244,7 @@ class LauncherActivity : ComponentActivity() {
         texOpen(intent)
         // Thermal fallback moved from Video to Emulation (2026-11-08): the store moves an older Video file's
         // value over as it opens, before Video can write that file again without it.
-        com.joeysretro.joey64.emulation.EmuStore(this)
+        com.joeysretro.joey64.emulation.EmuStore(java.io.File(filesDir, "emulation"), java.io.File(filesDir, "video"))
         // Quit saves staged in Joey64's own storage that a process ended before they were in the data folder.
         com.joeysretro.joey64.states.GameStates.commitAllLater(this)
         // RetroAchievements: the kept account signs in now, so Settings shows it with its points.

@@ -1,6 +1,5 @@
 package com.joeysretro.joey64.emulation
 
-import android.content.Context
 import com.joeysretro.joey64.JLog
 
 /**
@@ -85,8 +84,8 @@ object SaveTypes {
 
     @Volatile private var table: Table? = null
 
-    fun load(context: Context): Table = table ?: try {
-        context.assets.open("savetypes.tsv").bufferedReader().useLines { parse(it) }
+    fun load(assets: com.joeysretro.joey64.platform.BundledAssets): Table = table ?: try {
+        assets.open("savetypes.tsv").bufferedReader().useLines { parse(it) }
     } catch (e: Exception) {
         JLog.e("Joey64Emu", "can't read savetypes.tsv: $e"); Table(emptyMap(), emptyMap(), emptyMap())
     }.also { table = it }

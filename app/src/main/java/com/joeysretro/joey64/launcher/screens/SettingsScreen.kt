@@ -87,17 +87,6 @@ import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.text.rememberWords
 
 /** The Settings tabs built so far, in the approved order (General, Audio and Library come with their pages). */
-enum class SettingsTab(@StringRes val label: Int, /** The panel's help while the tab row has focus (2026-11-12, F5). */ @StringRes val help: Int) {
-    Appearance(Str.settings_tab_appearance, Str.settings_tab_appearance_help),
-    Video(Str.settings_tab_video, Str.settings_tab_video_help),
-    Emulation(Str.settings_tab_emulation, Str.settings_tab_emulation_help),
-    Audio(Str.settings_tab_audio, Str.settings_tab_audio_help),
-    OnScreen(Str.settings_tab_onscreen, Str.settings_tab_onscreen_help),
-    Saves(Str.settings_tab_saves, Str.settings_tab_saves_help),
-    Library(Str.settings_tab_library, Str.settings_tab_library_help),
-    RetroAchievements(Str.settings_tab_ra, Str.settings_tab_ra_help),
-    About(Str.settings_tab_about, Str.settings_tab_about_help),
-}
 
 /** The tab row's line after a tab's help, as Controls' tab row says it. */
 internal val TAB_ROW_HELP = Str.settings_tab_row_help
@@ -147,9 +136,9 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
     // The open tab's own buttons (Video: Y), offered what Settings doesn't use itself.
     var tabControl by remember { mutableStateOf<((Control) -> Boolean)?>(null) }
     val context = LocalContext.current
-    val videoStore = remember { com.joeysretro.joey64.video.VideoStore(context) }
-    val audioStore = remember { com.joeysretro.joey64.audio.AudioStore(context) }
-    val emuStore = remember { com.joeysretro.joey64.emulation.EmuStore(context) }
+    val videoStore = remember { com.joeysretro.joey64.video.VideoStore(java.io.File(context.filesDir, "video")) }
+    val audioStore = remember { com.joeysretro.joey64.audio.AudioStore(java.io.File(context.filesDir, "audio")) }
+    val emuStore = remember { com.joeysretro.joey64.emulation.EmuStore(java.io.File(context.filesDir, "emulation"), java.io.File(context.filesDir, "video")) }
     val perGame = tab == SettingsTab.Video || tab == SettingsTab.Emulation || tab == SettingsTab.Audio
     // Start: Reset tab (approved mockup B, 2026-11-07). Library, RetroAchievements and About have nothing to reset.
     // Not while Saves runs a backup, restore or move: the tab is built again after a reset, which would stop it.

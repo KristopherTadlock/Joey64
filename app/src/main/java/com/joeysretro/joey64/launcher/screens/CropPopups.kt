@@ -339,7 +339,7 @@ internal fun panelPreview(code: String?, settings: VideoSettings, key: VideoKey,
 @Composable
 internal fun CropPanel(saveName: String, onDone: () -> Unit) {
     val context = LocalContext.current
-    val store = remember { VideoStore(context) }
+    val store = remember { VideoStore(java.io.File(context.filesDir, "video")) }
     var version by remember { mutableIntStateOf(0) }
     var allGames by remember { mutableStateOf(false) }
     @Suppress("UNUSED_EXPRESSION") version

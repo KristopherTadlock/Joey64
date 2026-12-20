@@ -527,7 +527,7 @@ fun TexPacksPopup(info: PanelInfo, onDismiss: () -> Unit) {
 @Composable
 internal fun TexPanel(saveName: String, onDone: () -> Unit) {
     val context = LocalContext.current
-    val store = remember { com.joeysretro.joey64.video.VideoStore(context) }
+    val store = remember { com.joeysretro.joey64.video.VideoStore(java.io.File(context.filesDir, "video")) }
     var version by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     @Suppress("UNUSED_EXPRESSION") version
     val cur = remember(version) { com.joeysretro.joey64.video.VideoSettings.resolve(store.all(), store.game(saveName))[com.joeysretro.joey64.video.VideoKey.TexPack] }

@@ -51,7 +51,7 @@ fun AudioTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
              start: AudioKey? = null) {
     val context = LocalContext.current
     val words = rememberWords()
-    val store = remember { AudioStore(context) }
+    val store = remember { AudioStore(java.io.File(context.filesDir, "audio")) }
     var version by remember { mutableIntStateOf(0) }
     @Suppress("UNUSED_EXPRESSION") version
     val all = remember(version) { store.all() }

@@ -1,9 +1,6 @@
 package com.joeysretro.joey64.video
 
 import com.joeysretro.joey64.Str
-import android.content.Context
-import androidx.annotation.StringRes
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.controls.ControlsStore
@@ -131,7 +128,7 @@ enum class VideoKey(val key: String, private val base: String) {
  * as string resources. [labelText] / [detailText] stand in for them where the words are made when shown: an added
  * driver's own name and line, a bundled driver's name, Frame pacing Auto's line.
  */
-data class VideoChoice(val value: String, @StringRes val label: Int, @StringRes val detail: Int? = null, val experimental: Boolean = false,
+data class VideoChoice(val value: String, val label: Int, val detail: Int? = null, val experimental: Boolean = false,
                        val labelText: ((Words) -> String)? = null, val detailText: ((Words) -> String)? = null) {
     fun label(words: Words): String = labelText?.invoke(words) ?: words.get(label)
     fun detail(words: Words): String? = detailText?.invoke(words) ?: detail?.let { words.get(it) }
@@ -173,9 +170,9 @@ object VideoChoices {
         VideoChoice("gliden64", Str.video_choice_gliden64, Str.video_choice_gliden64_detail))
     /** Bundled drivers taken out 2026-12-05 and 2026-12-10 (purple19, turnipz) (GpuRules.Driver): a saved pick of one runs as Auto. */
     val REMOVED_DRIVERS = setOf("faux123", "r2", "apex", "purple", "duo", "k11", "purple19", "turnipz")
-    /** The bundled drivers this GPU can run ([gpuFamily]), then the ones the user added (queue 5k, [UserDrivers.listed]) as "user:<key>". */
+    /** The bundled drivers this GPU can run ([gpuFamily]), then the ones the user added (queue 5k, [UserDriver.listed]) as "user:<key>". */
     val driver get() = driversFor(gpuFamily) + userDrivers()
-    private fun userDrivers() = UserDrivers.listed.map { d -> VideoChoice(d.value, 0, labelText = { d.name }, detailText = { w -> d.line(w) }) }
+    private fun userDrivers() = UserDriver.listed.map { d -> VideoChoice(d.value, 0, labelText = { d.name }, detailText = { w -> d.line(w) }) }
 
     /** This device's GPU family, "adreno" or "mali" (null: not known, every driver listed); the launcher sets it ([familyOf]). */
     @Volatile var gpuFamily: String? = null
@@ -189,8 +186,8 @@ object VideoChoices {
         else -> DRIVERS
     }
     /** The family from the `device` pref gpu_family the game screen keeps, else kgsl (Adreno) or /dev/mali0 (Mali), else null. */
-    fun familyOf(context: android.content.Context): String? {
-        val kept = context.getSharedPreferences("device", android.content.Context.MODE_PRIVATE).getString("gpu_family", null)
+    fun familyOf(device: com.joeysretro.joey64.platform.KeyValueStore): String? {
+        val kept = device.getString("gpu_family", null)
         return when {
             kept != null -> kept.takeIf { it.startsWith("adreno") || it.startsWith("mali") }?.let { if (it.startsWith("adreno")) "adreno" else "mali" }
             java.io.File("/sys/class/kgsl/kgsl-3d0/gpu_model").exists() -> "adreno"
@@ -199,7 +196,7 @@ object VideoChoices {
         }
     }
     /** A bundled driver: its own name, never translated. */
-    private fun named(value: String, name: String, @StringRes detail: Int) = VideoChoice(value, 0, detail, labelText = { name })
+    private fun named(value: String, name: String, detail: Int) = VideoChoice(value, 0, detail, labelText = { name })
     private val DRIVERS = listOf(
         VideoChoice("auto", Str.video_choice_auto, Str.video_choice_driver_auto_detail),
         VideoChoice("bundled", Str.video_choice_driver_bundled, Str.video_choice_driver_adreno_only),
@@ -274,7 +271,7 @@ object VideoChoices {
         ?: if (key == VideoKey.Driver && (value.startsWith(UserDriver.PREFIX) || value in REMOVED_DRIVERS)) words.get(Str.video_choice_auto)
         // A game's own Widescreen / 60 fps: the version's cheat name, as its popup names it.
         else if (key == VideoKey.Widescreen || key == VideoKey.Fps) GameExtras.fpsLabel(value)
-        else if (key == VideoKey.Crop) words.get(Str.crop_choice_crop_pct, GameCrop.percentOf(value))
+        else if (key == VideoKey.Crop) words.get(Str.crop_choice_crop_pct, CropMath.percentOf(value))
         else if (key == VideoKey.Zoom) words.get(Str.crop_choice_zoom_pct, value.toIntOrNull() ?: 100) else value
 }
 
@@ -396,7 +393,6 @@ data class VideoApply(
  * whole (`.part`, then renamed), as Controls is.
  */
 class VideoStore(private val dir: File) {
-    constructor(context: Context) : this(File(context.filesDir, "video"))
 
     private val allFile = File(dir, "all.json")
     private val games = File(dir, "games")

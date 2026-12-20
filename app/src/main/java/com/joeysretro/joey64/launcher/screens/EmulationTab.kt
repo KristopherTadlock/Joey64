@@ -57,7 +57,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
                  inGame: Boolean = false) {
     val context = LocalContext.current
     val words = rememberWords()
-    val store = remember { EmuStore(context) }
+    val store = remember { EmuStore(java.io.File(context.filesDir, "emulation"), java.io.File(context.filesDir, "video")) }
     var version by remember { mutableIntStateOf(0) }
     @Suppress("UNUSED_EXPRESSION") version
     val all = remember(version) { store.all() }
@@ -81,7 +81,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
         value = withContext(Dispatchers.IO) {
             try {
                 val g = LibraryDb.get(context).gameWithFile(t, GameStates::saveNameOf)
-                g?.headerId to g?.let { SaveTypes.load(context).pick(it.md5, it.headerKey, it.headerId, it.revision) }
+                g?.headerId to g?.let { SaveTypes.load(com.joeysretro.joey64.platform.AndroidBundledAssets(context)).pick(it.md5, it.headerKey, it.headerId, it.revision) }
             }
             catch (x: Exception) { JLog.e("Joey64Emu", "can't look up $t: $x"); null to null }
         }
@@ -93,7 +93,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
         val type = EmuChoices.saveTypeLabel(words, p.type)
         when (p.how) {
             SaveTypes.How.List -> words.get(Str.emu_save_auto_list, type)
-            SaveTypes.How.GameId -> if (p.idName.isNullOrEmpty()) words.get(Str.emu_save_auto_id_plain, type) else words.get(Str.emu_save_auto_id, type, p.idName)
+            SaveTypes.How.GameId -> if (p.idName.isNullOrEmpty()) words.get(Str.emu_save_auto_id_plain, type) else words.get(Str.emu_save_auto_id, type, p.idName.orEmpty())
             SaveTypes.How.Header -> words.get(Str.emu_save_auto_header, type)
             SaveTypes.How.Default -> words.get(Str.emu_save_auto_default, type)
         }

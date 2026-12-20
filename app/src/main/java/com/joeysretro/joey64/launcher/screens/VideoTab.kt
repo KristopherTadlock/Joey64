@@ -91,7 +91,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
              onPicturePanel: ((String) -> Unit)? = null) {
     val context = LocalContext.current
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
-    val store = remember { VideoStore(context) }
+    val store = remember { VideoStore(java.io.File(context.filesDir, "video")) }
     var version by remember { mutableIntStateOf(0) }
     @Suppress("UNUSED_EXPRESSION") version
     val all = remember(version) { store.all() }

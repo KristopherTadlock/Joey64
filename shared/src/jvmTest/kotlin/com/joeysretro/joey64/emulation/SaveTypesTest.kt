@@ -8,7 +8,7 @@ import java.io.File
 
 class SaveTypesTest {
     private val table: SaveTypes.Table by lazy {
-        val f = listOf(File("src/main/assets/savetypes.tsv"), File("app/src/main/assets/savetypes.tsv")).first { it.exists() }
+        val f = listOf(File("../app/src/main/assets/savetypes.tsv"), File("src/main/assets/savetypes.tsv"), File("app/src/main/assets/savetypes.tsv")).first { it.exists() }
         f.bufferedReader().useLines { SaveTypes.parse(it) }
     }
 

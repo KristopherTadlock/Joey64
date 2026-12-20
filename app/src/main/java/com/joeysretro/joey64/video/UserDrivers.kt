@@ -20,26 +20,6 @@ import java.util.zip.ZipInputStream
  * it loads and can run parallel-RDP. Adreno and Mali (2026-12-08; Mali has its own
  * drivers, malisx2 and PanVK); the picker's row is greyed on other GPUs.
  */
-data class UserDriver(
-    val key: String,
-    val name: String,
-    val version: String,
-    val author: String,
-    val minApi: Int,
-    val library: String,
-    val from: String,
-    val addedAt: Long,
-    val md5: String,
-    val dir: File,
-) {
-    val value get() = PREFIX + key
-    val lib get() = File(dir, library)
-    /** The line under its name: "Mesa 26.0.0 · Android 11 and up". */
-    fun line(words: Words) = listOfNotNull(version.ifEmpty { null }, UserDrivers.needs(words, minApi)).joinToString(" · ")
-
-    companion object { const val PREFIX = "user:" }
-}
-
 object UserDrivers {
     private const val TAG = "Joey64Drivers"
     /** Bigger than any GPU driver zip seen (Turnip 2-10 MB, Qualcomm's 20-40 MB). */
@@ -48,7 +28,9 @@ object UserDrivers {
     private const val MAX_UNPACKED = 256L shl 20
 
     /** The drivers added, for [VideoChoices.driver]'s list; [load] fills it. */
-    @Volatile var listed: List<UserDriver> = emptyList()
+    var listed: List<UserDriver>
+        get() = UserDriver.listed
+        set(value) { UserDriver.listed = value }
 
     fun dir(context: Context) = File(context.filesDir, "gpu_driver/user")
 
@@ -92,12 +74,9 @@ object UserDrivers {
     } catch (e: Exception) { null }
 
     /** "Android 11 and up" for a meta.json minApi, or null when it doesn't say. */
-    fun needs(words: Words, minApi: Int): String? = if (minApi <= 0) null else words.get(Str.driver_check_needs, android(minApi))
+    fun needs(words: Words, minApi: Int): String? = UserDriver.needs(words, minApi)
 
-    fun android(api: Int): String = when (api) {
-        in 0..25 -> "7"; 26 -> "8"; 27 -> "8.1"; 28 -> "9"; 29 -> "10"; 30 -> "11"; 31, 32 -> "12"; 33 -> "13"; 34 -> "14"
-        35 -> "15"; 36 -> "16"; else -> "${api - 20}"
-    }
+    fun android(api: Int): String = UserDriver.android(api)
 
     /** Why a zip wasn't taken: the card's line (approved words, mockup screens 4-5). */
     sealed class Result {
@@ -215,7 +194,7 @@ object UserDrivers {
     fun remove(context: Context, d: UserDriver) {
         d.dir.deleteRecursively()
         DriverMirror.removed(context, d.dir.name)
-        val store = VideoStore(context)
+        val store = VideoStore(java.io.File(context.filesDir, "video"))
         val all = store.all()
         if (all[VideoKey.Driver] == d.value) store.saveAll(all - VideoKey.Driver)
         for (g in store.gamesWithOwn()) {

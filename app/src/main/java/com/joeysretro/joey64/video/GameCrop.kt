@@ -283,14 +283,10 @@ object GameCrop {
 
     /** A Crop edges value in tenths of a line of 240: lines ("8", the named amounts and the game defaults) or a share of
      *  the picture ("8%", Exact since 2026-12-11: 1% is 2.4 lines). */
-    fun tenthsOf(value: String): Int {
-        val pct = value.endsWith("%")
-        val n = value.removeSuffix("%").toIntOrNull() ?: return 0
-        return (if (pct) n * 24 else n * 10).coerceIn(0, 640)
-    }
+    fun tenthsOf(value: String): Int = CropMath.tenthsOf(value)
 
     /** A Crop edges value as a whole percent of the picture, for Exact and labels ("8" lines is 3%). */
-    fun percentOf(value: String): Int = Math.round(tenthsOf(value) / 24f)
+    fun percentOf(value: String): Int = CropMath.percentOf(value)
 
     /** What the game plays with to the host: Zoom, else its own edges ([edges]), else the amount ([value]). */
     fun send(gameCode: String?, v: VideoSettings) {
