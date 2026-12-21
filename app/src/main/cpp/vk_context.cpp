@@ -5,7 +5,6 @@
 #include "display_opts.h"
 #include "hitch_monitor.h"
 #include "pace_lead.h"
-#include <android/log.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -14,7 +13,9 @@
 #include <ctime>
 #include <dlfcn.h>
 #include <string>
+#if defined(__ANDROID__)
 #include <adrenotools/driver.h>
+#endif
 // Dev env N64_LOG_ERR=1 logs info at error level, for devices whose logd drops everything
 // below error (Retroid Pocket Duo).
 #define LOGI(...) joeyLog(ANDROID_LOG_INFO, "joey64host", __VA_ARGS__)
@@ -26,9 +27,12 @@ int64_t monoNs() {
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (int64_t)ts.tv_sec * 1000000000 + ts.tv_nsec;
 }
-#define VK_FUNCS(X) X(vkAcquireNextImageKHR) X(vkAllocateCommandBuffers) X(vkBeginCommandBuffer) X(vkCmdBlitImage) X(vkCmdClearColorImage) X(vkCmdPipelineBarrier) X(vkCreateAndroidSurfaceKHR) X(vkCreateCommandPool) X(vkCreateDevice) X(vkCreateFence) X(vkCreateSemaphore) X(vkCreateSwapchainKHR) X(vkDestroyCommandPool) X(vkDestroyDevice) X(vkDestroyFence) X(vkDestroyInstance) X(vkDestroySemaphore) X(vkDestroySurfaceKHR) X(vkDestroySwapchainKHR) X(vkDeviceWaitIdle) X(vkEndCommandBuffer) X(vkEnumerateDeviceExtensionProperties) X(vkEnumeratePhysicalDevices) X(vkFreeCommandBuffers) X(vkGetDeviceQueue) X(vkGetPhysicalDeviceFeatures2) X(vkGetPhysicalDeviceProperties) X(vkGetPhysicalDeviceQueueFamilyProperties) X(vkGetPhysicalDeviceSurfaceCapabilitiesKHR) X(vkGetPhysicalDeviceSurfaceFormatsKHR) X(vkGetPhysicalDeviceSurfacePresentModesKHR) X(vkGetPhysicalDeviceSurfaceSupportKHR) X(vkGetSwapchainImagesKHR) X(vkQueuePresentKHR) X(vkQueueSubmit) X(vkResetCommandBuffer) X(vkResetFences) X(vkWaitForFences) X(vkGetFenceStatus) X(vkGetDeviceProcAddr) X(vkCreateImage) X(vkDestroyImage) X(vkGetImageMemoryRequirements) X(vkAllocateMemory) X(vkFreeMemory) X(vkBindImageMemory) X(vkGetPhysicalDeviceMemoryProperties) X(vkQueueWaitIdle) X(vkCreateImageView) X(vkDestroyImageView) X(vkCreateBuffer) X(vkDestroyBuffer) X(vkGetBufferMemoryRequirements) X(vkBindBufferMemory) X(vkMapMemory) X(vkUnmapMemory) X(vkCmdCopyImageToBuffer) X(vkInvalidateMappedMemoryRanges)
+#define VK_FUNCS(X) X(vkAcquireNextImageKHR) X(vkAllocateCommandBuffers) X(vkBeginCommandBuffer) X(vkCmdBlitImage) X(vkCmdClearColorImage) X(vkCmdPipelineBarrier) X(vkCreateCommandPool) X(vkCreateDevice) X(vkCreateFence) X(vkCreateSemaphore) X(vkCreateSwapchainKHR) X(vkDestroyCommandPool) X(vkDestroyDevice) X(vkDestroyFence) X(vkDestroyInstance) X(vkDestroySemaphore) X(vkDestroySurfaceKHR) X(vkDestroySwapchainKHR) X(vkDeviceWaitIdle) X(vkEndCommandBuffer) X(vkEnumerateDeviceExtensionProperties) X(vkEnumeratePhysicalDevices) X(vkFreeCommandBuffers) X(vkGetDeviceQueue) X(vkGetPhysicalDeviceFeatures2) X(vkGetPhysicalDeviceProperties) X(vkGetPhysicalDeviceQueueFamilyProperties) X(vkGetPhysicalDeviceSurfaceCapabilitiesKHR) X(vkGetPhysicalDeviceSurfaceFormatsKHR) X(vkGetPhysicalDeviceSurfacePresentModesKHR) X(vkGetPhysicalDeviceSurfaceSupportKHR) X(vkGetSwapchainImagesKHR) X(vkQueuePresentKHR) X(vkQueueSubmit) X(vkResetCommandBuffer) X(vkResetFences) X(vkWaitForFences) X(vkGetFenceStatus) X(vkGetDeviceProcAddr) X(vkCreateImage) X(vkDestroyImage) X(vkGetImageMemoryRequirements) X(vkAllocateMemory) X(vkFreeMemory) X(vkBindImageMemory) X(vkGetPhysicalDeviceMemoryProperties) X(vkQueueWaitIdle) X(vkCreateImageView) X(vkDestroyImageView) X(vkCreateBuffer) X(vkDestroyBuffer) X(vkGetBufferMemoryRequirements) X(vkBindBufferMemory) X(vkMapMemory) X(vkUnmapMemory) X(vkCmdCopyImageToBuffer) X(vkInvalidateMappedMemoryRanges)
 #define VK_DECLARE(f) PFN_##f f = nullptr;
 VK_FUNCS(VK_DECLARE)
+#if defined(__ANDROID__)
+PFN_vkCreateAndroidSurfaceKHR vkCreateAndroidSurfaceKHR = nullptr;
+#endif
 PFN_vkCreateInstance vkCreateInstance = nullptr;
 
 std::string g_driverDir, g_driverName, g_hookDir, g_tmpDir;
@@ -41,7 +45,12 @@ bool g_customFailed = false;
 int g_hostReset[2] = {-1, -1};
 
 void* systemLibrary() {
+#if defined(__ANDROID__)
     if (!g_sysLib) g_sysLib = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
+#else
+    // Runtime images have no libvulkan.so link (that is the -dev package's).
+    if (!g_sysLib) g_sysLib = dlopen("libvulkan.so.1", RTLD_NOW | RTLD_LOCAL);
+#endif
     return g_sysLib;
 }
 
@@ -52,6 +61,7 @@ void* systemLibrary() {
 // g_customGipa: set when the driver was opened this way (no exported vkGetInstanceProcAddr then).
 PFN_vkGetInstanceProcAddr g_customGipa = nullptr;
 
+#if defined(__ANDROID__)
 void* openDirect() {
     const std::string path = g_driverDir + g_driverName;
     void* h = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
@@ -104,6 +114,9 @@ void* customLibrary() {
     }
     return g_customLib;
 }
+#else
+void* customLibrary() { return nullptr; }   // no custom drivers on Linux (D6)
+#endif
 bool hasExt(const std::vector<VkExtensionProperties>& exts, const char* name) {
     for (auto& e : exts) if (!strcmp(e.extensionName, name)) return true;
     return false;
@@ -260,7 +273,14 @@ bool VkContext::loadLibrary() {
     lib_ = customLibrary();
     if (!lib_ && !g_driverName.empty()) LOGE("vulkan: custom driver %s unusable, using system driver", g_driverName.c_str());
     if (!lib_) lib_ = systemLibrary();
-    if (!lib_) { LOGE("cannot load libvulkan.so"); return false; }
+    if (!lib_) {
+#if defined(__ANDROID__)
+        LOGE("cannot load libvulkan.so");
+#else
+        LOGE("cannot load libvulkan.so.1");
+#endif
+        return false;
+    }
     gipa_ = lib_ == g_customLib && g_customGipa ? g_customGipa
                                                 : reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(lib_, "vkGetInstanceProcAddr"));
     if (!gipa_) { LOGE("no vkGetInstanceProcAddr"); return false; }
@@ -284,14 +304,23 @@ bool VkContext::init(const retro_hw_render_context_negotiation_interface_vulkan*
     if (negotiation_ && negotiation_->get_application_info && negotiation_->get_application_info())
         app = negotiation_->get_application_info();
 
+#if defined(__ANDROID__)
     const char* instExts[] = {VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_ANDROID_SURFACE_EXTENSION_NAME};
+    uint32_t instExtCount = 2;
+#else
+    uint32_t instExtCount = 0;
+    const char* const* instExts = hostVkInstanceExtensions(&instExtCount);
+#endif
     VkInstanceCreateInfo ici{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
     ici.pApplicationInfo = app;
-    ici.enabledExtensionCount = 2;
+    ici.enabledExtensionCount = instExtCount;
     ici.ppEnabledExtensionNames = instExts;
     if (vkCreateInstance(&ici, nullptr, &instance_) != VK_SUCCESS) { LOGE("vkCreateInstance failed"); return false; }
 #define VK_LOAD(f) f = reinterpret_cast<PFN_##f>(gipa_(instance_, #f));
     VK_FUNCS(VK_LOAD)
+#if defined(__ANDROID__)
+    vkCreateAndroidSurfaceKHR = reinterpret_cast<PFN_vkCreateAndroidSurfaceKHR>(gipa_(instance_, "vkCreateAndroidSurfaceKHR"));
+#endif
 #undef VK_LOAD
 
     // Display timing for the latency stats, if the first GPU (the one the core picks) offers it.
@@ -447,7 +476,7 @@ bool VkContext::init(const retro_hw_render_context_negotiation_interface_vulkan*
     return true;
 }
 
-void VkContext::attachWindow(ANativeWindow* win) {
+void VkContext::attachWindow(HostWindow* win) {
     surfaceLost_ = false;
     swapFails_ = 0;
     if (surface_) {
@@ -458,10 +487,17 @@ void VkContext::attachWindow(ANativeWindow* win) {
     }
     window_ = win;
     if (!win) return;
+#if defined(__ANDROID__)
     VkAndroidSurfaceCreateInfoKHR sci{VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR};
     sci.window = win;
-    if (vkCreateAndroidSurfaceKHR(instance_, &sci, nullptr, &surface_) != VK_SUCCESS) {
-        LOGE("vkCreateAndroidSurfaceKHR failed"); surface_ = VK_NULL_HANDLE; return;
+    VkResult sr = vkCreateAndroidSurfaceKHR(instance_, &sci, nullptr, &surface_);
+#else
+    const HostWindowOps* ops = hostWindowOps(win);
+    VkResult sr = ops && ops->vkSurface ? ops->vkSurface(hostWindowUser(win), instance_, gipa_, &surface_)
+                                        : VK_ERROR_EXTENSION_NOT_PRESENT;
+#endif
+    if (sr != VK_SUCCESS) {
+        LOGE("vulkan: surface create failed (%d)", (int)sr); surface_ = VK_NULL_HANDLE; return;
     }
     VkBool32 supported = VK_FALSE;
     vkGetPhysicalDeviceSurfaceSupportKHR(gpu_, queueFamily_, surface_, &supported);
@@ -516,8 +552,8 @@ bool VkContext::createSwapchain() {
 
     extent_ = caps.currentExtent;
     if (extent_.width == UINT32_MAX) {
-        extent_.width = (uint32_t)ANativeWindow_getWidth(window_);
-        extent_.height = (uint32_t)ANativeWindow_getHeight(window_);
+        extent_.width = (uint32_t)hostWindowWidth(window_);
+        extent_.height = (uint32_t)hostWindowHeight(window_);
     }
     if (const uint32_t ww = wantW_, wh = wantH_; ww && wh && (extent_.width != ww || extent_.height != wh)) {
         // currentExtent can lag a turn of the screen (wantSize): build at the size Android gave.

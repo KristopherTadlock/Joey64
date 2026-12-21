@@ -1,8 +1,11 @@
 package com.joeysretro.joey64
 
-import android.view.Surface
-
-/** JNI surface of libjoey64host.so. All calls are cheap; the emulator runs on its own native thread. */
+/**
+ * JNI surface of libjoey64host.so. All calls are cheap; the emulator runs on its own native thread.
+ * Shared by Android and Linux (design 02 section 8, open question 2 default): same package, same
+ * object name, one declaration list binding the same Java_* symbols on both platforms. Android
+ * calls [setSurface], Linux calls [setSurfaceHandle]; the other is not exported there.
+ */
 object NativeBridge {
     init { System.loadLibrary("joey64host") }
 
@@ -22,7 +25,7 @@ object NativeBridge {
     external fun crashFlush()
 
     /**
-     * Load a ROM. Must be called after setSurface so the HW context exists. saveName: the ROM's file
+     * Load a ROM. Must be called after setSurface (Android) or setSurfaceHandle (Linux) so the HW context exists. saveName: the ROM's file
      * name without extension, as RetroArch names saves; empty = name the save by the ROM's hash.
      */
     external fun loadGame(romPath: String, saveName: String, rg353p: Boolean): Boolean
@@ -156,7 +159,10 @@ object NativeBridge {
     /** Frees the previews' context (the popups closed). */
     external fun slangPreviewClose()
 
-    external fun setSurface(surface: Surface?)
+    /** Android: the game Surface (or null). Declared Any? so shared code needs no Android type; JNI short names carry no parameter types. */
+    external fun setSurface(surface: Any?)
+    /** Linux: a HostWindow handle from the shell (item 3), or 0 to detach. The host takes the handle's reference. */
+    external fun setSurfaceHandle(handle: Long)
     /** The surface set by setSurface changed size (e.g. once the system bars are hidden). */
     external fun surfaceResized(w: Int, h: Int)
     external fun start()

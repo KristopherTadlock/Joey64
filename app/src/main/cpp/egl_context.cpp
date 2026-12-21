@@ -4,7 +4,6 @@
 #include "post_consts.h"
 #include "shaders/post_gl.h"
 #include "shaders/look_gl.h"
-#include <android/log.h>
 #include <initializer_list>
 #include <cstring>
 #include <mutex>
@@ -13,16 +12,22 @@
 #define LOGI(...) joeyLog(ANDROID_LOG_INFO, "joey64host", __VA_ARGS__)
 
 bool EglContext::init() {
-    display_ = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+    display_ = hostEglDisplay();
     if (!eglInitialize(display_, nullptr, nullptr)) { LOGE("eglInitialize failed"); return false; }
 
-    const EGLint attrs[] = {
-        EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
-        EGL_SURFACE_TYPE, EGL_WINDOW_BIT | EGL_PBUFFER_BIT,
-        EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8,
-        EGL_DEPTH_SIZE, 24, EGL_STENCIL_SIZE, 8, EGL_NONE };
+    // Window+pbuffer where the platform offers it (Android, GBM); pbuffer-only as the fallback
+    // (Mesa's surfaceless platform, the headless test's, has no window configs at all).
     EGLint n = 0;
-    if (!eglChooseConfig(display_, attrs, &config_, 1, &n) || n == 0) { LOGE("no EGL config"); return false; }
+    for (EGLint surf : {EGL_WINDOW_BIT | EGL_PBUFFER_BIT, EGL_PBUFFER_BIT}) {
+        const EGLint attrs[] = {
+            EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
+            EGL_SURFACE_TYPE, surf,
+            EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8,
+            EGL_DEPTH_SIZE, 24, EGL_STENCIL_SIZE, 8, EGL_NONE };
+        if (eglChooseConfig(display_, attrs, &config_, 1, &n) && n > 0) break;
+        n = 0;
+    }
+    if (n == 0) { LOGE("no EGL config"); return false; }
 
     // Ask for the newest ES 3.x: drivers may hide extensions (framebuffer fetch, dual source
     // blending) from a plain "3" context, and GLideN64 needs them for N64 coverage emulation.
@@ -54,16 +59,21 @@ std::string EglContext::glInfo() {
     return glInfoText();
 }
 
-bool EglContext::attachWindow(ANativeWindow* win) {
+bool EglContext::attachWindow(HostWindow* win) {
     if (window_ != EGL_NO_SURFACE) {
         eglMakeCurrent(display_, pbuffer_, pbuffer_, context_);
         eglDestroySurface(display_, window_);
         window_ = EGL_NO_SURFACE;
     }
     if (win) {
+#if defined(__ANDROID__)
         window_ = eglCreateWindowSurface(display_, config_, win, nullptr);
+#else
+        const HostWindowOps* ops = hostWindowOps(win);
+        window_ = ops && ops->eglSurface ? ops->eglSurface(hostWindowUser(win), display_, config_) : EGL_NO_SURFACE;
+#endif
         if (window_ == EGL_NO_SURFACE) { LOGE("window surface failed: 0x%x", eglGetError()); return false; }
-        LOGE("egl: window surface %dx%d", ANativeWindow_getWidth(win), ANativeWindow_getHeight(win));
+        LOGE("egl: window surface %dx%d", hostWindowWidth(win), hostWindowHeight(win));
     }
     if (!makeCurrent()) { LOGE("egl: makeCurrent failed: 0x%x", eglGetError()); return false; }
     if (win) eglSwapInterval(display_, swapInterval_); // vsync; M4 replaces with Swappy

@@ -1,7 +1,7 @@
 #pragma once
 #include <EGL/egl.h>
 #include <GLES3/gl3.h>
-#include <android/native_window.h>
+#include "host_window.h"
 #include <cstdint>
 #include <mutex>
 #include <string>
@@ -13,7 +13,7 @@
 class EglContext {
 public:
     bool init();                              // display + context + pbuffer, no window yet
-    bool attachWindow(ANativeWindow* win);    // nullptr detaches
+    bool attachWindow(HostWindow* win);    // nullptr detaches
     bool makeCurrent();
     void setSwapInterval(int interval);       // 1 = vsync, 0 = unthrottled (fast-forward)
     void ensureFbo(int w, int h);             // (re)create FBO at core's max size
