@@ -28,9 +28,6 @@ object GameBoyFiles {
     /** Folder names read for Game Boy files (any case). */
     val FOLDER_NAMES = setOf("gb", "gbc", "gameboy", "game boy", "gameboy color", "game boy color", "gameboycolor")
 
-    /** A Game Boy game or save: its document [uri] (as a string, how PlayerSetup keeps it) and file [name]. */
-    data class Found(val uri: String, val name: String)
-
     /** "Pokémon Gold (USA)" from "Pokémon Gold (USA).gbc" or ".zip". */
     fun title(name: String) = name.substringBeforeLast('.')
 
@@ -44,7 +41,7 @@ object GameBoyFiles {
      * The save that goes with [game] by default: one in [saves] with the same title, .sav first, then .srm. Null: none
      * (the game starts with a new save).
      */
-    fun saveFor(game: Found, saves: List<Found>): Found? {
+    fun saveFor(game: GbFound, saves: List<GbFound>): GbFound? {
         val t = title(game.name)
         return saves.filter { title(it.name).equals(t, ignoreCase = true) }.minByOrNull { if (it.name.endsWith(".sav", true)) 0 else 1 }
     }
@@ -82,7 +79,7 @@ object GameBoyFiles {
     data class Place(val games: Int, val gameFolders: List<String>, val saves: Int, val saveFolders: List<String>, val readable: Boolean)
 
     /** What [scan] found: games and saves by name, where each one is (by URI) and each picked folder's share. */
-    data class Scan(val games: List<Found>, val saves: List<Found>, val from: Map<String, From>, val places: Map<String, Place>)
+    data class Scan(val games: List<GbFound>, val saves: List<GbFound>, val from: Map<String, From>, val places: Map<String, Place>)
 
     /**
      * Games and saves in [trees] (the ROM folders) and [gbTrees] (the Game Boy folders), read as [foldersToRead] says.
@@ -90,7 +87,7 @@ object GameBoyFiles {
      * folder holds every system's saves) count only when named like a game found ([namedLike]).
      */
     fun scan(context: Context, trees: List<Uri>, gbTrees: List<Uri> = emptyList()): Scan {
-        class Hit(val f: Found, val from: From, val gbDir: Boolean)
+        class Hit(val f: GbFound, val from: From, val gbDir: Boolean)
         val games = ArrayList<Hit>(); val saves = ArrayList<Hit>()
         val unreadable = HashSet<String>()
         for ((tree, gbFolder) in trees.map { it to false } + gbTrees.map { it to true }) {
@@ -115,17 +112,17 @@ object GameBoyFiles {
                     val uri = DocumentsContract.buildDocumentUriUsingTree(tree, c.docId).toString()
                     val from = From(tree.toString(), sub)
                     when {
-                        isSave(c.name) -> saves += Hit(Found(uri, c.name), from, gbDir)
+                        isSave(c.name) -> saves += Hit(GbFound(uri, c.name), from, gbDir)
                         // Zips only in gb folders: anywhere else they're other systems' games, and each is opened to look.
                         isGame(c.name) && (!c.name.endsWith(".zip", true) || (gbDir && zipHasGame(context, Uri.parse(uri)))) ->
-                            games += Hit(Found(uri, c.name), from, gbDir)
+                            games += Hit(GbFound(uri, c.name), from, gbDir)
                     }
                 }
             }
         }
         val titles = games.map { title(it.f.name) }
         val keptSaves = saves.filter { h -> h.gbDir || titles.any { namedLike(h.f.name, it) } }
-        val byName = compareBy<Found, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
+        val byName = compareBy<GbFound, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
         val from = (games + keptSaves).associate { it.f.uri to it.from }
         val places = (trees + gbTrees).map { it.toString() }.distinct().associateWith { t ->
             val g = games.filter { it.from.tree == t }; val sv = keptSaves.filter { it.from.tree == t }
@@ -190,7 +187,7 @@ object GameBoyFiles {
     private fun tag(saveName: String, player: Int) = if (player <= 1) saveName else "$saveName.p$player"
 
     /** Where the Game Boy copies go in `saves/` (and the data folder's saves/): their own folder, so no name is an N64 save's. */
-    const val COPY_DIR = "transferpak"
+    const val COPY_DIR = com.joeysretro.joey64.launcher.storage.SaveNames.COPY_DIR
 
     /**
      * The Game Boy save copy's path in `saves/` (2026-12-12: a Game Boy save played in Stadium's GB Tower never reached
@@ -249,30 +246,11 @@ object GameBoyFiles {
      * ([saveTags]). Every N64 game's, as the copies are (Stadium 1 and 2 share them); beside the copies so backups and
      * data-folder moves carry it, and merged with the data folder's (newest line wins) so another device names them alike.
      */
-    const val PORTS = "ports.txt"
+    const val PORTS = com.joeysretro.joey64.launcher.storage.SaveNames.PORTS
 
-    internal data class PortNote(val tag: Int, val at: Long)
-
-    internal fun parsePorts(text: String?): Map<String, PortNote> = text.orEmpty().lines().mapNotNull { l ->
-        val p = l.split('\t')
-        val tag = p.getOrNull(2)?.toIntOrNull()
-        if (p.size == 4 && tag != null && tag in 1..8) "${p[0]}\t${p[1]}" to PortNote(tag, p[3].toLongOrNull() ?: 0L) else null
-    }.toMap()
-
-    /** [a] and [b] together: each port and game's newest line, and of the lines naming one copy only the newest. */
-    internal fun mergePorts(a: Map<String, PortNote>, b: Map<String, PortNote>): Map<String, PortNote> {
-        val all = HashMap(a)
-        for ((k, v) in b) if ((all[k]?.at ?: Long.MIN_VALUE) < v.at) all[k] = v
-        val holder = HashMap<String, Pair<String, PortNote>>()
-        for ((k, v) in all) {
-            val copy = k.substringAfter('\t') + "|" + v.tag
-            val h = holder[copy]
-            if (h == null || h.second.at < v.at || (h.second.at == v.at && h.first > k)) holder[copy] = k to v
-        }
-        return holder.values.associate { it }.toSortedMap()
-    }
-
-    internal fun portsText(m: Map<String, PortNote>) = m.entries.joinToString("") { "${it.key}\t${it.value.tag}\t${it.value.at}\n" }
+    internal fun parsePorts(text: String?) = Ports.parsePorts(text)
+    internal fun mergePorts(a: Map<String, Ports.PortNote>, b: Map<String, Ports.PortNote>) = Ports.mergePorts(a, b)
+    internal fun portsText(m: Map<String, Ports.PortNote>) = Ports.portsText(m)
 
     private fun portsFile(saves: File) = File(File(saves, COPY_DIR), PORTS)
 
@@ -299,7 +277,7 @@ object GameBoyFiles {
         val had = parsePorts(text)
         // After every time in the file, so a device whose clock is behind still counts as the newest here.
         val at = maxOf(now, (had.values.maxOfOrNull { it.at } ?: 0L) + 1)
-        val mine = games.withIndex().filter { it.value != null }.associate { portKey(it.index + 1, it.value!!) to PortNote(tags[it.index], at) }
+        val mine = games.withIndex().filter { it.value != null }.associate { portKey(it.index + 1, it.value!!) to Ports.PortNote(tags[it.index], at) }
         if (mine.isEmpty() || mine.all { (k, v) -> had[k]?.tag == v.tag }) return
         writePorts(f, mergePorts(had, mine))
     }
@@ -308,7 +286,7 @@ object GameBoyFiles {
     internal fun restoredPorts(restored: String, existing: String?, local: String?, now: Long): String {
         val base = mergePorts(parsePorts(existing), parsePorts(local))
         val at = maxOf(now, (base.values.maxOfOrNull { it.at } ?: 0L) + 1)
-        return portsText(mergePorts(base, parsePorts(restored).mapValues { PortNote(it.value.tag, at) }))
+        return portsText(mergePorts(base, parsePorts(restored).mapValues { Ports.PortNote(it.value.tag, at) }))
     }
 
     /**
@@ -327,7 +305,7 @@ object GameBoyFiles {
         return true
     }
 
-    private fun writePorts(f: File, m: Map<String, PortNote>) {
+    private fun writePorts(f: File, m: Map<String, Ports.PortNote>) {
         try {
             f.parentFile?.mkdirs()
             val tmp = File(f.parentFile, f.name + ".tmp")

@@ -556,7 +556,6 @@
     <string name="crop_4_help">从四边各裁去 4 行（共 240 行），适合细黑边。</string>
     <string name="crop_8_help">从四边各裁去 8 行，对应多数游戏的黑边宽度；紧贴边缘的 HUD 可能会裁掉几像素。</string>
     <string name="crop_n_help">从四边各裁去 %1$d 行，适合更宽的黑边；紧贴边缘的 HUD 可能会裁掉几像素。</string>
-    <string name="crop_lines">%1$d 行</string>
     <string name="crop_preview_game_desc">游戏原始画面</string>
     <string name="crop_preview_game">游戏输出</string>
     <string name="crop_preview_screen">屏幕显示</string>
@@ -2065,9 +2064,6 @@
     <string name="touch_macro_make">创建宏</string>
     <string name="touch_macro_make_value">控制 › 宏</string>
     <string name="video_choice_auto">自动</string>
-    <string name="video_choice_none">无</string>
-    <string name="video_choice_native">原生</string>
-    <string name="video_choice_times">%1$dx</string>
     <string name="video_choice_2x">2x</string>
     <string name="video_choice_3x">3x</string>
     <string name="video_choice_4x">4x</string>
@@ -2086,9 +2082,6 @@
     <string name="video_choice_stretch_detail">将画面横向拉伸以填满屏幕。</string>
     <string name="video_choice_landscape">横屏</string>
     <string name="video_choice_portrait">竖屏</string>
-    <string name="video_choice_portrait_detail">适合竖着使用的手机</string>
-    <string name="video_choice_follow_device">跟随设备方向</string>
-    <string name="video_choice_follow_device_detail">随设备一起旋转。</string>
     <string name="video_choice_cas">CAS</string>
     <string name="video_choice_cas_detail">轻量锐化，适用于任意分辨率。</string>
     <string name="video_choice_fsr">FSR</string>
@@ -2140,7 +2133,6 @@
     <string name="crop_choice_wide_detail" formatted="false">5%</string>
     <string name="crop_choice_widest">最宽</string>
     <string name="crop_choice_widest_detail" formatted="false">7%</string>
-    <string name="crop_choice_exact_lines">精确，%1$s 行</string>
     <string name="crop_pct">%1$d%%</string>
     <string name="crop_pct_help">从四边各裁去画面的 %1$d%%；紧贴边缘的 HUD 可能会裁掉几像素。</string>
     <string name="crop_choice_crop_pct">裁剪 · %1$d%%</string>
@@ -2197,7 +2189,6 @@
     <string name="resnote_gpu">在此设备上，较吃性能的游戏采用 2 倍或更高分辨率时，可能无法全速运行。</string>
     <string name="resnote_ram">本设备内存为 2 GB：4x 和 8x 会因内存不足而关闭游戏，且 2x 在多数游戏中无法全速运行。</string>
     <string name="resnote_gpu4x">在此设备上，较吃性能的游戏采用 4 倍及以上分辨率时可能无法全速运行。2 倍分辨率搭配清晰画面预设也能获得接近的效果。</string>
-    <string name="resnote_gpu8x">在此设备上，8 倍分辨率下多数游戏达不到全速，4 倍分辨率可保持全速。</string>
     <string name="resnote_gpu8x_heavier">在此设备上，较吃性能的游戏采用 8 倍分辨率时可能无法全速运行。</string>
     <string name="resnote_sharp_link">使用 2 倍分辨率和清晰画面预设</string>
     <string name="resnote_run_ahead">此设备开启预运行后，游戏可能无法全速运行。</string>

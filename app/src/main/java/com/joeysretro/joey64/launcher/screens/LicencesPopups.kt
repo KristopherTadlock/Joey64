@@ -1,5 +1,8 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.StrId
+import com.joeysretro.joey64.Str
+import com.joeysretro.joey64.launcher.text.strText
 import android.content.Context
 import android.view.KeyEvent
 import androidx.compose.foundation.background
@@ -40,9 +43,9 @@ import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.SectionLabel
 import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
-import androidx.compose.ui.res.stringResource
 import com.joeysretro.joey64.R
 import kotlinx.coroutines.launch
+import com.joeysretro.joey64.launcher.text.resString
 
 /**
  * One project Joey64 ships or uses, as Settings › About › Open-source licences lists it (approved
@@ -59,7 +62,7 @@ data class OssEntry(
     val url: String,
     val files: List<String>,
     /** What it's for, under its name in the list. */
-    @androidx.annotation.StringRes val note: Int? = null,
+    val note: StrId? = null,
 )
 
 /**
@@ -71,7 +74,7 @@ data class OssEntry(
  */
 val OSS_ENTRIES = listOf(
     OssEntry("Emulator", "mupen64plus-core", "GPL 2.0+", "GPL 2.0 or later", "github.com/mupen64plus/mupen64plus-core",
-        listOf("mupen64plus.txt", "gpl-2.0.txt"), R.string.licences_note_mupen64plus),
+        listOf("mupen64plus.txt", "gpl-2.0.txt"), Str.licences_note_mupen64plus),
     OssEntry("Emulator", "parallel-RDP", "MIT", "MIT", "github.com/Themaister/parallel-rdp",
         listOf("parallel-rdp.txt", "apache-2.0.txt")),
     OssEntry("Emulator", "parallel-RSP", "MIT / LGPL 3.0", "MIT or LGPL 3.0", "github.com/Themaister/parallel-rsp",
@@ -79,13 +82,13 @@ val OSS_ENTRIES = listOf(
     OssEntry("Emulator", "mupen64plus-rsp-hle", "GPL 2.0+", "GPL 2.0 or later", "github.com/mupen64plus/mupen64plus-rsp-hle",
         listOf("rsp-hle.txt", "gpl-2.0.txt")),
     OssEntry("Emulator", "GNU lightning", "LGPL 3.0+", "LGPL 3.0 or later", "www.gnu.org/software/lightning",
-        listOf("lightning.txt", "lgpl-3.0.txt", "gpl-3.0.txt"), R.string.licences_note_in_parallel_rsp),
+        listOf("lightning.txt", "lgpl-3.0.txt", "gpl-3.0.txt"), Str.licences_note_in_parallel_rsp),
     OssEntry("Emulator", "CXD4 RSP", "CC0 1.0", "CC0 1.0", "github.com/mupen64plus/mupen64plus-rsp-cxd4",
         listOf("cxd4.txt")),
     OssEntry("Emulator", "GLideN64", "GPL 2.0", "GPL 2.0", "github.com/gonetz/GLideN64",
         listOf("gliden64.txt", "gpl-2.0.txt")),
     OssEntry("Emulator", "libpng", "libpng", "libpng licence", "libpng.org",
-        listOf("libpng.txt"), R.string.licences_note_in_gliden64),
+        listOf("libpng.txt"), Str.licences_note_in_gliden64),
     OssEntry("Emulator", "xxHash", "BSD 2-Clause", "BSD 2-Clause", "github.com/Cyan4973/xxHash",
         listOf("xxhash.txt")),
     OssEntry("Emulator", "zlib, minizip, MD5", "zlib", "zlib licence", "zlib.net",
@@ -97,50 +100,50 @@ val OSS_ENTRIES = listOf(
     OssEntry("Emulator", "libretro-common", "MIT", "MIT", "github.com/libretro/libretro-common",
         listOf("libretro-common.txt")),
     OssEntry("Emulator", "ares", "ISC", "ISC", "ares-emu.net",
-        listOf("ares.txt"), R.string.licences_note_ares),
+        listOf("ares.txt"), Str.licences_note_ares),
     OssEntry("Emulator", "rcheevos", "MIT", "MIT", "github.com/RetroAchievements/rcheevos",
-        listOf("rcheevos.txt"), R.string.licences_note_rcheevos),
+        listOf("rcheevos.txt"), Str.licences_note_rcheevos),
     OssEntry("Data", "Rosalie's Mupen GUI", "GPL 3.0", "GPL 3.0", "github.com/Rosalie241/RMG",
-        listOf("rmg.txt", "gpl-3.0.txt"), R.string.licences_note_rmg),
+        listOf("rmg.txt", "gpl-3.0.txt"), Str.licences_note_rmg),
     OssEntry("App", "Vosk", "Apache 2.0", "Apache 2.0", "alphacephei.com/vosk",
-        listOf("vosk.txt", "apache-2.0.txt"), R.string.licences_note_vosk),
+        listOf("vosk.txt", "apache-2.0.txt"), Str.licences_note_vosk),
     OssEntry("App", "miniupnpc", "BSD 3-Clause", "BSD 3-Clause", "miniupnp.tuxfamily.org",
-        listOf("miniupnpc.txt"), R.string.licences_note_netplay),
+        listOf("miniupnpc.txt"), Str.licences_note_netplay),
     OssEntry("App", "libnatpmp", "BSD 3-Clause", "BSD 3-Clause", "github.com/miniupnp/libnatpmp",
-        listOf("libnatpmp.txt"), R.string.licences_note_netplay),
+        listOf("libnatpmp.txt"), Str.licences_note_netplay),
     OssEntry("App", "Kotlin, AndroidX", "Apache 2.0", "Apache 2.0", "developer.android.com/jetpack",
-        listOf("androidx.txt", "apache-2.0.txt"), R.string.licences_note_compose),
+        listOf("androidx.txt", "apache-2.0.txt"), Str.licences_note_compose),
     OssEntry("App", "Commons Compress", "Apache 2.0", "Apache 2.0", "commons.apache.org/proper/commons-compress",
-        listOf("apache-commons.txt", "apache-2.0.txt"), R.string.licences_note_7z),
+        listOf("apache-commons.txt", "apache-2.0.txt"), Str.licences_note_7z),
     OssEntry("App", "XZ for Java", "0BSD", "0BSD", "tukaani.org/xz/java.html",
-        listOf("xz-java.txt"), R.string.licences_note_7z),
+        listOf("xz-java.txt"), Str.licences_note_7z),
     OssEntry("App", "LZMA SDK (7-Zip)", "Public domain", "Public domain", "7-zip.org/sdk.html",
-        listOf("lzma-sdk.txt"), R.string.licences_note_7z),
+        listOf("lzma-sdk.txt"), Str.licences_note_7z),
     OssEntry("App", "Turnip and PanVK (Mesa)", "MIT", "MIT", "mesa3d.org",
-        listOf("mesa.txt"), R.string.licences_note_mesa),
+        listOf("mesa.txt"), Str.licences_note_mesa),
     OssEntry("App", "malisx2", "MIT", "MIT", "github.com/bmdhacks/malisx2",
-        listOf("malisx2.txt", "mesa.txt"), R.string.licences_note_malisx2),
+        listOf("malisx2.txt", "mesa.txt"), Str.licences_note_malisx2),
     OssEntry("App", "libadrenotools", "BSD 2-Clause", "BSD 2-Clause", "github.com/bylaws/libadrenotools",
-        listOf("libadrenotools.txt"), R.string.licences_note_adrenotools),
+        listOf("libadrenotools.txt"), Str.licences_note_adrenotools),
     OssEntry("App", "FidelityFX CAS, FSR 1", "MIT", "MIT", "github.com/GPUOpen-Effects",
-        listOf("amd-fidelityfx.txt"), R.string.licences_note_fidelityfx),
+        listOf("amd-fidelityfx.txt"), Str.licences_note_fidelityfx),
     OssEntry("App", "Snapdragon Game Super Resolution 1", "BSD + GPL", "BSD 3-Clause and GPL 3.0+",
-        "github.com/SnapdragonStudios/snapdragon-gsr", listOf("sgsr.txt", "gpl-3.0.txt"), R.string.licences_note_fidelityfx),
+        "github.com/SnapdragonStudios/snapdragon-gsr", listOf("sgsr.txt", "gpl-3.0.txt"), Str.licences_note_fidelityfx),
     // Its own .so, built from v0.12.1 (CLAUDE.md, "librashader"); the notice lists every Rust crate built into it.
     OssEntry("App", "librashader", "MPL 2.0", "Mozilla Public License 2.0", "github.com/SnowflakePowered/librashader",
-        listOf("librashader.txt", "mpl-2.0.txt", "apache-2.0.txt"), R.string.licences_note_librashader),
+        listOf("librashader.txt", "mpl-2.0.txt", "apache-2.0.txt"), Str.licences_note_librashader),
     OssEntry("App", "libc++ (LLVM)", "Apache 2.0", "Apache 2.0 with LLVM Exceptions", "libcxx.llvm.org",
-        listOf("llvm-libcxx.txt", "apache-2.0.txt"), R.string.licences_note_libcxx),
+        listOf("llvm-libcxx.txt", "apache-2.0.txt"), Str.licences_note_libcxx),
     OssEntry("App", "Rubik font", "OFL 1.1", "SIL Open Font License 1.1", "github.com/googlefonts/rubik",
         listOf("rubik-ofl.txt")),
     OssEntry("App", "Tabler Icons", "MIT", "MIT", "tabler.io/icons",
         listOf("tabler-icons.txt")),
     OssEntry("Data", "libretro-database", "CC BY-SA 4.0", "CC BY-SA 4.0", "github.com/libretro/libretro-database",
-        listOf("libretro-database.txt"), R.string.licences_note_libretro_database),
+        listOf("libretro-database.txt"), Str.licences_note_libretro_database),
     OssEntry("Data", "RetroArch autoconfig", "MIT", "MIT", "github.com/libretro/retroarch-joypad-autoconfig",
-        listOf("retroarch-autoconfig.txt"), R.string.licences_note_controllers),
+        listOf("retroarch-autoconfig.txt"), Str.licences_note_controllers),
     OssEntry("Data", "SDL_GameControllerDB", "zlib", "zlib licence", "github.com/mdqinc/SDL_GameControllerDB",
-        listOf("sdl-gamecontrollerdb.txt"), R.string.licences_note_controllers),
+        listOf("sdl-gamecontrollerdb.txt"), Str.licences_note_controllers),
 )
 
 /** Joey64's own licence, for About's "Joey64 is free software" row. */
@@ -150,7 +153,7 @@ val JOEY64_LICENCE = OssEntry("", "Joey64", "GPL 3.0+", "GPL 3.0 or later", "git
 /** An entry's text: its files one after the other, line endings made plain. */
 fun ossText(context: Context, entry: OssEntry): String = entry.files.joinToString("\n\n\n") { f ->
     try { context.assets.open("licenses/$f").bufferedReader().use { it.readText() }.replace("\r\n", "\n").replace("\t", "    ").trimEnd() }
-    catch (e: Exception) { context.getString(com.joeysretro.joey64.R.string.licences_missing, f) }
+    catch (e: Exception) { context.strText(com.joeysretro.joey64.Str.licences_missing, f) }
 }
 
 /** The list popup: Emulator on the left, App and Data on the right; A opens an entry's text. */
@@ -161,15 +164,15 @@ fun OssListPopup(onDismiss: () -> Unit) {
     // it opened over the list, and B landed on the first entry).
     var lastRead by remember { mutableStateOf<OssEntry?>(null) }
     reading?.let { LicenceTextPopup(it) { lastRead = it; reading = null }; return }
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_read_licence)), Hint("D-pad", stringResource(R.string.hint_move)), Hint("B", stringResource(R.string.hint_close))), width = 600.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", resString(Str.hint_read_licence)), Hint("D-pad", resString(Str.hint_move)), Hint("B", resString(Str.hint_close))), width = 600.dp) {
         Column {
-            PopupTitle(stringResource(R.string.licences_title), stringResource(R.string.licences_subtitle))
+            PopupTitle(resString(Str.licences_title), resString(Str.licences_subtitle))
             val groups = OSS_ENTRIES.groupBy { it.group }
             @Composable
             fun group(g: String) {
-                SectionLabel(stringResource(when (g) { "Emulator" -> R.string.licences_group_emulator; "App" -> R.string.licences_group_app; else -> R.string.licences_group_data }))
+                SectionLabel(resString(when (g) { "Emulator" -> Str.licences_group_emulator; "App" -> Str.licences_group_app; else -> Str.licences_group_data }))
                 for (e in groups[g].orEmpty()) {
-                    JoeyRow(e.name, Modifier.initialFocus(e === (lastRead ?: OSS_ENTRIES.first())), value = e.licence, detail = e.note?.let { stringResource(it) },
+                    JoeyRow(e.name, Modifier.initialFocus(e === (lastRead ?: OSS_ENTRIES.first())), value = e.licence, detail = e.note?.let { resString(it) },
                         sideways = true) { reading = e }
                 }
             }
@@ -184,7 +187,7 @@ fun OssListPopup(onDismiss: () -> Unit) {
 fun LicenceTextPopup(entry: OssEntry, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val text = remember(entry) { ossText(context, entry) }
-    TextBoxPopup(entry.name, stringResource(R.string.licences_text_subtitle, entry.licenceLong, entry.url), text, onDismiss)
+    TextBoxPopup(entry.name, resString(Str.licences_text_subtitle, entry.licenceLong, entry.url), text, onDismiss)
 }
 
 /** The scrolling text box (licences, Settings › About › Send reports › What's sent): D-pad, L1 / R1 a page. */
@@ -194,7 +197,7 @@ fun TextBoxPopup(title: String, subtitle: String?, text: String, onDismiss: () -
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     // L1 / R1 a page up or down (pad buttons reach a popup only through onPadButton).
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("D-pad", stringResource(R.string.hint_scroll)), Hint("B", stringResource(R.string.hint_close))), width = 620.dp,
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("D-pad", resString(Str.hint_scroll)), Hint("B", resString(Str.hint_close))), width = 620.dp,
         onPadButton = { k ->
             if (k == KeyEvent.KEYCODE_BUTTON_R1) scope.launch { scroll.animateScrollBy(600f) }
             if (k == KeyEvent.KEYCODE_BUTTON_L1) scope.launch { scroll.animateScrollBy(-600f) }

@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.Str
 import android.view.KeyEvent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -25,8 +26,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.stringResource
-import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.text.resString
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.text.rememberWords
 import com.joeysretro.joey64.controls.PlayerSetup
@@ -49,48 +49,48 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** The page row's value: Default until something in Stick feel changes. */
-fun stickFeelValue(words: Words, f: StickFeel) = words.get(if (f.isDefault) R.string.stickfeel_value_default else R.string.stickfeel_value_changed)
+fun stickFeelValue(words: Words, f: StickFeel) = words.get(if (f.isDefault) Str.stickfeel_value_default else Str.stickfeel_value_changed)
 
 /** A Stick feel row's value as the popup shows it. */
 fun feelValue(words: Words, f: StickFeel, row: String): String = when (row) {
     StickFeel.RANGE -> "${f.range}%"
     StickFeel.CURVE -> words.get(f.curve.label)
-    StickFeel.GATE -> words.get(if (f.gate) R.string.common_on else R.string.common_off)
+    StickFeel.GATE -> words.get(if (f.gate) Str.common_on else Str.common_off)
     StickFeel.INVERT -> words.get(f.invert.label)
-    StickFeel.SWAP -> words.get(if (f.swap) R.string.common_on else R.string.common_off)
+    StickFeel.SWAP -> words.get(if (f.swap) Str.common_on else Str.common_off)
     StickFeel.ANTI -> "${f.antiDeadZone}%"
     else -> "${f.triggerThreshold}%"
 }
 
 fun feelLabel(words: Words, row: String) = words.get(when (row) {
-    StickFeel.RANGE -> R.string.stickfeel_row_range
-    StickFeel.CURVE -> R.string.stickfeel_row_curve
-    StickFeel.GATE -> R.string.stickfeel_row_gate
-    StickFeel.INVERT -> R.string.stickfeel_row_invert
-    StickFeel.SWAP -> R.string.stickfeel_row_swap
-    StickFeel.ANTI -> R.string.stickfeel_row_anti
-    else -> R.string.stickfeel_row_trigger
+    StickFeel.RANGE -> Str.stickfeel_row_range
+    StickFeel.CURVE -> Str.stickfeel_row_curve
+    StickFeel.GATE -> Str.stickfeel_row_gate
+    StickFeel.INVERT -> Str.stickfeel_row_invert
+    StickFeel.SWAP -> Str.stickfeel_row_swap
+    StickFeel.ANTI -> Str.stickfeel_row_anti
+    else -> Str.stickfeel_row_trigger
 })
 
 private fun feelText(words: Words, row: String) = words.get(when (row) {
-    StickFeel.RANGE -> R.string.stickfeel_help_range
-    StickFeel.CURVE -> R.string.stickfeel_help_curve
-    StickFeel.GATE -> R.string.stickfeel_help_gate
-    StickFeel.INVERT -> R.string.stickfeel_help_invert
-    StickFeel.SWAP -> R.string.stickfeel_help_swap
-    StickFeel.ANTI -> R.string.stickfeel_help_anti
-    else -> R.string.stickfeel_help_trigger
+    StickFeel.RANGE -> Str.stickfeel_help_range
+    StickFeel.CURVE -> Str.stickfeel_help_curve
+    StickFeel.GATE -> Str.stickfeel_help_gate
+    StickFeel.INVERT -> Str.stickfeel_help_invert
+    StickFeel.SWAP -> Str.stickfeel_help_swap
+    StickFeel.ANTI -> Str.stickfeel_help_anti
+    else -> Str.stickfeel_help_trigger
 })
 
 /** The choices of a row that opens a popup (Response curve, Octagon gate, Invert, Swap). */
 internal fun feelChoices(words: Words, f: StickFeel, row: String): List<Pair<Choice, StickFeel>> = when (row) {
     StickFeel.CURVE -> StickCurve.entries.map { Choice(words.get(it.label), words.get(it.detail), it == f.curve) to f.copy(curve = it) }
     StickFeel.GATE -> listOf(
-        Choice(words.get(R.string.common_off), words.get(R.string.stickfeel_gate_off_detail), !f.gate) to f.copy(gate = false),
-        Choice(words.get(R.string.common_on), words.get(R.string.stickfeel_gate_on_detail), f.gate) to f.copy(gate = true))
+        Choice(words.get(Str.common_off), words.get(Str.stickfeel_gate_off_detail), !f.gate) to f.copy(gate = false),
+        Choice(words.get(Str.common_on), words.get(Str.stickfeel_gate_on_detail), f.gate) to f.copy(gate = true))
     StickFeel.INVERT -> StickInvert.entries.map { Choice(words.get(it.label), it.detail?.let { d -> words.get(d) }, it == f.invert) to f.copy(invert = it) }
-    else -> listOf(Choice(words.get(R.string.common_off), null, !f.swap) to f.copy(swap = false),
-        Choice(words.get(R.string.common_on), words.get(R.string.stickfeel_swap_on_detail), f.swap) to f.copy(swap = true))
+    else -> listOf(Choice(words.get(Str.common_off), null, !f.swap) to f.copy(swap = false),
+        Choice(words.get(Str.common_on), words.get(Str.stickfeel_swap_on_detail), f.swap) to f.copy(swap = true))
 }
 
 private val STEP_ROWS = setOf(StickFeel.RANGE, StickFeel.ANTI, StickFeel.TRIGGER)
@@ -108,14 +108,14 @@ fun StickFeelPopup(player: Int, setup: PlayerSetup, changed: Set<String>, allGam
     var row by remember { mutableStateOf(startRow) }
     var axes by remember { mutableStateOf(FloatArray(4)) }
     val words = rememberWords()
-    val y = Hint("Y", stringResource(if (allGames == null) R.string.hint_reset_to_default else R.string.hint_use_global))
+    val y = Hint("Y", resString(if (allGames == null) Str.hint_reset_to_default else Str.hint_use_global))
     JoeyDialog(onDismiss = onDismiss, width = 700.dp,
-        hints = listOf(if (row in STEP_ROWS) Hint("◀▶", stringResource(R.string.hint_change)) else Hint("A", stringResource(R.string.hint_change)), y,
-            Hint("B", stringResource(R.string.hint_close))),
+        hints = listOf(if (row in STEP_ROWS) Hint("◀▶", resString(Str.hint_change)) else Hint("A", resString(Str.hint_change)), y,
+            Hint("B", resString(Str.hint_close))),
         onPadButton = { code -> if (code == KeyEvent.KEYCODE_BUTTON_Y) onReset(row) }) {
         Column {
             StickWatch { axes = it } // the dialog's own window
-            PopupTitle(stringResource(R.string.stickfeel_title, player + 1))
+            PopupTitle(resString(Str.stickfeel_title, player + 1))
             com.joeysretro.joey64.launcher.components.TwoColumns(Modifier.weight(1f, fill = false), gap = 18.dp, left = {
                     @Composable
                     fun step(k: String, steps: List<Int>, cur: Int, set: (Int) -> StickFeel) =
@@ -129,7 +129,7 @@ fun StickFeelPopup(player: Int, setup: PlayerSetup, changed: Set<String>, allGam
                     pick(StickFeel.GATE)
                     pick(StickFeel.INVERT)
                     pick(StickFeel.SWAP)
-                    SectionLabel(stringResource(R.string.stickfeel_section_advanced))
+                    SectionLabel(resString(Str.stickfeel_section_advanced))
                     step(StickFeel.ANTI, StickFeel.ANTI_STEPS, f.antiDeadZone) { f.copy(antiDeadZone = it) }
                     step(StickFeel.TRIGGER, StickFeel.TRIGGER_STEPS, f.triggerThreshold) { f.copy(triggerThreshold = it) }
             }) {
@@ -138,7 +138,7 @@ fun StickFeelPopup(player: Int, setup: PlayerSetup, changed: Set<String>, allGam
             }
             PopupDivider()
             DescriptionLine(feelLabel(words, row), if (row in changed && allGames != null)
-                stringResource(R.string.stickfeel_changed_for_game, feelValue(words, allGames, row)) else feelText(words, row))
+                resString(Str.stickfeel_changed_for_game, feelValue(words, allGames, row)) else feelText(words, row))
         }
     }
 }
@@ -153,7 +153,7 @@ private fun StickPreview(setup: PlayerSetup, axes: FloatArray, modifier: Modifie
     val (ox, oy) = if (setup.stick == StickSource.DPad) 0f to 0f else setup.feel.apply(rx, ry, setup.deadZone)
     Column(modifier.background(c.page, RoundedCornerShape(10.dp)).border(1.dp, c.separator, RoundedCornerShape(10.dp)).padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(stringResource(if (setup.stick == StickSource.DPad) R.string.stickfeel_preview_dpad else R.string.stickfeel_preview_try),
+        Text(resString(if (setup.stick == StickSource.DPad) Str.stickfeel_preview_dpad else Str.stickfeel_preview_try),
             style = JoeyTheme.type.small, color = c.textDim, textAlign = TextAlign.Center)
         Canvas(Modifier.size(180.dp).padding(top = 4.dp)) {
             val mid = Offset(size.width / 2, size.height / 2)
@@ -179,8 +179,8 @@ private fun StickPreview(setup: PlayerSetup, axes: FloatArray, modifier: Modifie
             if (setup.stick != StickSource.DPad) drawCircle(c.textDim, 6.dp.toPx(), at(rx, ry), style = Stroke(2.dp.toPx()))
             drawCircle(c.gold, 6.dp.toPx(), at(ox, oy))
         }
-        Text(stringResource(R.string.stickfeel_preview_n64, (ox * 80).roundToInt(), (-oy * 80).roundToInt()), style = JoeyTheme.type.small, color = c.text,
+        Text(resString(Str.stickfeel_preview_n64, (ox * 80).roundToInt(), (-oy * 80).roundToInt()), style = JoeyTheme.type.small, color = c.text,
             modifier = Modifier.padding(top = 4.dp))
-        Text(stringResource(R.string.stickfeel_preview_key), style = JoeyTheme.type.small, color = c.textDim)
+        Text(resString(Str.stickfeel_preview_key), style = JoeyTheme.type.small, color = c.textDim)
     }
 }

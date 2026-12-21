@@ -25,7 +25,7 @@ class DataFolder private constructor(val space: FileSpace, val treeUri: Uri?) {
     /** Puts the `.nomedia` file in every folder hidden from the gallery; called before writing into one, and after a move. */
     fun hideFromGallery() = DataFolderRules.hideFromGallery(space)
 
-    /** A descriptor for native code; see [FileSpace.openFd]. */
+    /** A descriptor for native code; see [NativeFdSpace.openFd]. */
     fun openFd(kind: DataKind, name: String, mode: String): ParcelFileDescriptor? =
         space.openFd(listOf(kind.dir, name), mode)
 

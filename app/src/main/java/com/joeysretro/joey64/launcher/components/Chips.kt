@@ -1,6 +1,6 @@
 package com.joeysretro.joey64.launcher.components
 
-import androidx.annotation.DrawableRes
+import com.joeysretro.joey64.DrawableId
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusProperties
@@ -23,7 +23,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.ui.res.painterResource
+import com.joeysretro.joey64.launcher.text.resPainter
 import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
@@ -33,7 +33,7 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
  * focused, it's blue with the yellow outline, as a button is.
  */
 @Composable
-fun PageChip(text: String, @DrawableRes icon: Int?, modifier: Modifier = Modifier, on: Boolean = false, onFocused: ((Boolean) -> Unit)? = null, onClick: () -> Unit) {
+fun PageChip(text: String, icon: DrawableId?, modifier: Modifier = Modifier, on: Boolean = false, onFocused: ((Boolean) -> Unit)? = null, onClick: () -> Unit) {
     val c = JoeyTheme.colors
     val (source, focused) = rememberFocusState()
     if (onFocused != null) androidx.compose.runtime.LaunchedEffect(focused) { onFocused(focused) }
@@ -49,7 +49,7 @@ fun PageChip(text: String, @DrawableRes icon: Int?, modifier: Modifier = Modifie
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         val color = if (blue) c.onButtonPrimary else c.textSecondary
-        if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(15.dp))
+        if (icon != null) Icon(resPainter(icon), contentDescription = null, tint = color, modifier = Modifier.size(15.dp))
         Text(text, style = JoeyTheme.type.tab, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
@@ -133,7 +133,7 @@ fun Modifier.tabScroll(state: androidx.compose.foundation.ScrollState): Modifier
  * 2026-11-07), plain on its own page, blue ([on]) over the Video and Audio tabs set to that game.
  */
 @Composable
-fun InfoChip(text: String, @DrawableRes icon: Int?, on: Boolean = false) {
+fun InfoChip(text: String, icon: DrawableId?, on: Boolean = false) {
     val c = JoeyTheme.colors
     Row(
         modifier = Modifier.background(if (on) c.buttonPrimary else c.chip, RoundedCornerShape(7.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
@@ -141,7 +141,7 @@ fun InfoChip(text: String, @DrawableRes icon: Int?, on: Boolean = false) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         val color = if (on) c.onButtonPrimary else c.text
-        if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(15.dp))
+        if (icon != null) Icon(resPainter(icon), contentDescription = null, tint = color, modifier = Modifier.size(15.dp))
         Text(text, style = JoeyTheme.type.tab, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }

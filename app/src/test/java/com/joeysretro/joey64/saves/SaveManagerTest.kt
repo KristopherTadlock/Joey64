@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.saves
 
+import com.joeysretro.joey64.Str
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -23,8 +24,8 @@ class SaveManagerTest {
 
     // Spaces kept as they were drawn (quoted in strings.xml).
     @Test fun spacedWords() {
-        assertEquals("3  ›", W.get(com.joeysretro.joey64.R.string.saves_page_restore_count, 3))
-        assertEquals(" · ", W.get(com.joeysretro.joey64.R.string.common_separator))
+        assertEquals("3  ›", W.get(com.joeysretro.joey64.Str.saves_page_restore_count, 3))
+        assertEquals(" · ", W.get(com.joeysretro.joey64.Str.common_separator))
     }
 
     @Test fun sizes() {

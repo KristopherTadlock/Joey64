@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.ingame
 
+import com.joeysretro.joey64.Drawables
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,9 +18,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.res.painterResource
+import com.joeysretro.joey64.launcher.text.resPainter
 import androidx.compose.ui.unit.dp
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.components.JoeyToast
 import com.joeysretro.joey64.launcher.components.rememberBadge
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
@@ -154,46 +154,46 @@ class PopupQueue(var stayMs: Long = 5_000) {
 @Composable
 fun InGamePopupCard(p: InGamePopup) {
     val icon = when (p.kind) {
-        InGamePopup.Kind.Saved, InGamePopup.Kind.Slot -> R.drawable.ic_state_save
-        InGamePopup.Kind.Loaded -> R.drawable.ic_state_load
-        InGamePopup.Kind.Screenshot -> R.drawable.ic_camera
-        InGamePopup.Kind.Reset -> R.drawable.ic_reset
-        InGamePopup.Kind.Problem -> R.drawable.ic_alert
-        InGamePopup.Kind.Account -> R.drawable.ic_user_alert
-        InGamePopup.Kind.Achievement, InGamePopup.Kind.Progress, InGamePopup.Kind.Game -> R.drawable.ic_trophy
-        InGamePopup.Kind.ChallengeFailed -> R.drawable.ic_target_off
-        InGamePopup.Kind.Stats -> R.drawable.ic_sliders
-        InGamePopup.Kind.Volume -> R.drawable.ic_volume
-        InGamePopup.Kind.Mute -> if (p.off) R.drawable.ic_volume_off else R.drawable.ic_volume
-        InGamePopup.Kind.Resolution -> R.drawable.ic_zoom_in
-        InGamePopup.Kind.Paused -> R.drawable.ic_pause
-        InGamePopup.Kind.NoAchievements -> R.drawable.ic_trophy
-        InGamePopup.Kind.SlowMotion -> R.drawable.ic_clock
-        InGamePopup.Kind.Rewind -> R.drawable.ic_history
-        InGamePopup.Kind.FastForward -> R.drawable.ic_fast_forward
-        InGamePopup.Kind.Held -> R.drawable.ic_hand_click
-        InGamePopup.Kind.AchievementsOff -> R.drawable.ic_trophy_off
-        InGamePopup.Kind.Turbo -> R.drawable.ic_bolt
-        InGamePopup.Kind.TurboOff -> R.drawable.ic_bolt_off
-        InGamePopup.Kind.Undo -> R.drawable.ic_arrow_back_up
-        InGamePopup.Kind.Shader, InGamePopup.Kind.Sides -> R.drawable.ic_device_tv_old
-        InGamePopup.Kind.NetWait -> R.drawable.ic_hourglass
-        InGamePopup.Kind.NetBlocked -> R.drawable.ic_x
-        InGamePopup.Kind.PlayNote -> R.drawable.ic_history
-        InGamePopup.Kind.NoSticks -> R.drawable.ic_rail_controls
-        InGamePopup.Kind.DPadSwap -> R.drawable.ic_rail_controls
-        InGamePopup.Kind.PadConnected -> R.drawable.ic_rail_controls
-        InGamePopup.Kind.GpuOk -> R.drawable.ic_circle_check
-        InGamePopup.Kind.GpuNote -> R.drawable.ic_alert
-        InGamePopup.Kind.GpuFaster -> R.drawable.ic_bolt
-        InGamePopup.Kind.GpuBack -> R.drawable.ic_arrow_back_up
-        InGamePopup.Kind.TexPack -> R.drawable.ic_hd
-        InGamePopup.Kind.TexPackNote -> R.drawable.ic_alert
-        InGamePopup.Kind.Hardcore -> R.drawable.ic_alert
-        InGamePopup.Kind.HardcoreOff -> R.drawable.ic_trophy_off
-        InGamePopup.Kind.Leaderboard -> R.drawable.ic_flag
-        InGamePopup.Kind.LeaderboardResult -> R.drawable.ic_trophy
-        InGamePopup.Kind.MicOff -> R.drawable.ic_mic_off
+        InGamePopup.Kind.Saved, InGamePopup.Kind.Slot -> Drawables.ic_state_save
+        InGamePopup.Kind.Loaded -> Drawables.ic_state_load
+        InGamePopup.Kind.Screenshot -> Drawables.ic_camera
+        InGamePopup.Kind.Reset -> Drawables.ic_reset
+        InGamePopup.Kind.Problem -> Drawables.ic_alert
+        InGamePopup.Kind.Account -> Drawables.ic_user_alert
+        InGamePopup.Kind.Achievement, InGamePopup.Kind.Progress, InGamePopup.Kind.Game -> Drawables.ic_trophy
+        InGamePopup.Kind.ChallengeFailed -> Drawables.ic_target_off
+        InGamePopup.Kind.Stats -> Drawables.ic_sliders
+        InGamePopup.Kind.Volume -> Drawables.ic_volume
+        InGamePopup.Kind.Mute -> if (p.off) Drawables.ic_volume_off else Drawables.ic_volume
+        InGamePopup.Kind.Resolution -> Drawables.ic_zoom_in
+        InGamePopup.Kind.Paused -> Drawables.ic_pause
+        InGamePopup.Kind.NoAchievements -> Drawables.ic_trophy
+        InGamePopup.Kind.SlowMotion -> Drawables.ic_clock
+        InGamePopup.Kind.Rewind -> Drawables.ic_history
+        InGamePopup.Kind.FastForward -> Drawables.ic_fast_forward
+        InGamePopup.Kind.Held -> Drawables.ic_hand_click
+        InGamePopup.Kind.AchievementsOff -> Drawables.ic_trophy_off
+        InGamePopup.Kind.Turbo -> Drawables.ic_bolt
+        InGamePopup.Kind.TurboOff -> Drawables.ic_bolt_off
+        InGamePopup.Kind.Undo -> Drawables.ic_arrow_back_up
+        InGamePopup.Kind.Shader, InGamePopup.Kind.Sides -> Drawables.ic_device_tv_old
+        InGamePopup.Kind.NetWait -> Drawables.ic_hourglass
+        InGamePopup.Kind.NetBlocked -> Drawables.ic_x
+        InGamePopup.Kind.PlayNote -> Drawables.ic_history
+        InGamePopup.Kind.NoSticks -> Drawables.ic_rail_controls
+        InGamePopup.Kind.DPadSwap -> Drawables.ic_rail_controls
+        InGamePopup.Kind.PadConnected -> Drawables.ic_rail_controls
+        InGamePopup.Kind.GpuOk -> Drawables.ic_circle_check
+        InGamePopup.Kind.GpuNote -> Drawables.ic_alert
+        InGamePopup.Kind.GpuFaster -> Drawables.ic_bolt
+        InGamePopup.Kind.GpuBack -> Drawables.ic_arrow_back_up
+        InGamePopup.Kind.TexPack -> Drawables.ic_hd
+        InGamePopup.Kind.TexPackNote -> Drawables.ic_alert
+        InGamePopup.Kind.Hardcore -> Drawables.ic_alert
+        InGamePopup.Kind.HardcoreOff -> Drawables.ic_trophy_off
+        InGamePopup.Kind.Leaderboard -> Drawables.ic_flag
+        InGamePopup.Kind.LeaderboardResult -> Drawables.ic_trophy
+        InGamePopup.Kind.MicOff -> Drawables.ic_mic_off
     }
     JoeyToast(icon, p.label, p.name, p.line, iconTint = when (p.kind) {
         InGamePopup.Kind.Problem, InGamePopup.Kind.ChallengeFailed -> JoeyTheme.colors.error
@@ -229,7 +229,7 @@ fun ChallengeBadges(files: List<File?>, timers: List<String> = emptyList(), onTi
                 val badgeShape = RoundedCornerShape(5.dp)
                 if (picture != null) Image(picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(30.dp).clip(badgeShape))
                 else Box(Modifier.size(30.dp).background(c.chip, badgeShape), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(R.drawable.ic_trophy), contentDescription = null, tint = c.gold, modifier = Modifier.size(17.dp))
+                    Icon(resPainter(Drawables.ic_trophy), contentDescription = null, tint = c.gold, modifier = Modifier.size(17.dp))
                 }
             }
         }
@@ -239,7 +239,7 @@ fun ChallengeBadges(files: List<File?>, timers: List<String> = emptyList(), onTi
         ) {
             for (t in timers) Row(Modifier.padding(horizontal = 3.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Icon(painterResource(R.drawable.ic_stopwatch), contentDescription = null, tint = c.gold, modifier = Modifier.size(16.dp))
+                Icon(resPainter(Drawables.ic_stopwatch), contentDescription = null, tint = c.gold, modifier = Modifier.size(16.dp))
                 androidx.compose.material3.Text(t, style = JoeyTheme.type.small.copy(fontFeatureSettings = "tnum"),
                     fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = c.text)
             }

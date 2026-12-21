@@ -48,7 +48,7 @@ fun JoeyPage(
     onControl: (Control) -> Boolean = { false },
     content: @Composable () -> Unit,
 ) {
-    BackHandler(onBack = onClose)
+    PlatformBackHandler(onBack = onClose)
 
     val currentOnControl by rememberUpdatedState(onControl)
     DisposableEffect(Unit) {

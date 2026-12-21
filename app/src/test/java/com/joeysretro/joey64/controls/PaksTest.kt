@@ -9,12 +9,12 @@ import java.io.File
 
 /** Paks (approved paks mockup 2026-11-08, scratchpad build_paks2.py): Rumble on, Rumble strength, Transfer Pak. */
 class PaksTest {
-    private val gold = GameBoyFiles.Found("content://x/gb/Pokemon%20Gold.gbc", "Pokémon Gold (USA).gbc")
+    private val gold = GbFound("content://x/gb/Pokemon%20Gold.gbc", "Pokémon Gold (USA).gbc")
 
     @Test fun newFieldsRoundTrip() {
         val d = ControlsSet.defaults().players[0]
         val s = d.copy(pak = Pak.Transfer, rumbleOn = RumbleOn.Device, rumbleStrength = 40, gbGame = gold,
-            gbSave = GameBoyFiles.Found("content://x/gb/s", "Pokémon Gold (USA).sav"))
+            gbSave = GbFound("content://x/gb/s", "Pokémon Gold (USA).sav"))
         assertEquals(s, PlayerSetup.fromJson(s.toJson(), d))
         // An older file has none of them: the defaults.
         val old = PlayerSetup.fromJson(d.toJson().apply { remove("rumbleOn"); remove("rumbleStrength") }, d)
@@ -211,7 +211,7 @@ class PaksTest {
     @Test fun copyNamesMatchTheGameStartsNames() {
         val base = ControlsSet.defaults().players[0]
         val none = base.copy(pak = Pak.None)
-        fun gb(n: String) = base.copy(pak = Pak.Transfer, gbGame = GameBoyFiles.Found("u-$n", n))
+        fun gb(n: String) = base.copy(pak = Pak.Transfer, gbGame = GbFound("u-$n", n))
         // One player trading: both copies keep the Game Boy game's own name (what the data folder syncs).
         assertEquals(listOf("transferpak/Pokemon Yellow.srm", "transferpak/Pokemon Blue.srm", null, null),
             GameBoyFiles.copyNames(listOf(gb("Pokemon Yellow.zip"), gb("Pokemon Blue.zip"), none, none)))
@@ -222,9 +222,9 @@ class PaksTest {
     }
 
     @Test fun defaultSaveIsTheSameNameSavFirst() {
-        val srm = GameBoyFiles.Found("u1", "Pokémon Gold (USA).srm")
-        val sav = GameBoyFiles.Found("u2", "pokémon gold (usa).sav")
-        val other = GameBoyFiles.Found("u3", "Pokémon Silver (USA).sav")
+        val srm = GbFound("u1", "Pokémon Gold (USA).srm")
+        val sav = GbFound("u2", "pokémon gold (usa).sav")
+        val other = GbFound("u3", "Pokémon Silver (USA).sav")
         assertEquals(sav, GameBoyFiles.saveFor(gold, listOf(srm, other, sav)))
         assertEquals(srm, GameBoyFiles.saveFor(gold, listOf(srm, other)))
         assertNull(GameBoyFiles.saveFor(gold, listOf(other)))

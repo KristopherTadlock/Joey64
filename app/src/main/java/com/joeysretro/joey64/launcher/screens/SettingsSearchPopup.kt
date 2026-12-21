@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.Plurals
+import com.joeysretro.joey64.Str
 import android.view.KeyEvent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -25,9 +27,8 @@ import com.joeysretro.joey64.launcher.components.JoeyRow
 import com.joeysretro.joey64.launcher.components.PopupRows
 import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
-import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.text.resPlural
+import com.joeysretro.joey64.launcher.text.resString
 import com.joeysretro.joey64.launcher.text.rememberWords
 
 /**
@@ -50,18 +51,18 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTa
     val firstResult = remember { FocusRequester() }
     // The values as they are now, read once as it opens.
     val values = remember {
-        val video = com.joeysretro.joey64.video.VideoStore(context).let { s ->
+        val video = com.joeysretro.joey64.video.VideoStore(java.io.File(context.filesDir, "video")).let { s ->
             com.joeysretro.joey64.video.VideoSettings.resolve(s.all(), gameSave?.let { s.game(it) }) }
-        val emu = com.joeysretro.joey64.emulation.EmuStore(context).let { s ->
+        val emu = com.joeysretro.joey64.emulation.EmuStore(java.io.File(context.filesDir, "emulation"), java.io.File(context.filesDir, "video")).let { s ->
             com.joeysretro.joey64.emulation.EmuSettings.resolve(s.all(), gameSave?.let { s.game(it) }) }
-        val audio = com.joeysretro.joey64.audio.AudioStore(context).let { s ->
+        val audio = com.joeysretro.joey64.audio.AudioStore(java.io.File(context.filesDir, "audio")).let { s ->
             com.joeysretro.joey64.audio.AudioSettings.resolve(s.all(), gameSave?.let { s.game(it) }) }
         Triple(video, emu, audio)
     }
     val words = rememberWords()
     val rows = remember(words) { SettingsSearch.rows(words) }
-    val hints = if (onResult) listOf(Hint("A", stringResource(R.string.hint_go_there)), Hint("Y", stringResource(R.string.hint_edit_search), search = true), Hint("B", stringResource(R.string.hint_close)))
-        else listOf(Hint("A", stringResource(R.string.hint_type)), Hint("▼", stringResource(R.string.hint_results)), Hint("B", stringResource(R.string.hint_close)))
+    val hints = if (onResult) listOf(Hint("A", resString(Str.hint_go_there)), Hint("Y", resString(Str.hint_edit_search), search = true), Hint("B", resString(Str.hint_close)))
+        else listOf(Hint("A", resString(Str.hint_type)), Hint("▼", resString(Str.hint_results)), Hint("B", resString(Str.hint_close)))
     val c = JoeyTheme.colors
     JoeyDialog(onDismiss = onDismiss, hints = hints, width = 560.dp, atTop = true,
         onPadButton = { code -> if (code == KeyEvent.KEYCODE_BUTTON_Y && onResult) { onResult = false; edit++ } }) {
@@ -72,9 +73,9 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTa
         val hits = remember(query, rows) { SettingsSearch.search(query, rows, gameOnly = gameSave != null, otherTabs = otherTabs) }
         if (hits.isEmpty() && onResult) androidx.compose.runtime.SideEffect { onResult = false }
         Column {
-            PopupTitle(stringResource(R.string.settings_search_title))
+            PopupTitle(resString(Str.settings_search_title))
             key(edit) {
-                ControllerTextField(query, { query = it }, stringResource(R.string.settings_search_field),
+                ControllerTextField(query, { query = it }, resString(Str.settings_search_field),
                     Modifier.focusRequester(field).onFocusChanged { if (it.hasFocus) onResult = false }
                         .focusProperties { if (hits.isNotEmpty()) down = firstResult }
                         .padding(horizontal = JoeyTheme.spacing.rowPadH),
@@ -82,7 +83,7 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTa
                     onDone = { hits.isNotEmpty() && runCatching { firstResult.requestFocus() }.isSuccess })
             }
             if (query.isNotBlank()) {
-                Text(if (hits.isEmpty()) stringResource(R.string.settings_search_no_match) else pluralStringResource(R.plurals.settings_search_count, hits.size, hits.size),
+                Text(if (hits.isEmpty()) resString(Str.settings_search_no_match) else resPlural(Plurals.settings_search_count, hits.size, hits.size),
                     style = JoeyTheme.type.small, color = c.textDim,
                     modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH + 4.dp).padding(top = 8.dp, bottom = 2.dp))
             }
@@ -92,8 +93,8 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTa
                     // A match in one of the row's other names ([SearchRow.also]) shows that name, without "choice".
                     val detail = when {
                         h.choice == null -> place
-                        h.choice in h.row.also -> words.get(R.string.settings_search_also_detail, place, h.choice)
-                        else -> words.get(R.string.settings_search_choice_detail, place, h.choice)
+                        h.choice in h.row.also -> words.get(Str.settings_search_also_detail, place, h.choice)
+                        else -> words.get(Str.settings_search_choice_detail, place, h.choice)
                     }
                     val detailMatch = h.choiceMatch?.let { r -> val at = detail.lastIndexOf(h.choice!!); (r.first + at)..(r.last + at) }
                     JoeyRow(h.row.label,

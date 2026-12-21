@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.reports
 
+import com.joeysretro.joey64.platform.kv
+
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
@@ -23,7 +25,7 @@ import java.util.UUID
 
 /** Send reports and what goes with it, in its own prefs file. */
 object ReportPrefs {
-    private fun p(ctx: Context) = ctx.getSharedPreferences("reports", Context.MODE_PRIVATE)
+    private fun p(ctx: Context) = ctx.kv("reports")
 
     /**
      * Testing builds (a fourth version number, Releases.isTesting) start with Send reports on and don't ask

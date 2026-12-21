@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.saves
 
+import com.joeysretro.joey64.launcher.text.strText
+import com.joeysretro.joey64.Str
 import android.content.Context
 import android.net.Uri
 import android.os.Build
@@ -7,7 +9,6 @@ import android.os.StatFs
 import android.os.storage.StorageManager
 import android.provider.DocumentsContract
 import com.joeysretro.joey64.JLog
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.storage.FolderNames
 import com.joeysretro.joey64.launcher.storage.PlaceKind
@@ -30,7 +31,7 @@ object NoSpace {
     fun isFull(free: Long?, need: Long) = free != null && free < need + MARGIN
 
     /** The popup's title. */
-    val TITLE = R.string.ingame_nospace_title
+    val TITLE = Str.ingame_nospace_title
 
     /** The popup's text. [slot] names the state ("Slot 3", "Auto"); [own] is the game's own save, which is in [place] always. */
     fun text(words: Words, what: What, slot: String?, place: String, kind: PlaceKind, free: Long, need: Long): String {
@@ -38,24 +39,24 @@ object NoSpace {
         // "on the SD card" as drawn, "in internal storage", "on SanDisk SD card" for a named one. [place] is the storage's
         // name as placeOf / FolderNames give it, [kind] which storage it is.
         val on = when (kind) {
-            PlaceKind.SdCard -> words.get(R.string.ingame_nospace_on_the, place)
-            PlaceKind.Internal -> words.get(R.string.ingame_nospace_in_internal)
-            PlaceKind.Named -> words.get(R.string.ingame_nospace_on, place)
+            PlaceKind.SdCard -> words.get(Str.ingame_nospace_on_the, place)
+            PlaceKind.Internal -> words.get(Str.ingame_nospace_in_internal)
+            PlaceKind.Named -> words.get(Str.ingame_nospace_on, place)
         }
         val n = SaveManager.sizeLabel(words, need)
         return when (what) {
-            What.State -> words.get(R.string.ingame_nospace_state, slot ?: words.get(R.string.ingame_nospace_the_state), on, f, n)
-            What.Screenshot -> words.get(R.string.ingame_nospace_screenshot, on, f, n)
-            What.GameSave -> words.get(R.string.ingame_nospace_game_save, place, f, n)
+            What.State -> words.get(Str.ingame_nospace_state, slot ?: words.get(Str.ingame_nospace_the_state), on, f, n)
+            What.Screenshot -> words.get(Str.ingame_nospace_screenshot, on, f, n)
+            What.GameSave -> words.get(Str.ingame_nospace_game_save, place, f, n)
         }
     }
 
     /** Joey64's own storage (the app's files), or the volume a picked data folder is on. */
     fun placeOf(context: Context, tree: Uri?): Place {
-        if (tree == null) return Place(context.getString(R.string.storage_internal), freeAt(context.filesDir.path), PlaceKind.Internal)
+        if (tree == null) return Place(context.strText(Str.storage_internal), freeAt(context.filesDir.path), PlaceKind.Internal)
         val name = try { FolderNames.of(context, tree) } catch (e: Exception) { null }
         val volume = try { DocumentsContract.getTreeDocumentId(tree).substringBefore(':') } catch (e: Exception) { null }
-        return Place(name?.place ?: context.getString(R.string.storage_picked_folder), volume?.let { freeOnVolume(context, it) }, name?.kind ?: PlaceKind.Named)
+        return Place(name?.place ?: context.strText(Str.storage_picked_folder), volume?.let { freeOnVolume(context, it) }, name?.kind ?: PlaceKind.Named)
     }
 
     private fun freeOnVolume(context: Context, volume: String): Long? {

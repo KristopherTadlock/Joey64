@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.storage
 
+import com.joeysretro.joey64.platform.kv
+
 import android.content.Context
 import com.joeysretro.joey64.JLog
 import java.io.File
@@ -21,14 +23,14 @@ object DataFolders {
     val KINDS = listOf(DataKind.Saves, DataKind.States, DataKind.Screenshots, DataKind.Cheats, DataKind.Backups, DataKind.Bios, DataKind.Textures)
 
     /** The picked folder's tree URI, or null for Joey64's own storage. */
-    fun treeUri(context: Context): String? = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
+    fun treeUri(context: Context): String? = context.kv(PREFS).getString(KEY, null)
 
     fun current(context: Context): DataFolder = DataFolder.of(context, treeUri(context))
 
     /** SharedPreferences changes memory even when its disk write fails. Put the
      * previous selection back before exposing a retry to the user. */
     fun set(context: Context, treeUri: String?): Boolean {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val prefs = context.kv(PREFS)
         val previous = prefs.getString(KEY, null)
         fun write(value: String?) = prefs.edit().apply {
             if (value == null) remove(KEY) else putString(KEY, value)
@@ -55,7 +57,7 @@ object SrmSync {
     private const val TAG = "Joey64SrmSync"
 
     /** [name]'s path in saves/: a Transfer Pak copy is in a folder of its own ("transferpak/<game>.srm"). */
-    fun savePath(name: String): List<String> = listOf(DataKind.Saves.dir) + name.split('/')
+    fun savePath(name: String): List<String> = SaveNames.savePath(name)
     private const val PREFS = "srm_sync"
 
     /** When each file was last in step with the picked folder (its working copy's time), by key. */
@@ -68,7 +70,7 @@ object SrmSync {
     }
 
     private fun stamps(context: Context) = object : Stamps {
-        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = context.kv(PREFS)
         override fun get(key: String) = p.getLong(key, -1L)
         override fun put(key: String, at: Long) { p.edit().putLong(key, at).commit() }
         override fun text(key: String): String? = p.getString(key, null)
@@ -80,7 +82,7 @@ object SrmSync {
      * A game's save files in `saves/`: its save RAM, and for a 64DD disk the core's disk save (the whole disk,
      * "<save name>.ndd.disk_save", 2026-11-07).
      */
-    fun names(saveName: String) = listOf("$saveName.srm", "$saveName.ndd.disk_save", "$saveName.d64.disk_save")
+    fun names(saveName: String) = SaveNames.names(saveName)
     /**
      * What goes to and from the picked folder: [names] and each player's Transfer Pak Game Boy save copy (not on the Saves
      * page): named after the Game Boy game picked in the game's controls (GameBoyFiles.saveFileFor, 2026-12-12), and the
@@ -92,7 +94,7 @@ object SrmSync {
         // backup) comes in and moves at the start (GameBoyFiles.saveCopy); a missing one costs a lookup.
         val legacy = (1..4).map { gb.saveFileName(saveName, it) }
         val now = try {
-            gb.copyNames(com.joeysretro.joey64.controls.ControlsStore(context).forGame(saveName).players, gb.keptTags(context)).filterNotNull()
+            gb.copyNames(com.joeysretro.joey64.controls.ControlsStore(java.io.File(context.filesDir, "controls")).forGame(saveName).players, gb.keptTags(context)).filterNotNull()
         } catch (e: Exception) { emptyList() }
         return (names(saveName) + legacy + now).distinct()
     }
@@ -180,12 +182,12 @@ object SrmSync {
     /** [name]'s working copy went (the Saves page restored or deleted it): nothing about it is in step any more. */
     fun forgetFile(context: Context, name: String) {
         val k = key(name)
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(k).remove("$k|size").remove("$k|mod")
+        context.kv(PREFS).edit().remove(k).remove("$k|size").remove("$k|mod")
             .remove("$k|held").remove("$k|heldIn").remove("$k|sha").commit()
     }
 
     /** The folder changed: nothing is in step with the new one yet. */
-    fun forget(context: Context) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().commit(); swapsSettledIn = null }
+    fun forget(context: Context) { context.kv(PREFS).edit().clear().commit(); swapsSettledIn = null }
 
     /** The folder whose cut-off replaces this process has put back ([pull]); null: none yet. */
     @Volatile private var swapsSettledIn: String? = null

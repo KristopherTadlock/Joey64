@@ -3,6 +3,7 @@ package com.joeysretro.joey64.achievements
 import android.content.Context
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.launcher.data.LibraryDb
+import com.joeysretro.joey64.launcher.data.get
 import com.joeysretro.joey64.launcher.settings.SignInStore
 import org.json.JSONArray
 import org.json.JSONObject
@@ -44,7 +45,7 @@ object RaLibraryFetch {
             val kept = try { SignInStore(app).load() } catch (e: Exception) { null } ?: return 0
             if (RaBridge.account.value == null) return 0
             val db = LibraryDb.get(app)
-            val todo = db.md5sNeedingSets(System.currentTimeMillis() - AGAIN_MS).filter { it in sets }
+            val todo = db.md5sNeedingSets(System.currentTimeMillis() - AGAIN_MS, FETCH_VERSION).filter { it in sets }
             if (todo.isEmpty()) return 0
             JLog.i(TAG, "library achievements: looking up ${todo.size} games")
             var done = 0

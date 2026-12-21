@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.Str
 import org.junit.Assert.assertEquals
 import com.joeysretro.joey64.launcher.library.SortBy
 import org.junit.Test
@@ -30,7 +31,7 @@ class LibraryLettersTest {
         assertEquals("F", p.entries[p.step(b, 1)].label)                         // C, D, E skipped
         assertEquals("#", p.entries[p.step(b, -1)].label)
         assertEquals(p.entries.indexOfFirst { it.label == "Z" }, p.step(p.entries.indexOfFirst { it.label == "Z" }, 1))   // the end: stays
-        assertEquals(com.joeysretro.joey64.R.string.hint_letter, p.hint)
+        assertEquals(com.joeysretro.joey64.Str.hint_letter, p.hint)
         // L2 / R2: from Blast Corps (index 2) forward to F, back to B's first game, and from Banjo back to #.
         assertEquals("F", p.entries[p.jumpFrom(2, 1)].label)
         assertEquals("B", p.entries[p.jumpFrom(2, -1)].label)
@@ -68,7 +69,7 @@ class LibraryLettersTest {
             game(3, "D", added = at(2026, 1)), game(4, "E", added = at(2025, 9)), game(5, "F", added = at(2025, 3)), game(6, "G", added = at(2024, 6)))
         val p = LibraryLetters.plan(list, SortBy.RecentlyAdded, false, now = at(2026, 12), zone = utc)
         assertEquals(true, p.months)
-        assertEquals(com.joeysretro.joey64.R.string.hint_month, p.hint)
+        assertEquals(com.joeysretro.joey64.Str.hint_month, p.hint)
         if (java.util.Locale.getDefault().language == "en") assertEquals(listOf("Nov", "Aug", "Jan"), p.entries.take(3).map { it.label })
         assertEquals(listOf("2025", "2024"), p.entries.drop(3).map { it.label })
         assertEquals(listOf(0, 2, 3, 4, 6), p.entries.map { it.start })    // Jan 2026 is within 12 months; Sep 2025 starts 2025

@@ -26,7 +26,7 @@ class JoeyCovers(private val context: Context) {
         val f = File(File(context.filesDir, "boxart"), INDEX_FILE)
         if (DataFeed.due(f)) {
             try {
-                val got = DataFeed.get(base() + INDEX, f, MAX_REPLY, INDEX)
+                val got = DataFeed.get(base() + INDEX, f, MAX_REPLY, INDEX, BuildConfig.VERSION_NAME)
                 if (got is DataFeed.Got.New) {
                     f.parentFile?.mkdirs()
                     val part = File(f.parentFile, f.name + ".part")

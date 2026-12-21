@@ -1,5 +1,8 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.StrId
+import com.joeysretro.joey64.Plurals
+import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.components.TwoColumns
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -34,11 +37,10 @@ import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.SectionLabel
 import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.controls.Control
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.text.rememberWords
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.launcher.text.resPlural
+import com.joeysretro.joey64.launcher.text.resString
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import com.joeysretro.joey64.onscreen.OnScreen
 import com.joeysretro.joey64.onscreen.OnScreenStore
@@ -100,23 +102,23 @@ fun OnScreenTab(onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean
     LaunchedEffect(Unit) {
         onControl { ctl -> if (ctl == Control.Search) onY() else false }
     }
-    val y = Hint("Y", stringResource(R.string.hint_reset_to_default))
-    val hBack = stringResource(R.string.hint_back)
-    val hChange = stringResource(R.string.hint_change)
+    val y = Hint("Y", resString(Str.hint_reset_to_default))
+    val hBack = resString(Str.hint_back)
+    val hChange = resString(Str.hint_change)
     val hints = when {
         focused == "what" && !custom -> listOf(Hint("B", hBack))
         focused == "size" || focused == "graph" -> listOf(Hint("◀▶", hChange), y, Hint("B", hBack))
         focused == "always" -> listOf(Hint("B", hBack))
-        focused in TOGGLES -> listOf(Hint("A", stringResource(R.string.hint_on_off)), y, Hint("B", hBack))
+        focused in TOGGLES -> listOf(Hint("A", resString(Str.hint_on_off)), y, Hint("B", hBack))
         else -> listOf(Hint("A", hChange), y, Hint("B", hBack))
     }
     // One list with the panel beside it (approved 2026-11-11).
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     val (title, text) = describe(words, focused)
-    val help = if (focused == "what" && !custom) stringResource(R.string.onscreen_lines_custom_only_help) else text
-    val on = stringResource(R.string.common_on)
-    val off = stringResource(R.string.common_off)
-    val more = stringResource(R.string.onscreen_value_more)
+    val help = if (focused == "what" && !custom) resString(Str.onscreen_lines_custom_only_help) else text
+    val on = resString(Str.common_on)
+    val off = resString(Str.common_off)
+    val more = resString(Str.onscreen_value_more)
     fun <T> pick(all: List<T>, cur: T, label: (T) -> String, detail: (T) -> String?, set: (T) -> Unit) =
         com.joeysretro.joey64.launcher.components.PanelInfo(title, help,
             all.map { com.joeysretro.joey64.launcher.components.PanelChoice(label(it), detail(it), it == cur) }) { i -> set(all[i]) }
@@ -134,47 +136,47 @@ fun OnScreenTab(onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean
     com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, modifier) {
         @Composable
         fun toggle(key: String, label: String, on: Boolean, change: () -> Unit) =
-            JoeyRow(label, value = if (on) words.get(R.string.common_on) else words.get(R.string.common_off), sideways = true, onFocused = { if (it) focused = key }) { change() }
+            JoeyRow(label, value = if (on) words.get(Str.common_on) else words.get(Str.common_off), sideways = true, onFocused = { if (it) focused = key }) { change() }
         run {
-            SectionLabel(stringResource(R.string.onscreen_section_stats))
-            JoeyRow(stringResource(R.string.onscreen_row_stats), Modifier.initialFocus(), value = String.format(more, words.get(o.stats.label)), sideways = true,
+            SectionLabel(resString(Str.onscreen_section_stats))
+            JoeyRow(resString(Str.onscreen_row_stats), Modifier.initialFocus(), value = String.format(more, words.get(o.stats.label)), sideways = true,
                 onFocused = { if (it) focused = "stats" }) { if (!panel.enter()) popup = "stats" }
             val graphs = StatsGraph.entries
-            StepRow(stringResource(R.string.onscreen_row_graph), words.get(o.graph.label), graphs.indices.toList(), o.graph.ordinal, focused == "graph", first = false,
+            StepRow(resString(Str.onscreen_row_graph), words.get(o.graph.label), graphs.indices.toList(), o.graph.ordinal, focused == "graph", first = false,
                 onFocused = { if (it) focused = "graph" }) { set(o.copy(graph = graphs[it])) }
-            JoeyRow(stringResource(R.string.onscreen_row_position), value = String.format(more, words.get(o.corner.label)), sideways = true, onFocused = { if (it) focused = "pos" }) { if (!panel.enter()) popup = "pos" }
+            JoeyRow(resString(Str.onscreen_row_position), value = String.format(more, words.get(o.corner.label)), sideways = true, onFocused = { if (it) focused = "pos" }) { if (!panel.enter()) popup = "pos" }
             val sizes = StatsSize.entries
-            StepRow(stringResource(R.string.onscreen_row_size), words.get(o.size.label), sizes.indices.toList(), o.size.ordinal, focused == "size", first = false,
+            StepRow(resString(Str.onscreen_row_size), words.get(o.size.label), sizes.indices.toList(), o.size.ordinal, focused == "size", first = false,
                 onFocused = { if (it) focused = "size" }) { set(o.copy(size = sizes[it])) }
             // Approved statsbg mockup 2026-12-14.
             val bgs = StatsBackground.entries
-            StepRow(stringResource(R.string.onscreen_row_background), words.get(o.background.label), bgs.indices.toList(), o.background.ordinal, focused == "bg", first = false,
+            StepRow(resString(Str.onscreen_row_background), words.get(o.background.label), bgs.indices.toList(), o.background.ordinal, focused == "bg", first = false,
                 onFocused = { if (it) focused = "bg" }) { set(o.copy(background = bgs[it])) }
-            JoeyRow(stringResource(R.string.onscreen_row_lines), value = if (custom) stringResource(R.string.onscreen_lines_count, o.custom.size, StatsLine.entries.size) else stringResource(R.string.onscreen_custom_only),
+            JoeyRow(resString(Str.onscreen_row_lines), value = if (custom) resString(Str.onscreen_lines_count, o.custom.size, StatsLine.entries.size) else resString(Str.onscreen_custom_only),
                 enabled = custom, sideways = true, onFocused = { if (it) focused = "what" }) { popup = "what" }
-            SectionLabel(stringResource(R.string.onscreen_section_popups))
-            toggle("st", stringResource(R.string.onscreen_row_save_states), o.popStates) { set(o.copy(popStates = !o.popStates)) }
-            toggle("sh", stringResource(R.string.onscreen_row_screenshots), o.popScreenshots) { set(o.copy(popScreenshots = !o.popScreenshots)) }
-            toggle("rs", stringResource(R.string.onscreen_row_reset), o.popReset) { set(o.copy(popReset = !o.popReset)) }
-            toggle("hk", stringResource(R.string.onscreen_row_hotkeys), o.popHotkeys) { set(o.copy(popHotkeys = !o.popHotkeys)) }
-            toggle("sp", stringResource(R.string.onscreen_row_speed), o.popSpeed) { set(o.copy(popSpeed = !o.popSpeed)) }
-            toggle("pc", stringResource(R.string.onscreen_row_controller), o.popPads) { set(o.copy(popPads = !o.popPads)) }
-            toggle("su", stringResource(R.string.onscreen_row_startup), o.popStartup) { set(o.copy(popStartup = !o.popStartup)) }
-            toggle("gd", stringResource(R.string.onscreen_row_gpu_notes), o.popGpu) { set(o.copy(popGpu = !o.popGpu)) }
-            toggle("ach", stringResource(R.string.onscreen_row_ach_unlocks), r.popUnlocks) { setRa { it.copy(popUnlocks = !it.popUnlocks) } }
-            toggle("pr", stringResource(R.string.onscreen_row_ach_progress), r.popProgress) { setRa { it.copy(popProgress = !it.popProgress) } }
-            toggle("gm", stringResource(R.string.onscreen_row_start_banner), r.popSummary) { setRa { it.copy(popSummary = !it.popSummary) } }
+            SectionLabel(resString(Str.onscreen_section_popups))
+            toggle("st", resString(Str.onscreen_row_save_states), o.popStates) { set(o.copy(popStates = !o.popStates)) }
+            toggle("sh", resString(Str.onscreen_row_screenshots), o.popScreenshots) { set(o.copy(popScreenshots = !o.popScreenshots)) }
+            toggle("rs", resString(Str.onscreen_row_reset), o.popReset) { set(o.copy(popReset = !o.popReset)) }
+            toggle("hk", resString(Str.onscreen_row_hotkeys), o.popHotkeys) { set(o.copy(popHotkeys = !o.popHotkeys)) }
+            toggle("sp", resString(Str.onscreen_row_speed), o.popSpeed) { set(o.copy(popSpeed = !o.popSpeed)) }
+            toggle("pc", resString(Str.onscreen_row_controller), o.popPads) { set(o.copy(popPads = !o.popPads)) }
+            toggle("su", resString(Str.onscreen_row_startup), o.popStartup) { set(o.copy(popStartup = !o.popStartup)) }
+            toggle("gd", resString(Str.onscreen_row_gpu_notes), o.popGpu) { set(o.copy(popGpu = !o.popGpu)) }
+            toggle("ach", resString(Str.onscreen_row_ach_unlocks), r.popUnlocks) { setRa { it.copy(popUnlocks = !it.popUnlocks) } }
+            toggle("pr", resString(Str.onscreen_row_ach_progress), r.popProgress) { setRa { it.copy(popProgress = !it.popProgress) } }
+            toggle("gm", resString(Str.onscreen_row_start_banner), r.popSummary) { setRa { it.copy(popSummary = !it.popSummary) } }
             val always = com.joeysretro.joey64.onscreen.PopSwitch.always.size
-            JoeyRow(stringResource(R.string.onscreen_row_always), value = pluralStringResource(R.plurals.onscreen_kinds, always, always), sideways = true,
+            JoeyRow(resString(Str.onscreen_row_always), value = resPlural(Plurals.onscreen_kinds, always, always), sideways = true,
                 onFocused = { if (it) focused = "always" }) { }
         }
     }
 
     when (popup) {
-        "stats" -> ChoiceList(stringResource(R.string.onscreen_row_stats), StatsMode.entries.map { Triple(words.get(it.label), words.get(it.detail), it == o.stats) }, { popup = null }, sub = describe(words, "stats").second) {
+        "stats" -> ChoiceList(resString(Str.onscreen_row_stats), StatsMode.entries.map { Triple(words.get(it.label), words.get(it.detail), it == o.stats) }, { popup = null }, sub = describe(words, "stats").second) {
             set(o.copy(stats = StatsMode.entries[it])); popup = null
         }
-        "pos" -> ChoiceList(stringResource(R.string.onscreen_row_position), StatsCorner.entries.map { Triple(words.get(it.label), null, it == o.corner) }, { popup = null }, sub = describe(words, "pos").second) {
+        "pos" -> ChoiceList(resString(Str.onscreen_row_position), StatsCorner.entries.map { Triple(words.get(it.label), null, it == o.corner) }, { popup = null }, sub = describe(words, "pos").second) {
             set(o.copy(corner = StatsCorner.entries[it])); popup = null
         }
         "what" -> LinesPopup(o.custom, { popup = null }) { line ->
@@ -184,24 +186,24 @@ fun OnScreenTab(onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean
 }
 
 private fun describe(words: Words, row: String): Pair<String, String> = when (row) {
-    "stats" -> R.string.onscreen_row_stats to R.string.onscreen_stats_help
-    "bg" -> R.string.onscreen_row_background to R.string.onscreen_background_help
-    "graph" -> R.string.onscreen_row_graph to R.string.onscreen_graph_help
-    "pos" -> R.string.onscreen_row_position to R.string.onscreen_position_help
-    "size" -> R.string.onscreen_row_size to R.string.onscreen_size_help
-    "what" -> R.string.onscreen_row_lines to R.string.onscreen_lines_help
-    "st" -> R.string.onscreen_row_save_states to R.string.onscreen_save_states_help
-    "sh" -> R.string.onscreen_row_screenshots to R.string.onscreen_screenshots_help
-    "rs" -> R.string.onscreen_row_reset to R.string.onscreen_reset_help
-    "hk" -> R.string.onscreen_row_hotkeys to R.string.onscreen_hotkeys_help
-    "sp" -> R.string.onscreen_row_speed to R.string.onscreen_speed_help
-    "pc" -> R.string.onscreen_row_controller to R.string.onscreen_controller_help
-    "su" -> R.string.onscreen_row_startup to R.string.onscreen_startup_help
-    "gd" -> R.string.onscreen_row_gpu_notes to R.string.onscreen_gpu_notes_help
-    "always" -> R.string.onscreen_row_always to R.string.onscreen_always_help
-    "ach" -> R.string.onscreen_row_ach_unlocks to R.string.onscreen_ach_unlocks_help
-    "pr" -> R.string.onscreen_row_ach_progress to R.string.onscreen_ach_progress_help
-    else -> R.string.onscreen_row_start_banner to R.string.onscreen_start_banner_help
+    "stats" -> Str.onscreen_row_stats to Str.onscreen_stats_help
+    "bg" -> Str.onscreen_row_background to Str.onscreen_background_help
+    "graph" -> Str.onscreen_row_graph to Str.onscreen_graph_help
+    "pos" -> Str.onscreen_row_position to Str.onscreen_position_help
+    "size" -> Str.onscreen_row_size to Str.onscreen_size_help
+    "what" -> Str.onscreen_row_lines to Str.onscreen_lines_help
+    "st" -> Str.onscreen_row_save_states to Str.onscreen_save_states_help
+    "sh" -> Str.onscreen_row_screenshots to Str.onscreen_screenshots_help
+    "rs" -> Str.onscreen_row_reset to Str.onscreen_reset_help
+    "hk" -> Str.onscreen_row_hotkeys to Str.onscreen_hotkeys_help
+    "sp" -> Str.onscreen_row_speed to Str.onscreen_speed_help
+    "pc" -> Str.onscreen_row_controller to Str.onscreen_controller_help
+    "su" -> Str.onscreen_row_startup to Str.onscreen_startup_help
+    "gd" -> Str.onscreen_row_gpu_notes to Str.onscreen_gpu_notes_help
+    "always" -> Str.onscreen_row_always to Str.onscreen_always_help
+    "ach" -> Str.onscreen_row_ach_unlocks to Str.onscreen_ach_unlocks_help
+    "pr" -> Str.onscreen_row_ach_progress to Str.onscreen_ach_progress_help
+    else -> Str.onscreen_row_start_banner to Str.onscreen_start_banner_help
 }.let { (t, h) -> words.get(t) to words.get(h) }
 
 /** The pop-up switches (A flips them). */
@@ -209,24 +211,24 @@ private val TOGGLES = setOf("st", "sh", "rs", "hk", "sp", "pc", "su", "gd", "ach
 
 /** What a pop-up switch covers, with an example of each, and what shows even with it off (approved mockup popups5m, screens 1-5). */
 private fun covers(words: Words, row: String): Pair<List<Pair<String, String>>, String?> {
-    fun w(k: Int, v: Int) = words.get(k) to words.get(v)
+    fun w(k: StrId, v: StrId) = words.get(k) to words.get(v)
     return when (row) {
-    "hk" -> listOf(w(R.string.onscreen_cover_volume, R.string.onscreen_cover_volume_eg), w(R.string.onscreen_cover_resolution, R.string.onscreen_cover_resolution_eg),
-        w(R.string.onscreen_cover_turbo, R.string.onscreen_cover_turbo_eg), w(R.string.onscreen_cover_stats, R.string.onscreen_cover_stats_eg),
-        w(R.string.onscreen_cover_swap_dpad, R.string.onscreen_cover_swap_dpad_eg)) to words.get(R.string.onscreen_hotkeys_always)
-    "sp" -> listOf(w(R.string.onscreen_cover_slow, R.string.onscreen_cover_slow_eg), w(R.string.onscreen_cover_ff, R.string.onscreen_cover_ff_eg),
-        w(R.string.onscreen_cover_rewinding, R.string.onscreen_cover_rewinding_eg)) to words.get(R.string.onscreen_speed_always)
-    "pc" -> listOf(w(R.string.onscreen_row_controller, R.string.onscreen_cover_controller_eg)) to null
-    "su" -> listOf(w(R.string.onscreen_cover_texture, R.string.onscreen_cover_texture_eg), w(R.string.onscreen_cover_sides, R.string.onscreen_cover_sides_eg),
-        w(R.string.onscreen_cover_continue, R.string.onscreen_cover_continue_eg), w(R.string.onscreen_cover_no_sticks, R.string.onscreen_cover_no_sticks_eg)) to
-        words.get(R.string.onscreen_startup_always)
-    "gd" -> listOf(w(R.string.onscreen_cover_driver_found, R.string.onscreen_cover_driver_found_eg), w(R.string.onscreen_cover_trying, R.string.onscreen_cover_trying_eg),
-        w(R.string.onscreen_cover_faster, R.string.onscreen_cover_faster_eg), w(R.string.onscreen_cover_back, R.string.onscreen_cover_back_eg)) to
-        words.get(R.string.onscreen_gpu_always)
-    "always" -> listOf(w(R.string.onscreen_cover_problems, R.string.onscreen_cover_problems_eg), w(R.string.onscreen_cover_paused, R.string.onscreen_cover_paused_eg),
-        w(R.string.onscreen_cover_held, R.string.onscreen_cover_held_eg), w(R.string.onscreen_cover_netplay, R.string.onscreen_cover_netplay_eg),
-        w(R.string.onscreen_cover_hardcore, R.string.onscreen_cover_hardcore_eg), w(R.string.onscreen_cover_achievements, R.string.onscreen_cover_achievements_eg),
-        w(R.string.onscreen_cover_driver_pack, R.string.onscreen_cover_driver_pack_eg), w(R.string.onscreen_cover_microphone, R.string.onscreen_cover_microphone_eg)) to null
+    "hk" -> listOf(w(Str.onscreen_cover_volume, Str.onscreen_cover_volume_eg), w(Str.onscreen_cover_resolution, Str.onscreen_cover_resolution_eg),
+        w(Str.onscreen_cover_turbo, Str.onscreen_cover_turbo_eg), w(Str.onscreen_cover_stats, Str.onscreen_cover_stats_eg),
+        w(Str.onscreen_cover_swap_dpad, Str.onscreen_cover_swap_dpad_eg)) to words.get(Str.onscreen_hotkeys_always)
+    "sp" -> listOf(w(Str.onscreen_cover_slow, Str.onscreen_cover_slow_eg), w(Str.onscreen_cover_ff, Str.onscreen_cover_ff_eg),
+        w(Str.onscreen_cover_rewinding, Str.onscreen_cover_rewinding_eg)) to words.get(Str.onscreen_speed_always)
+    "pc" -> listOf(w(Str.onscreen_row_controller, Str.onscreen_cover_controller_eg)) to null
+    "su" -> listOf(w(Str.onscreen_cover_texture, Str.onscreen_cover_texture_eg), w(Str.onscreen_cover_sides, Str.onscreen_cover_sides_eg),
+        w(Str.onscreen_cover_continue, Str.onscreen_cover_continue_eg), w(Str.onscreen_cover_no_sticks, Str.onscreen_cover_no_sticks_eg)) to
+        words.get(Str.onscreen_startup_always)
+    "gd" -> listOf(w(Str.onscreen_cover_driver_found, Str.onscreen_cover_driver_found_eg), w(Str.onscreen_cover_trying, Str.onscreen_cover_trying_eg),
+        w(Str.onscreen_cover_faster, Str.onscreen_cover_faster_eg), w(Str.onscreen_cover_back, Str.onscreen_cover_back_eg)) to
+        words.get(Str.onscreen_gpu_always)
+    "always" -> listOf(w(Str.onscreen_cover_problems, Str.onscreen_cover_problems_eg), w(Str.onscreen_cover_paused, Str.onscreen_cover_paused_eg),
+        w(Str.onscreen_cover_held, Str.onscreen_cover_held_eg), w(Str.onscreen_cover_netplay, Str.onscreen_cover_netplay_eg),
+        w(Str.onscreen_cover_hardcore, Str.onscreen_cover_hardcore_eg), w(Str.onscreen_cover_achievements, Str.onscreen_cover_achievements_eg),
+        w(Str.onscreen_cover_driver_pack, Str.onscreen_cover_driver_pack_eg), w(Str.onscreen_cover_microphone, Str.onscreen_cover_microphone_eg)) to null
     else -> emptyList<Pair<String, String>>() to null
     }
 }
@@ -235,9 +237,9 @@ private fun covers(words: Words, row: String): Pair<List<Pair<String, String>>, 
 @Composable
 private fun SwitchCovers(items: List<Pair<String, String>>, always: String?, heading: Boolean) {
     val c = JoeyTheme.colors
-    val alwaysShows = stringResource(R.string.onscreen_always_shows)
+    val alwaysShows = resString(Str.onscreen_always_shows)
     Column(Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH)) {
-        if (heading) Text(stringResource(R.string.onscreen_switch_covers), style = JoeyTheme.type.small, color = c.textDim, maxLines = 1,
+        if (heading) Text(resString(Str.onscreen_switch_covers), style = JoeyTheme.type.small, color = c.textDim, maxLines = 1,
             modifier = Modifier.padding(top = 2.dp, bottom = 4.dp))
         for ((k, v) in items) Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
             Text(k, style = JoeyTheme.type.note, color = c.gold, modifier = Modifier.weight(0.4f).padding(end = 8.dp))
@@ -257,7 +259,7 @@ private fun SwitchCovers(items: List<Pair<String, String>>, always: String?, hea
 /** The approved small popup: a title and the choices with their lines, the tick on the one in use. */
 @Composable
 internal fun ChoiceList(title: String, choices: List<Triple<String, String?, Boolean>>, onDismiss: () -> Unit, sub: String? = null, onPick: (Int) -> Unit) {
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_close))), width = 470.dp) {
         Column {
             PopupTitle(title, sub)
             choices.forEachIndexed { i, (label, detail, on) ->
@@ -272,17 +274,17 @@ internal fun ChoiceList(title: String, choices: List<Triple<String, String?, Boo
 @Composable
 private fun LinesPopup(on: Set<StatsLine>, onDismiss: () -> Unit, onToggle: (StatsLine) -> Unit) {
     val c = JoeyTheme.colors
-    val onText = stringResource(R.string.common_on)
-    val offText = stringResource(R.string.common_off)
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_on_off)), Hint("B", stringResource(R.string.hint_close))), width = 640.dp) {
+    val onText = resString(Str.common_on)
+    val offText = resString(Str.common_off)
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", resString(Str.hint_on_off)), Hint("B", resString(Str.hint_close))), width = 640.dp) {
         Column {
-            PopupTitle(stringResource(R.string.onscreen_row_lines))
-            Text(stringResource(R.string.onscreen_lines_popup_note), style = JoeyTheme.type.note, color = c.textDim,
+            PopupTitle(resString(Str.onscreen_row_lines))
+            Text(resString(Str.onscreen_lines_popup_note), style = JoeyTheme.type.note, color = c.textDim,
                 modifier = Modifier.padding(start = 8.dp, bottom = 6.dp))
             val lines = StatsLine.entries
             val half = (lines.size + 1) / 2
             @Composable
-            fun line(l: StatsLine) = JoeyRow(stringResource(l.label), Modifier.initialFocus(l == lines.first()), value = if (l in on) onText else offText,
+            fun line(l: StatsLine) = JoeyRow(resString(l.label), Modifier.initialFocus(l == lines.first()), value = if (l in on) onText else offText,
                 sideways = true) { onToggle(l) }
             TwoColumns(Modifier.weight(1f, fill = false), gap = 18.dp, left = { for (l in lines.take(half)) line(l) }) { for (l in lines.drop(half)) line(l) }
         }

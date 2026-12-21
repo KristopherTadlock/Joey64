@@ -1,11 +1,14 @@
 package com.joeysretro.joey64.saves
 
+import com.joeysretro.joey64.platform.kv
+
+import com.joeysretro.joey64.StrId
+import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.theme.ConsoleColour
-import com.joeysretro.joey64.R
-import androidx.annotation.StringRes
 import android.content.Context
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.launcher.data.LibraryDb
+import com.joeysretro.joey64.launcher.data.get
 import com.joeysretro.joey64.launcher.settings.SettingsStore
 import com.joeysretro.joey64.launcher.settings.GameBoyFolders
 import com.joeysretro.joey64.launcher.storage.DataKind
@@ -28,10 +31,10 @@ import java.util.zip.ZipOutputStream
 enum class BackupPart { Saves, Screenshots, Settings }
 
 /** Back up Joey64's popup: Everything, Saves only, Settings only. */
-enum class BackupChoice(@StringRes val label: Int, @StringRes val detail: Int, val parts: Set<BackupPart>) {
-    Everything(R.string.saves_choice_backup_everything, R.string.saves_choice_backup_everything_detail, BackupPart.entries.toSet()),
-    SavesOnly(R.string.saves_choice_backup_saves_only, R.string.saves_choice_backup_saves_only_detail, setOf(BackupPart.Saves)),
-    SettingsOnly(R.string.saves_choice_backup_settings_only, R.string.saves_choice_backup_settings_only_detail, setOf(BackupPart.Settings)),
+enum class BackupChoice(val label: StrId, val detail: StrId, val parts: Set<BackupPart>) {
+    Everything(Str.saves_choice_backup_everything, Str.saves_choice_backup_everything_detail, BackupPart.entries.toSet()),
+    SavesOnly(Str.saves_choice_backup_saves_only, Str.saves_choice_backup_saves_only_detail, setOf(BackupPart.Saves)),
+    SettingsOnly(Str.saves_choice_backup_settings_only, Str.saves_choice_backup_settings_only_detail, setOf(BackupPart.Settings)),
 }
 
 /** A backup's `joey64-backup.json`: when it was made and what's in it. */
@@ -192,7 +195,7 @@ object AppBackup {
                         }
                 }
                 if (withCheats) for (f in kindFiles(DataKind.Cheats)) putStream("data/${DataKind.Cheats.dir}/${f.name}", f.size, data.openRead(listOf(DataKind.Cheats.dir, f.name)))
-                for (p in PREFS) put("prefs/$p.json", prefsToJson(context.getSharedPreferences(p, Context.MODE_PRIVATE).all).toString(1).toByteArray())
+                for (p in PREFS) put("prefs/$p.json", prefsToJson(context.kv(p).all()).toString(1).toByteArray())
                 val s = SettingsStore(context).settings.first()
                 put("launcher.json", JSONObject().apply {
                     GameBoyFolders.write(this, s.gbFolders)
@@ -206,7 +209,7 @@ object AppBackup {
                     put("library_cover_size", s.coverSize.name); put("library_names", s.names.name)
                     put("library_name_style", s.nameStyle.name); put("library_tidy_names", s.tidyNames); put("library_look_for", s.lookFor.name)
                     putCarried(this, Carried(com.joeysretro.joey64.launcher.text.AppLanguage.chosen(context),
-                        context.getSharedPreferences(NETPLAY_PREFS, Context.MODE_PRIVATE).getString(NETPLAY_NAME, null) ?: ""))
+                        context.kv(NETPLAY_PREFS).getString(NETPLAY_NAME, null) ?: ""))
                 }.toString(1).toByteArray())
                 put("library.json", LibraryDb.get(context).exportLists().toString().toByteArray())
             }
@@ -305,7 +308,7 @@ object AppBackup {
                             onFile(++n)
                         }
                         seg.size == 2 && seg[0] == "prefs" && seg[1].removeSuffix(".json") in PREFS -> {
-                            jsonToPrefs(JSONObject(zip.readBytes().decodeToString()), context.getSharedPreferences(seg[1].removeSuffix(".json"), Context.MODE_PRIVATE))
+                            jsonToPrefs(JSONObject(zip.readBytes().decodeToString()), context.kv(seg[1].removeSuffix(".json")))
                             onFile(++n)
                         }
                         name == "launcher.json" -> { launcher = JSONObject(zip.readBytes().decodeToString()); onFile(++n) }
@@ -342,7 +345,7 @@ object AppBackup {
                 // Language and Netplay › Your name (L1b); an older copy without them leaves this device's as they are.
                 val c = carried(l)
                 c.netName?.let { n ->
-                    context.getSharedPreferences(NETPLAY_PREFS, Context.MODE_PRIVATE).edit().apply { if (n.isBlank()) remove(NETPLAY_NAME) else putString(NETPLAY_NAME, n.take(16)) }.commit()
+                    context.kv(NETPLAY_PREFS).edit().apply { if (n.isBlank()) remove(NETPLAY_NAME) else putString(NETPLAY_NAME, n.take(16)) }.commit()
                 }
                 c.language?.let { com.joeysretro.joey64.launcher.text.AppLanguage.restore(context, it) }
             }
@@ -407,7 +410,7 @@ object AppBackup {
         }
     }
 
-    private fun jsonToPrefs(o: JSONObject, prefs: android.content.SharedPreferences) {
+    private fun jsonToPrefs(o: JSONObject, prefs: com.joeysretro.joey64.platform.KeyValueStore) {
         val ed = prefs.edit().clear()
         for (k in o.keys()) {
             val e = o.optJSONObject(k) ?: continue

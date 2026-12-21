@@ -1,16 +1,18 @@
 package com.joeysretro.joey64.achievements
 
-import com.joeysretro.joey64.R
-import androidx.annotation.StringRes
+import com.joeysretro.joey64.platform.kv
+
+import com.joeysretro.joey64.StrId
+import com.joeysretro.joey64.Str
 import android.content.Context
 import com.joeysretro.joey64.JLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** Where an over-the-game pop-up sits (approved Pop-up place picker, 2026-11-05). */
-enum class PopupSpot(@StringRes val label: Int) {
-    TopLeft(R.string.ra_choice_spot_top_left), TopMiddle(R.string.ra_choice_spot_top_middle), TopRight(R.string.ra_choice_spot_top_right),
-    BottomLeft(R.string.ra_choice_spot_bottom_left), BottomMiddle(R.string.ra_choice_spot_bottom_middle), BottomRight(R.string.ra_choice_spot_bottom_right);
+enum class PopupSpot(val label: StrId) {
+    TopLeft(Str.ra_choice_spot_top_left), TopMiddle(Str.ra_choice_spot_top_middle), TopRight(Str.ra_choice_spot_top_right),
+    BottomLeft(Str.ra_choice_spot_bottom_left), BottomMiddle(Str.ra_choice_spot_bottom_middle), BottomRight(Str.ra_choice_spot_bottom_right);
 
     companion object {
         fun of(name: String?, default: PopupSpot) = entries.firstOrNull { it.name == name } ?: default
@@ -87,7 +89,7 @@ object RaSettings {
     }
 
     private fun read(context: Context): RaOptions {
-        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = context.kv(PREFS)
         val d = RaOptions()
         return RaOptions(
             achievements = p.getBoolean("achievements", d.achievements),
@@ -118,7 +120,7 @@ object RaSettings {
      * goes On unless the user has set it before. A kept sign-in from an earlier version isn't one.
      */
     fun newSignIn(context: Context) {
-        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = context.kv(PREFS)
         if (p.contains("hardcore")) return
         update(context) { it.copy(hardcore = true) }
         JLog.i("RaSettings", "Hardcore on: a new sign-in")
@@ -134,7 +136,7 @@ object RaSettings {
     @Volatile private var hardcoreSet = false
 
     private fun write(context: Context, o: RaOptions) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        context.kv(PREFS).edit()
             .putBoolean("achievements", o.achievements)
             .putBoolean("encore", o.encore)
             .putBoolean("spectator", o.spectator)

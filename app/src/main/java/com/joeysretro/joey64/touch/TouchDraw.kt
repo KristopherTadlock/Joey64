@@ -1,5 +1,8 @@
 package com.joeysretro.joey64.touch
 
+import com.joeysretro.joey64.FontRes
+import com.joeysretro.joey64.ResTable
+import com.joeysretro.joey64.Str
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
@@ -8,7 +11,6 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.core.content.res.ResourcesCompat
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.controls.N64Button
 import kotlin.math.cos
 import kotlin.math.min
@@ -35,7 +37,7 @@ data class TouchEditMarks(val selected: Int = -1, val grid: Boolean = true)
 class TouchDraw(context: Context) {
     private val words = com.joeysretro.joey64.launcher.text.ContextWords(context)
     private val font: Typeface = try {
-        Typeface.create(ResourcesCompat.getFont(context, R.font.rubik_variable) ?: Typeface.DEFAULT, 700, false)
+        Typeface.create(ResourcesCompat.getFont(context, ResTable.font(FontRes.rubik_variable)) ?: Typeface.DEFAULT, 700, false)
     } catch (e: Exception) { Typeface.DEFAULT_BOLD }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -132,9 +134,9 @@ class TouchDraw(context: Context) {
             TouchShape.Pill -> {
                 face(canvas, p.cx, p.cy, p.w, p.h, false, lk, m, u, on)
                 label(canvas, p, when (c.kind) {
-                    TouchKind.Start -> words.get(R.string.touch_draw_start); TouchKind.SaveState -> words.get(R.string.touch_draw_save)
-                    TouchKind.LoadState -> words.get(R.string.touch_draw_load)
-                    TouchKind.Macro -> (c.macro ?: words.get(R.string.touch_kind_macro)).uppercase()
+                    TouchKind.Start -> words.get(Str.touch_draw_start); TouchKind.SaveState -> words.get(Str.touch_draw_save)
+                    TouchKind.LoadState -> words.get(Str.touch_draw_load)
+                    TouchKind.Macro -> (c.macro ?: words.get(Str.touch_kind_macro)).uppercase()
                     else -> c.kind.button?.label ?: ""
                 }, lk, u, m)
             }

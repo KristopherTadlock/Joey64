@@ -1,5 +1,9 @@
 package com.joeysretro.joey64.video
 
+import com.joeysretro.joey64.launcher.text.strText
+import com.joeysretro.joey64.Drawables
+import com.joeysretro.joey64.ResTable
+import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.storage.TextureDestination
 
 import android.app.Notification
@@ -81,6 +85,7 @@ class TexConvertService : Service() {
     // Its notification's words: English plurals and digits where there's no translation (AppLanguage, issue #10).
     override fun attachBaseContext(base: android.content.Context) {
         super.attachBaseContext(com.joeysretro.joey64.launcher.text.AppLanguage.wrap(base))
+        com.joeysretro.joey64.AndroidShell.install()
     }
 
     private var worker: Thread? = null
@@ -134,7 +139,7 @@ class TexConvertService : Service() {
         store = TexPackStore(applicationContext) { TextureDestination.current(noBackupFilesDir) }
         nm = getSystemService(NotificationManager::class.java)
         channel()
-        val first = note(getString(R.string.texpack_model_note_converting), getString(R.string.texpack_model_note_getting_ready), null, ongoing = true)
+        val first = note(strText(Str.texpack_model_note_converting), strText(Str.texpack_model_note_getting_ready), null, ongoing = true)
         try {
             if (Build.VERSION.SDK_INT >= 29) startForeground(RUNNING_ID, first, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
             else startForeground(RUNNING_ID, first)
@@ -206,10 +211,10 @@ class TexConvertService : Service() {
             publish(TexConvStatus(null, 0, room.toMap(), failed.toMap(), System.currentTimeMillis()), force = true)
             wake?.let { if (it.isHeld) it.release() }
             stopForeground(STOP_FOREGROUND_REMOVE)
-            for (j in ready) nm.notify(resultId(j.pack.id), note(getString(R.string.texpack_model_note_ready, j.pack.shown), getString(R.string.texpack_model_note_ready_text), null, ongoing = false, job = j))
+            for (j in ready) nm.notify(resultId(j.pack.id), note(strText(Str.texpack_model_note_ready, j.pack.shown), strText(Str.texpack_model_note_ready_text), null, ongoing = false, job = j))
             for ((id, r) in room) TexConvert.jobFor(applicationContext, id)?.let { j ->
-                nm.notify(resultId(id), note(getString(R.string.texpack_model_note_room, j.pack.shown),
-                    getString(R.string.texpack_model_note_room_text, TexPacks.sizeLabel(r.first), TexPacks.sizeLabel(r.second)), null, ongoing = false, job = j))
+                nm.notify(resultId(id), note(strText(Str.texpack_model_note_room, j.pack.shown),
+                    strText(Str.texpack_model_note_room_text, TexPacks.sizeLabel(r.first), TexPacks.sizeLabel(r.second)), null, ongoing = false, job = j))
             }
             // A start that came after the list was last read (a pack added as this run ended) gets a run of its own
             // (audit 0.2.9: it was taken by this run and lost).
@@ -217,7 +222,7 @@ class TexConvertService : Service() {
                 if (lastStart != startSeen && !timedOut) {
                     JLog.i(TAG, "texture packs: asked again as the run ended, going on")
                     try {
-                        val n = note(getString(R.string.texpack_model_note_converting), getString(R.string.texpack_model_note_getting_ready), null, ongoing = true)
+                        val n = note(strText(Str.texpack_model_note_converting), strText(Str.texpack_model_note_getting_ready), null, ongoing = true)
                         if (Build.VERSION.SDK_INT >= 29) startForeground(RUNNING_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
                         else startForeground(RUNNING_ID, n)
                         worker = Thread({ runAll() }, "texconv").apply { priority = Thread.MIN_PRIORITY; start() }
@@ -582,7 +587,7 @@ class TexConvertService : Service() {
         val lines = try { if (f.isFile) f.readLines() else return null } catch (e: Exception) { return null }
         val pid = lines.firstOrNull()?.trim()?.toIntOrNull() ?: return null
         if (!File("/proc/$pid").exists()) { f.delete(); return null }
-        return lines.getOrNull(1)?.takeIf { it.isNotBlank() } ?: getString(R.string.texpack_playing_a_game)
+        return lines.getOrNull(1)?.takeIf { it.isNotBlank() } ?: strText(Str.texpack_playing_a_game)
     }
 
     private fun awake(on: Boolean) {
@@ -600,20 +605,20 @@ class TexConvertService : Service() {
         val c = status.cur ?: return
         if (!force && now - lastNote < 1000) return
         lastNote = now
-        val stepText = getString(when (c.step) { 1 -> R.string.texpack_model_step_copying_pngs; 2 -> R.string.texpack_model_step_making_file
-            4 -> R.string.texpack_model_step_taking_out; 5 -> R.string.texpack_model_step_copying_pack; else -> R.string.texpack_model_step_making_file_alone })
-        val more = if (status.after > 0) getString(R.string.texpack_model_note_more_after, status.after) else ""
-        val n = if (c.playing != null) note(getString(R.string.texpack_model_note_waits_play, c.shown),
-                (if (c.step >= 3) "" else getString(R.string.texpack_model_note_step_of_2, c.step)) + getString(R.string.texpack_model_note_goes_on, c.percent, more), c.percent, ongoing = true)
-            else note(getString(when (c.step) { 4 -> R.string.texpack_model_note_taking_out; 5 -> R.string.texpack_model_note_copying; else -> R.string.texpack_model_note_converting_pack }, c.shown),
-                getString(R.string.texpack_model_note_progress, stepText, c.percent, more), c.percent, ongoing = true)
+        val stepText = strText(when (c.step) { 1 -> Str.texpack_model_step_copying_pngs; 2 -> Str.texpack_model_step_making_file
+            4 -> Str.texpack_model_step_taking_out; 5 -> Str.texpack_model_step_copying_pack; else -> Str.texpack_model_step_making_file_alone })
+        val more = if (status.after > 0) strText(Str.texpack_model_note_more_after, status.after) else ""
+        val n = if (c.playing != null) note(strText(Str.texpack_model_note_waits_play, c.shown),
+                (if (c.step >= 3) "" else strText(Str.texpack_model_note_step_of_2, c.step)) + strText(Str.texpack_model_note_goes_on, c.percent, more), c.percent, ongoing = true)
+            else note(strText(when (c.step) { 4 -> Str.texpack_model_note_taking_out; 5 -> Str.texpack_model_note_copying; else -> Str.texpack_model_note_converting_pack }, c.shown),
+                strText(Str.texpack_model_note_progress, stepText, c.percent, more), c.percent, ongoing = true)
         nm.notify(RUNNING_ID, n)
     }
 
     private fun channel() {
         if (nm.getNotificationChannel(CHANNEL) == null)
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.texpack_model_channel), NotificationManager.IMPORTANCE_LOW).apply {
-                description = getString(R.string.texpack_model_channel_text)
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, strText(Str.texpack_model_channel), NotificationManager.IMPORTANCE_LOW).apply {
+                description = strText(Str.texpack_model_channel_text)
             })
     }
 
@@ -625,7 +630,7 @@ class TexConvertService : Service() {
         if (j?.save != null) open.putExtra(TexConvert.EXTRA_SAVE, j.save).putExtra(TexConvert.EXTRA_TITLE, j.title)
         val pi = PendingIntent.getActivity(this, j?.pack?.id?.hashCode() ?: 0, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_joey64)
+            .setSmallIcon(ResTable.drawable(Drawables.ic_stat_joey64))
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))

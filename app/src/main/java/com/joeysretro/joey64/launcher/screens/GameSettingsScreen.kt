@@ -1,5 +1,8 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.Drawables
+import com.joeysretro.joey64.Plurals
+import com.joeysretro.joey64.Str
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -27,10 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.launcher.text.resString
 import androidx.compose.ui.unit.dp
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.audio.AudioKey
 import com.joeysretro.joey64.launcher.components.DescriptionLine
 import com.joeysretro.joey64.launcher.components.Hint
@@ -203,8 +204,8 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
         if (now !is GsView.Tabs || now.part != part) view = GsView.Tabs(part, null)
     }
     copied?.let { title ->
-        com.joeysretro.joey64.launcher.components.JoeyToast(com.joeysretro.joey64.R.drawable.ic_circle_check, stringResource(R.string.game_options_game_settings),
-            stringResource(R.string.game_settings_copied_to, com.joeysretro.joey64.launcher.components.gameName(title)), "",
+        com.joeysretro.joey64.launcher.components.JoeyToast(com.joeysretro.joey64.Drawables.ic_circle_check, resString(Str.game_options_game_settings),
+            resString(Str.game_settings_copied_to, com.joeysretro.joey64.launcher.components.gameName(title)), "",
             Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 12.dp))
     }
     }
@@ -222,24 +223,24 @@ private fun GameTabs(game: GameRef, v: GsView.Tabs, onHints: (List<Hint>) -> Uni
     val s = JoeyTheme.spacing
     val parts = TAB_PARTS
     Column(Modifier.fillMaxSize().padding(horizontal = s.margin).padding(top = 14.dp, bottom = 8.dp)) {
-        com.joeysretro.joey64.launcher.components.PageHeader(stringResource(R.string.rail_settings)) { InfoChip(com.joeysretro.joey64.launcher.components.gameName(game.title), R.drawable.ic_sliders, on = true) }
+        com.joeysretro.joey64.launcher.components.PageHeader(resString(Str.rail_settings)) { InfoChip(com.joeysretro.joey64.launcher.components.gameName(game.title), Drawables.ic_sliders, on = true) }
         // The tab row has focus: its own hints; the tab's come back when focus goes down (2026-11-09, D-pad tabs).
         var onTabs by remember { mutableStateOf(false) }
         val words = com.joeysretro.joey64.launcher.text.rememberWords()
-        var pageHints by remember { mutableStateOf(listOf(Hint("B", words.get(R.string.hint_back)))) }
+        var pageHints by remember { mutableStateOf(listOf(Hint("B", words.get(Str.hint_back)))) }
         LaunchedEffect(onTabs, pageHints, words) {
-            onHints(if (onTabs) listOf(Hint("A", words.get(R.string.hint_open)), Hint("B", words.get(R.string.hint_back))) else withSearchHint(words, pageHints))
+            onHints(if (onTabs) listOf(Hint("A", words.get(Str.hint_open)), Hint("B", words.get(Str.hint_back))) else withSearchHint(words, pageHints))
             onInsideChoices(!onTabs && insideChoices(words, pageHints))
         }
         var focusedPart by remember { mutableStateOf(v.part) }
-        SettingsTabs(parts.map { stringResource(it.label) }, parts.indexOf(v.part), onFocused = { onTabs = it; onTabsFocused(it) },
+        SettingsTabs(parts.map { resString(it.label) }, parts.indexOf(v.part), onFocused = { onTabs = it; onTabsFocused(it) },
             onTabFocused = { focusedPart = parts[it] }) { onTab(parts[it]) }
         // The tab row has focus: the panel shows the tab's own help (F5), as Settings' tab row does.
-        val tabHelp = if (onTabs) com.joeysretro.joey64.launcher.components.PanelInfo(stringResource(focusedPart.label), stringResource(R.string.settings_help_and_tab_row, stringResource(when (focusedPart) {
-            GamePart.Emulation -> R.string.game_settings_tab_emulation_help
-            GamePart.Audio -> R.string.game_settings_tab_audio_help
-            else -> R.string.game_settings_tab_video_help
-        }), stringResource(TAB_ROW_HELP))) else com.joeysretro.joey64.launcher.components.LocalPanelHelp.current
+        val tabHelp = if (onTabs) com.joeysretro.joey64.launcher.components.PanelInfo(resString(focusedPart.label), resString(Str.settings_help_and_tab_row, resString(when (focusedPart) {
+            GamePart.Emulation -> Str.game_settings_tab_emulation_help
+            GamePart.Audio -> Str.game_settings_tab_audio_help
+            else -> Str.game_settings_tab_video_help
+        }), resString(TAB_ROW_HELP))) else com.joeysretro.joey64.launcher.components.LocalPanelHelp.current
         androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalPanelHelp provides tabHelp) {
         key(v) {
             val onHints: (List<Hint>) -> Unit = { pageHints = it }
@@ -264,63 +265,63 @@ private fun GamePage(game: GameRef, summary: GameSummary, inGame: Boolean, focus
     val none = summary.total == 0
     val focusedPart = GamePart.entries.firstOrNull { it.name == focused }
     val (title, text) = when {
-        focusedPart != null -> stringResource(focusedPart.label) to stringResource(when (focusedPart) {
+        focusedPart != null -> resString(focusedPart.label) to resString(when (focusedPart) {
             GamePart.Video -> when {
-                summary.count(GamePart.Video) == 0 -> R.string.game_settings_video_none
-                inGame -> R.string.game_settings_video_in_game
-                else -> R.string.game_settings_video_own
+                summary.count(GamePart.Video) == 0 -> Str.game_settings_video_none
+                inGame -> Str.game_settings_video_in_game
+                else -> Str.game_settings_video_own
             }
             GamePart.Emulation -> when {
-                summary.count(GamePart.Emulation) == 0 -> R.string.game_settings_emulation_none
-                inGame -> R.string.game_settings_emulation_in_game
-                else -> R.string.game_settings_emulation_own
+                summary.count(GamePart.Emulation) == 0 -> Str.game_settings_emulation_none
+                inGame -> Str.game_settings_emulation_in_game
+                else -> Str.game_settings_emulation_own
             }
             GamePart.Audio -> when {
-                summary.count(GamePart.Audio) == 0 -> R.string.game_settings_audio_none
-                inGame -> R.string.game_settings_audio_in_game
-                else -> R.string.game_settings_audio_own
+                summary.count(GamePart.Audio) == 0 -> Str.game_settings_audio_none
+                inGame -> Str.game_settings_audio_in_game
+                else -> Str.game_settings_audio_own
             }
             GamePart.Controls -> when {
-                summary.count(GamePart.Controls) == 0 -> R.string.game_settings_controls_none
-                inGame -> R.string.game_settings_controls_in_game
-                else -> R.string.game_settings_controls_own
+                summary.count(GamePart.Controls) == 0 -> Str.game_settings_controls_none
+                inGame -> Str.game_settings_controls_in_game
+                else -> Str.game_settings_controls_own
             }
         }, name)
-        focused == "reset" -> stringResource(R.string.game_settings_reset_row) to
-            (if (none) stringResource(R.string.game_settings_nothing_to_reset, name) else stringResource(R.string.game_settings_reset_help))
-        focused == "copy" -> stringResource(R.string.game_settings_copy_row) to
-            (if (none) stringResource(R.string.game_settings_nothing_to_copy, name) else stringResource(R.string.game_settings_copy_help))
+        focused == "reset" -> resString(Str.game_settings_reset_row) to
+            (if (none) resString(Str.game_settings_nothing_to_reset, name) else resString(Str.game_settings_reset_help))
+        focused == "copy" -> resString(Str.game_settings_copy_row) to
+            (if (none) resString(Str.game_settings_nothing_to_copy, name) else resString(Str.game_settings_copy_help))
         else -> summary.changes.getOrNull(focused.removePrefix("ch").toIntOrNull() ?: -1)?.let {
-            it.name to stringResource(R.string.game_settings_change_help, it.value, it.allGames)
+            it.name to resString(Str.game_settings_change_help, it.value, it.allGames)
         } ?: ("" to "")
     }
     // One list with the panel beside it (approved 2026-11-11): a part's row shows what's changed in it.
-    val globalLine = stringResource(R.string.game_settings_value_global)
+    val globalLine = resString(Str.game_settings_value_global)
     val info = com.joeysretro.joey64.launcher.components.PanelInfo(title, text,
         lines = focusedPart?.let { p -> summary.changes.filter { it.part == p }.map { it.name to String.format(globalLine, it.value, it.allGames) } } ?: emptyList())
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     Column(Modifier.fillMaxSize().padding(horizontal = s.margin).padding(top = 14.dp, bottom = 8.dp)) {
-        com.joeysretro.joey64.launcher.components.PageHeader(stringResource(R.string.game_options_game_settings)) { InfoChip(com.joeysretro.joey64.launcher.components.gameName(game.title), R.drawable.ic_rail_controls) }
+        com.joeysretro.joey64.launcher.components.PageHeader(resString(Str.game_options_game_settings)) { InfoChip(com.joeysretro.joey64.launcher.components.gameName(game.title), Drawables.ic_rail_controls) }
         Spacer(Modifier.height(12.dp))
-        com.joeysretro.joey64.launcher.components.ListPanel(panel, info, listOf(Hint("A", stringResource(R.string.hint_open)), Hint("B", stringResource(R.string.hint_back))), onHints, Modifier.weight(1f)) {
+        com.joeysretro.joey64.launcher.components.ListPanel(panel, info, listOf(Hint("A", resString(Str.hint_open)), Hint("B", resString(Str.hint_back))), onHints, Modifier.weight(1f)) {
         run {
-            SectionLabel(stringResource(R.string.game_settings_section_this_game))
+            SectionLabel(resString(Str.game_settings_section_this_game))
             for (p in GamePart.entries) {
-                JoeyRow(stringResource(p.label), Modifier.initialFocus(focused == p.name), value = stringResource(R.string.game_settings_value_more, summary.partLabel(p)), sideways = true,
+                JoeyRow(resString(p.label), Modifier.initialFocus(focused == p.name), value = resString(Str.game_settings_value_more, summary.partLabel(p)), sideways = true,
                     onFocused = { if (it) onFocused(p.name) }) { onOpen(p, null) }
             }
-            SectionLabel(stringResource(R.string.game_settings_section_all_of_it))
-            JoeyRow(stringResource(R.string.game_settings_reset_row), Modifier.initialFocus(focused == "reset"), enabled = !none, sideways = true,
+            SectionLabel(resString(Str.game_settings_section_all_of_it))
+            JoeyRow(resString(Str.game_settings_reset_row), Modifier.initialFocus(focused == "reset"), enabled = !none, sideways = true,
                 onFocused = { if (it) onFocused("reset") }) { if (!none) onReset() }
-            JoeyRow(stringResource(R.string.game_settings_copy_row), Modifier.initialFocus(focused == "copy"), value = "›", enabled = !none, sideways = true,
+            JoeyRow(resString(Str.game_settings_copy_row), Modifier.initialFocus(focused == "copy"), value = "›", enabled = !none, sideways = true,
                 onFocused = { if (it) onFocused("copy") }) { if (!none) onCopy() }
-            SectionLabel(stringResource(R.string.game_settings_section_changed))
-            if (none) Text(stringResource(R.string.game_settings_nothing_yet, name), style = JoeyTheme.type.note, color = c.textDim,
+            SectionLabel(resString(Str.game_settings_section_changed))
+            if (none) Text(resString(Str.game_settings_nothing_yet, name), style = JoeyTheme.type.note, color = c.textDim,
                 modifier = Modifier.padding(horizontal = s.rowPadH, vertical = 6.dp))
             summary.changes.forEachIndexed { i, ch ->
-                JoeyRow(ch.name, Modifier.initialFocus(focused == "ch$i"), value = ch.value, detail = stringResource(R.string.game_settings_global_is, ch.allGames), sideways = true,
+                JoeyRow(ch.name, Modifier.initialFocus(focused == "ch$i"), value = ch.value, detail = resString(Str.game_settings_global_is, ch.allGames), sideways = true,
                     onFocused = { if (it) onFocused("ch$i") },
-                    leading = { _ -> RowTag(stringResource(ch.part.label), c.textSecondary, c.chip) }) { onOpen(ch.part, ch.row) }
+                    leading = { _ -> RowTag(resString(ch.part.label), c.textSecondary, c.chip) }) { onOpen(ch.part, ch.row) }
             }
         }
         }
@@ -334,38 +335,38 @@ private fun GamePopupsFor(game: GameRef, summary: GameSummary, model: GameSettin
     val own = remember(summary) { GamePart.entries.filter { summary.count(it) > 0 }.toSet() }
     var picked by remember(summary) { mutableStateOf(own) }
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
-    fun rows(n: Int) = words.plural(R.plurals.game_settings_rows, n, n)
+    fun rows(n: Int) = words.plural(Plurals.game_settings_rows, n, n)
     fun label(p: GamePart) = words.get(p.label)
-    val and = words.get(R.string.controls_list_and)
-    val selectClose = listOf(Hint("A", words.get(R.string.hint_select)), Hint("B", words.get(R.string.hint_close)))
+    val and = words.get(Str.controls_list_and)
+    val selectClose = listOf(Hint("A", words.get(Str.hint_select)), Hint("B", words.get(Str.hint_close)))
     fun copyTo(to: String, title: String) { model.copy(game.saveName, to, picked); onPopup(null); onChanged(); onCopied(title) }
     when (popup) {
         null -> {}
         GsPopup.Reset -> JoeyDialog(onDismiss = { onPopup(null) }, hints = selectClose, width = 470.dp) {
             Column {
-                PopupTitle(stringResource(R.string.game_settings_reset_title), stringResource(R.string.game_settings_reset_text, com.joeysretro.joey64.launcher.components.gameName(game.title)))
-                JoeyOption(stringResource(R.string.game_settings_reset)) { model.reset(game.saveName); onPopup(null); onChanged() }
-                JoeyOption(stringResource(R.string.hint_cancel), Modifier.initialFocus()) { onPopup(null) }
+                PopupTitle(resString(Str.game_settings_reset_title), resString(Str.game_settings_reset_text, com.joeysretro.joey64.launcher.components.gameName(game.title)))
+                JoeyOption(resString(Str.game_settings_reset)) { model.reset(game.saveName); onPopup(null); onChanged() }
+                JoeyOption(resString(Str.hint_cancel), Modifier.initialFocus()) { onPopup(null) }
             }
         }
         GsPopup.Copy -> JoeyDialog(onDismiss = { onPopup(null) }, hints = selectClose, width = 470.dp) {
             val fromPick = remember { PickReturn.take() }
             Column {
-                PopupTitle(stringResource(R.string.game_settings_copy_row), stringResource(R.string.game_settings_copy_text, com.joeysretro.joey64.launcher.components.gameName(game.title)))
+                PopupTitle(resString(Str.game_settings_copy_row), resString(Str.game_settings_copy_text, com.joeysretro.joey64.launcher.components.gameName(game.title)))
                 GamePart.entries.forEachIndexed { i, p ->
                     val has = p in own
                     JoeyRow(label(p), if (i == 0 && !fromPick) Modifier.initialFocus() else Modifier,
-                        value = stringResource(if (has && p in picked) R.string.common_on else R.string.common_off), enabled = has,
-                        detail = if (has) rows(summary.count(p)) else stringResource(R.string.game_settings_nothing_to_copy_part)) {
+                        value = resString(if (has && p in picked) Str.common_on else Str.common_off), enabled = has,
+                        detail = if (has) rows(summary.count(p)) else resString(Str.game_settings_nothing_to_copy_part)) {
                         if (has) picked = if (p in picked) picked - p else picked + p
                     }
                 }
                 PopupDivider()
-                JoeyOption(stringResource(R.string.games_for_pick_game), Modifier.initialFocus(fromPick), value = "›", enabled = picked.isNotEmpty()) {
+                JoeyOption(resString(Str.games_for_pick_game), Modifier.initialFocus(fromPick), value = "›", enabled = picked.isNotEmpty()) {
                     if (picked.isNotEmpty()) { PickReturn.armed = true; onPopup(GsPopup.PickGame) } }
             }
         }
-        GsPopup.PickGame -> PickGamePopup(stringResource(R.string.game_settings_pick_gets, shortTitle(com.joeysretro.joey64.launcher.components.gameName(game.title)), picked.sortedBy { it.ordinal }.joinToString(and) { label(it) }),
+        GsPopup.PickGame -> PickGamePopup(resString(Str.game_settings_pick_gets, shortTitle(com.joeysretro.joey64.launcher.components.gameName(game.title)), picked.sortedBy { it.ordinal }.joinToString(and) { label(it) }),
             onDismiss = { onPopup(GsPopup.Copy) }, excludeSave = game.saveName, excludeTitle = game.title) { save, title ->
             when {
                 save == game.saveName -> onPopup(GsPopup.Copy)
@@ -377,17 +378,17 @@ private fun GamePopupsFor(game: GameRef, summary: GameSummary, model: GameSettin
             val theirs = remember(popup.to) { model.summary(popup.to) }
             val clash = picked.filter { theirs.count(it) > 0 || it in model.parts(popup.to) }.sortedBy { it.ordinal }
             val rest = picked.filter { it !in clash }.sortedBy { it.ordinal }
-            val counts = clash.joinToString(and) { words.get(R.string.game_settings_count_part, theirs.count(it).coerceAtLeast(1), label(it)) }
-            val rowWord = words.get(if (clash.size == 1 && theirs.count(clash[0]) <= 1) R.string.game_settings_row_word else R.string.game_settings_rows_word)
+            val counts = clash.joinToString(and) { words.get(Str.game_settings_count_part, theirs.count(it).coerceAtLeast(1), label(it)) }
+            val rowWord = words.get(if (clash.size == 1 && theirs.count(clash[0]) <= 1) Str.game_settings_row_word else Str.game_settings_rows_word)
             JoeyDialog(onDismiss = { onPopup(null) }, hints = selectClose, width = 470.dp) {
                 Column {
-                    PopupTitle(stringResource(R.string.game_settings_replace_title, popup.title, clash.joinToString(and) { label(it) }),
-                        stringResource(R.string.game_settings_replace_text, com.joeysretro.joey64.launcher.components.gameName(popup.title), counts, rowWord, com.joeysretro.joey64.launcher.components.gameName(game.title)) +
-                            if (rest.isEmpty()) "" else stringResource(if (rest.size == 1) R.string.game_settings_replace_also_one else R.string.game_settings_replace_also_more,
+                    PopupTitle(resString(Str.game_settings_replace_title, popup.title, clash.joinToString(and) { label(it) }),
+                        resString(Str.game_settings_replace_text, com.joeysretro.joey64.launcher.components.gameName(popup.title), counts, rowWord, com.joeysretro.joey64.launcher.components.gameName(game.title)) +
+                            if (rest.isEmpty()) "" else resString(if (rest.size == 1) Str.game_settings_replace_also_one else Str.game_settings_replace_also_more,
                                 rest.joinToString(and) { label(it) }))
                     // Cancel focused: Replace overwrites another game's own settings (code audit 3, p2 L4), as Reset and Delete focus Keep.
-                    JoeyOption(stringResource(R.string.game_settings_replace_and_copy)) { copyTo(popup.to, popup.title) }
-                    JoeyOption(stringResource(R.string.hint_cancel), Modifier.initialFocus()) { onPopup(null) }
+                    JoeyOption(resString(Str.game_settings_replace_and_copy)) { copyTo(popup.to, popup.title) }
+                    JoeyOption(resString(Str.hint_cancel), Modifier.initialFocus()) { onPopup(null) }
                 }
             }
         }

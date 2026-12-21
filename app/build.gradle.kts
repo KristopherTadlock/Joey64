@@ -2,9 +2,9 @@ import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
 }
 
 // Build stamp for the session logs (LogFiles.kt): which app commit a tester's APK was built from, and whether the tree
@@ -184,6 +184,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true }
+    testOptions {
+        unitTests {
+            // Robolectric (LiteralPercentResourcesTest) reads the real
+            // compiled resources; without this it sees an empty table.
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
@@ -191,30 +198,52 @@ kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarg
 // Launcher UI (docs/launcher-build-plan.md, Decision 1: Compose and Material 3, like JoeyOS).
 // Versions are the ones already in the local Gradle cache; JoeyOS's BOM 2026.06.01 is newer.
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2025.06.00")
-    implementation(composeBom)
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-graphics")
-    implementation("androidx.compose.foundation:foundation")
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    debugImplementation("androidx.compose.ui:ui-tooling")
-    implementation("androidx.activity:activity-compose:1.10.1")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.1")
-    implementation("androidx.core:core-ktx:1.16.0")
-    implementation("androidx.datastore:datastore-preferences:1.0.0")
-    implementation("androidx.documentfile:documentfile:1.0.1")
-    testImplementation("junit:junit:4.13.2")
+    implementation(platform(libs.compose.bom))
+    implementation(project(":shared"))
+    // Coroutines 1.8.0, named: Compose Multiplatform 1.8.2 and JetBrains
+    // lifecycle are built against 1.8.0 and request it; DataStore 1.1.7
+    // requests 1.7.3. Forcing those libraries down to 1.7.3 (the earlier
+    // pin) risked a 1.8.0-only API at runtime, so the bump is taken
+    // openly instead. Strictly, all three artifacts, so a future
+    // transitive cannot silently move one of them and ship a mixed APK;
+    // :shared pins the same version (scoped force; see its build file).
+    constraints {
+        for (m in listOf("kotlinx-coroutines-core", "kotlinx-coroutines-core-jvm", "kotlinx-coroutines-android"))
+            implementation("org.jetbrains.kotlinx:$m") { version { strictly("1.8.0") } }
+    }
+    implementation(libs.compose.ui)
+    implementation(libs.compose.ui.graphics)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.ui.tooling.preview)
+    debugImplementation(libs.compose.ui.tooling)
+    implementation(libs.activity.compose)
+    implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.core.ktx)
+    implementation(libs.datastore.preferences)
+    implementation(libs.documentfile)
+    testImplementation(libs.junit)
+    // Real Android Resources on the JVM for the literal-% resolver test;
+    // downloads its android-all runtime jar from Maven Central on first run.
+    testImplementation(libs.robolectric)
     // The real org.json for JVM tests (Android's is a stub there): the updater's release parsing (ReleasesTest).
-    testImplementation("org.json:json:20240303")
+    testImplementation(libs.org.json)
 }
 
 dependencies {
     // .7z ROMs (RomFiles): Apache Commons Compress (Apache-2.0; pulls commons-io and commons-lang3, Apache-2.0) and
     // XZ for Java (public domain, 0BSD) for its LZMA/LZMA2 decoders. Approved 2026-11-06.
-    implementation("org.apache.commons:commons-compress:1.27.1")
-    implementation("org.tukaani:xz:1.10")
+    implementation(libs.commons.compress)
+    implementation(libs.xz)
 }
 
 tasks.named("preBuild") { dependsOn(copyCoreVersion) }
 afterEvaluate { listOf("preReleaseBuild", "prePlayBuild").forEach { tasks.named(it) { dependsOn(checkBundledFiles) } } }
+
+// The translator workflow and CONTRIBUTING name :app:testDebugUnitTest as the
+// one test command, so it also runs the shared module's tests. (A --tests
+// filter applies to the app tests only; run :shared:jvmTest directly to
+// filter those.)
+tasks.matching { it.name == "testDebugUnitTest" }.configureEach {
+    dependsOn(":shared:jvmTest", ":shared:testDebugUnitTest")
+}

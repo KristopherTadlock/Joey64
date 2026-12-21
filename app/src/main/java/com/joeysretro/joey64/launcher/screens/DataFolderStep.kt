@@ -1,6 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
-import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.R
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -35,6 +35,7 @@ import com.joeysretro.joey64.launcher.storage.DataFolderMove
 import com.joeysretro.joey64.launcher.storage.FolderName
 import com.joeysretro.joey64.launcher.storage.FolderNames
 import androidx.core.net.toUri
+import com.joeysretro.joey64.launcher.text.resString
 
 /**
  * First run, screens 3-4 (Play-safe first run, approved by 2026-11-05: scratchpad build_first2.py;
@@ -59,7 +60,7 @@ fun DataFolderStep(debugOnly: Boolean = false, current: String? = null, onBack: 
     // The move runs on its own (code audit 3, M5), so leaving this page doesn't cut it off; its outcome comes back here.
     val move by DataFolderMove.state.collectAsState()
     val moving = move is DataFolderMove.State.Moving
-    val pickedName = stringResource(R.string.datafolder_picked)
+    val pickedName = resString(Str.datafolder_picked)
     LaunchedEffect(move) {
         val done = (move as? DataFolderMove.State.Done)?.let { DataFolderMove.take() } ?: return@LaunchedEffect
         val o = done.outcome
@@ -105,36 +106,36 @@ fun DataFolderStep(debugOnly: Boolean = false, current: String? = null, onBack: 
     SetupPage {
         val u = using
         when {
-            moving -> SetupHeading(stringResource(when ((move as DataFolderMove.State.Moving).phase) {
-                DataFolderMove.Phase.Preparing -> R.string.datafolder_preparing
-                DataFolderMove.Phase.Loading -> R.string.datafolder_loading
-                DataFolderMove.Phase.Transferring -> R.string.datafolder_moving
+            moving -> SetupHeading(resString(when ((move as DataFolderMove.State.Moving).phase) {
+                DataFolderMove.Phase.Preparing -> Str.datafolder_preparing
+                DataFolderMove.Phase.Loading -> Str.datafolder_loading
+                DataFolderMove.Phase.Transferring -> Str.datafolder_moving
             }))
             failed -> {
-                SetupHeading(stringResource(R.string.datafolder_failed_title))
-                SetupBody(stringResource(if (inPlay) R.string.saves_move_in_play else R.string.datafolder_failed_body))
+                SetupHeading(resString(Str.datafolder_failed_title))
+                SetupBody(resString(if (inPlay) Str.saves_move_in_play else Str.datafolder_failed_body))
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
-                    JoeyButton(stringResource(R.string.datafolder_choose_another), primary = true, modifier = Modifier.initialFocus(), onClick = choose)
-                    JoeyButton(stringResource(R.string.datafolder_use_app), primary = false, onClick = onDone)
+                    JoeyButton(resString(Str.datafolder_choose_another), primary = true, modifier = Modifier.initialFocus(), onClick = choose)
+                    JoeyButton(resString(Str.datafolder_use_app), primary = false, onClick = onDone)
                 }
             }
             u == null -> {
-                SetupHeading(stringResource(R.string.datafolder_title))
-                SetupBody(stringResource(R.string.datafolder_body))
+                SetupHeading(resString(Str.datafolder_title))
+                SetupBody(resString(Str.datafolder_body))
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
-                    JoeyButton(stringResource(R.string.datafolder_choose), primary = true, modifier = Modifier.initialFocus(), onClick = choose)
-                    JoeyButton(stringResource(R.string.datafolder_use_app), primary = false, onClick = onDone)
+                    JoeyButton(resString(Str.datafolder_choose), primary = true, modifier = Modifier.initialFocus(), onClick = choose)
+                    JoeyButton(resString(Str.datafolder_use_app), primary = false, onClick = onDone)
                 }
-                SetupSmall(stringResource(R.string.datafolder_note))
+                SetupSmall(resString(Str.datafolder_note))
             }
             else -> {
-                SetupHeading(stringResource(R.string.datafolder_goes_here))
+                SetupHeading(resString(Str.datafolder_goes_here))
                 FolderBox(u.place, u.folders, Modifier.padding(top = 16.dp))
                 Text("saves · states · screenshots · cheats · backups · bios · settings · boxart · textures", style = JoeyTheme.type.small,
                     color = JoeyTheme.colors.textDim, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
-                    JoeyButton(stringResource(R.string.datafolder_continue), primary = true, modifier = Modifier.initialFocus(), onClick = onDone)
-                    JoeyButton(stringResource(R.string.datafolder_choose_another), primary = false, onClick = choose)
+                    JoeyButton(resString(Str.datafolder_continue), primary = true, modifier = Modifier.initialFocus(), onClick = onDone)
+                    JoeyButton(resString(Str.datafolder_choose_another), primary = false, onClick = choose)
                 }
             }
         }

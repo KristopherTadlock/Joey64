@@ -14,14 +14,14 @@ object GammaOsNano {
     /** Whether Nano still holds the screens: `sys.gammaos.minimal_boot` and `sys.gammaos.nano.drm_active` both 1. */
     fun holdsScreens(): Boolean = holds(prop("sys.gammaos.minimal_boot"), prop("sys.gammaos.nano.drm_active"))
 
-    internal fun holds(minimalBoot: String?, drmActive: String?) = minimalBoot?.trim() == "1" && drmActive?.trim() == "1"
+    fun holds(minimalBoot: String?, drmActive: String?) = minimalBoot?.trim() == "1" && drmActive?.trim() == "1"
 
     /** The log line said when [holdsScreens]. */
     const val WHY = "GammaOS Nano still holds the screens (sys.gammaos.minimal_boot=1, sys.gammaos.nano.drm_active=1): " +
         "nothing Joey64 draws can be shown until it is started from GammaOS's game menu, so this screen closes"
 
     /** A system property; android.os.SystemProperties through reflection, else the getprop tool; null if neither answers. */
-    internal fun prop(name: String): String? {
+    fun prop(name: String): String? {
         try {
             val c = Class.forName("android.os.SystemProperties")
             return (c.getMethod("get", String::class.java).invoke(null, name) as String).ifEmpty { null }

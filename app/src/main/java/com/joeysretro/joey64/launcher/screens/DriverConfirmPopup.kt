@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.Str
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -11,8 +12,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.stringResource
-import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.text.resString
 import com.joeysretro.joey64.launcher.components.ButtonRow
 import com.joeysretro.joey64.launcher.components.Hint
 import com.joeysretro.joey64.launcher.components.JoeyButton
@@ -39,9 +39,9 @@ object DriverConfirm {
 @Composable
 internal fun DriverConfirmPopup(key: VideoKey, forGame: Boolean, onKeep: () -> Unit, onChange: () -> Unit) {
     val driver = key == VideoKey.Driver
-    val keep = stringResource(if (driver) R.string.driver_confirm_keep_auto else R.string.driver_confirm_keep_parallel)
-    val change = stringResource(if (driver) R.string.driver_confirm_change else R.string.driver_confirm_use_gliden)
-    val where = stringResource(if (forGame) R.string.driver_confirm_this_game else R.string.driver_confirm_this_device)
+    val keep = resString(if (driver) Str.driver_confirm_keep_auto else Str.driver_confirm_keep_parallel)
+    val change = resString(if (driver) Str.driver_confirm_change else Str.driver_confirm_use_gliden)
+    val where = resString(if (forGame) Str.driver_confirm_this_game else Str.driver_confirm_this_device)
     val strong = JoeyTheme.colors.text
     /** A paragraph from strings.xml with its <b>...</b> parts in the strong style. */
     fun para(s: String): AnnotatedString = buildAnnotatedString {
@@ -55,14 +55,14 @@ internal fun DriverConfirmPopup(key: VideoKey, forGame: Boolean, onKeep: () -> U
         }
     }
     val paras = if (driver) listOf(
-        para(stringResource(R.string.driver_confirm_driver_p1, where)),
-        para(stringResource(R.string.driver_confirm_driver_p2)))
+        para(resString(Str.driver_confirm_driver_p1, where)),
+        para(resString(Str.driver_confirm_driver_p2)))
     else listOf(
-        para(stringResource(R.string.driver_confirm_gliden_p1)),
-        para(stringResource(R.string.driver_confirm_gliden_p2)))
-    JoeyDialog(onDismiss = onKeep, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", keep)), width = 470.dp) {
+        para(resString(Str.driver_confirm_gliden_p1)),
+        para(resString(Str.driver_confirm_gliden_p2)))
+    JoeyDialog(onDismiss = onKeep, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", keep)), width = 470.dp) {
         Column {
-            PopupTitle(stringResource(if (driver) R.string.driver_confirm_title_driver else R.string.driver_confirm_title_gliden))
+            PopupTitle(resString(if (driver) Str.driver_confirm_title_driver else Str.driver_confirm_title_gliden))
             for (p in paras) Text(p, style = JoeyTheme.type.note, color = JoeyTheme.colors.textSecondary,
                 modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(bottom = 8.dp))
             ButtonRow(Modifier.padding(horizontal = 10.dp).padding(top = 6.dp, bottom = 2.dp)) {

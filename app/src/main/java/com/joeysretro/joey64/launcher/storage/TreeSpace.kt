@@ -28,7 +28,7 @@ class TreeSpace(
     val treeUri: Uri,
     val rootDocId: String = DocumentsContract.getTreeDocumentId(treeUri),
     private val scanningRoms: Boolean = false,
-) : FileSpace {
+) : FileSpace, NativeFdSpace {
 
     internal data class Child(val docId: String, val entry: SpaceEntry)
 
@@ -115,12 +115,12 @@ class TreeSpace(
     }
 
     /** A separate handle changed the tree. Even cached directory IDs can now be stale. */
-    internal fun invalidateAfterSync() = synchronized(lock) {
+    override fun invalidateAfterSync() { synchronized(lock) {
         dirIds.clear()
         dirIds[emptyList()] = rootDocId
         listings.clear()
         epoch++
-    }
+    } }
 
     private fun dirId(dir: List<String>, create: Boolean): String? {
         if (dir.isEmpty()) return rootDocId

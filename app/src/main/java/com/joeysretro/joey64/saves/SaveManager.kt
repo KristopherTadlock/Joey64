@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.saves
 
+import com.joeysretro.joey64.Plurals
+import com.joeysretro.joey64.Str
 import android.content.Context
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.launcher.storage.DataFolders
@@ -28,7 +30,7 @@ class SaveManager(private val context: Context, val saveName: String) {
         /** A 64DD disk's whole-disk save, or the cartridge's save RAM. */
         val isDisk get() = name.endsWith(".disk_save")
         fun label(words: com.joeysretro.joey64.launcher.text.Words) =
-            words.get(if (isDisk) com.joeysretro.joey64.R.string.saves_page_label_disk else com.joeysretro.joey64.R.string.saves_page_label_in_game)
+            words.get(if (isDisk) com.joeysretro.joey64.Str.saves_page_label_disk else com.joeysretro.joey64.Str.saves_page_label_in_game)
     }
 
     /** A backup of [of] (a [GameSave]'s name) in `backups/`, taken [at]. */
@@ -55,7 +57,7 @@ class SaveManager(private val context: Context, val saveName: String) {
         val autos = files.filter { StateSlots.isAuto(it.slot) }.sortedBy { StateSlots.autoNumber(it.slot) }
         // With Increment save state automatically on, newest first (approved slotinc mockup 2026-12-14).
         val numbered = files.filter { !StateSlots.isAuto(it.slot) }.sortedBy { it.slot }
-        return autos + listOfNotNull(rec) + if (com.joeysretro.joey64.saves.SavesStore(context).read().increment) numbered.reversed() else numbered
+        return autos + listOfNotNull(rec) + if (com.joeysretro.joey64.saves.SavesStore(java.io.File(context.filesDir, SavesStore.DIR)).read().increment) numbered.reversed() else numbered
     }
 
     private fun picks(): List<TransferBackups.Pick> {
@@ -95,7 +97,7 @@ class SaveManager(private val context: Context, val saveName: String) {
     /** Back up now: the new backups' names; empty when each save is the same as its newest backup; null when one couldn't be backed up. */
     fun backUpNow(): List<String>? {
         SrmSync.push(context, saveName)
-        val keep = SavesStore(context).read().backupsKeep.coerceAtLeast(1)
+        val keep = SavesStore(java.io.File(context.filesDir, SavesStore.DIR)).read().backupsKeep.coerceAtLeast(1)
         val run = SaveBackups.backUp(space, saveName, BackupWhen.OnStart, keep)
         return if (run.ok) run.made else null
     }
@@ -146,13 +148,13 @@ class SaveManager(private val context: Context, val saveName: String) {
         fun backupExt(saveName: String, saveFile: String): String =
             if (saveFile.endsWith(".srm")) ".srm" else saveFile.removePrefix(saveName) + ".zip"
 
-        fun stateLabel(words: com.joeysretro.joey64.launcher.text.Words, slot: Int) = if (slot == RECOVERY) words.get(com.joeysretro.joey64.R.string.state_recovery) else StateSlots.label(words, slot)
+        fun stateLabel(words: com.joeysretro.joey64.launcher.text.Words, slot: Int) = if (slot == RECOVERY) words.get(com.joeysretro.joey64.Str.state_recovery) else StateSlots.label(words, slot)
 
         /** "290 KB", "1.1 MB", "64.9 MB". */
         fun sizeLabel(words: com.joeysretro.joey64.launcher.text.Words, bytes: Long): String = when {
-            bytes < 1024 -> words.get(com.joeysretro.joey64.R.string.saves_page_size_bytes, bytes.toInt())
-            bytes < 1024 * 1024 -> words.get(com.joeysretro.joey64.R.string.saves_page_size_kb, ((bytes + 512) / 1024).toInt())
-            else -> words.get(com.joeysretro.joey64.R.string.saves_page_size_mb, bytes / (1024.0 * 1024.0))
+            bytes < 1024 -> words.get(com.joeysretro.joey64.Str.saves_page_size_bytes, bytes.toInt())
+            bytes < 1024 * 1024 -> words.get(com.joeysretro.joey64.Str.saves_page_size_kb, ((bytes + 512) / 1024).toInt())
+            else -> words.get(com.joeysretro.joey64.Str.saves_page_size_mb, bytes / (1024.0 * 1024.0))
         }
 
         /** The empty slots in one line: "Slots 3-10 are empty", "Slots 2, 4-10 are empty", "Slot 10 is empty"; null when none are. */
@@ -161,8 +163,8 @@ class SaveManager(private val context: Context, val saveName: String) {
             if (empty.isEmpty()) return null
             val runs = mutableListOf<IntRange>()
             for (n in empty) if (runs.isNotEmpty() && runs.last().last == n - 1) runs[runs.lastIndex] = runs.last().first..n else runs += n..n
-            val text = runs.joinToString(words.get(com.joeysretro.joey64.R.string.saves_page_slots_separator)) { if (it.first == it.last) "${it.first}" else "${it.first}-${it.last}" }
-            return words.plural(com.joeysretro.joey64.R.plurals.saves_page_empty_slots, empty.size, text)
+            val text = runs.joinToString(words.get(com.joeysretro.joey64.Str.saves_page_slots_separator)) { if (it.first == it.last) "${it.first}" else "${it.first}-${it.last}" }
+            return words.plural(com.joeysretro.joey64.Plurals.saves_page_empty_slots, empty.size, text)
         }
     }
 }

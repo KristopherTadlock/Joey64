@@ -15,6 +15,7 @@ import com.joeysretro.joey64.JLog
  */
 class RetroAchievementsHostOverrideReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        com.joeysretro.joey64.AndroidShell.install()
         val action = intent.action ?: return
         val host = when {
             action.endsWith(SET) -> intent.getStringExtra(EXTRA_HOST)?.trim()?.takeIf { it.isNotEmpty() }

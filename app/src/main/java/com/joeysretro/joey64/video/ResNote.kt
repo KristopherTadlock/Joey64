@@ -1,5 +1,9 @@
 package com.joeysretro.joey64.video
 
+import com.joeysretro.joey64.platform.kv
+
+import com.joeysretro.joey64.StrId
+import com.joeysretro.joey64.Str
 import android.content.Context
 import com.joeysretro.joey64.R
 import java.io.File
@@ -32,9 +36,9 @@ import java.io.File
  * first game has started.
  */
 object ResNote {
-    val GPU = R.string.resnote_gpu
-    val GPU1X = R.string.resnote_gpu1x
-    val RAM = R.string.resnote_ram
+    val GPU = Str.resnote_gpu
+    val GPU1X = Str.resnote_gpu1x
+    val RAM = Str.resnote_ram
     // 4x and 8x stay choosable on a 2 GB device (2026-12-11; greyed and capped at 2x from 2026-12-06): the [RAM] note
     // says they will run out of memory (2026-12-12: the Pocket Block closed all 5 games at 4x on both builds). Pocket Block: Perfect Dark 4x killed at ~1.2 GB on every build, RG353P 4x 8 fps in swap.
 
@@ -48,23 +52,23 @@ object ResNote {
     }
 
     fun lowRam(context: Context) = lowRam(totalMem(context))
-    val GPU4X = R.string.resnote_gpu4x
+    val GPU4X = Str.resnote_gpu4x
     /** Warn about demanding games without guaranteeing a speed at a lower resolution. */
-    val GPU8X_HEAVIER = R.string.resnote_gpu8x_heavier
-    val SHARP_LINK = R.string.resnote_sharp_link
+    val GPU8X_HEAVIER = Str.resnote_gpu8x_heavier
+    val SHARP_LINK = Str.resnote_sharp_link
     /**
      * Settings › Emulation › Run-ahead's note (approved runahead mockup screen 2, 2026-11-17): the
      * same lower tier as [GPU] and [RAM] (Flip 2 frames 27-34 fps uncapped), and the Duo's Adreno 722 (4 frames 54-65),
      * which left that tier for [GPU4X]; not the rest of the middle tier.
      */
-    val RUN_AHEAD = R.string.resnote_run_ahead
+    val RUN_AHEAD = Str.resnote_run_ahead
 
     /** Run-ahead's note for this device's Resolution [note] and GPU [familyKey], or null. */
-    fun runAhead(note: Int?, familyKey: String? = null): Int? =
+    fun runAhead(note: StrId?, familyKey: String? = null): StrId? =
         if (note == GPU || note == GPU1X || note == RAM || duo(familyKey)) RUN_AHEAD else null
 
     /** Run-ahead's note for this device ([of]'s memory and GPU). */
-    fun runAhead(context: Context): Int? = runAhead(of(context), family(context))
+    fun runAhead(context: Context): StrId? = runAhead(of(context), family(context))
 
     /** Whether the GPU of [familyKey] is the Duo's Adreno 722 (middle tier for Resolution, run-ahead note kept). */
     fun duo(familyKey: String?): Boolean = familyKey == "adreno722"
@@ -80,7 +84,7 @@ object ResNote {
     }
 
     /** Whether [note] gets the "Use 2x and the Sharp look" line, shown while the setting isn't already 2x + Sharp. */
-    fun sharpLink(note: Int?, resolution: String, look: String) = note == GPU4X && !(resolution == "2" && (look == "sharp" || look == "auto"))
+    fun sharpLink(note: StrId?, resolution: String, look: String) = note == GPU4X && !(resolution == "2" && (look == "sharp" || look == "auto"))
 
     /** 2.2 GB, in bytes, as ActivityManager's totalMem counts them. */
     const val RAM_LIMIT = 2_200L * 1024 * 1024
@@ -99,7 +103,7 @@ object ResNote {
     }
 
     /** The note (a string resource) for a device with [totalMem] bytes and the GPU [familyKey], or null for none. */
-    fun text(totalMem: Long, familyKey: String?): Int? = when {
+    fun text(totalMem: Long, familyKey: String?): StrId? = when {
         lowRam(totalMem) -> RAM
         familyKey == "adreno610" || familyKey == "adreno613" -> GPU1X
         lowGpu(familyKey) -> GPU
@@ -109,15 +113,15 @@ object ResNote {
     }
 
     /** This device's note (reads the memory and the kept GPU; cheap enough for the main thread). */
-    fun of(context: Context): Int? = text(totalMem(context), family(context))
+    fun of(context: Context): StrId? = text(totalMem(context), family(context))
 
     /** This device's GPU family key: the one the game screen kept, else kgsl's. */
     fun family(context: Context): String? =
-        context.getSharedPreferences("device", Context.MODE_PRIVATE).getString(PREF, null) ?: kgslFamily()
+        context.kv("device").getString(PREF, null) ?: kgslFamily()
 
     /** The game screen keeps the GPU it found ([com.joeysretro.joey64.GpuRules.familyKey]) for [of]. */
     fun remember(context: Context, familyKey: String) {
-        context.getSharedPreferences("device", Context.MODE_PRIVATE).edit().putString(PREF, familyKey).apply()
+        context.kv("device").edit().putString(PREF, familyKey).apply()
     }
 
     private fun kgslFamily(): String? = try {

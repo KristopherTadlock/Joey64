@@ -44,3 +44,15 @@ New features add English strings. A translation that is missing them still build
 ## Code
 
 Joey64 is GPL-3.0-or-later. Code contributions are licensed the same way. For anything bigger than a fix, open an issue first so we can agree on the approach. Screens and settings follow a shared design, and new ones are drawn and agreed before they're built.
+
+### Where code lives
+
+Joey64 is being prepared for a second platform (see `docs/linux-port-design.md`), so code is split by what it may use:
+
+- `shared/src/commonMain` — platform-agnostic Kotlin: seam interfaces and pure models. No `java.*`, no Android.
+- `shared/src/jvmCommonMain` — shared UI and feature logic as it moves across. JVM APIs (`java.io.File`, `org.json`) are fine; Android APIs are not. Resource names are `Str`/`Plurals`/`Drawables` ids from `:shared`, never `R` directly; resolve them through `Words`/`resString`/`resPlural`/`resPainter` (on Android those reach the exact R id through the generated `ResTable`).
+- `shared/src/androidMain` and `app/` — the Android shell: activities, services, SAF, Keystore, the native host glue.
+- Adding or renaming an English string, drawable, font or raw file: edit/add the resource, then rerun all three generators: `python3 devtools/gen-res.py app/src/main shared > shared/src/jvmCommonMain/kotlin/com/joeysretro/joey64/Res.kt`, `python3 devtools/gen-res.py app/src/main app > app/src/main/java/com/joeysretro/joey64/Res.kt`, `python3 devtools/gen-res.py app/src/main jvm > shared/src/jvmMain/kotlin/com/joeysretro/joey64/ResJvm.kt` (the tests fail if they drift). The JVM target's generated Compose resources need Python 3 on PATH (`python3`/`python`, or the `py` launcher on Windows); Android builds do not run Python; the test command below does (it runs the shared JVM tests), so running tests needs Python 3. On Windows use `py -3` in place of `python3` in the generator commands. Adding a resource nothing references fails the tests (dead resources are deleted, not kept), and a string with a literal `%` needs `formatted="false"` and takes no format arguments.
+- `app/src/main/res/values/strings.xml` stays the one file translators edit. The shared module's Compose resources are generated from it at build time; never edit the generated copy.
+
+`./gradlew :app:testDebugUnitTest` runs the app tests and the shared module's tests. New shared code goes in `commonMain` when it needs no platform API, `jvmCommonMain` when it needs JVM APIs (`java.io`, `org.json`), and stays in `app/` when it needs Android; its tests move with it.

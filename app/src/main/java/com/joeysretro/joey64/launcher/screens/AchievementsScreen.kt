@@ -1,5 +1,8 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.Drawables
+import com.joeysretro.joey64.Plurals
+import com.joeysretro.joey64.Str
 import androidx.compose.foundation.border
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -42,9 +45,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.launcher.text.resPainter
+import com.joeysretro.joey64.launcher.text.resString
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -53,7 +55,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.achievements.AchFilter
 import com.joeysretro.joey64.achievements.AchSort
 import com.joeysretro.joey64.achievements.GameFilter
@@ -77,6 +78,7 @@ import com.joeysretro.joey64.launcher.components.rememberBadge
 import com.joeysretro.joey64.launcher.controls.Control
 import com.joeysretro.joey64.launcher.controls.ControlBus
 import com.joeysretro.joey64.launcher.data.LibraryDb
+import com.joeysretro.joey64.launcher.data.get
 import com.joeysretro.joey64.launcher.ingame.SlotDates
 import com.joeysretro.joey64.launcher.ingame.boldParts
 import com.joeysretro.joey64.launcher.text.Words
@@ -135,13 +137,13 @@ fun GameAchievementsScreen(game: AchievementsGame, onHints: (List<Hint>) -> Unit
     var showing by remember { mutableStateOf(false) }
     val tabs = remember { SetTabStep() }
     PageShell(onClose = { if (showing) showing = false else onClose() }, onTab = { tabs.step(it) }, onPage = { tabs.page(it) })
-    GameAchievementsContent(com.joeysretro.joey64.launcher.components.gameName(game.title), data, live = false, onHints = onHints, showing = showing, onShow = { showing = it }, tabs = tabs, tabHint = stringResource(R.string.hint_set))
+    GameAchievementsContent(com.joeysretro.joey64.launcher.components.gameName(game.title), data, live = false, onHints = onHints, showing = showing, onShow = { showing = it }, tabs = tabs, tabHint = resString(Str.hint_set))
 }
 
 /** The pause menu's Achievements: the same page as a panel over the paused game, rc_client's live list. */
 @Composable
 fun InGameAchievements(title: String, focusId: Int? = null, focusBoard: Int? = null, backLabel: String? = null, onClose: () -> Unit) {
-    val back = backLabel ?: stringResource(R.string.pause_ach_back_to_menu)
+    val back = backLabel ?: resString(Str.pause_ach_back_to_menu)
     var hints by remember { mutableStateOf(emptyList<Hint>()) }
     var showing by remember { mutableStateOf(false) }
     // The Leaderboards tab (approved 2026-11-04, after the sets): only Hardcore plays have leaderboards (made-up ones
@@ -173,7 +175,7 @@ fun InGameAchievements(title: String, focusId: Int? = null, focusBoard: Int? = n
             val d = detail
             if (d != null) LeaderboardDetail(d, data.game?.title?.ifEmpty { null } ?: title) { hints = it }
             else GameAchievementsContent(title, data, live = true, onHints = { hints = it.map { h -> if (h.key == "B") Hint("B", back) else h } },
-                showing = showing, onShow = { showing = it }, focusId = focusId, inPanel = true, tabs = tabs, tabHint = stringResource(R.string.hint_tab),
+                showing = showing, onShow = { showing = it }, focusId = focusId, inPanel = true, tabs = tabs, tabHint = resString(Str.hint_tab),
                 boards = boards, focusBoard = backTo) { b -> backTo = b.id; landing[0]?.arm(); detail = b }
         }
     }
@@ -240,10 +242,10 @@ private fun GamesList(onHints: (List<Hint>) -> Unit, onClose: () -> Unit, focusG
     }
     var onChip by remember { mutableStateOf(false) }
     var onSortChip by remember { mutableStateOf(false) }
-    val hChange = stringResource(R.string.hint_change)
-    val hShow = stringResource(R.string.hint_show)
-    val hOpen = stringResource(R.string.hint_open)
-    val hBack = stringResource(R.string.hint_back)
+    val hChange = resString(Str.hint_change)
+    val hShow = resString(Str.hint_show)
+    val hOpen = resString(Str.hint_open)
+    val hBack = resString(Str.hint_back)
     LaunchedEffect(onChip, onSortChip, hChange, hShow, hOpen, hBack) { onHints(listOf(Hint("A", if (onSortChip) hChange else if (onChip) hShow else hOpen), Hint("B", hBack))) }
     val all = games ?: return
     val shown = remember(all, filter, sort) { RaLists.games(all, filter, sort) }
@@ -258,24 +260,24 @@ private fun GamesList(onHints: (List<Hint>) -> Unit, onClose: () -> Unit, focusG
             title = null,
             line = RaLists.pageSummary(words, a?.display ?: "", a?.softcore, filter, shown.size, all.size),
             picture = { Picture(a?.avatar, 34.dp) },
-            chip = stringResource(filter.label), chipOn = filter != GameFilter.All, onChip = { showing = true }, onChipFocused = { onChip = it },
+            chip = resString(filter.label), chipOn = filter != GameFilter.All, onChip = { showing = true }, onChipFocused = { onChip = it },
             chipFirst = all.isNotEmpty() && shown.isEmpty(),
-            sortChip = stringResource(sort.label), onSort = { sorting = true }, onSortFocused = { onSortChip = it }, chipsEntry = chips,
+            sortChip = resString(sort.label), onSort = { sorting = true }, onSortFocused = { onSortChip = it }, chipsEntry = chips,
         )
-        if (all.isEmpty()) Empty(stringResource(R.string.ach_empty_games), holdFocus = true)
-        else if (shown.isEmpty()) Empty(stringResource(R.string.ach_empty_no_games))
+        if (all.isEmpty()) Empty(resString(Str.ach_empty_games), holdFocus = true)
+        else if (shown.isEmpty()) Empty(resString(Str.ach_empty_no_games))
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp), state = gamesState) {
             itemsIndexed(shown, key = { _, g -> g.gameId }) { i, g ->
                 val first = if (focusGame != null && shown.any { it.gameId == focusGame }) g.gameId == focusGame else g === shown.first()
                 IconRow(g.title, RaLists.gameLine(words, g), Modifier.upTo(i == 0, chips).initialFocus(first).pagedItem(pager, i), bar = g.fraction,
-                    rightText = if (g.mastered) gold(stringResource(R.string.ach_mastered)) else if (g.lastPlayed > 0) AnnotatedString(SlotDates.label(words, g.lastPlayed, now)) else null,
+                    rightText = if (g.mastered) gold(resString(Str.ach_mastered)) else if (g.lastPlayed > 0) AnnotatedString(SlotDates.label(words, g.lastPlayed, now)) else null,
                     picture = { Picture(badgeFile(g.badge), 40.dp) }) { onOpen(AchievementsGame(g.gameId, g.title)) }
             }
         }
     }
-    if (showing) AchPickPopup(stringResource(R.string.ach_show), GameFilter.entries.map { stringResource(it.label) }, RaLists.counts(all).let { m -> GameFilter.entries.map { m[it] } },
+    if (showing) AchPickPopup(resString(Str.ach_show), GameFilter.entries.map { resString(it.label) }, RaLists.counts(all).let { m -> GameFilter.entries.map { m[it] } },
         filter.ordinal, { filter = GameFilter.entries[it] }) { showing = false }
-    if (sorting) AchPickPopup(stringResource(R.string.ach_sort), GameSort.entries.map { stringResource(it.label) }, null, sort.ordinal, { sort = GameSort.entries[it] }) { sorting = false }
+    if (sorting) AchPickPopup(resString(Str.ach_sort), GameSort.entries.map { resString(it.label) }, null, sort.ordinal, { sort = GameSort.entries[it] }) { sorting = false }
 }
 
 @Composable
@@ -288,12 +290,12 @@ private fun GameAchievementsContent(
 ) {
     val c = JoeyTheme.colors
     val words = rememberWords()
-    val setWord = tabHint ?: stringResource(R.string.hint_set)
-    val hChange = stringResource(R.string.hint_change)
-    val hShow = stringResource(R.string.hint_show)
-    val hOpen = stringResource(R.string.hint_open)
-    val hTop = stringResource(R.string.hint_top_scores)
-    val hBack = stringResource(R.string.hint_back)
+    val setWord = tabHint ?: resString(Str.hint_set)
+    val hChange = resString(Str.hint_change)
+    val hShow = resString(Str.hint_show)
+    val hOpen = resString(Str.hint_open)
+    val hTop = resString(Str.hint_top_scores)
+    val hBack = resString(Str.hint_back)
     var filter by remember { mutableStateOf(AchFilter.All) }
     var sort by remember { mutableStateOf(AchSort.RaOrder) }
     var onChip by remember { mutableStateOf(false) }
@@ -358,13 +360,13 @@ private fun GameAchievementsContent(
             title = g?.title?.ifEmpty { null } ?: title,
             line = if (onLb) lbSummary(words, boards) else g?.let { if (set != null) RaLists.setSummary(words, RaLists.setLabel(words, setIdx, set), set, filter, RaLists.counted(shown)) else RaLists.gameSummary(words, it, filter, RaLists.counted(shown)) } ?: "",
             picture = { Picture(g?.let { badgeFile(it.badge) }, 34.dp) },
-            chip = stringResource(filter.label), chipOn = filter != AchFilter.All, onChip = { onShow(true) }, chipShown = g != null && !onLb, onChipFocused = { onChip = it },
+            chip = resString(filter.label), chipOn = filter != AchFilter.All, onChip = { onShow(true) }, chipShown = g != null && !onLb, onChipFocused = { onChip = it },
             chipFirst = g != null && !onLb && shown.isEmpty(),
-            sortChip = stringResource(sort.label), onSort = { sorting = true }, onSortFocused = { onSortChip = it }, chipsEntry = chips,
+            sortChip = resString(sort.label), onSort = { sorting = true }, onSortFocused = { onSortChip = it }, chipsEntry = chips,
         )
         if (g != null && !onLb) ThinBar(set?.fraction ?: g.fraction, Modifier.fillMaxWidth().padding(top = 10.dp))
         if (showTabs) SettingsTabs(
-            (if (tabbed) sets.mapIndexed { i, s -> RaLists.setLabel(words, i, s) } else listOf(stringResource(R.string.ach_tab_achievements))) + (if (lbTab) listOf(stringResource(R.string.ach_tab_leaderboards)) else emptyList()),
+            (if (tabbed) sets.mapIndexed { i, s -> RaLists.setLabel(words, i, s) } else listOf(resString(Str.ach_tab_achievements))) + (if (lbTab) listOf(resString(Str.ach_tab_leaderboards)) else emptyList()),
             tabIdx, counts = (if (tabbed) sets.map { it.achievements } else listOf(g?.achievements)) + (if (lbTab) listOf(boards.size) else emptyList()),
             // In game, a dot on a set with an active challenge, so it isn't missed on another tab; on Leaderboards while one runs.
             dots = if (!live) emptySet() else (if (tabbed) sets.indices.filter { i -> d.list.any { it.set == sets[i].id && it.section == RaAchievement.ACTIVE_CHALLENGE } }.toSet() else emptySet()) +
@@ -376,11 +378,11 @@ private fun GameAchievementsContent(
             LeaderboardRows(boards, focusBoard, setTab, Modifier.onFocusChanged { if (it.hasFocus) onTabs = false }, onBoard)
             return@Column
         }
-        if (g == null) Empty(stringResource(if (live) R.string.ach_empty_no_set else R.string.ach_empty_play_once), holdFocus = true)
+        if (g == null) Empty(resString(if (live) Str.ach_empty_no_set else Str.ach_empty_play_once), holdFocus = true)
         else if (!live && d.list.any { !it.isUnlocked && it.progress.isNotEmpty() })
-            Text(stringResource(R.string.ach_kept_progress, SlotDates.label(words, d.keptAt, now)), style = JoeyTheme.type.small, color = c.textDim,
+            Text(resString(Str.ach_kept_progress, SlotDates.label(words, d.keptAt, now)), style = JoeyTheme.type.small, color = c.textDim,
                 modifier = Modifier.padding(start = JoeyTheme.spacing.rowPadH, top = 6.dp))
-        if (g != null && shown.isEmpty()) Empty(stringResource(R.string.ach_empty_no_achievements))
+        if (g != null && shown.isEmpty()) Empty(resString(Str.ach_empty_no_achievements))
         LaunchedEffect(shown, focusId) {
             val i = focusId?.let { id -> shown.indexOfFirst { it.id == id } } ?: -1
             if (i > 0) listState.scrollToItem(maxOf(0, i - 2))
@@ -394,9 +396,9 @@ private fun GameAchievementsContent(
             }
         }
     }
-    if (showing) AchPickPopup(stringResource(R.string.ach_show), AchFilter.entries.map { stringResource(it.label) }, RaLists.achCounts(inSet).let { m -> AchFilter.entries.map { m[it] } },
+    if (showing) AchPickPopup(resString(Str.ach_show), AchFilter.entries.map { resString(it.label) }, RaLists.achCounts(inSet).let { m -> AchFilter.entries.map { m[it] } },
         filter.ordinal, { filter = AchFilter.entries[it] }) { onShow(false) }
-    if (sorting) AchPickPopup(stringResource(R.string.ach_sort), AchSort.entries.map { stringResource(it.label) }, null, sort.ordinal, { sort = AchSort.entries[it] }) { sorting = false }
+    if (sorting) AchPickPopup(resString(Str.ach_sort), AchSort.entries.map { resString(it.label) }, null, sort.ordinal, { sort = AchSort.entries[it] }) { sorting = false }
 }
 
 /** One achievement (approved ach3.html): badge or padlock, name and Missable tag, description, progress bar; the right side says when, or how far, and how rare. */
@@ -412,7 +414,7 @@ private fun AchievementRow(a: RaAchievement, now: Long, live: Boolean, modifier:
             val style = SpanStyle(color = if (hard) c.gold else c.textSecondary, fontWeight = FontWeight.Bold)
             val date = RaLists.unlockDate(words, a, now)
             if (date == null) AnnotatedString(mode, listOf(AnnotatedString.Range(style, 0, mode.length)))
-            else boldParts(words.get(R.string.ach_unlocked_when, mode, date), style)
+            else boldParts(words.get(Str.ach_unlocked_when, mode, date), style)
         }
         tracked -> AnnotatedString(RaLists.progress(a))
         else -> null
@@ -427,8 +429,8 @@ private fun AchievementRow(a: RaAchievement, now: Long, live: Boolean, modifier:
             else -> LockTile()
         } },
         tag = if (challenge || a.missable) ({
-            if (challenge) RowTag(stringResource(R.string.ach_challenge_active), c.tagChallenge, c.tagChallengeBg)
-            if (a.missable) RowTag(stringResource(R.string.ach_missable), c.tagMissable, c.tagMissableBg, R.drawable.ic_alert_triangle)
+            if (challenge) RowTag(resString(Str.ach_challenge_active), c.tagChallenge, c.tagChallengeBg)
+            if (a.missable) RowTag(resString(Str.ach_missable), c.tagMissable, c.tagMissableBg, Drawables.ic_alert_triangle)
         }) else null)
 }
 
@@ -446,11 +448,11 @@ private fun Header(title: String?, line: String, picture: @Composable () -> Unit
     val firstChip = remember { FocusRequester() }
     val group = (if (chipsEntry != null) Modifier.focusRequester(chipsEntry) else Modifier).focusRestorer(firstChip).focusGroup()
     // Sort, its own chip by the filter (approved as drawn 2026-11-12, sortchip_mock.png).
-    @Composable fun sortChipView(m: Modifier = Modifier) { if (sortChip != null && chipShown) PageChip(sortChip, R.drawable.ic_sort, m, onFocused = onSortFocused, onClick = onSort) }
+    @Composable fun sortChipView(m: Modifier = Modifier) { if (sortChip != null && chipShown) PageChip(sortChip, Drawables.ic_sort, m, onFocused = onSortFocused, onClick = onSort) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         // [title] null (the Achievements place, under the top bar): the chips first, at the start of the page.
         if (title == null && chipShown) Row(group, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PageChip(chip, R.drawable.ic_filter, modifier = Modifier.focusRequester(firstChip).then(if (chipFirst) Modifier.initialFocus() else Modifier),
+            PageChip(chip, Drawables.ic_filter, modifier = Modifier.focusRequester(firstChip).then(if (chipFirst) Modifier.initialFocus() else Modifier),
                 on = chipOn, onFocused = onChipFocused, onClick = onChip)
             sortChipView()
         }
@@ -465,7 +467,7 @@ private fun Header(title: String?, line: String, picture: @Composable () -> Unit
         // [chipFirst]: the list is empty, so focus lands on the chip (else it falls to the rail).
         if (title != null && chipShown) Row(group, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             sortChipView(Modifier.focusRequester(firstChip))
-            PageChip(chip, R.drawable.ic_filter, modifier = if (chipFirst) Modifier.initialFocus() else Modifier,
+            PageChip(chip, Drawables.ic_filter, modifier = if (chipFirst) Modifier.initialFocus() else Modifier,
                 on = chipOn, onFocused = onChipFocused, onClick = onChip)
         }
     }
@@ -504,7 +506,7 @@ private fun Picture(file: File?, size: Dp) {
 private fun LockTile() {
     val c = JoeyTheme.colors
     Box(Modifier.size(40.dp).background(c.chip, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
-        Icon(painterResource(R.drawable.ic_lock), contentDescription = stringResource(R.string.ach_locked), tint = c.textDim, modifier = Modifier.size(16.dp))
+        Icon(resPainter(Drawables.ic_lock), contentDescription = resString(Str.ach_locked), tint = c.textDim, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -545,7 +547,7 @@ private fun Empty(text: String, holdFocus: Boolean = false) {
  */
 @Composable
 private fun AchPickPopup(title: String, labels: List<String>, counts: List<Int?>?, picked: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 380.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_close))), width = 380.dp) {
         Column {
             PopupTitle(title)
             labels.forEachIndexed { i, label ->
@@ -561,12 +563,12 @@ private fun AchPickPopup(title: String, labels: List<String>, counts: List<Int?>
 /** The Leaderboards tab's line: "4 leaderboards · 1 running". */
 private fun lbSummary(words: Words, boards: List<com.joeysretro.joey64.achievements.RaBoard>): String {
     val running = boards.count { it.running }
-    val count = words.plural(R.plurals.ach_lb_count, boards.size, boards.size)
-    return if (running > 0) words.get(R.string.ach_lb_count_running, count, running) else count
+    val count = words.plural(Plurals.ach_lb_count, boards.size, boards.size)
+    return if (running > 0) words.get(Str.ach_lb_count_running, count, running) else count
 }
 
 /** "Rank 12 of 340" for [e] on a board of [total]. */
-private fun rankLine(words: Words, e: com.joeysretro.joey64.achievements.RaEntry, total: Int) = words.get(R.string.ach_lb_rank, e.rank, total)
+private fun rankLine(words: Words, e: com.joeysretro.joey64.achievements.RaEntry, total: Int) = words.get(Str.ach_lb_rank, e.rank, total)
 
 /**
  * The Leaderboards tab's rows: the board, what it asks; at the right "Running · 1:23.45" while it runs, else your best
@@ -592,11 +594,11 @@ private fun LeaderboardRows(boards: List<com.joeysretro.joey64.achievements.RaBo
             }
             val got = yours[b.id]
             val right: AnnotatedString? = when {
-                b.running -> boldParts(words.get(R.string.ach_lb_running_value, b.value), SpanStyle(color = c.gold, fontWeight = FontWeight.Bold))
+                b.running -> boldParts(words.get(Str.ach_lb_running_value, b.value), SpanStyle(color = c.gold, fontWeight = FontWeight.Bold))
                 got?.you != null -> buildAnnotatedString {
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(got.you!!.display) }
                 }
-                got != null -> AnnotatedString(words.get(R.string.ach_lb_no_entry))
+                got != null -> AnnotatedString(words.get(Str.ach_lb_no_entry))
                 else -> null
             }
             IconRow(b.title, b.description, Modifier.upTo(i == 0, up).initialFocus(b.id == landOn), rightText = right,
@@ -611,7 +613,7 @@ private fun LeaderboardRows(boards: List<com.joeysretro.joey64.achievements.RaBo
 private fun BoardTile(running: Boolean) {
     val c = JoeyTheme.colors
     Box(Modifier.size(40.dp).background(c.chip, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
-        Icon(painterResource(R.drawable.ic_stopwatch), contentDescription = null, tint = if (running) c.gold else c.textDim, modifier = Modifier.size(20.dp))
+        Icon(resPainter(Drawables.ic_stopwatch), contentDescription = null, tint = if (running) c.gold else c.textDim, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -624,7 +626,7 @@ private fun BoardTile(running: Boolean) {
 private fun LeaderboardDetail(board: com.joeysretro.joey64.achievements.RaBoard, game: String, onHints: (List<Hint>) -> Unit) {
     val c = JoeyTheme.colors
     val words = rememberWords()
-    val hBack = stringResource(R.string.hint_back)
+    val hBack = resString(Str.hint_back)
     var top by remember { mutableStateOf<com.joeysretro.joey64.achievements.RaEntries?>(null) }
     var around by remember { mutableStateOf<com.joeysretro.joey64.achievements.RaEntries?>(null) }
     var done by remember { mutableStateOf(false) }
@@ -645,31 +647,31 @@ private fun LeaderboardDetail(board: com.joeysretro.joey64.achievements.RaBoard,
             BoardTile(board.running)
             Column(Modifier.weight(1f)) {
                 Text(board.title, style = JoeyTheme.type.pageTitle, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(listOfNotNull(game, board.rule(words), total?.let { words.plural(R.plurals.ach_lb_entries, it, it) }).joinToString(words.get(R.string.ach_separator)),
+                Text(listOfNotNull(game, board.rule(words), total?.let { words.plural(Plurals.ach_lb_entries, it, it) }).joinToString(words.get(Str.ach_separator)),
                     style = JoeyTheme.type.small, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (board.running) RowTag(words.get(R.string.ach_lb_running_tag, board.value), c.gold, c.chip, R.drawable.ic_stopwatch)
+            if (board.running) RowTag(words.get(Str.ach_lb_running_tag, board.value), c.gold, c.chip, Drawables.ic_stopwatch)
         }
         if (done && top == null && around == null) {
-            Empty(stringResource(R.string.ach_lb_offline), holdFocus = true)
+            Empty(resString(Str.ach_lb_offline), holdFocus = true)
             return@Column
         }
-        if (!done) { Empty(stringResource(R.string.ach_lb_loading), holdFocus = true); return@Column }
+        if (!done) { Empty(resString(Str.ach_lb_loading), holdFocus = true); return@Column }
         com.joeysretro.joey64.launcher.components.TwoColumns(Modifier.fillMaxWidth().padding(top = 10.dp), left = {
-            com.joeysretro.joey64.launcher.components.SectionLabel(stringResource(R.string.ach_lb_top_10))
+            com.joeysretro.joey64.launcher.components.SectionLabel(resString(Str.ach_lb_top_10))
             val t = top?.entries.orEmpty()
             // With no rows on either side the words hold focus (else nothing is focused).
-            if (t.isEmpty()) Empty(stringResource(R.string.ach_lb_no_entries), holdFocus = around?.you == null)
+            if (t.isEmpty()) Empty(resString(Str.ach_lb_no_entries), holdFocus = around?.you == null)
             t.forEachIndexed { i, e -> EntryRow(e, you = top?.userIndex == i, now = now, first = i == 0) }
         }, right = {
-            com.joeysretro.joey64.launcher.components.SectionLabel(stringResource(R.string.ach_lb_around_you))
+            com.joeysretro.joey64.launcher.components.SectionLabel(resString(Str.ach_lb_around_you))
             val a = around
             val you = a?.you
-            if (a == null || you == null) Empty(stringResource(R.string.ach_lb_no_entry_yours))
+            if (a == null || you == null) Empty(resString(Str.ach_lb_no_entry_yours))
             else {
                 a.entries.forEachIndexed { i, e -> EntryRow(e, you = a.userIndex == i, now = now, first = top?.entries.isNullOrEmpty() && i == 0) }
-                com.joeysretro.joey64.launcher.components.SectionLabel(stringResource(R.string.ach_lb_your_entry))
-                JoeyRow(words.get(R.string.ach_lb_best, you.display), detail = words.get(R.string.ach_lb_hardcore_when, SlotDates.label(words, you.submitted * 1000, now)), value = rankLine(words, you, a.total),
+                com.joeysretro.joey64.launcher.components.SectionLabel(resString(Str.ach_lb_your_entry))
+                JoeyRow(words.get(Str.ach_lb_best, you.display), detail = words.get(Str.ach_lb_hardcore_when, SlotDates.label(words, you.submitted * 1000, now)), value = rankLine(words, you, a.total),
                     sideways = true)
             }
         })
@@ -683,7 +685,7 @@ private fun EntryRow(e: com.joeysretro.joey64.achievements.RaEntry, you: Boolean
     val words = rememberWords()
     // sideways: ◀ ▶ cross between Top 10 and Around you (a plain row cancels them; TV audit 2026-11-29).
     JoeyRow(e.user, Modifier.initialFocus(first), value = e.display, sideways = true,
-        detail = if (you) words.get(R.string.ach_lb_you_when, SlotDates.label(words, e.submitted * 1000, now)) else null,
+        detail = if (you) words.get(Str.ach_lb_you_when, SlotDates.label(words, e.submitted * 1000, now)) else null,
         leading = {
             Text("${e.rank}", style = JoeyTheme.type.rowBold, color = if (you) c.gold else c.textDim,
                 modifier = Modifier.padding(end = 8.dp).widthIn(min = 28.dp))

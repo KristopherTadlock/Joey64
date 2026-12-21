@@ -63,7 +63,7 @@ object GpuOrder {
         val f = file(ctx)
         if (!DataFeed.due(f)) return
         try {
-            val got = DataFeed.get(base(ctx) + PATH, f, 256 * Capped.KB, "order.json")
+            val got = DataFeed.get(base(ctx) + PATH, f, 256 * Capped.KB, "order.json", BuildConfig.VERSION_NAME)
             if (got !is DataFeed.Got.New) return
             val text = String(got.bytes, Charsets.UTF_8)
             parse(text)

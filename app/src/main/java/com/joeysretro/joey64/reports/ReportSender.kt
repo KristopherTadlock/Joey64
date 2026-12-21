@@ -1,11 +1,14 @@
 package com.joeysretro.joey64.reports
 
+import com.joeysretro.joey64.platform.kv
+
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.Build
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.launcher.data.LibraryDb
+import com.joeysretro.joey64.launcher.data.get
 import com.joeysretro.joey64.launcher.update.AppUpdates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -146,7 +149,7 @@ object ReportSender {
         // The library scan (LibraryRecords), with the first report too.
         val library = if (once) null else LibraryRecords.waiting(ctx)?.let { o -> ReportJson.libraryEvent(o.record)?.let { o to it } }
 
-        val devicePrefs = ctx.getSharedPreferences("device", Context.MODE_PRIVATE)
+        val devicePrefs = ctx.kv("device")
         val app = AppUpdates.installedVersion(ctx)
         val outcome = deliver(
             root = ReportFiles.dir(ctx), once = once, sessions = sessions, headers = headers,

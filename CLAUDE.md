@@ -11,7 +11,8 @@ mupen64plus-next libretro core from a Kotlin app with a C++ libretro frontend.
 3. Handheld-first frontend: device detection, controller profiles, controller-only UI.
 
 ## Layout
-- `app/src/main/java/com/joeysretro/joey64/` – Kotlin: `MainActivity` (surface/lifecycle), `NativeBridge` (JNI)
+- `app/src/main/java/com/joeysretro/joey64/` – Kotlin: `MainActivity` (surface/lifecycle), `NativeBridge` (JNI); the Android shell
+- `shared/src/` – the shared module (docs/linux-port-design.md): `commonMain` platform-agnostic Kotlin, `jvmCommonMain` shared UI/logic on JVM APIs, `androidMain`/`jvmMain` actuals. Resource names are sequential `Str`/`Plurals`/`Drawables` ids, never `R` (CONTRIBUTING has the generator commands)
 - `app/src/main/cpp/libretro_host.cpp` – dlopen core, environment callbacks, run thread, input state
 - `app/src/main/cpp/egl_context.*` – EGL/GLES3 context, FBO the core renders into, blit to the window at Settings › Video's shape (`display_opts.h`), or its colour/sharpening shaders
 - `app/src/main/cpp/vk_context.*` – Vulkan frontend for parallel-RDP: instance, swapchain, blit of the core's image at Settings › Video's shape (or `vk_post.*`, the colour/sharpening compute pass); the core creates the device via the v1 negotiation interface (creating it ourselves crashes Granite)

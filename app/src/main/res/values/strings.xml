@@ -666,8 +666,6 @@
     <string name="crop_8_help">8 lines of 240 off each edge, the black border most games draw. A HUD at the very edge can lose a few pixels.</string>
     <!-- %1$d lines (12 to 32). -->
     <string name="crop_n_help">%1$d lines of 240 off each edge, for a wider border. A HUD at the very edge can lose a few pixels.</string>
-    <!-- In game, beside a choice's name: "8 lines" (never 1). -->
-    <string name="crop_lines">%1$d lines</string>
     <string name="crop_preview_game_desc">What the game draws</string>
     <string name="crop_preview_game">The game draws</string>
     <string name="crop_preview_screen">On your screen</string>
@@ -2538,10 +2536,7 @@
 
     <!-- Settings › Video: the choices of each row and the line under each (video/VideoSettings.kt, VideoChoices). -->
     <string name="video_choice_auto">Auto</string>
-    <string name="video_choice_none">None</string>
-    <string name="video_choice_native">Native</string>
     <!-- A resolution: %1$d the scale ("4x"). -->
-    <string name="video_choice_times">%1$dx</string>
     <string name="video_choice_2x">2x</string>
     <string name="video_choice_3x">3x</string>
     <string name="video_choice_4x">4x</string>
@@ -2563,9 +2558,6 @@
     <string name="video_choice_orient_auto_detail">Turns with the device</string>
     <string name="video_choice_orient_portrait_detail">Upright, either way up</string>
     <string name="video_choice_portrait">Portrait</string>
-    <string name="video_choice_portrait_detail">For phones held upright</string>
-    <string name="video_choice_follow_device">Follow the device</string>
-    <string name="video_choice_follow_device_detail">Turns with the device.</string>
     <string name="video_choice_cas">CAS</string>
     <string name="video_choice_cas_detail">Light, works at any resolution.</string>
     <string name="video_choice_fsr">FSR</string>
@@ -2626,7 +2618,6 @@
     <string name="crop_choice_widest">Widest</string>
     <string name="crop_choice_widest_detail" formatted="false">7%</string>
     <!-- %1$s an even number of lines that has no name ("Exact, 10 lines"). -->
-    <string name="crop_choice_exact_lines">Exact, %1$s lines</string>
     <string name="crop_pct">%1$d%%</string>
     <string name="crop_pct_help">%1$d%% of the picture off each edge. A HUD at the very edge can lose a few pixels.</string>
     <string name="crop_choice_crop_pct">Crop · %1$d%%</string>
@@ -2699,7 +2690,6 @@
     <string name="resnote_gpu">On this device 2x and higher can run below full speed in heavier games.</string>
     <string name="resnote_ram">This device has 2 GB of memory: 4x and 8x will run out of memory and close the game, and 2x runs below full speed in most games.</string>
     <string name="resnote_gpu4x">On this device 4x and higher can run below full speed in heavier games. 2x with the Sharp look is almost as crisp.</string>
-    <string name="resnote_gpu8x">On this device 8x runs below full speed in most games. 4x holds full speed.</string>
     <string name="resnote_gpu8x_heavier">On this device 8x can run below full speed in heavier games.</string>
     <string name="resnote_sharp_link">Use 2x and the Sharp look</string>
     <string name="resnote_run_ahead">On this device run-ahead can run below full speed.</string>

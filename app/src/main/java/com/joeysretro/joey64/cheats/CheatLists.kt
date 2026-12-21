@@ -134,14 +134,14 @@ class CheatLists(private val context: Context) {
             if (!download) return null
         }
         if (!download) return null
-        var got = try { DataFeed.get(base() + INDEX, kept.takeIf { keptAt > 0 }, INDEX_MAX, "The cheat index") } catch (e: IOException) {
+        var got = try { DataFeed.get(base() + INDEX, kept.takeIf { keptAt > 0 }, INDEX_MAX, "The cheat index", BuildConfig.VERSION_NAME) } catch (e: IOException) {
             if (keptAt > 0) read(kept)?.let { return it }
             throw e
         }
         if (got is DataFeed.Got.Same) {
             read(kept)?.let { return it }
             keptAt = 0L // unchanged on the server but the kept copy didn't parse (and is gone): fetched whole
-            got = DataFeed.get(base() + INDEX, null, INDEX_MAX, "The cheat index")
+            got = DataFeed.get(base() + INDEX, null, INDEX_MAX, "The cheat index", BuildConfig.VERSION_NAME)
         }
         got as DataFeed.Got.New
         val text = String(got.bytes, Charsets.UTF_8)

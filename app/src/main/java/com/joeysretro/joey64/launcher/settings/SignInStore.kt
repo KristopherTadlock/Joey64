@@ -17,12 +17,9 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** A RetroAchievements sign-in: the user name and the token the login returned (never the password). */
-data class SignIn(val user: String, val token: String)
-
 // A damaged file reads as signed out instead of throwing on every read and write (code audit 3, M10).
 private val Context.signInStore: DataStore<Preferences> by preferencesDataStore(name = "signin",
-    corruptionHandler = androidx.datastore.core.handlers.ReplaceFileCorruptionHandler { androidx.datastore.preferences.core.emptyPreferences() })
+    corruptionHandler = damagedPreferencesHandler("sign-in settings"))
 
 /**
  * Keeps the sign-in key encrypted with the Android Keystore (plan, Phase 0): an AES-256/GCM key
@@ -50,7 +47,7 @@ class SignInStore(context: Context) {
         return SignIn(user, String(token, Charsets.UTF_8))
     }
 
-    suspend fun clear() = store.edit { it.clear() }
+    suspend fun clear() { store.edit { it.clear() } }
 
     private companion object {
         val USER = stringPreferencesKey("user")

@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.video
 
+import com.joeysretro.joey64.launcher.text.strText
+import com.joeysretro.joey64.Str
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -371,7 +373,7 @@ class TexPackStore(private val context: Context,
         val leftOut = ArrayList<Pair<String, TexFail>>()
         val found = ArrayList<TexPack>()
         val key = uri.toString()
-        var name = context.getString(if (file) com.joeysretro.joey64.R.string.texpack_the_file else com.joeysretro.joey64.R.string.texpack_the_folder)
+        var name = context.strText(if (file) com.joeysretro.joey64.Str.texpack_the_file else com.joeysretro.joey64.Str.texpack_the_folder)
         if (file) {
             var picked: String? = null
             var size = 0L
@@ -398,7 +400,7 @@ class TexPackStore(private val context: Context,
                 }
             }
         } else {
-            name = displayName(uri) ?: context.getString(com.joeysretro.joey64.R.string.texpack_the_folder)
+            name = displayName(uri) ?: context.strText(com.joeysretro.joey64.Str.texpack_the_folder)
             val space = try { com.joeysretro.joey64.launcher.storage.TreeSpace(context.contentResolver, uri) } catch (e: Exception) { null }
             val walked = try { space?.walkOrNull(maxDepth = 6) } catch (e: Exception) { null }
             if (space == null || walked == null) leftOut.add(name to TexFail(TexFail.Reason.PickUnreadable))

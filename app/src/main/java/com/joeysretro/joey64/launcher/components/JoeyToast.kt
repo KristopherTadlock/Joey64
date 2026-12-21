@@ -1,7 +1,8 @@
 package com.joeysretro.joey64.launcher.components
 
+import com.joeysretro.joey64.DrawableId
+import com.joeysretro.joey64.Drawables
 import android.graphics.BitmapFactory
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,7 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
+import com.joeysretro.joey64.launcher.text.resPainter
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -40,7 +41,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -62,7 +62,7 @@ import java.io.File
  */
 @Composable
 fun JoeyToast(
-    @DrawableRes icon: Int,
+    icon: DrawableId,
     label: String,
     name: String,
     line: String,
@@ -91,7 +91,7 @@ fun JoeyToast(
                 .padding(start = 7.dp, top = 4.dp, end = 10.dp, bottom = if (bar != null) 5.dp else 4.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(icon), contentDescription = null, tint = iconTint ?: c.good, modifier = Modifier.size(18.dp))
+                Icon(resPainter(icon), contentDescription = null, tint = iconTint ?: c.good, modifier = Modifier.size(18.dp))
                 Text(name, style = JoeyTheme.type.button, color = if (warn) c.tagMissable else c.text, maxLines = 1,
                     modifier = Modifier.padding(start = 6.dp))
             }
@@ -119,7 +119,7 @@ fun JoeyToast(
         if (picture != null) Image(picture, contentDescription = null, contentScale = ContentScale.Crop,
             modifier = Modifier.size(size).clip(badgeShape))
         else Box(Modifier.size(size).background(c.chip, badgeShape), contentAlignment = Alignment.Center) {
-            Icon(painterResource(icon), contentDescription = null, tint = iconTint ?: c.good, modifier = Modifier.size(if (compact) 17.dp else 22.dp))
+            Icon(resPainter(icon), contentDescription = null, tint = iconTint ?: c.good, modifier = Modifier.size(if (compact) 17.dp else 22.dp))
         }
         Column(Modifier.padding(start = if (compact) 9.dp else 10.dp)) {
             if (label.isNotEmpty()) Text(accented(label, c.gold), style = JoeyTheme.type.label, color = if (warn) c.tagMissable else c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -130,7 +130,7 @@ fun JoeyToast(
                 Box(Modifier.fillMaxHeight().fillMaxWidth(bar.coerceIn(0f, 1f)).background(c.gold, RoundedCornerShape(3.dp)))
             }
             if (extra != null) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(R.drawable.ic_wifi_off), contentDescription = null, tint = c.textDim, modifier = Modifier.size(13.dp))
+                Icon(resPainter(Drawables.ic_wifi_off), contentDescription = null, tint = c.textDim, modifier = Modifier.size(13.dp))
                 Text(extra, style = JoeyTheme.type.small, color = c.textDim, modifier = Modifier.padding(start = 5.dp))
             }
         }

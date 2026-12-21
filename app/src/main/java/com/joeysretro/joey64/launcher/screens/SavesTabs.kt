@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.Str
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -46,14 +47,14 @@ fun SavesTabsHost(g: SavesGame, on: Int, onTab: (Int) -> Unit, onHints: (List<Hi
         onDispose { ControlBus.removePager(pager) }
     }
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
-    val tab = Hint("L2 R2", words.get(com.joeysretro.joey64.R.string.hint_tab))
+    val tab = Hint("L2 R2", words.get(com.joeysretro.joey64.Str.hint_tab))
     val hints: (List<Hint>) -> Unit = { h ->
         onHints(if (h.lastOrNull()?.key == "B") h.dropLast(1) + tab + h.last() else h + tab)
     }
     androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalTabsTakePageKeys provides true) {
         content(hints) {
-            SettingsTabs(listOf(words.get(com.joeysretro.joey64.R.string.saves_page_tab_saves),
-                words.get(if (shots == null || count > 0) com.joeysretro.joey64.R.string.saves_page_tab_screenshots else com.joeysretro.joey64.R.string.saves_page_tab_screenshots_none)), on,
+            SettingsTabs(listOf(words.get(com.joeysretro.joey64.Str.saves_page_tab_saves),
+                words.get(if (shots == null || count > 0) com.joeysretro.joey64.Str.saves_page_tab_screenshots else com.joeysretro.joey64.Str.saves_page_tab_screenshots_none)), on,
                 counts = listOf(null, count.takeIf { it > 0 })) { go(it) }
         }
     }

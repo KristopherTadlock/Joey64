@@ -1,5 +1,9 @@
 package com.joeysretro.joey64.launcher
 
+import com.joeysretro.joey64.platform.kv
+
+import com.joeysretro.joey64.Drawables
+import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.theme.ConsoleColour
 import com.joeysretro.joey64.launcher.theme.shellPage
 import com.joeysretro.joey64.launcher.settings.lastSettings
@@ -163,7 +167,7 @@ class LauncherActivity : ComponentActivity() {
     // goes on, and PNG packs still to convert start (a pack that waited for room is tried again).
     /** Screen orientation's Use it for (orient mockup 2026-12-07): the library held one way, or turning with the device. */
     fun applyTurn() {
-        requestedOrientation = com.joeysretro.joey64.video.ScreenTurn.library(com.joeysretro.joey64.video.VideoStore(this).all())
+        requestedOrientation = com.joeysretro.joey64.video.ScreenTurn.library(com.joeysretro.joey64.video.VideoStore(java.io.File(filesDir, "video")).all())
     }
 
     override fun onResume() {
@@ -211,6 +215,7 @@ class LauncherActivity : ComponentActivity() {
     // English plurals and digits where the app has no translation for the device's language (AppLanguage, issue #10).
     override fun attachBaseContext(base: android.content.Context) {
         super.attachBaseContext(base)
+        com.joeysretro.joey64.AndroidShell.install()
         com.joeysretro.joey64.launcher.text.AppLanguage.apply(this, base)
     }
 
@@ -220,7 +225,7 @@ class LauncherActivity : ComponentActivity() {
         com.joeysretro.joey64.Controllers.init(this)
         applyTurn()
         // Settings' GPU driver lists only this GPU family's drivers (VideoChoices.driversFor).
-        com.joeysretro.joey64.video.VideoChoices.gpuFamily = com.joeysretro.joey64.video.VideoChoices.familyOf(this)
+        com.joeysretro.joey64.video.VideoChoices.gpuFamily = com.joeysretro.joey64.video.VideoChoices.familyOf(this.kv("device"))
         // Analog-only triggers press L2 / R2 for the library's pages (TriggerKeys.Callback).
         window.callback = com.joeysretro.joey64.controls.TriggerKeys.Callback(window.callback)
         // The session log (files/logs) starts here when the app opens to the launcher, so first run, the
@@ -241,7 +246,7 @@ class LauncherActivity : ComponentActivity() {
         texOpen(intent)
         // Thermal fallback moved from Video to Emulation (2026-11-08): the store moves an older Video file's
         // value over as it opens, before Video can write that file again without it.
-        com.joeysretro.joey64.emulation.EmuStore(this)
+        com.joeysretro.joey64.emulation.EmuStore(java.io.File(filesDir, "emulation"), java.io.File(filesDir, "video"))
         // Quit saves staged in Joey64's own storage that a process ended before they were in the data folder.
         com.joeysretro.joey64.states.GameStates.commitAllLater(this)
         // RetroAchievements: the kept account signs in now, so Settings shows it with its points.
@@ -369,7 +374,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             var place by remember {
                 mutableStateOf(if (com.joeysretro.joey64.launcher.text.AppLanguage.takeReopen(context)) RailPlace.Settings else RailPlace.Library)
             }
-            val backHint = androidx.compose.ui.res.stringResource(R.string.hint_back)
+            val backHint = com.joeysretro.joey64.launcher.text.resString(Str.hint_back)
             var settingsHints by remember { mutableStateOf(listOf(Hint("B", backHint))) }
             var onRail by remember { mutableStateOf(false) }
             // Settings › Saves › Import from RetroArch: the first-run import pages again, then back to that tab.
@@ -510,7 +515,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                         CompositionLocalProvider(LocalFocusLanding provides landing,
                             com.joeysretro.joey64.launcher.components.LocalPanelHelp provides
                                 barPlace?.let { com.joeysretro.joey64.launcher.components.PanelInfo(
-                                    androidx.compose.ui.res.stringResource(it.label), androidx.compose.ui.res.stringResource(it.help)) }) {
+                                    com.joeysretro.joey64.launcher.text.resString(it.label), com.joeysretro.joey64.launcher.text.resString(it.help)) }) {
                             val debugPage by model.debugSetup.collectAsStateWithLifecycle()
                             when {
                                 debugPage == "first-run" -> FirstRunScreen(model) { model.debugSetupPage(null) }
@@ -608,7 +613,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                         // "<game> is back in the library" (approved D7 2026-11-11, screen 4): at the bottom for 3 s.
                         model.libraryNote.collectAsStateWithLifecycle().value?.let { note ->
                             LaunchedEffect(note) { kotlinx.coroutines.delay(3_000L); model.libraryNoteSeen() }
-                            com.joeysretro.joey64.launcher.components.JoeyToast(com.joeysretro.joey64.R.drawable.ic_circle_check, note.label, note.text, "",
+                            com.joeysretro.joey64.launcher.components.JoeyToast(com.joeysretro.joey64.Drawables.ic_circle_check, note.label, note.text, "",
                                 Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 12.dp))
                         }
                     }
@@ -634,24 +639,24 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             }
             // Sign in to RetroAchievements: B is Skip (approved D3), and the row says so (2026-11-29).
             val setupSkip = setupShown == null && !s.setupDone && folders.isNotEmpty() && !backToRoms && s.dataAsked && s.importAsked
-            val hSelect = androidx.compose.ui.res.stringResource(R.string.hint_select)
-            val hSearch = androidx.compose.ui.res.stringResource(R.string.hint_search)
+            val hSelect = com.joeysretro.joey64.launcher.text.resString(Str.hint_select)
+            val hSearch = com.joeysretro.joey64.launcher.text.resString(Str.hint_search)
             HintRow(when {
                 setupBack -> listOf(Hint("A", hSelect), Hint("B", backHint))
-                setupSkip -> listOf(Hint("A", hSelect), Hint("B", androidx.compose.ui.res.stringResource(R.string.hint_skip)))
+                setupSkip -> listOf(Hint("A", hSelect), Hint("B", com.joeysretro.joey64.launcher.text.resString(Str.hint_skip)))
                 !home || setupShown != null -> listOf(Hint("A", hSelect))
                 importAgain || fzAgain -> listOf(Hint("A", hSelect), Hint("B", backHint))
-                onRail -> listOf(Hint("A", androidx.compose.ui.res.stringResource(R.string.hint_open)))
+                onRail -> listOf(Hint("A", com.joeysretro.joey64.launcher.text.resString(Str.hint_open)))
                 // The held page keeps its hints too, until the options draw their own.
                 onPage || heldPage != null -> settingsHints
                 // The filter chip (it showed the grid's Play and Options, Thor 2026-11-12).
-                libraryChip -> listOf(Hint("A", androidx.compose.ui.res.stringResource(R.string.hint_change)), Hint("Y", hSearch, search = true))
+                libraryChip -> listOf(Hint("A", com.joeysretro.joey64.launcher.text.resString(Str.hint_change)), Hint("Y", hSearch, search = true))
                 searchChip -> listOf(Hint("A", hSearch))
-                letterRail != null -> listOf(Hint("▲▼", androidx.compose.ui.res.stringResource(letterRail!!)),
-                    Hint("A", androidx.compose.ui.res.stringResource(R.string.hint_jump)),
-                    Hint("◀", androidx.compose.ui.res.stringResource(R.string.hint_games)), Hint("B", backHint))
-                else -> listOf(Hint("A", androidx.compose.ui.res.stringResource(R.string.hint_play)),
-                    Hint("Start", androidx.compose.ui.res.stringResource(R.string.hint_options)), Hint("Y", hSearch, search = true))
+                letterRail != null -> listOf(Hint("▲▼", com.joeysretro.joey64.launcher.text.resString(letterRail!!)),
+                    Hint("A", com.joeysretro.joey64.launcher.text.resString(Str.hint_jump)),
+                    Hint("◀", com.joeysretro.joey64.launcher.text.resString(Str.hint_games)), Hint("B", backHint))
+                else -> listOf(Hint("A", com.joeysretro.joey64.launcher.text.resString(Str.hint_play)),
+                    Hint("Start", com.joeysretro.joey64.launcher.text.resString(Str.hint_options)), Hint("Y", hSearch, search = true))
             }, end = tileEnd.takeIf { home && setupShown == null && !importAgain && !fzAgain && !onRail && !onPage && heldPage == null })
             if (home) updates.prompt.collectAsStateWithLifecycle().value?.let { UpdatePopup(it, updates) }
             com.joeysretro.joey64.launcher.screens.NeedsControllerPopup(model)
@@ -699,5 +704,5 @@ private fun UpdateChecks(updates: UpdateModel) {
 private fun UpdatedToast(updates: UpdateModel, modifier: Modifier) {
     val version = updates.updated.collectAsStateWithLifecycle().value ?: return
     LaunchedEffect(version) { delay(5_000L); updates.toastShown() }
-    JoeyToast(R.drawable.ic_circle_check, "Updated", "Joey64 is now $version", "What's new is in Settings \u203a About.", modifier)
+    JoeyToast(Drawables.ic_circle_check, "Updated", "Joey64 is now $version", "What's new is in Settings \u203a About.", modifier)
 }

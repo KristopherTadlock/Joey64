@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher
 
+import com.joeysretro.joey64.StrId
+import com.joeysretro.joey64.Str
 import android.content.Intent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,11 +27,11 @@ object GameStartFailed {
         NetHostClosed }
 
     /** Why a game didn't start, for its Details' What happened line. */
-    enum class Why(@androidx.annotation.StringRes val text: Int) {
-        Unreadable(com.joeysretro.joey64.R.string.problem_why_unreadable),
-        Refused(com.joeysretro.joey64.R.string.problem_why_refused),
-        Stopped(com.joeysretro.joey64.R.string.problem_why_stopped),
-        Playing(com.joeysretro.joey64.R.string.problem_why_playing),
+    enum class Why(val text: StrId) {
+        Unreadable(com.joeysretro.joey64.Str.problem_why_unreadable),
+        Refused(com.joeysretro.joey64.Str.problem_why_refused),
+        Stopped(com.joeysretro.joey64.Str.problem_why_stopped),
+        Playing(com.joeysretro.joey64.Str.problem_why_playing),
     }
     /** Only for the generic shutdown case. Disk, network and GPU errors have their own paths.
      * Compare with the counter before this start, as the host may have run another game. */

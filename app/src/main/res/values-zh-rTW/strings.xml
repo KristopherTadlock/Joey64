@@ -556,7 +556,6 @@
     <string name="crop_4_help">從四邊各裁去 4 行（共 240 行），適合細黑邊。</string>
     <string name="crop_8_help">從四邊各裁去 8 行，對應多數遊戲的黑邊寬度；緊貼邊緣的 HUD 可能會裁掉幾像素。</string>
     <string name="crop_n_help">從四邊各裁去 %1$d 行，適合更寬的黑邊；緊貼邊緣的 HUD 可能會裁掉幾像素。</string>
-    <string name="crop_lines">%1$d 行</string>
     <string name="crop_preview_game_desc">遊戲原始畫面</string>
     <string name="crop_preview_game">遊戲輸出</string>
     <string name="crop_preview_screen">螢幕顯示</string>
@@ -2065,9 +2064,6 @@
     <string name="touch_macro_make">建立巨集</string>
     <string name="touch_macro_make_value">控制 › 巨集</string>
     <string name="video_choice_auto">自動</string>
-    <string name="video_choice_none">無</string>
-    <string name="video_choice_native">原生</string>
-    <string name="video_choice_times">%1$dx</string>
     <string name="video_choice_2x">2x</string>
     <string name="video_choice_3x">3x</string>
     <string name="video_choice_4x">4x</string>
@@ -2086,9 +2082,6 @@
     <string name="video_choice_stretch_detail">將畫面橫向延展以填滿螢幕。</string>
     <string name="video_choice_landscape">橫向</string>
     <string name="video_choice_portrait">直向</string>
-    <string name="video_choice_portrait_detail">適合直握使用手機</string>
-    <string name="video_choice_follow_device">跟隨裝置方向</string>
-    <string name="video_choice_follow_device_detail">隨裝置一起旋轉。</string>
     <string name="video_choice_cas">CAS</string>
     <string name="video_choice_cas_detail">輕量銳利化，適用於任何解析度。</string>
     <string name="video_choice_fsr">FSR</string>
@@ -2140,7 +2133,6 @@
     <string name="crop_choice_wide_detail" formatted="false">5%</string>
     <string name="crop_choice_widest">最寬</string>
     <string name="crop_choice_widest_detail" formatted="false">7%</string>
-    <string name="crop_choice_exact_lines">精確，%1$s 行</string>
     <string name="crop_pct">%1$d%%</string>
     <string name="crop_pct_help">從四邊各裁去畫面的 %1$d%%；緊貼邊緣的 HUD 可能會裁掉幾像素。</string>
     <string name="crop_choice_crop_pct">裁切 · %1$d%%</string>
@@ -2197,7 +2189,6 @@
     <string name="resnote_gpu">在此裝置上，較吃效能的遊戲採用 2 倍或更高解析度時，可能無法全速執行。</string>
     <string name="resnote_ram">本裝置記憶體為 2 GB：4x 與 8x 會因記憶體不足而關閉遊戲，且 2x 在多數遊戲中無法全速執行。</string>
     <string name="resnote_gpu4x">在此裝置上，較吃效能的遊戲採用 4 倍及以上解析度時可能無法全速執行。2 倍解析度搭配清晰畫面預設集也能獲得接近的效果。</string>
-    <string name="resnote_gpu8x">在此裝置上，8 倍解析度下多數遊戲達不到全速，4 倍解析度可保持全速。</string>
     <string name="resnote_gpu8x_heavier">在此裝置上，較吃效能的遊戲採用 8 倍解析度時可能無法全速執行。</string>
     <string name="resnote_sharp_link">使用 2 倍解析度與清晰畫面預設集</string>
     <string name="resnote_run_ahead">此裝置開啟預先執行後，遊戲可能無法全速執行。</string>

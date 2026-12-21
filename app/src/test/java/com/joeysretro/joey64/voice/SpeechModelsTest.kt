@@ -105,7 +105,7 @@ class SpeechModelsTest {
     }
 
     private val modelZip = zip("top/" to null, "top/am/final.mdl" to kotlin.random.Random(1).let { r -> String(CharArray(200_000) { ('a' + r.nextInt(26)) }) }, "top/conf/model.conf" to "conf")
-    private fun model(md5: String? = md5(modelZip)) = SpeechModels.Model("en", "Test", "m.zip", md5, modelZip.size.toLong())
+    private fun model(md5: String? = md5(modelZip)) = SpeechModels.Model("en", "Test", "m.zip", md5, modelZip.size.toLong(), com.joeysretro.joey64.Str.speech_lang_english, com.joeysretro.joey64.Str.speech_lang_english_article)
 
     @Test
     fun downloadsChecksAndUnpacks() {

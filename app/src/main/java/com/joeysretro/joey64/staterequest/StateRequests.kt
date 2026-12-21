@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.staterequest
 
+import com.joeysretro.joey64.platform.kv
+
 import android.content.Context
 import com.joeysretro.joey64.BuildConfig
 import com.joeysretro.joey64.Capped
@@ -127,7 +129,7 @@ object StateRequests {
 
     // ---- On the device ----
 
-    private fun prefs(ctx: Context) = ctx.getSharedPreferences("state_requests", Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.kv("state_requests")
 
     fun prefsOf(ctx: Context, wanted: Map<String, Wanted>): Prefs {
         val p = prefs(ctx)
@@ -297,7 +299,7 @@ object StateRequests {
         val f = File(dir(ctx), WANTED_FILE)
         if (DataFeed.due(f)) {
             try {
-                val got = DataFeed.get(base(ctx) + WANTED, f, MAX_REPLY, WANTED_FILE)
+                val got = DataFeed.get(base(ctx) + WANTED, f, MAX_REPLY, WANTED_FILE, BuildConfig.VERSION_NAME)
                 if (got !is DataFeed.Got.New) return try { parseWanted(f.readText()) } catch (e: IOException) { emptyMap() }
                 val text = String(got.bytes, Charsets.UTF_8)
                 f.parentFile?.mkdirs()
