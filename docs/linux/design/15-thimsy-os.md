@@ -2,7 +2,7 @@
 
 > Design only. Item 15 of 15 in the Linux port stack (docs/linux/design/00-plan.md). No code in this PR.
 
-This doc lives in the Joey64 fork but designs two thimsy-os PRs, T1 and T2. As Kristopher decided for SeedlessDS (thimsy-os #138: "all SeedlessDS Linux code ... lives in the owner's fork, and thimsy-os only packages the build", 00-plan `:46-50`), every line of Joey64 is in this fork, and thimsy-os gets only a package, emulator definitions, a hotkey profile, a first-run seed and Nano's path seams. The shape follows thimsy-os's `docs/linux/design/parity-17-seedlessds-linux.md` sections 4 and 5. thimsy-os references are to `linux-next` at 6355ac2.
+This doc lives in the Joey64 fork but designs three thimsy-os PRs, T1, T2 and T3. As Kristopher decided for SeedlessDS (thimsy-os #138: "all SeedlessDS Linux code ... lives in the owner's fork, and thimsy-os only packages the build", 00-plan `:46-50`), every line of Joey64 is in this fork, and thimsy-os gets only a package, emulator definitions, a hotkey profile, a first-run seed, Nano's path seams and (T3) the Vulkan driver Joey64's parallel-RDP needs on RK3566. The shape follows thimsy-os's `docs/linux/design/parity-17-seedlessds-linux.md` sections 4 and 5. thimsy-os references are to `linux-next` at 6355ac2.
 
 ## Problem
 
@@ -18,7 +18,7 @@ On Linux there is no Joey64 at all: "Thimsy Base has no Joey64 (an Android app).
 
 The facts Linux adds:
 
-- RK3566 has Panfrost GLES and no Vulkan (`docs/linux/DECISIONS.md:78-83`, D11; `linux/configs/fragments/gpu-panfrost.fragment:1-2`, `:10`), and Thimsy's SDL2 is built GLES-only without Vulkan (`linux/package/thimsy-sdl2/thimsy-sdl2.mk:64-66`). Joey64 runs GLideN64 there (item 11; plan open question 2).
+- Today's image gives RK3566 Panfrost GLES and no Vulkan (`docs/linux/DECISIONS.md:78-83`, D11: "Vulkan stays off on RK3566 and H700"; `linux/configs/fragments/gpu-panfrost.fragment:1-2`, `:10`), and Thimsy's SDL2 is built GLES-only without Vulkan (`linux/package/thimsy-sdl2/thimsy-sdl2.mk:64-66`, `:79`). Kristopher decided on 2026-12-21 to plan for Vulkan there (plan open question 2, open question 5 below): T3 turns Mesa's PanVK on so Joey64 can run parallel-RDP, as Android's RG353P does. Until T3 lands, and wherever its driver is unusable, Joey64 runs GLideN64 (item 11).
 - Thimsy's SDL2 links the overlay's plane hook (`thimsy-sdl2.mk:53`, `:68`), so a program on the system SDL2 can use `hook: linked`.
 - The ARC-S has 1 GB and the ARC-D 2 GB (00-plan `:161-170`). Linux images are Small, and Medium on 2 GB devices (`docs/linux/DECISIONS.md:92-97`, D12).
 - On Linux the boot card holds the data partition (`/storage`) and the games drive (`docs/linux/DECISIONS.md:298`, I7; `:76`, I44), and the card sync does not run because "Linux keeps no app-private copies" (`docs/linux/DECISIONS.md:1651`, W37-docs-6; `docs/linux/FEATURE-GAPS.md:181`, Q-23).
@@ -43,19 +43,22 @@ thimsy-os follows the same rule as the Joey64 fork: one shared implementation, w
 | Emulator name and default system | `{"joey64", "n64"}` (`NanoButtonMap.cpp:738`) | same | same | nothing platform-specific |
 | Emulator definitions | `mods/emulators/joey64.json`, schema 1, with Android's package name in `packages` | not installed on Android yet (`mods/emulators/README.md:13-15`) | installed by `thimsy-emulators` | Android does not read definitions yet |
 | Settings on the card | the data folder layout Joey64 writes on both (D7) | `NanoEmuSync` card copy | none: settings are on the data partition | Android keeps app settings in internal storage |
+| Vulkan for parallel-RDP | item 11's probe and renderer rules in the fork's shared core | the device's own driver and Joey64's bundled ones | T3: PanVK in the Panfrost GPU pack, the Vulkan loader, SDL2 built with Vulkan | the image's Mesa build is thimsy-os's; Joey64 only reads what the probe finds |
 
-Shared-core share (an estimate from this design's file list): about 260 lines shared (`readJoey64`, about 120 lines of C++; `seed.sh`, about 100 lines moved out of the Android hook; the BIOS slot's cases, about 20; the shared hotkey profile, unchanged), against about 200 lines of Linux layer (the package recipe, `first-run.sh` without the writers, the two definitions, the Linux hotkey file, two lines in `ButtonMapPaths.cpp`) and about 5 changed lines of Android layer (`49-joey64-first-run.sh` and the hook's removed functions). More than half is shared.
+Shared-core share (an estimate from this design's file list, T1 and T2; T3 is about 20 lines of configuration and tests and no code): about 260 lines shared (`readJoey64`, about 120 lines of C++; `seed.sh`, about 100 lines moved out of the Android hook; the BIOS slot's cases, about 20; the shared hotkey profile, unchanged), against about 200 lines of Linux layer (the package recipe, `first-run.sh` without the writers, the two definitions, the Linux hotkey file, two lines in `ButtonMapPaths.cpp`) and about 5 changed lines of Android layer (`49-joey64-first-run.sh` and the hook's removed functions). More than half is shared.
 
 ## Scope
 
 - **T1, package and launch:** `linux/package/joey64/`, `features/joey64.fragment`, `mods/emulators/joey64.json` and `joey64-app.json`, `mods/hotkeys/linux/joey64.json`, the Linux first-run seed, the profile defaults, docs.
 - **T2, Nano's seams:** the Button Map reader `readJoey64`, its Linux path, the `joey64` BIOS slot, tests.
+- **T3, Vulkan for Joey64 on RK3566:** Mesa's PanVK in the Panfrost GPU pack, the Vulkan loader, thimsy-sdl2 built with Vulkan, the opt-in in Joey64's definitions if Mesa needs one, and the D11 amendment entry (section 11).
 - Device checks on ARC-D and ARC-S.
 
 ## Not in scope
 
 - All Joey64 code, the tarball, the CLI and its exit codes: items 1 to 14, item 14 for the package this item consumes.
-- Vulkan or PanVK on RK3566: item 11 owns the renderer choice (plan open question 2); this item takes its answer.
+- Joey64's renderer choice and its Vulkan device checks: item 11 owns them; T3 only makes the driver available.
+- Vulkan for any other program on Thimsy (RetroArch's video driver, standalone emulators, gamescope, the global shaders' `custom-vk`), and Vulkan on H700: each stays on GLES unless decided separately.
 - Move Emulator Files to microSD for Joey64 (not done on Android either, joey64def-6, `OWNER_DECISIONS_45.md:974`), an ES-DE entry (joey64def-3), and moving an updated device's saved N64 player (joey64def-1): Android has none of these, so Linux matches by not having them.
 - A Joey64 BIOS slot on Android: `BIOS.md:1112` keeps Android untouched; T2's slot has no Android folder.
 - Converting the `mupen64plus_next` core's N64 saves: Joey64's own RetroArch import (item 7) reads them.
@@ -65,7 +68,7 @@ Shared-core share (an estimate from this design's file list): about 260 lines sh
 ### 1. Where the code lives
 
 - **Joey64 fork:** everything Joey64 runs, including the CLI, exit codes, probe and tiers (item 14). No thimsy-os name, path or property appears in Joey64 code (port design non-goals).
-- **thimsy-os:** the package recipe, two definitions, one Linux hotkey profile, the first-run seed script (its writers shared with Android's hook, section 6), Nano's reader and slot. No `tools/joey64/`.
+- **thimsy-os:** the package recipe, two definitions, one Linux hotkey profile, the first-run seed script (its writers shared with Android's hook, section 6), Nano's reader and slot, and T3's Mesa, loader and SDL2 settings. No `tools/joey64/`.
 
 ### 2. T1: the Buildroot package `linux/package/joey64/`
 
@@ -123,7 +126,7 @@ Both entries match Android, where Nano starts each game in Joey64 and the user c
 
 ### 4. T1: which profiles get Joey64
 
-Plan open question 3, repeated here as open question 1. The definitions express each answer without a profile key, since the schema's `devices` block has families and `min_ram_mb` only (`emulator-def.schema.json:61-69`), and Linux's profiles are chosen by RAM (D12):
+Plan open question 3, repeated here as open question 1, decided by Kristopher on 2026-12-21: (b), Joey64 everywhere, the light profile included. T1 builds (b); (a) stays below as the option not taken. The definitions express each answer without a profile key, since the schema's `devices` block has families and `min_ram_mb` only (`emulator-def.schema.json:61-69`), and Linux's profiles are chosen by RAM (D12):
 
 - **(a) Match Android (Light has no N64 emulator):** `joey64.json` and `joey64-app.json` carry `"devices": {"min_ram_mb": 1536}`, so the 1 GB ARC-S neither shows nor defaults to Joey64, and `retroarch.json:42` stays the n64 default there. On 2 GB devices the `defaults` entries win, since a default with a `devices` block that allows the device wins over one without (`emulator-def.schema.json:91`). The value 1536 sits below what a 2 GB device reports in `ro.thimsy.device.ram_mb` (`nano/platform/linux/Emulators.cpp:499`) and above a 1 GB one; `emulators_test.cpp` pins both.
 - **(b) Joey64 everywhere:** no `devices` block; `retroarch.json:42`'s n64 default line is removed, and `mupen64plus_next` stays a pick, as parity-17 removed the interim `melondsds` default.
@@ -186,9 +189,25 @@ Android seeds through a SAF grant because Joey64 has no storage permission. On L
 - On Linux the worker writes to the definition's `bios` dir, `{card}/emulator_config/joey64/bios`: the data folder's `bios/`, which Joey64 copies to the core's system folder before a disk starts (`CLAUDE.md:65` in the fork). A user who moved Joey64's data folder elsewhere picks the IPL in Joey64 as before.
 - `BIOS.md:672` gains "On Linux, setup's installer puts it in Joey64's data folder".
 
-### 11. Docs in thimsy-os
+### 11. T3: Vulkan for Joey64 on RK3566
 
-- `README.md:88-100`: the Linux sentence ("Android only: not on the Linux build") becomes the Linux behaviour: the N64 default per open question 1, the hotkeys, the data folder on the games drive, the Applications entry, and the fork build's not-official notice (item 14 section 11).
+Kristopher's answer to plan open question 2 (2026-12-21, "Plan for Vulkan") is that Joey64 should run parallel-RDP on the ARC, as the RG353P does on Android. That needs a Vulkan driver in the image, which D11 keeps off today. D11 is the thimsy-os owner's decision; Kristopher's answer is his direction for it, and T3 is the change that carries it out once the owner amends D11.
+
+**Its own PR, not a section of T1**, for three reasons: it changes the GPU pack and the SDL2 that every program on every Mali card loads, so it needs its own review and its own stability gate (Q12's shape, below); Joey64 works without it (item 11 falls back to GLideN64), so T1 must not wait for it and T3 can land before or after T1; and if the gate fails, T3 is reverted alone without taking Joey64 out of the image.
+
+What T3 changes, scoped to what Joey64 needs:
+
+- **Mesa.** `linux/configs/fragments/gpu-panfrost.fragment:10` becomes `BR2_PACKAGE_MESA3D_VULKAN_DRIVER_PANFROST=y` (Mesa's PanVK), and its header comment (`:1-4`) says Vulkan is built for Joey64. Upstream Mesa builds PanVK for Bifrost v6 and v7 (`PANVK.md:22`), which covers the G52. PanVK uses the same host-built shader library tools as Panfrost's GL driver, so no target LLVM is added (inferred from the fragment's `:2-4`; the build proves it).
+- **Vulkan loader.** `BR2_PACKAGE_VULKAN_LOADER=y` in the same fragment (Buildroot's Khronos loader, `libvulkan.so.1`, inferred package name). `gpu_pack.py` already moves Mesa's Vulkan driver and its ICD file into the pack (`linux/package/thimsy-gpu-pack/src/gpu_pack.py:61-62`, `usr/lib/libvulkan_*.so*` and `usr/share/vulkan/**`), so `libvulkan_panfrost.so` and its ICD JSON go into `gpu-panfrost.erofs` with no pattern change, and the loader (no underscore in its name) stays in the tier root (D25, `docs/linux/DECISIONS.md:172-177`).
+- **SDL2.** `linux/package/thimsy-sdl2/thimsy-sdl2.mk:79` becomes `-DSDL_VULKAN=ON`, so `SDL_Vulkan_LoadLibrary` and `SDL_Vulkan_CreateSurface` work on KMSDRM through the driver's `VK_KHR_display` (the surface item 3 asks for, port design §7.7). The comment at `:63-66` changes to match. SDL2 has no Vulkan `SDL_Renderer`, so the reason the recipe keeps desktop GL off (`:64-65`, an unturned renderer) does not apply (inferred). SDL2 opens the loader at run time, so no `DT_NEEDED` is added (inferred; the package's `readelf` check confirms). `thimsy-sdl3` stays without Vulkan.
+- **The opt-in.** If the Mesa version in the image refuses PanVK on Bifrost unless told otherwise (thimsy-os found it refusing, `docs/linux/overlay.md:269`; the cause, Mesa's opt-in for chips it calls non-conformant, is inferred), T3 sets that opt-in in `joey64.json`'s and `joey64-app.json`'s `env` only, never in the pack's `DRIVER_ENV` (`gpu_pack.py:70-73`), which every program gets. So only Joey64 sees a Vulkan device, and removing that one line turns Vulkan off for Joey64 again, which item 11's probe answers with GLideN64.
+- **Other programs.** No other definition, RetroArch configuration or Nano code changes; they keep GLES, and a test pins that none of them names Vulkan.
+- **The D11 amendment** (a `docs/linux/DECISIONS.md` entry beside D11, for the owner to record): "Vulkan is on for Joey64 on RK3566 (Mesa's PanVK in the Panfrost pack, the Vulkan loader, SDL2 with Vulkan), at Kristopher's direction of 2026-12-21; every other program keeps GLES unless decided separately; H700 is unchanged. Would change it: T3's A/B below." D11's own text (Panfrost against libmali, the tie-break) is unchanged.
+- **Stability gate, in Q12's shape** (`docs/linux/DECISIONS.md:85-90`): on each ARC model, Joey64 with parallel-RDP on PanVK against Joey64 with GLideN64 on Panfrost, the same game 30 minutes each, 20 suspend and resume cycles and 10 cold boots per renderer; counted: crashes, GPU hangs and kernel faults, visible rendering errors, failed resumes. PanVK stays on for Joey64 only if it fails no more often than GLideN64; else the opt-in (or the driver) is removed and Joey64 plays GLideN64 until a newer Mesa. Performance and first frame are item 11's device check 12.
+
+### 12. Docs in thimsy-os
+
+- `README.md:88-100`: the Linux sentence ("Android only: not on the Linux build") becomes the Linux behaviour: Joey64 as the N64 default on every device (open question 1), the hotkeys, the data folder on the games drive, the Applications entry, and the fork build's not-official notice (item 14 section 11).
 - `HOTKEYS.md:275`: the row covers both builds, with Linux's 10 s quit timeout.
 - `docs/linux/DECISIONS.md`: CU-JOEY64-LINUX entries (code location, the definitions and defaults, the key path, the first-run seed, the card-sync difference, the BIOS slot), superseding joey64def-7's "no Joey64 on Linux".
 - `linux_handheld_plan.md:648`, `:684`, `:706`: the N64 rows name Joey64 on Linux.
@@ -197,8 +216,9 @@ Android seeds through a SAF grant because Joey64 has no storage permission. On L
 ## Dependencies
 
 - Item 14: the tarball, the CLI, exit codes and the not-official naming. Items 3, 4 and 5 through it: SIGTERM handling and the quit save, the folder names and DataStore keys, keyboard events into hotkey matching and Thimsy Gamepad as the built-in pad.
-- Item 11: the renderer on RK3566 (plan open question 2).
-- thimsy-os: D11 and D12, I7 and I44, W37-docs-6, CU-PADD-ROUTER-4 and -13, the emulator definition schema, `NanoButtonMapReaders`, `NanoBiosCatalog`.
+- Item 11: the renderer rules on RK3566 and GLideN64 as the fallback; its Vulkan device checks (11 to 16) run on T3's image.
+- T3 for Vulkan on the ARC: thimsy-os's owner amending D11 for Joey64 (section 11). T1 and T2 do not depend on it.
+- thimsy-os: D11 (amended by T3) and its Q12 protocol, D12, D25's GPU packs, I7 and I44, W37-docs-6, CU-PADD-ROUTER-4 and -13, the emulator definition schema, `NanoButtonMapReaders`, `NanoBiosCatalog`.
 - Parity-17 (SeedlessDS on Linux) touches the same schema slot enum and `ReaderPaths`: merge order only.
 - The fork's Linux build must exist and, for open question 3 (a), be published, before T1 pins it.
 
@@ -209,6 +229,10 @@ Android seeds through a SAF grant because Joey64 has no storage permission. On L
 - **Keyboard hotkeys.** If item 5 routes only pad events into hotkeys, F2/F4/F6/F8 do nothing. It is a named requirement on item 5 and device check 5.
 - **Root partition size.** The tarball is likely 120 to 180 MB (item 14) in a 1 GiB root slot (`docs/linux/DECISIONS.md:1827`); `test_defconfig.py`'s size budget must allow it.
 - **Saves of the current default.** Users on the `mupen64plus_next` core keep their `.srm` beside the ROM (OA-55); with Joey64 the default, they import those saves once through Joey64's RetroArch import (item 7).
+- **PanVK on Bifrost (T3).** Mesa marks PanVK non-conformant on Bifrost (inferred) and thimsy-os found it refusing there (`docs/linux/overlay.md:269`). It may lack a feature parallel-RDP needs, draw some games wrong, or hang the GPU. Mitigation: item 11's probe falls back to GLideN64 on a missing feature, its device checks list wrong games, and T3's A/B removes the opt-in when PanVK is less stable than GLideN64.
+- **Panfrost GL and PanVK together (T3).** Nano's GLES overlay and Joey64's Vulkan game share the GPU and `panfrost.ko`, and Joey64's launcher probes both APIs in one process (item 11 section 4). The A/B counts kernel faults and hangs; device check 15 shows Nano's Quick Menu over a Vulkan game.
+- **The plane hook and Vulkan (T3).** The hook interposes libdrm's flips and `eglSwapBuffers` (`linux/src/libthimsy-plane/README.md:48`). Whether Mesa's display WSI flips through the interposed libdrm calls, so that Nano's overlay and Close Game work over a Vulkan game, is not known (inferred risk); device check 15 proves it. If it fails, T3 waits on a hook change, and Joey64 stays on GLideN64 meanwhile. Thimsy's global shaders run in the hook at the swap (`docs/linux/DECISIONS.md:1444`) and are not expected over a Vulkan game; Joey64's own shader settings cover its games.
+- **Image size and memory (T3).** PanVK and the loader add to `gpu-panfrost.erofs` and the tier root inside the 1 GiB root slot (`docs/linux/DECISIONS.md:1827`); `test_defconfig.py`'s budget records the growth. No program loads PanVK unless it asks for Vulkan with the opt-in, so memory at Nano's home is unchanged; Joey64's game memory on the ARC-S is item 11's device check 14.
 - **Two version lines.** The package pins a fork build; a fork change to a file the seed writes (controls, hotkeys, DataStore keys) must change the seed in the same release. `test_joey64_first_run.py` pins the bytes against the fork's own test fixtures.
 
 ## Testing
@@ -227,6 +251,13 @@ T1, thimsy-os (`tests/run.sh linux`, `tests/run.sh cxx`):
 - `nano/platform/linux/tests/emulators_test.cpp`: Joey64's visibility and defaults at `ram_mb` 1000 and 2000 under the chosen option; `joey64-app` is listed in Applications.
 - `nano/platform/linux/tests/launcher_test.cpp`: argv, env, linked hook, the 60 s first frame, SIGTERM with a 15 s grace.
 
+T3:
+
+- `linux/tests/test_sdl_patch.py:411-412`: the recipe check expects `-DSDL_VULKAN=ON` for thimsy-sdl2 and still `OFF` for thimsy-sdl3, and keeps `-DSDL_OPENGL=OFF` for both.
+- `linux/tests/test_packages.py` (the `gpu_pack.py` cases at `:1029-1074`): a fixture with `usr/lib/libvulkan_panfrost.so` and `usr/share/vulkan/icd.d/panfrost_icd.aarch64.json` puts both in the panfrost pack and leaves `usr/lib/libvulkan.so.1` in the target.
+- `linux/tests/test_defconfig.py`: the Panfrost fragment enables the PanVK driver and the loader; the root and pack size budgets.
+- `linux/tests/test_emulator_defs.py`: only `joey64.json` and `joey64-app.json` carry the PanVK opt-in, and no other definition or RetroArch preset names Vulkan.
+
 T2:
 
 - `nano/test/unit/NanoButtonMapReaders_test.cpp`: `readJoey64` on the seeded `all.json`, with no file (defaults), with a game's `own` rows, with player 1 set to none, with a stick binding; the same fixture under an Android and a Linux path gives the same map.
@@ -236,8 +267,8 @@ T2:
 
 ### Device (RG ARC-D / ARC-S)
 
-1. Fresh card: the image has `/usr/bin/joey64`; `joey64 --probe` reports GLES and the tier (constrained on the ARC-S, standard on the ARC-D).
-2. Nano's N64 system has Joey64 as its default per open question 1; a `.z64`, `.n64`, `.v64`, `.zip`, `.7z` and an `.ndd` start in Joey64 from Nano, with no fallback line in `nano.log`.
+1. Fresh card: the image has `/usr/bin/joey64`; `joey64 --probe` reports GLES, Vulkan only on an image with T3, and the tier (constrained on the ARC-S, standard on the ARC-D).
+2. Nano's N64 system has Joey64 as its default on the ARC-S and the ARC-D (open question 1, decided (b)); a `.z64`, `.n64`, `.v64`, `.zip`, `.7z` and an `.ndd` start in Joey64 from Nano, with no fallback line in `nano.log`.
 3. First launch: no ROM-folder or data-folder question, `ROMs/n64` is listed, saves, states and screenshots land in `emulator_config/joey64` on the games drive; only the RetroAchievements sign-in is offered.
 4. Controls: N64 A on the bottom button, B on the left, Z on L2, C buttons on the right stick; ABXY Swap moves A/B and X/Y; Thimsy Gamepad is player 1's built-in pad with no "which player" question.
 5. Hotkeys in a game: Function + R1 saves (F2), + L1 loads (F4), + R2 toggles fast-forward (F6); the quit chord saves and returns to Nano; Select + Start does not quit Joey64; Back opens Joey64's pause menu.
@@ -250,6 +281,14 @@ T2:
 12. A card moved from an Android device running Joey64 to a Linux device and back: saves and states load both ways; data partition use after a 500-game scan is recorded.
 13. Restore Default Settings: Joey64's settings reset to the seed, its saves on the games drive stay.
 
+T3, on an image with PanVK, both models:
+
+14. The card has `libvulkan.so.1`, `libvulkan_panfrost.so` and its ICD file; `joey64 --probe` reports the Mali-G52 Vulkan device with `VK_KHR_display`; Joey64's first game logs parallel-RDP (item 11 device check 11).
+15. Over a Joey64 game on parallel-RDP: Nano's Quick Menu opens and closes, the F-key hotkeys work, Close Game writes the quit save and ends the process inside the grace, suspend and resume bring the picture back.
+16. The A/B of section 11 on each model, with its counts recorded in TODO.md.
+17. RetroArch's N64 and PSX cores, a standalone emulator and Nano's home run as before (GLES in their logs, first-frame times within noise); without the opt-in Joey64 logs "no Vulkan driver: GLideN64" and plays.
+18. Image sizes before and after T3 (root, `gpu-panfrost.erofs`); free memory at Nano's home on the ARC-S unchanged.
+
 Android firmware (the shared seed and reader also run there), on a 1.4.4 Nano device with Joey64 installed:
 
 1. A fresh profile after setup has `controls/all.json`, `hotkeys.json`, `toggleface.done`, the DataStore and, with a card, `data_folder.xml` byte-equal to those of a build before the split hook.
@@ -258,24 +297,27 @@ Android firmware (the shared seed and reader also run there), on a 1.4.4 Nano de
 ## Acceptance criteria
 
 - [ ] thimsy-os has `linux/package/joey64` pinned by SHA-256 to one fork build, with its source kept by `legal-info`, and no Joey64 source.
-- [ ] `joey64.json` and `joey64-app.json` exist; the `n64` and `n64dd` defaults follow open question 1's answer.
+- [ ] `joey64.json` and `joey64-app.json` exist; Joey64 is the `n64` and `n64dd` default with no `devices` block, and `retroarch.json`'s n64 default line is removed (open question 1, decided (b)).
 - [ ] `mods/hotkeys/linux/joey64.json` serves both definitions.
 - [ ] The first-run seed writes Android's controls bytes and the Linux folders, once, never over a used profile.
 - [ ] The seed's writers and guards are in `mods/joey64/seed.sh`, used by both Android's hook and Linux's `first-run.sh`; neither repeats them.
 - [ ] `readJoey64` is in the shared readers with a Linux path, and the BIOS installer has a `joey64` slot with no Android folder.
+- [ ] T3 is its own PR: the Panfrost fragment builds PanVK and the loader, thimsy-sdl2 builds with Vulkan, only Joey64's definitions carry the opt-in, and the D11 amendment entry is recorded by the owner.
+- [ ] T3's A/B (device check 16) is recorded and its result applied: the opt-in stays only if PanVK is no less stable than GLideN64.
 - [ ] README, HOTKEYS, BIOS, DECISIONS, `linux_handheld_plan.md` and TODO are updated; joey64def-7 is superseded.
-- [ ] Host suites pass; device checks 1 to 13 pass on both models; the two Android firmware checks pass.
+- [ ] Host suites pass; device checks 1 to 13 pass on both models; checks 14 to 18 pass on both models with T3; the two Android firmware checks pass.
 
 ## Success criteria
 
 - N64 and 64DD games start from Nano in Joey64 on both ARC models (per the profile answer), with the universal hotkeys, the Button Map and the BIOS installer working as for any other emulator.
 - A card moved between an Android device and a Linux device keeps Joey64's saves and states.
+- With T3, N64 games on both ARC models run on parallel-RDP through PanVK, as on Android's RG353P, with nothing else on the image changed; without it they run on GLideN64.
 - thimsy-os carries Joey64 only as a pinned package and data.
 
 ## Open questions
 
-1. **Which profiles get Joey64 (plan open question 3).** Options: (a) match Android: not on Light-class devices, so on Linux only where RAM is about 2 GB or more (`min_ram_mb`), with `mupen64plus_next` the n64 default on 1 GB; (b) Joey64 is the n64 default on every device and `mupen64plus_next` becomes a pick. Default: (a). Recommendation: (b), since Linux's Small image already has an N64 default where Android's Light has none, and joey64def-7 left the Linux choice open; device check 7 shows whether the ARC-S carries it.
+1. **Which profiles get Joey64 (plan open question 3).** Decided by Kristopher on 2026-12-21: (b), Joey64 is the n64 default on every device, the light profile and the 1 GB ARC-S included, and `mupen64plus_next` becomes a pick. The option not taken was (a), matching Android by leaving Joey64 off Light-class devices (`min_ram_mb`). Device check 7 still records whether the ARC-S carries it; if it fails, the numbers go back to Kristopher.
 2. **Opening these PRs in thimsy-os (plan open question 6).** Options: (a) keep the design in this fork until Kristopher says to open them; (b) open T1 and T2 as drafts in thimsy-os now. Default: (a). Recommendation: (a), because T1 pins a fork build that does not exist until items 1 to 14 are implemented; T2's reader could land earlier, since it also serves Android.
 3. **How the package gets Joey64.** Options: (a) download the fork's release tarball pinned by SHA-256, with the fork source as the actual source, as Android pins the APK (joey64-3); (b) build from the fork's source inside Buildroot, with Gradle run offline against a pinned dependency bundle and the host cross-built by Buildroot's toolchain. Default: (a). Recommendation: (a), because Buildroot has no offline Gradle path and (a) is how Android ships Joey64; it needs item 14's open question 1 answered (b).
 4. **The Java runtime in the image (port design §10.2).** Options: (a) the tarball's trimmed JRE, under `/usr/lib/joey64/jre`; (b) Buildroot's `openjdk` package as a system runtime that Joey64 uses. Default: (a), D9's tarball. Recommendation: (a): one runtime, trimmed and tested with Joey64, and far smaller than a full JDK build in the image.
-5. **Vulkan on RK3566 (plan open question 2).** Owned by item 11; this item takes its answer. Options: (a) GLideN64 on the ARC with no Vulkan in the image; (b) thimsy-os ships PanVK for Joey64. Default: (a). Recommendation: (a), as item 11 recommends for the first release.
+5. **Vulkan on RK3566 (plan open question 2).** Decided by Kristopher on 2026-12-21: (b), plan for Vulkan ("Plan for Vulkan"): thimsy-os ships PanVK for Joey64 (T3, section 11), and item 11 targets parallel-RDP on the ARC with GLideN64 as the fallback. The option not taken was (a), GLideN64 on the ARC with no Vulkan in the image. D11's amendment remains the thimsy-os owner's to record.
