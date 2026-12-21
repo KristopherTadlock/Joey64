@@ -234,7 +234,7 @@ The port design revisits the JVM shell only if it "cannot scale across a broad c
 ## Dependencies
 
 - Item 0 (the plan) and PR 1 (`refactor/shared-architecture` at 73097018): the `jvm()` target, `JoeyTheme`, `ScreenLayout`, `Rail`, `PadKey`, and the Compose Multiplatform 1.8.2 pin with coroutines forced to 1.7.3 (`shared/build.gradle.kts:179-190`).
-- thimsy-os linux-next (6355ac24) for the device images: SDL2 is built with KMSDRM and GLES only (`linux/package/thimsy-sdl2/thimsy-sdl2.mk:64-79`), Mesa Panfrost with GBM and EGL, no Vulkan (`linux/configs/fragments/gpu-panfrost.fragment:1-10`; `docs/linux/DECISIONS.md:80`, D11). D11 keeps libmali switchable until thimsy-os's A/B, so the proof records which driver ran.
+- thimsy-os linux-next (6355ac24) for the device images: SDL2 is built with KMSDRM and GLES only (`linux/package/thimsy-sdl2/thimsy-sdl2.mk:64-79`), Mesa Panfrost with GBM and EGL, no Vulkan on today's image (`linux/configs/fragments/gpu-panfrost.fragment:1-10`; `docs/linux/DECISIONS.md:80`, D11). Vulkan is planned for Joey64's games (Kristopher, 2026-12-21: item 11's renderer, item 15's T3 adds PanVK and SDL2's Vulkan); the launcher UI this proof measures draws with Skia on GLES on either image, so the proof is unchanged. D11 keeps libmali switchable until thimsy-os's A/B, so the proof records which driver ran.
 - No dependency on items 2 to 15; items 3 to 10 depend on this item's report.
 
 ## Risks
