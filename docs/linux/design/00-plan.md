@@ -90,7 +90,8 @@ The SeedlessDS port is the model for structure, not for the UI runtime:
   `docs/linux-port-design.md` §5, D2). Joey64's port design decided the
   same (D1, D3, D12), so item 1 is that prototype. thimsy-os's SeedlessDS
   items (#138, #142) chose a native C frontend with Dear ImGui screens
-  instead; that difference is open question 1.
+  instead; for Joey64, Kristopher chose the shared Compose UI on
+  2026-12-21 (question 1).
 
 ## The items
 
@@ -224,7 +225,8 @@ Mali-G52):
   `:shared`; PR 1 held them back because they "cannot be verified without a
   device". Each of those items lists the Android device checks it owes.
 - **The JVM on 1 GB.** If item 1 shows the shell cannot scale to the ARC-S,
-  items 6 to 10 change shape (open question 1).
+  Kristopher's 2026-12-21 choice (question 1) comes back to him
+  with the numbers, and items 6 to 10 may change shape.
 
 ## Testing
 
@@ -251,15 +253,14 @@ each later doc carries host tests, device checks and acceptance criteria.
 
 Each later doc repeats the question that is its own, with options.
 
-1. **The UI runtime on 1 GB.** Joey64's port design runs the shared Compose
-   UI on a JVM shell (D3, D12). thimsy-os's SeedlessDS items chose a native
-   C frontend with Dear ImGui screens for the same 1 GB ARC-S. Options:
-   (a) the JVM shell as decided, with item 1 measuring it on the ARC-S and
-   the port design's §4.1 criterion deciding a fallback; (b) a native shell
-   for Joey64 now, like SeedlessDS on thimsy-os, which drops the shared
-   Compose UI on Linux. Default: (a). Recommendation: (a), since it is
-   already decided and only (a) keeps one UI for both platforms; item 1
-   gives the numbers that would justify (b).
+1. **The UI runtime on 1 GB.** Decided by Kristopher on 2026-12-21: (a),
+   the shared Compose UI on the JVM shell, as the port design already says
+   (D3, D12), on every Linux device including the 1 GB ARC-S. Item 1 measures
+   it on the ARC-S before anything is built on it; only if those
+   measurements fail the port design's §4.1 criterion does the question come
+   back to him, with the numbers. The option not taken was (b), a native
+   shell like thimsy-os's SeedlessDS frontend, which would have given Linux a
+   UI of its own to maintain.
 2. **Vulkan on RK3566.** thimsy-os keeps Vulkan off there (D11), so the ARC
    gets GLideN64 only, while Android on the same chip runs parallel-RDP
    (`GpuRules.littleCoresOnly` gives it parallel-RDP since 2026-11-22).
