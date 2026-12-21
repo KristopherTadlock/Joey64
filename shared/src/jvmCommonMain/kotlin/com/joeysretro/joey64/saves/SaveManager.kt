@@ -1,0 +1,175 @@
+package com.joeysretro.joey64.saves
+
+import com.joeysretro.joey64.Plurals
+import com.joeysretro.joey64.Str
+import com.joeysretro.joey64.launcher.host.JoeyPlatform
+import com.joeysretro.joey64.launcher.storage.SaveNames
+import com.joeysretro.joey64.JLog
+import com.joeysretro.joey64.launcher.storage.DataFolders
+import com.joeysretro.joey64.launcher.storage.DataKind
+import com.joeysretro.joey64.launcher.storage.FileSpace
+import com.joeysretro.joey64.states.GameStates
+import com.joeysretro.joey64.states.StateSlots
+import java.io.File
+import java.io.IOException
+
+/**
+ * One game's Saves page (approved mockup 2026-11-08, scratchpad build_savemgr.py / savemgr_mock.png, "Approve as drawn"):
+ * its in-game saves (save RAM, a 64DD disk save), its states and its save backups, in the data folder. Every call
+ * blocks: call it off the main thread.
+ *
+ * With a picked data folder the core still writes `files/saves` as a working copy ([SrmSync]): the folder's copy is
+ * made current first, and a restored or deleted save's working copy goes too, or the next start would push it back.
+ */
+class SaveManager(
+    private val platform: JoeyPlatform,
+    val saveName: String,
+    /** The picked-folder working-copy sync and Transfer Pak picks (Android's SrmSync/GameBoyFiles; Linux's arrive with item 9). */
+    private val hooks: Hooks = Hooks(),
+) {
+    class Hooks(
+        val push: (String) -> Unit = {},
+        val forgetFile: (String) -> Unit = {},
+        val picks: (String) -> List<TransferBackups.Pick> = { emptyList() },
+        val lock: Any = Any(),
+    )
+    private val folder = DataFolders.current(platform)
+    private val space: FileSpace = folder.space
+
+    /** An in-game save file: [name] in `saves/`. */
+    data class GameSave(val name: String, val size: Long, val modified: Long) {
+        /** A 64DD disk's whole-disk save, or the cartridge's save RAM. */
+        val isDisk get() = name.endsWith(".disk_save")
+        fun label(words: com.joeysretro.joey64.launcher.text.Words) =
+            words.get(if (isDisk) com.joeysretro.joey64.Str.saves_page_label_disk else com.joeysretro.joey64.Str.saves_page_label_in_game)
+    }
+
+    /** A backup of [of] (a [GameSave]'s name) in `backups/`, taken [at]. */
+    data class Backup(val name: String, val of: String, val at: Long, val size: Long)
+
+    /** A state that's there: [slot] (StateSlots, or [RECOVERY]). */
+    data class State(val slot: Int, val savedAt: Long, val size: Long, val picture: ByteArray?)
+
+    fun gameSaves(): List<GameSave> {
+        hooks.push(saveName)
+        space.invalidateAfterSync()
+        val there = space.list(listOf(DataKind.Saves.dir)).filter { !it.isDir }.associateBy { it.name }
+        return SaveNames.names(saveName).mapNotNull { n -> there[n]?.let { GameSave(n, it.size, it.modified) } }
+    }
+
+    /** Auto, the older quit saves, Recovery when it's this game's, then the slots: only the ones that are there. */
+    fun states(): List<State> {
+        val sizes = space.list(listOf(DataKind.States.dir)).associate { it.name to it.size }
+        val files = GameStates(platform, saveName, space).slotFiles().filter { it.savedAt != null }
+            .map { State(it.slot, it.savedAt!!, sizes[StateSlots.fileName(saveName, it.slot)] ?: 0L, it.picture) }
+        val rec = GameStates.Recovery.find(platform.dirs, saveName)?.let {
+            State(RECOVERY, it.savedAt, it.size, null)
+        }
+        val autos = files.filter { StateSlots.isAuto(it.slot) }.sortedBy { StateSlots.autoNumber(it.slot) }
+        // With Increment save state automatically on, newest first (approved slotinc mockup 2026-12-14).
+        val numbered = files.filter { !StateSlots.isAuto(it.slot) }.sortedBy { it.slot }
+        return autos + listOfNotNull(rec) + if (com.joeysretro.joey64.saves.SavesStore(java.io.File(platform.dirs.files, SavesStore.DIR)).read().increment) numbered.reversed() else numbered
+    }
+
+    private fun picks(): List<TransferBackups.Pick> = hooks.picks(saveName)
+
+    fun keptCopies(): List<TransferBackups.Copy> = try {
+        val chosen = picks()
+        if (chosen.isEmpty()) emptyList()
+        else TransferBackups.list(chosen, space.list(listOf(DataKind.Backups.dir)))
+    } catch (e: Exception) {
+        JLog.w(TAG, "Could not list Transfer Pak copies: ${e.javaClass.simpleName}")
+        emptyList()
+    }
+
+    fun restoreCopy(copy: TransferBackups.Copy): Boolean = synchronized(hooks.lock) {
+        val ok = TransferBackups.restore(space, platform.dirs.files, !folder.isInternal, picks(), copy)
+        if (ok && !folder.isInternal) hooks.forgetFile(copy.pick.path)
+        ok
+    }
+
+    /** Every backup of this game's saves, newest first. */
+    fun backups(): List<Backup> {
+        val list = space.list(listOf(DataKind.Backups.dir)).filter { !it.isDir }
+        val names = list.map { it.name }
+        val sizes = list.associate { it.name to it.size }
+        return SaveNames.names(saveName).flatMap { save ->
+            val ext = backupExt(saveName, save)
+            BackupRules.backupsOf(saveName, names, ext).map { Backup(it, save, BackupRules.stampOf(saveName, it, ext), sizes[it] ?: 0L) }
+        }.sortedByDescending { it.at }
+    }
+
+    /** Back up now: the new backups' names; empty when each save is the same as its newest backup; null when one couldn't be backed up. */
+    fun backUpNow(): List<String>? {
+        hooks.push(saveName)
+        val keep = SavesStore(java.io.File(platform.dirs.files, SavesStore.DIR)).read().backupsKeep.coerceAtLeast(1)
+        val run = SaveBackups.backUp(space, saveName, BackupWhen.OnStart, keep)
+        return if (run.ok) run.made else null
+    }
+
+    /** Puts [b] back in place of its save. Today's save is backed up first (kept when it's the same as a backup already). */
+    fun restore(b: Backup): Boolean = synchronized(hooks.lock) {
+        try {
+            BackupRestore.restore(space, platform.dirs.cache, b) { change(b.of).keep { backUpNow() != null } }
+            dropWorkingCopy(b.of)
+            JLog.i(TAG, "restored ${b.of} from ${b.name}")
+            true
+        } catch (e: Exception) {
+            JLog.e(TAG, "can't restore ${b.name}: $e"); false
+        }
+    }
+
+    private fun change(name: String): SaveChange {
+        val working = if (folder.isInternal) null else File(File(platform.dirs.files, DataKind.Saves.dir), name)
+        return SaveChange(space, working, name)
+    }
+
+    /** Deletes [save] after backing it up; not when the backup fails (code audit 3, M6: the popup promises Restore a backup brings it back). */
+    fun delete(save: GameSave): Boolean = synchronized(hooks.lock) {
+        val change = change(save.name)
+        if (!change.keep { backUpNow() != null }) { JLog.e(TAG, "${save.name} not deleted: it couldn't be backed up first"); return false }
+        val ok = change.delete { dropWorkingCopy(save.name) }
+        JLog.i(TAG, "deleted ${save.name}: $ok")
+        return ok
+    }
+
+    fun deleteState(slot: Int): Boolean =
+        if (slot == RECOVERY) { GameStates.Recovery.clear(platform.dirs, saveName); true }
+        else GameStates(platform, saveName, space).deleteSlot(slot)
+
+    /** A picked folder: the core's working copy in `files/saves` goes, so the next start takes the folder's. */
+    private fun dropWorkingCopy(name: String) {
+        if (folder.isInternal) return
+        File(File(platform.dirs.files, DataKind.Saves.dir), name).delete()
+        hooks.forgetFile(name)
+    }
+
+    companion object {
+        private const val TAG = "Joey64SaveManager"
+        /** The recovery state's place in [states]. */
+        const val RECOVERY = -1
+
+        /** The backups' ending for [saveFile], as SaveBackups names them: ".srm", or ".ndd.disk_save.zip" for a disk save. */
+        fun backupExt(saveName: String, saveFile: String): String =
+            if (saveFile.endsWith(".srm")) ".srm" else saveFile.removePrefix(saveName) + ".zip"
+
+        fun stateLabel(words: com.joeysretro.joey64.launcher.text.Words, slot: Int) = if (slot == RECOVERY) words.get(com.joeysretro.joey64.Str.state_recovery) else StateSlots.label(words, slot)
+
+        /** "290 KB", "1.1 MB", "64.9 MB". */
+        fun sizeLabel(words: com.joeysretro.joey64.launcher.text.Words, bytes: Long): String = when {
+            bytes < 1024 -> words.get(com.joeysretro.joey64.Str.saves_page_size_bytes, bytes.toInt())
+            bytes < 1024 * 1024 -> words.get(com.joeysretro.joey64.Str.saves_page_size_kb, ((bytes + 512) / 1024).toInt())
+            else -> words.get(com.joeysretro.joey64.Str.saves_page_size_mb, bytes / (1024.0 * 1024.0))
+        }
+
+        /** The empty slots in one line: "Slots 3-10 are empty", "Slots 2, 4-10 are empty", "Slot 10 is empty"; null when none are. */
+        fun emptySlots(words: com.joeysretro.joey64.launcher.text.Words, used: Set<Int>): String? {
+            val empty = (1..StateSlots.COUNT).filter { it !in used }
+            if (empty.isEmpty()) return null
+            val runs = mutableListOf<IntRange>()
+            for (n in empty) if (runs.isNotEmpty() && runs.last().last == n - 1) runs[runs.lastIndex] = runs.last().first..n else runs += n..n
+            val text = runs.joinToString(words.get(com.joeysretro.joey64.Str.saves_page_slots_separator)) { if (it.first == it.last) "${it.first}" else "${it.first}-${it.last}" }
+            return words.plural(com.joeysretro.joey64.Plurals.saves_page_empty_slots, empty.size, text)
+        }
+    }
+}

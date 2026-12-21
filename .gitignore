@@ -7,3 +7,6 @@ devtools/testdata/
 keystore.properties
 *.jks
 *.keystore
+.kotlin/
+__pycache__/
+linuxApp/fonts/

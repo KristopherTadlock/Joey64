@@ -1,7 +1,7 @@
 package com.joeysretro.joey64.launcher
 
-import com.joeysretro.joey64.launcher.screens.JOEY64_LICENCE
-import com.joeysretro.joey64.launcher.screens.OSS_ENTRIES
+import com.joeysretro.joey64.launcher.ports.JOEY64_LICENCE
+import com.joeysretro.joey64.platform.OSS_ENTRIES
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

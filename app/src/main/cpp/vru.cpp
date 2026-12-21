@@ -11,9 +11,8 @@
 // (N64_VRU_MODEL, set by the app to files/system/vru/<lang>: SpeechModels.kt; else <system>/vru/model); without them
 // the VRU still works but always answers "nothing heard".
 #include "joeylog.h"
+#include "mic_in.h"
 #include "vru_words.h"
-
-#include <aaudio/AAudio.h>
 #include <condition_variable>
 #include <chrono>
 #include <dlfcn.h>
@@ -71,14 +70,12 @@ std::vector<std::string> g_words;     // registered words, in the game's order (
 int g_wordCount = 0, g_wordListSize = 0;
 std::vector<int16_t> g_audio;
 bool g_micOn = false;
-AAudioStream* g_stream = nullptr;
+bool g_micOpen = false;   // the capture device is open (mic_in.h)
 // The rate the microphone stream really runs at (VRU leftovers 2026-12-06): AAudio may open it at another rate than the
 // 16000 asked for, and vosk was told 16000 whatever came, so a 48 kHz stream heard words three times too slow. onAudio
 // turns any other rate into 16000 (linear; speech has little above 8 kHz to fold back). g_resPos is the next sample's
 // place in the input, from the callback's first frame (-1..0: between the last callback's last frame and this first).
-int g_micRate = kRate;
-double g_resPos = 0;
-float g_resLast = 0;
+MicResampler g_resampler;
 Vosk g_vosk;
 // The model's words that aren't plain ASCII (graph/words.txt; the Japanese model's ~200k, the English model's none):
 // a kana word the game sends is split into these for the grammar (phraseOf), as most of Densha de Go! 64's 39 aren't
@@ -86,39 +83,24 @@ Vosk g_vosk;
 std::unordered_set<std::string> g_vocab;
 std::string g_systemDir;   // the core's system folder (<system>/vru/model)
 std::atomic<int> g_micAsks{0};   // times the game turned the mic on this play (the app's "Microphone off" pop-up)
+std::atomic<int> g_micFailed{0}; // times opening the capture device failed (item 13: Linux's "No microphone")
 // The microphone's input preset (2026-12-08, a player's Retroid Pocket 2S, Unisoc T618, Android 11: the stream opened
 // and ran, 0.6-4.5 s per press, yet vosk heard nothing every time; the phone's recorder app worked). Voice recognition
 // first; a recording of 0.3 s or more that is digital silence (peak under 4: a real microphone's noise floor is far
 // above that) moves the next one to the next preset, for the rest of the process. N64_VRU_PRESET=<0-3> (dev) picks one.
-const aaudio_input_preset_t kPresets[] = { AAUDIO_INPUT_PRESET_VOICE_RECOGNITION, AAUDIO_INPUT_PRESET_GENERIC,
-                                           AAUDIO_INPUT_PRESET_CAMCORDER, AAUDIO_INPUT_PRESET_UNPROCESSED };
 const char* const kPresetNames[] = { "voice recognition", "generic", "camcorder", "unprocessed" };
-int g_preset = -1;   // index into kPresets (-1: not read yet; under g_lock)
+int g_preset = -1;   // index into kPresetNames (-1: not read yet; under g_lock)
 
-aaudio_data_callback_result_t onAudio(AAudioStream*, void*, void* data, int32_t frames)
-{
+} // namespace
+
+// The capture callback both backends call (mic_in.h): resample to 16 kHz into the recording.
+void micFrames(const int16_t* s, int frames) {
     std::lock_guard<std::mutex> l(g_lock);
-    if (g_micOn && g_audio.size() < kMaxSamples && frames > 0) {
-        const int16_t* s = static_cast<const int16_t*>(data);
-        if (g_micRate == kRate) {
-            size_t n = std::min<size_t>(frames, kMaxSamples - g_audio.size());
-            g_audio.insert(g_audio.end(), s, s + n);
-        } else {
-            const double step = (double)g_micRate / kRate;
-            while (g_audio.size() < kMaxSamples) {
-                const int i0 = (int)std::floor(g_resPos);
-                if (i0 + 1 >= frames) break;
-                const float a = i0 < 0 ? g_resLast : s[i0], b = s[i0 + 1];
-                g_audio.push_back((int16_t)std::lrint(a + (b - a) * (float)(g_resPos - i0)));
-                g_resPos += step;
-            }
-            g_resPos = std::max(g_resPos - frames, -1.0);
-            g_resLast = s[frames - 1];
-        }
-    }
-    return AAUDIO_CALLBACK_RESULT_CONTINUE;
+    if (g_micOn && g_micOpen && g_audio.size() < kMaxSamples && frames > 0)   // g_micOpen: resampler rate set
+        g_resampler.feed(s, frames, g_audio, kMaxSamples);
 }
 
+namespace {
 // The microphone thread (2026-12-01, RP5): opening the stream took 32 ms and decoding a 2.4 s recording at the
 // game's ReadVRUResults 70 ms, both on the emulation thread, and the stream stayed open after the game turned the mic
 // off (Android's mic dot on, the output's underruns until its target grew to 90 ms). Now this thread opens the stream
@@ -140,13 +122,7 @@ std::vector<std::string> g_grammarWords; // the game's words, each once, for thi
 
 void openMic()
 {
-    if (g_stream) return;
-    AAudioStreamBuilder* b = nullptr;
-    if (AAudio_createStreamBuilder(&b) != AAUDIO_OK) return;
-    AAudioStreamBuilder_setDirection(b, AAUDIO_DIRECTION_INPUT);
-    AAudioStreamBuilder_setSampleRate(b, kRate);
-    AAudioStreamBuilder_setChannelCount(b, 1);
-    AAudioStreamBuilder_setFormat(b, AAUDIO_FORMAT_PCM_I16);
+    if (g_micOpen) return;
     int preset;
     {
         std::lock_guard<std::mutex> l(g_lock);
@@ -156,36 +132,21 @@ void openMic()
         }
         preset = g_preset;
     }
-    AAudioStreamBuilder_setInputPreset(b, kPresets[preset]);
-    AAudioStreamBuilder_setDataCallback(b, onAudio, nullptr);
-    AAudioStream* st = nullptr;
-    aaudio_result_t r = AAudioStreamBuilder_openStream(b, &st);
-    AAudioStreamBuilder_delete(b);
-    if (r != AAUDIO_OK) {
-        LOGW("VRU: microphone not opened (%s); is the microphone permission given?", AAudio_convertResultToText(r));
-        return;
-    }
-    const int rate = AAudioStream_getSampleRate(st);
+    int rate = kRate;
+    if (!micOpen(kRate, preset, &micFrames, rate)) { g_micFailed.fetch_add(1, std::memory_order_relaxed); return; }
     {
         std::lock_guard<std::mutex> l(g_lock);
-        g_micRate = rate > 0 ? rate : kRate;
-        g_resPos = 0; g_resLast = 0;
+        g_resampler.reset(rate);
+        g_micOpen = true;
     }
-    r = AAudioStream_requestStart(st);
-    LOGI("VRU: microphone open, %d Hz%s, %s input (start %s)", rate,
-         rate > 0 && rate != kRate ? ", turned into 16000 for the recognizer" : "", kPresetNames[preset],
-         AAudio_convertResultToText(r));
-    std::lock_guard<std::mutex> l(g_lock);
-    g_stream = st;
+    LOGI("VRU: microphone open, %d Hz%s, %s input", rate,
+         rate != kRate ? ", turned into 16000 for the recognizer" : "", kPresetNames[preset]);
 }
 
 void closeMic()
 {
-    AAudioStream* st;
-    { std::lock_guard<std::mutex> l(g_lock); st = g_stream; g_stream = nullptr; }
-    if (!st) return;
-    AAudioStream_requestStop(st);
-    AAudioStream_close(st);
+    { std::lock_guard<std::mutex> l(g_lock); if (!g_micOpen) return; g_micOpen = false; }
+    micClose();
     LOGI("VRU: microphone closed");
 }
 
@@ -419,7 +380,7 @@ void micLoop()
     for (;;) {
         // Idle (mic off, no result asked for, no stream): sleep until cbSetMic, cbReadResults or vruDetach wakes it
         // (audit 0.2.12 app minor: it woke 20 times a second for the rest of the process after the first VRU game).
-        if (!g_micOn && !g_finishAsked && g_stream == nullptr && gen == g_recGen)
+        if (!g_micOn && !g_finishAsked && !g_micOpen && gen == g_recGen)
             g_cv.wait(l, [&] { return g_micOn || g_finishAsked || gen != g_recGen; });
         else
             g_cv.wait_for(l, std::chrono::milliseconds(50));
@@ -427,7 +388,7 @@ void micLoop()
             gen = g_recGen; fed = 0;
             if (rec) { VoskRecognizer* old = rec; rec = nullptr; l.unlock(); freeRecognizer(old); l.lock(); }
         }
-        bool on = g_micOn, finish = g_finishAsked, open = g_stream != nullptr;
+        bool on = g_micOn, finish = g_finishAsked, open = g_micOpen;
         if (!on) tried = false;
         if (on && !open && !finish && !tried) {   // the game turned the mic on
             fed = 0; tried = true;
@@ -632,10 +593,14 @@ void vruGameLoading()
 // How many times the game has turned the mic on since the game started (player 1 holding Z).
 int vruMicAsks() { return g_micAsks.load(std::memory_order_relaxed); }
 
+// How many times the capture device would not open this play (no microphone).
+int vruMicFailed() { return g_micFailed.load(std::memory_order_relaxed); }
+
 // When the game closes: stop the microphone.
 void vruDetach()
 {
     g_micAsks.store(0, std::memory_order_relaxed);
+    g_micFailed.store(0, std::memory_order_relaxed);
     {
         std::lock_guard<std::mutex> l(g_lock);
         g_micOn = false;
@@ -685,3 +650,51 @@ void vruStateLoaded(const uint8_t* data, size_t size)
     LOGI("VRU: %zu words from the save state", lines.size());
     if (!lines.empty()) preloadVosk();
 }
+
+#if defined(__ANDROID__)
+#include <aaudio/AAudio.h>
+// The AAudio microphone backend (mic_in.h): 16 kHz mono asked, input preset, callback to micFrames.
+namespace {
+AAudioStream* g_aaStream = nullptr;
+void (*g_aaFrames)(const int16_t*, int) = nullptr;
+aaudio_data_callback_result_t aaCb(AAudioStream*, void*, void* data, int32_t frames) {
+    if (g_aaFrames) g_aaFrames(static_cast<const int16_t*>(data), frames);
+    return AAUDIO_CALLBACK_RESULT_CONTINUE;
+}
+const aaudio_input_preset_t kAaPresets[] = { AAUDIO_INPUT_PRESET_VOICE_RECOGNITION, AAUDIO_INPUT_PRESET_GENERIC,
+                                             AAUDIO_INPUT_PRESET_CAMCORDER, AAUDIO_INPUT_PRESET_UNPROCESSED };
+} // namespace
+bool micOpen(int wantRate, int preset, void (*frames)(const int16_t*, int), int& gotRate) {
+    if (g_aaStream) return true;
+    AAudioStreamBuilder* b = nullptr;
+    if (AAudio_createStreamBuilder(&b) != AAUDIO_OK) return false;
+    AAudioStreamBuilder_setDirection(b, AAUDIO_DIRECTION_INPUT);
+    AAudioStreamBuilder_setSampleRate(b, wantRate);
+    AAudioStreamBuilder_setChannelCount(b, 1);
+    AAudioStreamBuilder_setFormat(b, AAUDIO_FORMAT_PCM_I16);
+    AAudioStreamBuilder_setInputPreset(b, kAaPresets[preset < 0 || preset > 3 ? 0 : preset]);
+    g_aaFrames = frames;
+    AAudioStreamBuilder_setDataCallback(b, aaCb, nullptr);
+    AAudioStream* st = nullptr;
+    aaudio_result_t r = AAudioStreamBuilder_openStream(b, &st);
+    AAudioStreamBuilder_delete(b);
+    if (r != AAUDIO_OK) {
+        LOGW("VRU: microphone not opened (%s); is the microphone permission given?", AAudio_convertResultToText(r));
+        g_aaFrames = nullptr;
+        return false;
+    }
+    gotRate = AAudioStream_getSampleRate(st);
+    if (gotRate <= 0) gotRate = wantRate;
+    r = AAudioStream_requestStart(st);
+    LOGI("VRU: microphone start %s", AAudio_convertResultToText(r));
+    g_aaStream = st;
+    return true;
+}
+void micClose() {
+    if (!g_aaStream) return;
+    AAudioStream_requestStop(g_aaStream);
+    AAudioStream_close(g_aaStream);
+    g_aaStream = nullptr;
+    g_aaFrames = nullptr;
+}
+#endif // __ANDROID__

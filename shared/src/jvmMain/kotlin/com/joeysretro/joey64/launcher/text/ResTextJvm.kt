@@ -3,21 +3,23 @@ package com.joeysretro.joey64.launcher.text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.painter.Painter
 import com.joeysretro.joey64.DrawableId
+import com.joeysretro.joey64.Drawables
+import com.joeysretro.joey64.FontId
+import com.joeysretro.joey64.FontRes
 import com.joeysretro.joey64.PluralId
 import com.joeysretro.joey64.ResJvm
 import com.joeysretro.joey64.StrId
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import java.io.File
 import java.util.Locale
 
-/**
- * Android format specs with float precision (%1$.1f) have no Compose
- * resources form; the generator emits those strings as %1$s and records the
- * specs in ResJvm's float tables, and the number is formatted here the way
- * Android's formatter would (default locale included). Note the two current
- * float strings are consumed through Words on Android, and there is no JVM
- * Words yet: PR 2's Words actual must apply the same tables.
- */
+/** Float-precision specs (%1$.1f) formatted as Android would; see ResJvm tables. */
 private fun formatFloats(specs: List<Pair<Int, Int>>?, args: Array<out Any>): Array<out Any> {
     if (specs.isNullOrEmpty()) return args
     val out: Array<Any> = Array(args.size) { args[it] }
@@ -38,20 +40,82 @@ actual fun resString(id: StrId, vararg args: Any): String {
 actual fun resPlural(id: PluralId, count: Int, vararg args: Any): String =
     pluralStringResource(ResJvm.plural(id), count, *formatFloats(ResJvm.pluralFloatFormats[id.value], args))
 
-/**
- * Drawables have no JVM form yet (PR 2: vector drawables become Compose
- * vectors). An empty painter, not an error: a shared component composing on
- * the JVM (tests today, the shell tomorrow) must not crash for a missing
- * icon.
- */
+/** Name of a typed id, from the generated Drawables/FontRes tables. */
+internal fun resName(table: Any, id: Int): String? =
+    table.javaClass.declaredFields.firstOrNull { f ->
+        f.apply { isAccessible = true }
+        runCatching { f.getInt(table) == id }.getOrDefault(false)
+    }?.name
+
+/** Generated Compose drawable resource by its known generated path (item 4). */
+@OptIn(org.jetbrains.compose.resources.InternalResourceApi::class)
+internal fun drawableResource(name: String): DrawableResource = DrawableResource(
+    "drawable:$name",
+    setOf(org.jetbrains.compose.resources.ResourceItem(
+        setOf(), "composeResources/com.joeysretro.joey64.shared.generated.resources/drawable/$name.xml", -1, -1)))
+
 @Composable
-actual fun resPainter(id: DrawableId): Painter = EmptyPainter
+actual fun resPainter(id: DrawableId): Painter {
+    val name = resName(Drawables, id.value)
+    return if (name != null) painterResource(drawableResource(name)) else EmptyPainter
+}
 
 private object EmptyPainter : Painter() {
     override val intrinsicSize = androidx.compose.ui.geometry.Size.Unspecified
     override fun androidx.compose.ui.graphics.drawscope.DrawScope.onDraw() {}
 }
 
-/** Bundled fonts have no JVM form yet either (PR 2); the platform default stands in. */
-actual fun resFontFamily(vararg specs: FontSpec): androidx.compose.ui.text.font.FontFamily =
-    androidx.compose.ui.text.font.FontFamily.Default
+/**
+ * Bundled fonts from the install's fonts dir (proofDist/packaging), JOEY64_FONTS,
+ * or a checkout's res/font. Falls back to the platform default only if absent.
+ */
+actual fun resFontFamily(vararg specs: FontSpec): androidx.compose.ui.text.font.FontFamily {
+    val fonts = specs.mapNotNull { s ->
+        val name = resName(FontRes, s.id.value) ?: return@mapNotNull null
+        val file = listOfNotNull(
+            System.getenv("JOEY64_FONTS")?.let { File(it, "$name.ttf") },
+            System.getenv("JOEY64_FONTS_DIR")?.let { File(it, "$name.ttf") },
+            File("lib/fonts/$name.ttf"), File("../lib/fonts/$name.ttf"),
+            File("app/src/main/res/font/$name.ttf"), File("../app/src/main/res/font/$name.ttf"),
+        ).firstOrNull { it.isFile }
+        val bytes = ResTextJvmMarker::class.java.classLoader
+            ?.getResourceAsStream("composeResources/com.joeysretro.joey64.shared.generated.resources/font/$name.ttf")
+            ?.use { it.readBytes() } ?: file?.readBytes() ?: return@mapNotNull null
+        // Variable-font weight setting has no desktop Font form; weight/style select the face.
+        androidx.compose.ui.text.platform.Font(name, bytes, s.weight, s.style)
+    }
+    // Item 13 section 7: one bundled full Noto Sans CJK face as the fallback
+    // for zh-CN/zh-TW (Rubik has no CJK), fetched by
+    // devtools/linux/fetch-cjk-font.sh into the install's fonts dir.
+    val cjk = listOfNotNull(
+        System.getenv("JOEY64_FONTS")?.let { File(it, "noto_sans_cjk.otf") },
+        System.getenv("JOEY64_FONTS_DIR")?.let { File(it, "noto_sans_cjk.otf") },
+        File("lib/fonts/noto_sans_cjk.otf"), File("../lib/fonts/noto_sans_cjk.otf"),
+        File("linuxApp/fonts/noto_sans_cjk.otf"), File("../linuxApp/fonts/noto_sans_cjk.otf"),
+    ).firstOrNull { it.isFile }?.let { file ->
+        runCatching {
+            androidx.compose.ui.text.platform.Font(
+                "noto_sans_cjk", file.readBytes(),
+                androidx.compose.ui.text.font.FontWeight.Normal,
+                androidx.compose.ui.text.font.FontStyle.Normal)
+        }.getOrNull()
+    }
+    val all = if (cjk != null) fonts + cjk else fonts
+    return if (all.isEmpty()) androidx.compose.ui.text.font.FontFamily.Default
+        else androidx.compose.ui.text.font.FontFamily(all)
+}
+
+/** JVM Words (item 4): Compose resources read synchronously, float tables applied. */
+object JvmWords : Words {
+    override fun get(id: StrId, vararg args: Any): String {
+        checkResArgs(id, args)
+        val formatted = formatFloats(ResJvm.stringFloatFormats[id.value], args)
+        return runBlocking { getString(ResJvm.string(id), *formatted) }
+    }
+    override fun plural(id: PluralId, count: Int, vararg args: Any): String {
+        val formatted = formatFloats(ResJvm.pluralFloatFormats[id.value], args)
+        return runBlocking { getPluralString(ResJvm.plural(id), count, *formatted) }
+    }
+}
+
+private object ResTextJvmMarker

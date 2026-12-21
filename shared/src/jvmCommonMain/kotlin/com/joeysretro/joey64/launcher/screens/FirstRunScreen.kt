@@ -1,0 +1,159 @@
+package com.joeysretro.joey64.launcher.screens
+
+import com.joeysretro.joey64.launcher.files.rememberFolderPicker
+
+import com.joeysretro.joey64.Plurals
+import com.joeysretro.joey64.Str
+import com.joeysretro.joey64.launcher.components.PlatformBackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import com.joeysretro.joey64.launcher.layout.LocalScreenLayout
+import com.joeysretro.joey64.launcher.theme.JoeyTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.joeysretro.joey64.launcher.FolderLook
+import com.joeysretro.joey64.launcher.LibraryModel
+import com.joeysretro.joey64.launcher.components.AddLine
+import com.joeysretro.joey64.launcher.components.ButtonRow
+import com.joeysretro.joey64.launcher.components.FolderBox
+import com.joeysretro.joey64.launcher.components.JoeyButton
+import com.joeysretro.joey64.launcher.components.LocalFocusLanding
+import com.joeysretro.joey64.launcher.components.SetupBody
+import com.joeysretro.joey64.launcher.components.SetupButtonsTop
+import com.joeysretro.joey64.launcher.components.SetupHeading
+import com.joeysretro.joey64.launcher.components.SetupPage
+import com.joeysretro.joey64.launcher.components.SetupSmall
+import com.joeysretro.joey64.launcher.components.initialFocus
+import kotlinx.coroutines.launch
+import com.joeysretro.joey64.launcher.text.resString
+import com.joeysretro.joey64.launcher.text.resPlural
+
+/**
+ * First run (Play-safe first run, approved by 2026-11-05, screens 1 and 2):
+ *  1. "Choose your ROMs folder": Android's folder picker, opened at the N64 folder in ROMs when
+ *     there is one, else at ROMs.
+ * 2. "Found N N64 games" in that folder. The folders are a list (2026-11-06): each with its
+ *     games and a Remove button, then "Add another folder", which picks one more. Use this folder
+ *     (Use these folders) saves them all.
+ * A folder with no games isn't added; the screen says so ("No N64 games found" with Choose
+ * another folder when it was the first, a line under the list otherwise). Back takes the last
+ * folder off the list. [onUse] saves the folders; Import from RetroArch follows ([ImportScreen]).
+ *
+ * Screens 3-4 (where saves go) follow: [DataFolderStep].
+ */
+@Composable
+fun FirstRunScreen(model: LibraryModel, initial: List<String> = emptyList(), onUse: (List<String>) -> Unit) {
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
+    val scope = rememberCoroutineScope()
+    val landing = LocalFocusLanding.current
+    val picked = remember { mutableStateListOf<FolderLook>() }
+    // The last folder picked, when it had no N64 games (it isn't added).
+    var empty by remember { mutableStateOf<FolderLook?>(null) }
+    var looking by remember { mutableStateOf(false) }
+
+    val picker = rememberFolderPicker(needWrite = false) { ref ->
+        val uri = ref?.value
+        if (uri == null) { landing?.arm(); return@rememberFolderPicker }
+        looking = true
+        scope.launch {
+            val look = try { model.look(uri) } catch (e: Exception) { FolderLook(uri, 0, "", emptyList()) }
+            when {
+                look.roms == 0 -> empty = look
+                picked.none { it.tree == uri } -> { picked += look; empty = null }
+                else -> empty = null   // the same folder again: already on the list
+            }
+            looking = false
+            landing?.arm()
+        }
+    }
+    val choose = { picker.launch(platform.ports.pickerStarts.romsStart()) }
+    // Back from the data folder step (2026-11-29): the folders already in use, as picked.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (initial.isEmpty()) return@LaunchedEffect
+        looking = true
+        for (u in initial) picked += try { model.look(u) } catch (e: Exception) { FolderLook(u, 0, "", emptyList()) }
+        looking = false
+        landing?.arm()
+    }
+
+    PlatformBackHandler(enabled = picked.isNotEmpty() || empty != null) {
+        if (empty != null) empty = null else picked.removeAt(picked.lastIndex)
+        landing?.arm()
+    }
+
+    SetupPage {
+        when {
+            looking -> SetupHeading(resString(Str.firstrun_looking))
+            picked.isEmpty() && empty == null -> {
+                SetupHeading(resString(Str.firstrun_title))
+                SetupBody(resString(Str.firstrun_body))
+                ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
+                    JoeyButton(resString(Str.firstrun_choose), primary = true, modifier = Modifier.initialFocus(), onClick = choose)
+                }
+            }
+            picked.isEmpty() -> {
+                val e = empty!!
+                SetupHeading(resString(Str.firstrun_none))
+                if (e.place.isNotEmpty()) FolderBox(e.place, e.folders, Modifier.padding(top = 16.dp))
+                ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
+                    JoeyButton(resString(Str.firstrun_choose_another), primary = true, modifier = Modifier.initialFocus(), onClick = choose)
+                }
+            }
+            else -> {
+                SetupHeading(if (picked.size == 1) resString(Str.firstrun_found, resPlural(Plurals.firstrun_n64_games, picked[0].roms, picked[0].roms))
+                    else resPlural(Plurals.firstrun_found_folders, picked.size, picked.size))
+                // One width for every line: the widest folder's.
+                Column(
+                    Modifier.padding(top = 16.dp).width(IntrinsicSize.Max),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    // On a phone the count and Remove can leave only a few letters for the path.
+                    val narrow = LocalScreenLayout.current.widthDp < 480f
+                    for (look in picked) {
+                        val count = resPlural(Plurals.firstrun_games, look.roms, look.roms)
+                        val remove = resString(Str.firstrun_remove)
+                        val onRemove = { picked.remove(look); landing?.arm(); Unit }
+                        if (narrow) {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FolderBox(look.place, look.folders, Modifier.fillMaxWidth())
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Text(count, style = JoeyTheme.type.small, color = JoeyTheme.colors.textDim,
+                                        modifier = Modifier.weight(1f).padding(start = 14.dp))
+                                    JoeyButton(remove, primary = false, onClick = onRemove)
+                                }
+                            }
+                        } else {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                FolderBox(look.place, look.folders, Modifier.weight(1f), subs = count)
+                                JoeyButton(remove, primary = false, onClick = onRemove)
+                            }
+                        }
+                    }
+                    AddLine(resString(Str.firstrun_add_another), Modifier.fillMaxWidth(), onClick = choose)
+                }
+                empty?.let { SetupSmall(resString(Str.firstrun_not_added, it.folders.lastOrNull() ?: it.place)) }
+                ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
+                    JoeyButton(resPlural(Plurals.firstrun_use, picked.size), primary = true, modifier = Modifier.initialFocus()) {
+                        onUse(picked.map { it.tree })
+                    }
+                }
+            }
+        }
+    }
+}
