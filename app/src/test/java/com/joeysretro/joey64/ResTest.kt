@@ -29,6 +29,15 @@ class ResTest {
 
     private fun read(path: String): String = file(path).readText()
 
+    /** Every main (shipping) source root: :app's and each :shared *Main set. */
+    private fun mainRoots(): List<File> = listOf(
+        "src/main/java",
+        "../shared/src/commonMain/kotlin",
+        "../shared/src/jvmCommonMain/kotlin",
+        "../shared/src/androidMain/kotlin",
+        "../shared/src/jvmMain/kotlin",
+    ).map { file(it) }
+
     private fun names(pattern: String, text: String): List<String> =
         Regex(pattern).findAll(text).map { it.groupValues[1] }.toList()
 
@@ -136,7 +145,10 @@ class ResTest {
      */
     @Test fun noDeadResources() {
         val xml = read("src/main/res/values/strings.xml")
-        val roots = listOf("src/main/java", "../shared/src").map { file(it) }
+        // Main source sets only: a reference from a test (jvmTest,
+        // androidUnitTest, app/src/test) must not keep a dead resource
+        // alive, and neither must the debug source set.
+        val roots = mainRoots()
         val sources = roots.flatMap { it.walkTopDown() }
             .filter { it.isFile && it.extension == "kt" && it.name != "Res.kt" && it.name != "ResJvm.kt" }
             .joinToString("\n") { it.readText() }
@@ -164,7 +176,7 @@ class ResTest {
      * getString/setSmallIcon fed a shared id) without anyone noticing.
      */
     @Test fun noAndroidIdSinksOutsideActuals() {
-        val roots = listOf("src/main/java", "../shared/src").map { file(it) }
+        val roots = mainRoots()
         val allowed = setOf("ResTextAndroid.kt", "ResTextJvm.kt", "Res.kt", "Words.kt")
         val sinks = Regex(
             """\bstringResource\(|\bpluralStringResource\(|\bpainterResource\(|""" +
