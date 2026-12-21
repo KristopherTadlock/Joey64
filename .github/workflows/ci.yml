@@ -1,0 +1,39 @@
+# The fork's build and test workflow (docs/linux/design/01-shell-proof.md,
+# plan open question 5: CI is the merge bar for the Linux items).
+# Guarded to this fork: upstream has its own workflows and this one must
+# never run there if the branch is ever pushed upstream by mistake.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    if: github.repository == 'KristopherTadlock/Joey64'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK and NDK 27.3 (CLAUDE.md)
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK and platform
+        run: sdkmanager "ndk;27.3.13750724" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: SDL2 development files (linuxApp native shell)
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libdrm-dev libegl-dev
+
+      - name: Build Android and the Linux proof dist
+        run: ./gradlew :app:assembleDebug :linuxApp:proofDist --console=plain
+
+      - name: Unit tests (shared, app, linuxApp)
+        run: ./gradlew :shared:jvmTest :app:testDebugUnitTest :linuxApp:test --console=plain
+
+      - name: Linux shell smoke (SDL offscreen, GL and raster)
+        run: ./gradlew :linuxApp:proofSmoke --console=plain
