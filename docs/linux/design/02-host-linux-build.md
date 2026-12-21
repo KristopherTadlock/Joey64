@@ -265,7 +265,7 @@ The workflow is not part of what goes upstream: the upstream variant of this sta
 - PR 1 (`refactor/shared-architecture`): `:shared` and its `jvmCommonMain` source set (where `NativeBridge` and `NativeSevenZ` move), `NativeSevenZReader`, `JLog`.
 - Item 1: `:linuxApp` exists, the JDK version, the shell's SDL2 (the same system library, one copy in the process), the development `java.library.path`.
 - Item 3 builds on this item's `HostWindow`, `HostPlatformHooks` and fake core; item 9 on the fake core and on the shared `NativeBridge` (its `GameHost` interface and `HostLibrary` seam); item 11 on the librashader build; item 13 on the mic seam and vosk; item 14 packages the outputs and sets `LD_PRELOAD` for `libjsig`.
-- thimsy-os facts: GCC 14 with a Buildroot glibc toolchain (`common.fragment:23-32`); SDL2 2.32.10 with KMSDRM, ALSA, no Vulkan, no PulseAudio or PipeWire (`thimsy-sdl2.mk:25, 64-93`); Mesa Panfrost with EGL, GLES and GBM and no Vulkan driver (`gpu-panfrost.fragment:1-11`, thimsy-os D11).
+- thimsy-os facts: GCC 14 with a Buildroot glibc toolchain (`common.fragment:23-32`); SDL2 2.32.10 with KMSDRM, ALSA, no Vulkan, no PulseAudio or PipeWire (`thimsy-sdl2.mk:25, 64-93`); Mesa Panfrost with EGL, GLES and GBM and no Vulkan driver (`gpu-panfrost.fragment:1-11`, thimsy-os D11). Vulkan is off on today's image and planned: Kristopher decided on 2026-12-21 to plan for Vulkan on RK3566, and item 15's T3 adds PanVK, the Vulkan loader and SDL2's Vulkan for Joey64 (item 11 owns the renderer choice). Nothing in this item depends on which image it runs on.
 
 ## Risks
 
@@ -304,7 +304,7 @@ Linux, on RG ARC-D and ARC-S with thimsy-os (libraries copied to the device with
 3. `HostLoadTest` on the device (offscreen EGL on Panfrost): 600 frames, the capture colour right; host plus fake core resident memory reported on the ARC-S.
 4. The fake core's sine for 5 minutes at each Latency setting: underruns per 5 s window after the first 10 s at Auto and Safe are 0; Low's count is reported (it decides the 256-frame value); pause and resume 20 times without a stall line.
 5. Headphones in and out during playback (on a model with a jack): sound continues within 1 s, or the log shows the reopen.
-6. The fake core with `FAKECORE_HW=vulkan`: "cannot load libvulkan.so.1", no crash, the game does not start (no Vulkan on RK3566, thimsy-os D11).
+6. The fake core with `FAKECORE_HW=vulkan`, on both images: on today's image (no Vulkan on RK3566, thimsy-os D11) the log says "cannot load libvulkan.so.1" (or no Vulkan device), nothing crashes and the game does not start; on an image with item 15's T3 (PanVK) `libvulkan.so.1` loads, the log names the Mali-G52 Vulkan device and the fake core starts on Vulkan without a crash (item 2's offscreen window has no Vulkan surface, so presenting on the panel is item 3's device check 15).
 7. `liblibrashader_capi.so` loads ("librashader: loaded"); `libvosk.so` loads with a model. Whether presets and recognition work is items 11 and 13.
 8. `N64_CRASH_TEST=300` with `libjsig` preloaded: the `.srm` is written, the process ends by `SIGSEGV`, the JVM's `hs_err` file exists.
 
