@@ -90,16 +90,16 @@ private fun runShell(mode: String): Int {
         val state = ProofState()
         var stop = false
 
-        fun switchTo(nextMode: String, extras: Map<String, String>) {
+        fun switchTo(nextMode: String, extras: Map<String, Any>) {
             RunContract.writeNext(
-                RunContract.Next(nextMode, extras, returnTo = "library", t0 = System.nanoTime()))
+                RunContract.Next(nextMode, extras = extras, t0 = System.nanoTime()))
             exitCode = RunContract.exitCodeFor(nextMode)
             stop = true
         }
 
         when (mode) {
             RunContract.MODE_GAME -> {
-                val title = next?.extras?.get(RunContract.EXTRA_TITLE) ?: ""
+                val title = next?.extras?.get(RunContract.EXTRA_TITLE) as? String ?: ""
                 sceneHost.setContent {
                     GameProofApp(title, fonts) {
                         switchTo(RunContract.MODE_LAUNCHER, emptyMap())

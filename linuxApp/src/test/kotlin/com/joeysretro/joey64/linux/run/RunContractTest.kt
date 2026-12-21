@@ -19,7 +19,7 @@ class RunContractTest {
                 RunContract.EXTRA_ROM_PATH to "/roms/Game.z64",
                 RunContract.EXTRA_TITLE to "Game",
             ),
-            returnTo = "library",
+            returnTo = RunContract.ReturnTo.LIBRARY,
             t0 = 123456789L,
         )
         RunContract.writeNext(next, cache)
@@ -30,8 +30,8 @@ class RunContractTest {
     @Test
     fun `atomic replace leaves no temp file`() {
         val cache = tempCache()
-        RunContract.writeNext(RunContract.Next("game", emptyMap(), "library", 1), cache)
-        RunContract.writeNext(RunContract.Next("launcher", emptyMap(), "library", 2), cache)
+        RunContract.writeNext(RunContract.Next("game", t0 = 1), cache)
+        RunContract.writeNext(RunContract.Next("launcher", t0 = 2), cache)
         val files = RunContract.runDir(cache).listFiles()!!.map { it.name }
         assertEquals(listOf("next.json"), files)
         assertEquals("launcher", RunContract.readAndDeleteNext(cache)?.mode)
