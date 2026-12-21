@@ -346,7 +346,7 @@ One PR, in commits that each build and pass the gates: (1) `padEvent()` over ite
 ## Risks
 
 - **Scene layers in a hand-hosted scene.** If item 1 finds that CMP's `Dialog` layers do not get keys or focus in the shell's scene, the JVM `PopupWindow` falls back to drawing each popup in an overlay slot at `ScreenHost`'s root (one `Box` above the content), with focus containment from `PopupCard`'s existing `onExit = cancelFocusChange()` (`JoeyDialog.kt:453-465`) and key routing by `ScreenHost`. Chameleon found the in-composition overlay a dead end on Android (`JoeyDialog.kt:75-77`) because of Android windows; the fallback is JVM-only and keeps Android on windows.
-- **Android churn.** Moving `JoeyDialog` and converting 19 back and 19 picker call sites touches the code PR 1 refused to move unverified. Every Android change is a rename or a verbatim move behind an Android actual, and the Android check list below runs on hardware before this PR leaves draft (plan open question 5).
+- **Android churn.** Moving `JoeyDialog` and converting 19 back and 19 picker call sites touches the code PR 1 refused to move unverified. Every Android change is a rename or a verbatim move behind an Android actual, CI runs on every commit, and the Android check list below is run on hardware when a device is at hand (plan open question 5: CI is the merge bar).
 - **Raw versus normalised keys.** If `ScreenHost` normalises keys in a popup (or fails to in a page), A, B and Start act twice or not at all. Host tests pin the split.
 - **Multiplatform lifecycle versions.** A JetBrains lifecycle build that does not match the Android 2.9.1 line could change the Android dependency tree; the dex inventory check catches a duplicate, and the version is pinned in the catalog.
 - **Keyboard size at 640x480.** Four rows of keys at a readable size leave about half the screen; popups with `riseWithKeyboard` already handle this on phones in landscape. Checked on the ARC.
@@ -386,7 +386,7 @@ On the RG ARC-D and ARC-S with thimsy-os, using a build of item 7's library (or 
 13. Full backup: save mode with the suggested name on the card; restore lists it.
 14. Pull the card while the browser lists it: the browser shows it unreadable and does not hang.
 
-Android device checks (an Android handheld with a pad and touch, for example the AYN Thor named throughout `CLAUDE.md`, and an Android TV device), before this PR leaves draft:
+Android device checks (an Android handheld with a pad and touch, for example the AYN Thor named throughout `CLAUDE.md`, and an Android TV device), to run when a device is at hand; CI is what gates the merge (plan open question 5):
 
 1. Every popup kind (card, swap, full-screen, side panel, bare editor) opens, draws, dims, blurs where it did, and closes with the 80 ms hold as before.
 2. A, Select, B, Start, Select+Start, L1/R1, X/Y in popups act as before; a release left over from the opening key does nothing.
@@ -407,7 +407,7 @@ Android device checks (an Android handheld with a pad and touch, for example the
 - [ ] The JVM `PlatformUi` actuals are real; `PlatformUiJvm.kt`'s placeholders are gone.
 - [ ] `ScreenHost`, `BackDispatcher`, `ShellLifecycleOwner`, `JoeyPlatform`, `TextEntry`, the keyboard, `Pickers` and the browser exist with the host tests above passing.
 - [ ] The four models compile against `ViewModel` with `JoeyPlatform` (their moves are item 7's; this item proves the base class on `LibraryModel`'s factory path).
-- [ ] The Android check list passes on named hardware, recorded in the PR.
+- [ ] CI passes on the PR; the Android check list's results are recorded in the PR when it has been run (plan open question 5).
 - [ ] Linux device checks 1 to 14 pass on the ARC-D; checks 1 to 6, 8, 10 to 14 on the ARC-S.
 
 ## Success criteria
