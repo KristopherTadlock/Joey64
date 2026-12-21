@@ -40,16 +40,16 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
 fun SearchScreen(model: LibraryModel, onHints: (List<Hint>) -> Unit, onClose: () -> Unit) {
     val games = model.games.collectAsStateWithLifecycle().value.orEmpty()
     // Play here asks too (Settings › Saves › Continue on Play).
-    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     model.askContinue.collectAsStateWithLifecycle().value?.let { ask ->
-        CarryOnPopup(ask, model) { slot, always -> model.continueAnswered(slot, always) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(ctx).games.start(it) } }
+        CarryOnPopup(ask, model) { slot, always -> model.continueAnswered(slot, always) { platform.games.start(it) } }
     }
-    NeedsBiosPopup(model) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(ctx).games.start(it) }
+    NeedsBiosPopup(model) { platform.games.start(it) }
     StartFailedPopup(model)
     NetEndedPopup(model)
     LostFolderPopup(model)
-    NeedsCartPopup(model) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(ctx).games.start(it) }
-    NeedsVoicePopup(model) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(ctx).games.start(it) }
+    NeedsCartPopup(model) { platform.games.start(it) }
+    NeedsVoicePopup(model) { platform.games.start(it) }
     // Kept in the model while a game's page is over Search: the page takes Search's place, and Search's own state went
     // with it (found on the Odin 3 Portal 2026-11-11: back from Game settings, Search was empty, the keyboard up).
     var query by remember { mutableStateOf(model.searchQuery) }

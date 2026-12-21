@@ -112,7 +112,7 @@ private fun buildAndroidLibraryPorts(app: Context): LibraryPorts {
             init {
                 kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
                     RaBridge.account.collect { now ->
-                        _account.value = now?.let { Achievements.Account(it.display, (it.score ?: 0).toLong(), (it.softcore ?: 0).toLong()) }
+                        _account.value = now?.let { Achievements.Account(it.display, it.score, it.softcore, it.avatar) }
                     }
                 }
             }
@@ -121,6 +121,29 @@ private fun buildAndroidLibraryPorts(app: Context): LibraryPorts {
             override fun refreshSetList(): Boolean = RaGameList.refreshIfOld(app, RaBridge.agent)
             override suspend fun fetchMissing() { RaLibraryFetch.fetchMissing(app, RaBridge.agent) }
             override fun setHashes(): Set<String> = RaGameList.hashes(app).orEmpty()
+            override val debugCache: Map<Long, Pair<String, String>>? get() = RaBridge.debugCache
+            override fun gameInfo(): String = RaBridge.gameInfo()
+            override fun achievementList(): String = RaBridge.achievementList()
+            override fun badgeKept(url: String): java.io.File? =
+                com.joeysretro.joey64.achievements.RaBadges.kept(app, url)
+            override fun badgeAwait(url: String, timeoutMs: Long): java.io.File? =
+                com.joeysretro.joey64.achievements.RaBadges.await(app, url, timeoutMs)
+            override val unofficial: Boolean
+                get() = com.joeysretro.joey64.achievements.RaSettings.current(app).unofficial
+            private val _popWarning = MutableStateFlow(true)
+            override val popWarning: StateFlow<Boolean> = _popWarning
+            init {
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+                    com.joeysretro.joey64.achievements.RaSettings.options(app).collect {
+                        _popWarning.value = it?.popWarning ?: true
+                    }
+                }
+            }
+            override fun boards(): List<com.joeysretro.joey64.achievements.RaBoard> =
+                com.joeysretro.joey64.achievements.RaLeaderboards.list()
+            override suspend fun boardEntries(board: Int, around: Boolean, first: Int, count: Int):
+                com.joeysretro.joey64.achievements.RaEntries? =
+                com.joeysretro.joey64.achievements.RaLeaderboards.entries(board, around, first, count)
         },
         netplay = AndroidNetplay(app),
         voice = object : Voice {
@@ -166,7 +189,11 @@ private fun buildAndroidLibraryPorts(app: Context): LibraryPorts {
             override val on: Boolean get() = ReportPrefs.on(app)
             override val asked: Boolean get() = ReportPrefs.asked(app)
             override fun setOn(on: Boolean) = ReportPrefs.setOn(app, on)
-            override suspend fun maybeSend(force: Boolean) { ReportSender.maybeSend(app, force) }
+            override suspend fun maybeSend(force: Boolean): ReportsPort.Outcome? =
+                ReportSender.maybeSend(app, force)?.let { ReportsPort.Outcome.valueOf(it.name) }
+            override val lastSentAt: Long get() = ReportPrefs.lastSentAt(app)
+            override val sentDayLabel: String? get() = ReportPrefs.sentDayLabel(ReportPrefs.lastSentDay(app))
+            override val shownId: String get() = ReportPrefs.shownId(app)
         },
         cheatDownloads = object : CheatDownloads {
             override val available: Boolean = true
@@ -174,6 +201,12 @@ private fun buildAndroidLibraryPorts(app: Context): LibraryPorts {
             override suspend fun prefetch(keys: Collection<List<String>>) = CheatLists(app).prefetch(keys)
             override suspend fun sourcesForGame(keys: List<String>, download: Boolean): Map<String, List<Cheat>>? =
                 CheatLists(app).sourcesForGame(keys, download)
+            override suspend fun forGame(keys: List<String>, download: Boolean): CheatDownloads.Outcome =
+                when (val r = CheatLists(app).forGame(keys, download)) {
+                    is CheatLists.Outcome.Found -> CheatDownloads.Outcome.Found(r.cheats)
+                    CheatLists.Outcome.None -> CheatDownloads.Outcome.None
+                    CheatLists.Outcome.Offline -> CheatDownloads.Outcome.Offline
+                }
         },
         updater = object : AppUpdater {
             override val available: Boolean = true
@@ -213,10 +246,26 @@ private fun buildAndroidLibraryPorts(app: Context): LibraryPorts {
                 com.joeysretro.joey64.GpuSwitches.refresh(app)
             }
             override val gameRunning: Boolean get() = MainActivity.gameRunning
+            override val bluetoothSettingsAvailable: Boolean = true
+            override fun openBluetoothSettings(): Boolean =
+                listOf(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS, android.provider.Settings.ACTION_SETTINGS)
+                    .any { action -> try { app.startActivity(android.content.Intent(action).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (e: Exception) { false } }
+            override fun onControllerChanged(listener: () -> Unit): () -> Unit {
+                val im = app.getSystemService(android.hardware.input.InputManager::class.java)
+                val l = object : android.hardware.input.InputManager.InputDeviceListener {
+                    override fun onInputDeviceAdded(id: Int) = listener()
+                    override fun onInputDeviceRemoved(id: Int) {}
+                    override fun onInputDeviceChanged(id: Int) = listener()
+                }
+                im?.registerInputDeviceListener(l, android.os.Handler(android.os.Looper.getMainLooper()))
+                return { im?.unregisterInputDeviceListener(l) }
+            }
         },
         settingsBroughtIn = SettingsMirror.broughtIn,
         pushAllSaves = { SrmSync.pushAll(app) },
         forgetSaveSync = { SrmSync.forget(app) },
+        paksLabel = { name -> com.joeysretro.joey64.launcher.screens.paksLabel(app, name) },
+        saveManager = { _, name -> com.joeysretro.joey64.saves.SaveManager(app, name) },
         settingsMoved = { old, onLoading -> SettingsMirror.moved(app, old, onLoading) },
         driversMoved = { com.joeysretro.joey64.video.DriverMirror.sync(app) },
     )

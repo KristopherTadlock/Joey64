@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.platform.padEvent
+
 import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.DrawableId
 
@@ -82,7 +84,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -122,7 +123,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
     val view by model.view.collectAsStateWithLifecycle()
     val facts by model.facts.collectAsStateWithLifecycle()
     val landing = LocalFocusLanding.current
-    val context = LocalContext.current
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     // On opening, and after picking what to show: focus lands on the first game. Back from a game's page or a game,
     // on the game you left from (GamesGrid's keepPlace).
     LaunchedEffect(view) { landing?.arm() }
@@ -142,16 +143,16 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
     }
     if (offline && offlineUp) OfflinePopup(model::offlineSeen)
     model.recovery.collectAsStateWithLifecycle().value?.let { offer ->
-        RecoveryPopup(offer) { carryOn -> model.recoveryAnswered(carryOn) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).games.start(it) } }
+        RecoveryPopup(offer) { carryOn -> model.recoveryAnswered(carryOn) { platform.games.start(it) } }
     }
     model.askContinue.collectAsStateWithLifecycle().value?.let { ask ->
-        CarryOnPopup(ask, model) { slot, always -> model.continueAnswered(slot, always) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).games.start(it) } }
+        CarryOnPopup(ask, model) { slot, always -> model.continueAnswered(slot, always) { platform.games.start(it) } }
     }
     model.askHardcoreState.collectAsStateWithLifecycle().value?.let { a ->
         val at = a.ask.states.firstOrNull { it.slot == a.slot }?.savedAt
         PlayFromStateCard(com.joeysretro.joey64.states.StateSlots.label(com.joeysretro.joey64.launcher.text.rememberWords(), a.slot) +
             (at?.let { com.joeysretro.joey64.launcher.text.resString(Str.common_separator) + com.joeysretro.joey64.launcher.ingame.SlotDates.withTime(com.joeysretro.joey64.launcher.text.rememberWords(), it, System.currentTimeMillis()) } ?: "")) { how ->
-            model.hardcoreStateAnswered(how) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).games.start(it) }
+            model.hardcoreStateAnswered(how) { platform.games.start(it) }
         }
     }
     // Reports, asked once (approved reports mockup 2026-11-08, screen 5) when the library first shows (2026-11-11);
@@ -166,18 +167,18 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
         StateRequestPopup(askState, model, model::stateAnswered)
     // Once, for an install whose last FZ import ran before FZ's flat layout was read (approved fzagain mockup 2026-11-30):
     // after reports' question and the state request, never over another.
-    var fzAgainAt by remember { mutableStateOf(com.joeysretro.joey64.launcher.FzImportModel.askAgainAt(com.joeysretro.joey64.platform.AndroidJoeyPlatform(context))) }
+    var fzAgainAt by remember { mutableStateOf(com.joeysretro.joey64.launcher.FzImportModel.askAgainAt(platform)) }
     fzAgainAt?.let { at ->
         if (askState == null && !askingSomething && !model.askReports.collectAsStateWithLifecycle().value)
             FzAgainPopup(at) { go ->
-                com.joeysretro.joey64.launcher.FzImportModel.againAnswered(com.joeysretro.joey64.platform.AndroidJoeyPlatform(context), go)
+                com.joeysretro.joey64.launcher.FzImportModel.againAnswered(platform, go)
                 fzAgainAt = null
                 if (go) onFzAgain()
             }
     }
-    NeedsBiosPopup(model) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).games.start(it) }
-    NeedsCartPopup(model) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).games.start(it) }
-    NeedsVoicePopup(model) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).games.start(it) }
+    NeedsBiosPopup(model) { platform.games.start(it) }
+    NeedsCartPopup(model) { platform.games.start(it) }
+    NeedsVoicePopup(model) { platform.games.start(it) }
     StartFailedPopup(model)
     NetEndedPopup(model)
     if (lostUp) LostFolderPopup(model)
@@ -185,7 +186,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
     if (showing) ShowPopup(model) { showing = false }
     var sorting by remember { mutableStateOf(false) }
     if (sorting) LibrarySortPopup { sorting = false }
-    val sortBy = remember { com.joeysretro.joey64.launcher.settings.SettingsStore(context) }.settings
+    val sortBy = remember { com.joeysretro.joey64.launcher.settings.SettingsStore(platform.dirs) }.settings
         .collectAsStateWithLifecycle(initialValue = com.joeysretro.joey64.launcher.settings.lastSettings).value?.sortBy
     // A new sort starts the grid at the top: it kept the old scroll, so after Name the games A to C were above it
     // (Thor 2026-11-12, p23). Kept on the model, so a sort changed in Settings › Library counts too; the first value
@@ -310,9 +311,9 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
     landOn: Long? = null,
     /** A game's tile took focus, or was tapped or long-pressed. */
     onFocused: (Long) -> Unit = {}) {
-    val context = LocalContext.current
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     // Settings › Library › Covers (approved mockup 2026-11-08): cover size and names.
-    val store = remember { com.joeysretro.joey64.launcher.settings.SettingsStore(context) }
+    val store = remember { com.joeysretro.joey64.launcher.settings.SettingsStore(platform.dirs) }
     val look = store.settings.collectAsStateWithLifecycle(initialValue = null).value
     val size = look?.coverSize ?: com.joeysretro.joey64.launcher.library.CoverSize.Medium
     val names = look?.names ?: com.joeysretro.joey64.launcher.library.NamesMode.DEFAULT
@@ -386,7 +387,7 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
             onGame = { next ->
                 if (next != id) { switched = true; if (keepPlace) model.libraryFocus = next; onFocused(next) }
                 popup = next to GamePopup.Options
-            }) { model.playAsked(g) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).games.start(it) } }
+            }) { model.playAsked(g) { platform.games.start(it) } }
     }
     run {
         // Focus moving to a row half off screen scrolls it fully in with a row gap to spare, so the
@@ -478,12 +479,12 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
         // Before the grid's first layout it can't say whether it scrolls, so the rail came in a frame late and the covers
         // narrowed under it (2026-12-07, Fold 8). Until then: whether the rows' covers alone (names left out, the
         // whole screen's height) are taller than the screen, so a grid that surely scrolls has the rail from the start.
-        val conf = androidx.compose.ui.platform.LocalConfiguration.current
+        val conf = com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current
         val marginDp = JoeyTheme.spacing.margin.value
-        val surelyScrolls = remember(list.size, cols, conf.screenWidthDp, conf.screenHeightDp, marginDp) {
-            val tileW = (conf.screenWidthDp - 2 * marginDp - 16f * (cols - 1)) / cols
+        val surelyScrolls = remember(list.size, cols, conf.widthDp, conf.heightDp, marginDp) {
+            val tileW = (conf.widthDp - 2 * marginDp - 16f * (cols - 1)) / cols
             val rows = (list.size + cols - 1) / cols
-            tileW > 0 && rows * (tileW / 1.45f + 16f) > conf.screenHeightDp
+            tileW > 0 && rows * (tileW / 1.45f + 16f) > conf.heightDp
         }
         val overflows by remember(surelyScrolls) { androidx.compose.runtime.derivedStateOf {
             if (gridState.layoutInfo.viewportSize.height == 0) surelyScrolls
@@ -590,15 +591,15 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
                 .then(if (move.pending) Modifier else
                     Modifier.focusRestorer(if (firstTileInView && firstTile != null && anchorTiles > 0) firstTile else FocusRequester.Default))
                 .focusGroup().onPreviewKeyEvent { event ->
-                val k = event.nativeKeyEvent
-                val up = k.keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP
-                if (!up && k.keyCode != android.view.KeyEvent.KEYCODE_DPAD_DOWN) return@onPreviewKeyEvent false
+                val k = event.padEvent()
+                val up = k.code == com.joeysretro.joey64.platform.PadKey.DPAD_UP
+                if (!up && k.code != com.joeysretro.joey64.platform.PadKey.DPAD_DOWN) return@onPreviewKeyEvent false
                 // From the focused game's place now: a reorder moves it without a new focus event.
                 val from = currentFocused?.let { f -> listNow.indexOfFirst { it.id == f.id } } ?: focusedIndex
                 val games = listNow
                 if (from !in games.indices) return@onPreviewKeyEvent false
                 if (up && from < cols) return@onPreviewKeyEvent false   // the top row: up to the filter chip as before
-                if (k.action != android.view.KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent true
+                if (!k.down) return@onPreviewKeyEvent true
                 // Still landing on the last one (a held key outruns the layout): wait for it, so the column stays.
                 if (move.pending) return@onPreviewKeyEvent true
                 val to = when {
@@ -622,7 +623,7 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
                     .landFocus(move, g.id == moveTo)
                     .then(if (i == anchor && firstTile != null) Modifier.focusRequester(firstTile) else Modifier),
                     onFocus = { on -> hasFocus = on; if (on) { focusedGame = g; focusedIndex = i; keep(g) } else if (focusedGame?.id == g.id) { focusedGame = null; focusedIndex = -1 } },
-                    onOptions = { keep(g); popup = g.id to GamePopup.Options }) { keep(g); model.playAsked(g) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).games.start(it) } }
+                    onOptions = { keep(g); popup = g.id to GamePopup.Options }) { keep(g); model.playAsked(g) { platform.games.start(it) } }
             }
         }
         // The big tile: where A on the rail will jump, or the entry a page just went past.
@@ -733,7 +734,7 @@ private fun OfflinePopup(onOk: () -> Unit) {
  * [onAnswer]: (slot or [FRESH], always), or (null, false) for B.
  */
 @Composable
-internal fun CarryOnPopup(ask: LibraryModel.AskContinue, model: LibraryModel, onAnswer: (Int?, Boolean) -> Unit) {
+fun CarryOnPopup(ask: LibraryModel.AskContinue, model: LibraryModel, onAnswer: (Int?, Boolean) -> Unit) {
     val cover by com.joeysretro.joey64.launcher.boxart.rememberCover(model.cover(ask.game))
     PickStartPopup(ask.game.title, ask.states, ask.focus, cover, onAnswer)
 }
@@ -744,7 +745,7 @@ internal fun CarryOnPopup(ask: LibraryModel.AskContinue, model: LibraryModel, on
  * row to land on (null: the first), [cover] for Start fresh (null: an empty box).
  */
 @Composable
-internal fun PickStartPopup(gameTitle: String, states: List<com.joeysretro.joey64.states.GameStates.SlotFile>, focus: Int?,
+fun PickStartPopup(gameTitle: String, states: List<com.joeysretro.joey64.states.GameStates.SlotFile>, focus: Int?,
                             cover: androidx.compose.ui.graphics.ImageBitmap?, onAnswer: (Int?, Boolean) -> Unit) {
     val c = JoeyTheme.colors
     val now = remember { System.currentTimeMillis() }
@@ -765,7 +766,7 @@ internal fun PickStartPopup(gameTitle: String, states: List<com.joeysretro.joey6
         onDismiss = { onAnswer(null, false) },
         hints = listOfNotNull(Hint("A", resString(Str.hint_play)), if (canAlways) Hint("Y", resString(Str.hint_always_do_this)) else null, Hint("B", resString(Str.hint_close))),
         width = if (narrow) 440.dp else 760.dp,
-        onPadButton = { key -> if (key == android.view.KeyEvent.KEYCODE_BUTTON_Y && canAlways) onAnswer(focused, true) },
+        onPadButton = { key -> if (key == com.joeysretro.joey64.platform.PadKey.BUTTON_Y && canAlways) onAnswer(focused, true) },
     ) {
         Column {
             PopupTitle(com.joeysretro.joey64.launcher.components.gameName(gameTitle), resString(Str.library_start_note))
@@ -823,7 +824,7 @@ private fun CarryOnRow(title: String, detail: String, picture: androidx.compose.
 }
 
 /** "2 hours ago", "yesterday" ... for the Ask popup. */
-internal fun quitAgo(at: Long, now: Long, w: com.joeysretro.joey64.launcher.text.Words): String {
+fun quitAgo(at: Long, now: Long, w: com.joeysretro.joey64.launcher.text.Words): String {
     val min = ((now - at) / 60_000L).coerceAtLeast(0)
     return when {
         min < 1 -> w.get(Str.library_ago_under_a_minute)
@@ -837,7 +838,7 @@ internal fun quitAgo(at: Long, now: Long, w: com.joeysretro.joey64.launcher.text
 }
 
 /** Sort by's name on the Library's Sort chip. */
-internal fun sortLabel(s: com.joeysretro.joey64.launcher.library.SortBy): StrId = s.label
+fun sortLabel(s: com.joeysretro.joey64.launcher.library.SortBy): StrId = s.label
 
 /**
  * After a game closed without quitting (approved problem screens, 2026-11-05): carry on from the

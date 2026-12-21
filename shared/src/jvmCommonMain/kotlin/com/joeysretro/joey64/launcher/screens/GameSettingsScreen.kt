@@ -29,10 +29,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.platform.LocalContext
 import com.joeysretro.joey64.launcher.text.resString
 import androidx.compose.ui.unit.dp
-import com.joeysretro.joey64.audio.AudioKey
+import com.joeysretro.joey64.launcher.components.ControlsSink
 import com.joeysretro.joey64.launcher.components.DescriptionLine
 import com.joeysretro.joey64.launcher.components.Hint
 import com.joeysretro.joey64.launcher.components.InfoChip
@@ -74,40 +73,14 @@ fun GameSettingsScreen(game: GameRef, onHints: (List<Hint>) -> Unit, onClose: ()
     GameSettingsContent(game, inGame = false, sink = sink, onHints = onHints)
 }
 
-/** Game settings over the paused game (mockup screen 9): the same page without the rail. B on the page goes back to the pause menu. */
-@Composable
-fun InGameGameSettings(game: GameRef, onPictureChanged: () -> Unit = {}, onClose: () -> Unit) {
-    val sink = remember { ControlsSink() }
-    var hints by remember { mutableStateOf(emptyList<Hint>()) }
-    // Video's Shader, Sides or Overlay row: the Picture panel over the game instead of this page; back on its row.
-    var panel by remember { mutableStateOf<String?>(null) }
-    var back by remember { mutableStateOf<String?>(null) }
-    panel?.let { row ->
-        if (row == "crop") CropPanel(game.saveName) { back = row; panel = null }
-        else if (row == "tex") TexPanel(game.saveName) { back = row; panel = null }
-        else PicturePanel(game.saveName, row, onPictureChanged) { back = row; panel = null }
-        return
-    }
-    JoeyDialog(
-        onDismiss = onClose,
-        hints = hints,
-        fullScreen = true,
-        interceptBack = { sink.onBack() },
-        onPadButton = { code -> com.joeysretro.joey64.launcher.controls.Controls.intentFor(code)?.let { sink.onControl(it) } },
-    ) {
-        GameSettingsContent(game, inGame = true, sink = sink, onHints = { hints = it },
-            startView = back?.let { GsView.Tabs(GamePart.Video, it) } ?: GsView.Page, onPicturePanel = { panel = it })
-    }
-}
-
-private sealed interface GsView {
+sealed interface GsView {
     data object Page : GsView
     /** Settings' Video or Audio tab set to the game; [start] is the changed row to open at. */
     data class Tabs(val part: GamePart, val start: String?) : GsView
     data class Controls(val player: Int) : GsView
 }
 
-private sealed interface GsPopup {
+sealed interface GsPopup {
     data object Reset : GsPopup
     data object Copy : GsPopup
     data object PickGame : GsPopup
@@ -118,10 +91,10 @@ private sealed interface GsPopup {
 private fun shortTitle(t: String) = t.substringBefore(" (").ifBlank { t }
 
 @Composable
-private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSink, onHints: (List<Hint>) -> Unit,
+fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSink, onHints: (List<Hint>) -> Unit,
                                 startView: GsView = GsView.Page, onPicturePanel: ((String) -> Unit)? = null) {
-    val context = LocalContext.current
-    val model = remember { GameSettingsModel(context) }
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
+    val model = remember { GameSettingsModel(platform) }
     var view by remember { mutableStateOf(startView) }
     var popup by remember { mutableStateOf<GsPopup?>(null) }
     var version by remember { mutableIntStateOf(0) }
@@ -190,16 +163,21 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
             GamePopupsFor(game, summary, model, popup, onPopup = { popup = it }, onChanged = { version++ }, onCopied = { copied = it })
         }
         is GsView.Tabs -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalRowSeek provides seek) {
-            GameTabs(game, v, onHints, { tabControl = it }, onPicturePanel, { tabsFocused = it }, { tabsInsideChoices = it }, inGame) { show(GsView.Tabs(it, null)) }
+            val slot = com.joeysretro.joey64.launcher.LocalLauncherSlots.current.gameSettingsTab
+            if (slot != null) slot(com.joeysretro.joey64.launcher.LauncherSlots.GameSettingsTabArgs(
+                game, v.part, v.start, onHints, { tabControl = it }, onPicturePanel,
+                { tabsFocused = it }, { tabsInsideChoices = it }, inGame) { show(GsView.Tabs(it, null)) })
         }
         is GsView.Controls -> Column(Modifier.fillMaxSize()) {
-            GameControlsPage(game.saveName, game.title, v.player, inner, onHints, inGame, onSearch = { searching = true })
+            val slot = com.joeysretro.joey64.launcher.LocalLauncherSlots.current.gameControls
+            if (slot != null) slot(com.joeysretro.joey64.launcher.LauncherSlots.GameControlsArgs(
+                game.saveName, game.title, v.player, inner, onHints, inGame) { searching = true })
         }
     }
-    if (searching) SettingsSearchPopup(onDismiss = { searching = false }, gameSave = game.saveName) { row ->
+    if (searching) com.joeysretro.joey64.launcher.LocalLauncherSlots.current.settingsSearch?.invoke(game.saveName, { searching = false }) { tab, label, also ->
         searching = false
-        seek.seek(row.label, row.also)
-        val part = when (row.tab) { SettingsTab.Emulation -> GamePart.Emulation; SettingsTab.Audio -> GamePart.Audio; else -> GamePart.Video }
+        seek.seek(label, also)
+        val part = when (tab) { SettingsTab.Emulation -> GamePart.Emulation; SettingsTab.Audio -> GamePart.Audio; else -> GamePart.Video }
         val now = view
         if (now !is GsView.Tabs || now.part != part) view = GsView.Tabs(part, null)
     }
@@ -212,49 +190,7 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
 }
 
 /** The parts that are Settings tabs (Controls has its own page). */
-private val TAB_PARTS = listOf(GamePart.Video, GamePart.Emulation, GamePart.Audio)
-
-/** Settings' Video, Emulation and Audio tabs, set to the game: no other tabs, the game's name in the header. */
-@Composable
-private fun GameTabs(game: GameRef, v: GsView.Tabs, onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean)?) -> Unit,
-                     onPicturePanel: ((String) -> Unit)?, onTabsFocused: (Boolean) -> Unit, onInsideChoices: (Boolean) -> Unit,
-                     inGame: Boolean, onTab: (GamePart) -> Unit) {
-    val c = JoeyTheme.colors
-    val s = JoeyTheme.spacing
-    val parts = TAB_PARTS
-    Column(Modifier.fillMaxSize().padding(horizontal = s.margin).padding(top = 14.dp, bottom = 8.dp)) {
-        com.joeysretro.joey64.launcher.components.PageHeader(resString(Str.rail_settings)) { InfoChip(com.joeysretro.joey64.launcher.components.gameName(game.title), Drawables.ic_sliders, on = true) }
-        // The tab row has focus: its own hints; the tab's come back when focus goes down (2026-11-09, D-pad tabs).
-        var onTabs by remember { mutableStateOf(false) }
-        val words = com.joeysretro.joey64.launcher.text.rememberWords()
-        var pageHints by remember { mutableStateOf(listOf(Hint("B", words.get(Str.hint_back)))) }
-        LaunchedEffect(onTabs, pageHints, words) {
-            onHints(if (onTabs) listOf(Hint("A", words.get(Str.hint_open)), Hint("B", words.get(Str.hint_back))) else withSearchHint(words, pageHints))
-            onInsideChoices(!onTabs && insideChoices(words, pageHints))
-        }
-        var focusedPart by remember { mutableStateOf(v.part) }
-        SettingsTabs(parts.map { resString(it.label) }, parts.indexOf(v.part), onFocused = { onTabs = it; onTabsFocused(it) },
-            onTabFocused = { focusedPart = parts[it] }) { onTab(parts[it]) }
-        // The tab row has focus: the panel shows the tab's own help (F5), as Settings' tab row does.
-        val tabHelp = if (onTabs) com.joeysretro.joey64.launcher.components.PanelInfo(resString(focusedPart.label), resString(Str.settings_help_and_tab_row, resString(when (focusedPart) {
-            GamePart.Emulation -> Str.game_settings_tab_emulation_help
-            GamePart.Audio -> Str.game_settings_tab_audio_help
-            else -> Str.game_settings_tab_video_help
-        }), resString(TAB_ROW_HELP))) else com.joeysretro.joey64.launcher.components.LocalPanelHelp.current
-        androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalPanelHelp provides tabHelp) {
-        key(v) {
-            val onHints: (List<Hint>) -> Unit = { pageHints = it }
-            when (v.part) {
-                GamePart.Emulation -> EmulationTab(game.saveName, onHints, onControl, Modifier.weight(1f),
-                    start = v.start?.let { r -> com.joeysretro.joey64.emulation.EmuKey.entries.firstOrNull { it.name == r } }, inGame = inGame)
-                GamePart.Audio -> AudioTab(game.saveName, onHints, onControl, Modifier.weight(1f),
-                    start = v.start?.let { r -> AudioKey.entries.firstOrNull { it.name == r } })
-                else -> VideoTab(game.saveName, onHints, onControl, Modifier.weight(1f), start = v.start, onPicturePanel = onPicturePanel)
-            }
-        }
-        }
-    }
-}
+val TAB_PARTS = listOf(GamePart.Video, GamePart.Emulation, GamePart.Audio)
 
 @Composable
 private fun GamePage(game: GameRef, summary: GameSummary, inGame: Boolean, focused: String, onFocused: (String) -> Unit,

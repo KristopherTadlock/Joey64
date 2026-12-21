@@ -39,12 +39,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import com.joeysretro.joey64.launcher.text.resPainter
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.components.DescriptionLine
 import com.joeysretro.joey64.launcher.components.Hint
 import com.joeysretro.joey64.launcher.components.InfoChip
@@ -90,8 +88,8 @@ private sealed interface SvPopup {
 
 /** The game screen's EXTRA_LOAD_STATE for a state on this page. */
 private fun stateLoad(slot: Int) = when (slot) {
-    SaveManager.RECOVERY -> com.joeysretro.joey64.MainActivity.STATE_RECOVERY
-    else -> com.joeysretro.joey64.MainActivity.STATE_SLOT + slot
+    SaveManager.RECOVERY -> com.joeysretro.joey64.launcher.library.GameStart.LOAD_RECOVERY
+    else -> com.joeysretro.joey64.launcher.library.GameStart.LOAD_SLOT + slot
 }
 
 /** "Mario Tennis" for "Mario Tennis (USA)". */
@@ -109,11 +107,11 @@ private fun shortName(t: String) = t.substringBefore(" (").ifBlank { t }
 fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: String?, casual: Boolean) -> Unit,
                 /** The Saves | Screenshots tab row under the header (approved paksmenu mockup 2026-11-17, screen 2). */
                 tabs: (@Composable () -> Unit)? = null, onClose: () -> Unit) {
-    val context = LocalContext.current
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
     val c = JoeyTheme.colors
     val s = JoeyTheme.spacing
-    val manager = remember(g.saveName) { SaveManager(context.applicationContext, g.saveName) }
+    val manager = remember(g.saveName) { platform.ports.saveManager(platform, g.saveName) }
     val scope = rememberCoroutineScope()
     var version by remember { mutableIntStateOf(0) }
     var popup by remember { mutableStateOf<SvPopup?>(null) }
@@ -345,7 +343,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
             Column {
                 PopupTitle(SaveManager.stateLabel(words, p.state.slot))
                 JoeyRow(w(Str.saves_page_play_from_here), Modifier.initialFocus(!p.fromDelete), detail = w(Str.saves_page_play_from_here_detail)) {
-                    if (com.joeysretro.joey64.achievements.RaHardcore.wanted(context)) { popup = SvPopup.HardcoreState(p.state); return@JoeyRow }
+                    if (platform.ports.achievements.hardcoreWanted) { popup = SvPopup.HardcoreState(p.state); return@JoeyRow }
                     popup = null
                     onPlay(stateLoad(p.state.slot), false)
                 }

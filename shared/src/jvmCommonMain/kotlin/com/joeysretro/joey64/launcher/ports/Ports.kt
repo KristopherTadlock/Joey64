@@ -73,7 +73,7 @@ object PickerStartsUnavailable : PickerStarts {
 
 /** RetroAchievements (item 12 on Linux). Signed out hides the Achievements place and its filter, as on Android. */
 interface Achievements {
-    data class Account(val display: String, val points: Long = 0, val softcorePoints: Long = 0)
+    data class Account(val display: String, val score: Int? = null, val softcore: Int? = null, val avatar: File? = null)
     val account: StateFlow<Account?>
     val hardcoreWanted: Boolean get() = false
     val hardcoreOn: Boolean get() = false
@@ -84,6 +84,23 @@ interface Achievements {
     suspend fun fetchMissing() {}
     /** MD5s (lowercase) of games with a set, from the kept list. */
     fun setHashes(): Set<String> = emptySet()
+    /** Debug builds' made-up account cache (game id to game/list JSON), else null. */
+    val debugCache: Map<Long, Pair<String, String>>? get() = null
+    /** The running game's RA info/list JSON ("null" when none). */
+    fun gameInfo(): String = "null"
+    fun achievementList(): String = "[]"
+    /** A kept badge image file for [url], or null. */
+    fun badgeKept(url: String): File? = null
+    /** Waits for [url]'s badge to download. Blocks. */
+    fun badgeAwait(url: String, timeoutMs: Long): File? = null
+    /** Unofficial achievements are shown (RaSettings). */
+    val unofficial: Boolean get() = false
+    /** The "Unknown Emulator" warning pop-up is on (RaSettings). */
+    val popWarning: StateFlow<Boolean> get() = MutableStateFlow(true)
+    /** The running game's leaderboards (Hardcore only). */
+    fun boards(): List<com.joeysretro.joey64.achievements.RaBoard> = emptyList()
+    suspend fun boardEntries(board: Int, around: Boolean, first: Int = 1, count: Int = 10):
+        com.joeysretro.joey64.achievements.RaEntries? = null
 }
 
 object AchievementsUnavailable : Achievements {
@@ -185,7 +202,11 @@ interface ReportsPort {
     val on: Boolean get() = false
     val asked: Boolean get() = true
     fun setOn(on: Boolean) {}
-    suspend fun maybeSend(force: Boolean = false) {}
+    enum class Outcome { Sent, NothingToSend, Failed, DayLimit, SlowDown }
+    suspend fun maybeSend(force: Boolean = false): Outcome? = null
+    val lastSentAt: Long get() = 0
+    val sentDayLabel: String? get() = null
+    val shownId: String get() = ""
 }
 
 object ReportsUnavailable : ReportsPort
@@ -197,6 +218,12 @@ interface CheatDownloads {
     fun extrasByKey(): Map<String, Set<String>> = emptyMap()
     suspend fun prefetch(keys: Collection<List<String>>) {}
     suspend fun sourcesForGame(keys: List<String>, download: Boolean): Map<String, List<Cheat>>? = null
+    sealed interface Outcome {
+        data class Found(val cheats: List<Cheat>) : Outcome
+        data object None : Outcome
+        data object Offline : Outcome
+    }
+    suspend fun forGame(keys: List<String>, download: Boolean): Outcome = Outcome.Offline
 }
 
 object CheatDownloadsUnavailable : CheatDownloads
@@ -240,6 +267,11 @@ interface VideoHooks {
     fun refreshGpuData() {}
     /** A game is running in this process (Android: MainActivity.gameRunning). */
     val gameRunning: Boolean get() = false
+    /** The TV's Bluetooth pairing page can be opened (Android TV); its row is hidden where it can't. */
+    val bluetoothSettingsAvailable: Boolean get() = false
+    fun openBluetoothSettings(): Boolean = false
+    /** Calls [listener] when a controller connects or changes; returns the unregister. */
+    fun onControllerChanged(listener: () -> Unit): () -> Unit = {}
 }
 
 object VideoHooksUnavailable : VideoHooks
@@ -263,6 +295,11 @@ class LibraryPorts(
     val pushAllSaves: () -> Boolean = { true },
     /** Forgets the working-copy sync stamps after a data-folder switch (Android: SrmSync.forget). */
     val forgetSaveSync: () -> Unit = {},
+    /** One game's Saves page data (Android: SrmSync/Transfer Pak hooks; Linux plain until item 9). */
+    /** The Paks row's value for a game (item 8's PaksPopup on Android; empty on Linux until then). */
+    val paksLabel: (String) -> String = { "" },
+    val saveManager: (com.joeysretro.joey64.launcher.host.JoeyPlatform, String) -> com.joeysretro.joey64.saves.SaveManager =
+        { platform, name -> com.joeysretro.joey64.saves.SaveManager(platform, name) },
     /** The settings' copy follows a data-folder move (Android: SettingsMirror.moved). */
     val settingsMoved: suspend (oldTree: String?, onLoading: () -> Unit) -> Unit = { _, _ -> },
     /** Added GPU drivers follow a data-folder move (Android: DriverMirror.sync). */

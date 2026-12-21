@@ -47,7 +47,7 @@ import kotlinx.coroutines.launch
 
 /** A row's tick (this game is in it, or this is what's shown) and its count, in the value colour. */
 @Composable
-internal fun TickCount(on: Boolean, count: Int?, focused: Boolean) {
+fun TickCount(on: Boolean, count: Int?, focused: Boolean) {
     val c = JoeyTheme.colors
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (on) Icon(resPainter(Drawables.ic_tick), contentDescription = resString(Str.collection_chosen),
@@ -57,7 +57,7 @@ internal fun TickCount(on: Boolean, count: Int?, focused: Boolean) {
 }
 
 @Composable
-internal fun GroupLabel(text: String) {
+fun GroupLabel(text: String) {
     Text(text, style = JoeyTheme.type.small, color = JoeyTheme.colors.textDim,
         modifier = Modifier.padding(start = JoeyTheme.spacing.rowPadH, top = 8.dp, bottom = 2.dp))
 }
@@ -69,6 +69,7 @@ internal fun GroupLabel(text: String) {
  */
 @Composable
 fun ShowPopup(model: LibraryModel, onDismiss: () -> Unit) {
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     // Counted from what the grid lays out (Settings › Library's regions and one version per game).
     val games = model.shown.collectAsStateWithLifecycle().value.orEmpty()
     val collections by model.collections.collectAsStateWithLifecycle()
@@ -76,7 +77,7 @@ fun ShowPopup(model: LibraryModel, onDismiss: () -> Unit) {
     val view by model.view.collectAsStateWithLifecycle()
     val counts = remember(games, collections, facts) { LibraryViews.counts(games, collections, facts) }
     var focusedCollection by remember { mutableStateOf<GameCollection?>(null) }
-    val signedIn = com.joeysretro.joey64.achievements.RaBridge.account.collectAsStateWithLifecycle().value != null
+    val signedIn = platform.ports.achievements.account.collectAsStateWithLifecycle().value != null
     val hidden by model.hidden.collectAsStateWithLifecycle()
     var options by remember { mutableStateOf<GameCollection?>(null) }
     var naming by remember { mutableStateOf(false) }
@@ -214,7 +215,7 @@ fun NamePopup(title: String, initial: String, note: String?, renaming: Long?, mo
 
 /** What a library view is called on screen (the Filter chip, Show): a collection by its own name. */
 @Composable
-internal fun viewLabel(v: LibraryView): String = when (v) {
+fun viewLabel(v: LibraryView): String = when (v) {
     LibraryView.All -> resString(Str.library_view_all)
     LibraryView.Favourites -> resString(Str.library_view_favourites)
     LibraryView.Hidden -> resString(Str.library_view_hidden)
@@ -223,4 +224,4 @@ internal fun viewLabel(v: LibraryView): String = when (v) {
 }
 
 /** A filter's name in Show and on the Filter chip. */
-internal fun filterLabel(f: AutoFilter): StrId = f.label
+fun filterLabel(f: AutoFilter): StrId = f.label

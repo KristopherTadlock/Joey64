@@ -38,13 +38,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import com.joeysretro.joey64.launcher.text.resPainter
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.cheats.Cheat
 import com.joeysretro.joey64.cheats.CheatChoices
-import com.joeysretro.joey64.cheats.CheatLists
 import com.joeysretro.joey64.cheats.CheatLogic
 import com.joeysretro.joey64.cheats.CheatNode
 import com.joeysretro.joey64.cheats.CheatOn
@@ -147,15 +145,14 @@ private sealed interface CheatPopup {
 }
 
 /** Phase 7 (RetroAchievements) says when Hardcore is on; until then it never is. */
-private fun hardcoreOn(): Boolean = com.joeysretro.joey64.achievements.RaHardcore.on()
 
 @Composable
 private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hint>) -> Unit, gameShark: GameSharkRow? = null) {
-    val context = LocalContext.current
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     val c = JoeyTheme.colors
     val s = JoeyTheme.spacing
     val scope = rememberCoroutineScope()
-    val store = remember(game.saveName) { GameCheats(context, game.saveName) }
+    val store = remember(game.saveName) { GameCheats(game.saveName, com.joeysretro.joey64.launcher.storage.DataFolders.current(platform).space) }
     var choices by remember { mutableStateOf<CheatChoices?>(null) }
     var lists by remember { mutableStateOf<Lists>(Lists.Loading) }
     var path by remember { mutableStateOf(emptyList<String>()) }
@@ -163,7 +160,7 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
     var focusKey by remember { mutableStateOf<String?>(null) }
     var focused by remember { mutableStateOf<FocusedRow?>(null) }
     var popup by remember { mutableStateOf<CheatPopup?>(null) }
-    val hardcore = hardcoreOn()
+    val hardcore = platform.ports.achievements.hardcoreOn
     val landing = LocalFocusLanding.current
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     // Bumped to land focus on [focusKey] (or the first row): the list scrolls there first, since a
@@ -174,11 +171,11 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
     LaunchedEffect(game) {
         choices = withContext(Dispatchers.IO) { store.read() }
         if (game.keys.isEmpty()) { lists = Lists.Empty(words.get(Str.cheats_still_reading)); return@LaunchedEffect }
-        val download = SettingsStore(context).settings.first().downloadCheats
-        lists = when (val r = CheatLists(context).forGame(game.keys, download)) {
-            is CheatLists.Outcome.Found -> Lists.Ready(CheatLogic.tree(r.cheats))
-            CheatLists.Outcome.None -> Lists.Empty(words.get(Str.cheats_none_yet))
-            CheatLists.Outcome.Offline -> Lists.Empty(words.get(if (download) Str.cheats_go_online else Str.cheats_downloads_off))
+        val download = SettingsStore(platform.dirs).settings.first().downloadCheats
+        lists = when (val r = platform.ports.cheatDownloads.forGame(game.keys, download)) {
+            is com.joeysretro.joey64.launcher.ports.CheatDownloads.Outcome.Found -> Lists.Ready(CheatLogic.tree(r.cheats))
+            com.joeysretro.joey64.launcher.ports.CheatDownloads.Outcome.None -> Lists.Empty(words.get(Str.cheats_none_yet))
+            com.joeysretro.joey64.launcher.ports.CheatDownloads.Outcome.Offline -> Lists.Empty(words.get(if (download) Str.cheats_go_online else Str.cheats_downloads_off))
         }
         landTick++
     }

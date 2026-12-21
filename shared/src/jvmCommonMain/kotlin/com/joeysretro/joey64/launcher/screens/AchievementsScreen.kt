@@ -43,7 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.joeysretro.joey64.launcher.text.resPainter
 import com.joeysretro.joey64.launcher.text.resString
@@ -60,8 +59,6 @@ import com.joeysretro.joey64.achievements.AchSort
 import com.joeysretro.joey64.achievements.GameFilter
 import com.joeysretro.joey64.achievements.GameSort
 import com.joeysretro.joey64.achievements.RaAchievement
-import com.joeysretro.joey64.achievements.RaBadges
-import com.joeysretro.joey64.achievements.RaBridge
 import com.joeysretro.joey64.achievements.RaGame
 import com.joeysretro.joey64.achievements.RaLists
 import com.joeysretro.joey64.launcher.components.Hint
@@ -78,7 +75,6 @@ import com.joeysretro.joey64.launcher.components.rememberBadge
 import com.joeysretro.joey64.launcher.controls.Control
 import com.joeysretro.joey64.launcher.controls.ControlBus
 import com.joeysretro.joey64.launcher.data.LibraryDb
-import com.joeysretro.joey64.launcher.data.get
 import com.joeysretro.joey64.launcher.ingame.SlotDates
 import com.joeysretro.joey64.launcher.ingame.boldParts
 import com.joeysretro.joey64.launcher.text.Words
@@ -122,15 +118,15 @@ fun AchievementsScreen(onHints: (List<Hint>) -> Unit, onClose: () -> Unit) {
 /** A game's page in the launcher (from the games list, or a game's options › Achievements). */
 @Composable
 fun GameAchievementsScreen(game: AchievementsGame, onHints: (List<Hint>) -> Unit, onClose: () -> Unit) {
-    val context = LocalContext.current
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     var data by remember { mutableStateOf<GameData?>(null) }
     LaunchedEffect(game) {
         data = withContext(Dispatchers.IO) {
-            val row = RaBridge.debugCache?.get(game.gameId)?.let { Triple(it.first, it.second, System.currentTimeMillis() - 3_600_000) }
-                ?: LibraryDb.get(context).achievementsOf(game.gameId)
+            val row = platform.ports.achievements.debugCache?.get(game.gameId)?.let { Triple(it.first, it.second, System.currentTimeMillis() - 3_600_000) }
+                ?: platform.libraryDb.achievementsOf(game.gameId)
             if (row == null) GameData(null, emptyList(), 0L)
             else GameData(RaGame.parse(game.gameId, JSONObject(row.first), 0L),
-                RaAchievement.forSetting(RaAchievement.parseList(row.second), com.joeysretro.joey64.achievements.RaSettings.current(context).unofficial), row.third)
+                RaAchievement.forSetting(RaAchievement.parseList(row.second), platform.ports.achievements.unofficial), row.third)
         }
     }
     var showing by remember { mutableStateOf(false) }
@@ -142,31 +138,32 @@ fun GameAchievementsScreen(game: AchievementsGame, onHints: (List<Hint>) -> Unit
 /** The pause menu's Achievements: the same page as a panel over the paused game, rc_client's live list. */
 @Composable
 fun InGameAchievements(title: String, focusId: Int? = null, focusBoard: Int? = null, backLabel: String? = null, onClose: () -> Unit) {
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     val back = backLabel ?: resString(Str.pause_ach_back_to_menu)
     var hints by remember { mutableStateOf(emptyList<Hint>()) }
     var showing by remember { mutableStateOf(false) }
     // The Leaderboards tab (approved 2026-11-04, after the sets): only Hardcore plays have leaderboards (made-up ones
     // with RA_FAKE). A on a board opens its Top scores in the panel's place; B comes back to that board.
-    val boards = remember { if (com.joeysretro.joey64.achievements.RaHardcore.on() || RaBridge.debugCache != null)
-        com.joeysretro.joey64.achievements.RaLeaderboards.list() else emptyList() }
+    val boards = remember { if (platform.ports.achievements.hardcoreOn || platform.ports.achievements.debugCache != null)
+        platform.ports.achievements.boards() else emptyList() }
     var detail by remember { mutableStateOf<com.joeysretro.joey64.achievements.RaBoard?>(null) }
     var backTo by remember { mutableStateOf(focusBoard) }
     // The panel's focus landing, armed as the list and Top scores swap, so focus lands on the new content (it was left
     // on nothing, and then L1/R1 went nowhere: Odin 2 Portal 2026-11-16).
     val landing = remember { arrayOfNulls<com.joeysretro.joey64.launcher.components.FocusLanding>(1) }
     val data = remember {
-        val info = RaBridge.gameInfo().takeIf { it != "null" }
-        val fake = if (info == null) RaBridge.debugCache?.values?.firstOrNull() else null
+        val info = platform.ports.achievements.gameInfo().takeIf { it != "null" }
+        val fake = if (info == null) platform.ports.achievements.debugCache?.values?.firstOrNull() else null
         val g = (info ?: fake?.first)?.let { RaGame.parse(0, JSONObject(it), 0L) }
-        GameData(g, RaAchievement.parseList(if (fake != null) fake.second else RaBridge.achievementList()), System.currentTimeMillis())
+        GameData(g, RaAchievement.parseList(if (fake != null) fake.second else platform.ports.achievements.achievementList()), System.currentTimeMillis())
     }
     val tabs = remember { SetTabStep() }
     JoeyDialog(onDismiss = { if (detail != null) { landing[0]?.arm(); detail = null } else onClose() }, hints = hints, width = 780.dp, onPadButton = { key ->
         if (detail == null) when (key) {
-            android.view.KeyEvent.KEYCODE_BUTTON_L1 -> tabs.step(-1)
-            android.view.KeyEvent.KEYCODE_BUTTON_R1 -> tabs.step(1)
-            android.view.KeyEvent.KEYCODE_BUTTON_L2 -> tabs.page(-1)
-            android.view.KeyEvent.KEYCODE_BUTTON_R2 -> tabs.page(1)
+            com.joeysretro.joey64.platform.PadKey.BUTTON_L1 -> tabs.step(-1)
+            com.joeysretro.joey64.platform.PadKey.BUTTON_R1 -> tabs.step(1)
+            com.joeysretro.joey64.platform.PadKey.BUTTON_L2 -> tabs.page(-1)
+            com.joeysretro.joey64.platform.PadKey.BUTTON_R2 -> tabs.page(1)
         }
     }) {
         Box(Modifier.heightIn(max = 520.dp)) {
@@ -217,9 +214,9 @@ private fun PageShell(onClose: () -> Unit, onTab: ((Int) -> Unit)? = null, onPag
 private fun GamesList(onHints: (List<Hint>) -> Unit, onClose: () -> Unit, focusGame: Long?,
                       filterState: androidx.compose.runtime.MutableState<GameFilter>, sortState: androidx.compose.runtime.MutableState<GameSort>,
                       onOpen: (AchievementsGame) -> Unit) {
-    val context = LocalContext.current
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     val c = JoeyTheme.colors
-    val account by RaBridge.account.collectAsState()
+    val account by platform.ports.achievements.account.collectAsState()
     var games by remember { mutableStateOf<List<RaGame>?>(null) }
     var filter by filterState
     var sort by sortState
@@ -233,7 +230,7 @@ private fun GamesList(onHints: (List<Hint>) -> Unit, onClose: () -> Unit, focusG
     PageShell(onClose = { if (showing) showing = false else onClose() }, onPage = { dir -> scope.launch { pager.page(gamesState, dir, count) } })
     LaunchedEffect(Unit) {
         games = withContext(Dispatchers.IO) {
-            val rows = RaBridge.debugCache?.map { (id, p) -> Triple(id, p.first, 0L) } ?: LibraryDb.get(context).achievementGames()
+            val rows = platform.ports.achievements.debugCache?.map { (id, p) -> Triple(id, p.first, 0L) } ?: platform.libraryDb.achievementGames()
             rows.mapNotNull { (id, json, played) ->
                 try { RaGame.parse(id, JSONObject(json), played) } catch (e: Exception) { null }
             }.filter { it.achievements > 0 }
@@ -287,6 +284,7 @@ private fun GameAchievementsContent(
     boards: List<com.joeysretro.joey64.achievements.RaBoard> = emptyList(), focusBoard: Int? = null,
     onBoard: (com.joeysretro.joey64.achievements.RaBoard) -> Unit = {},
 ) {
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     val c = JoeyTheme.colors
     val words = rememberWords()
     val setWord = tabHint ?: resString(Str.hint_set)
@@ -343,7 +341,7 @@ private fun GameAchievementsContent(
     val g = d.game
     val set = sets.getOrNull(setIdx)?.takeIf { tabbed && !onLb }
     // Unknown emulator warning Off takes it off these pages too (Joey 2026-12-14, the approved rawarn mockup's row).
-    val warningShown = com.joeysretro.joey64.achievements.RaSettings.options(LocalContext.current).collectAsStateWithLifecycle().value?.popWarning ?: true
+    val warningShown = platform.ports.achievements.popWarning.collectAsStateWithLifecycle().value
     val inSet = remember(d, set, warningShown) { RaLists.inSet(d.list, set?.id).let { l -> if (warningShown) l else l.filterNot { it.isWarning } } }
     val shown = remember(inSet, filter, sort) { RaLists.achievements(inSet, filter, sort, live) }
     val now = System.currentTimeMillis()
@@ -512,10 +510,10 @@ private fun LockTile() {
 /** The kept badge for [url], fetching it when it isn't kept yet (the row shows it once it lands). */
 @Composable
 private fun badgeFile(url: String): File? {
-    val context = LocalContext.current
-    var f by remember(url) { mutableStateOf(if (url.isEmpty()) null else RaBadges.kept(context, url)) }
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
+    var f by remember(url) { mutableStateOf(if (url.isEmpty()) null else platform.ports.achievements.badgeKept(url)) }
     if (f == null && url.isNotEmpty()) LaunchedEffect(url) {
-        f = withContext(badgeWaits) { RaBadges.await(context, url, 30_000) }
+        f = withContext(badgeWaits) { platform.ports.achievements.badgeAwait(url, 30_000) }
     }
     return f
 }
@@ -576,20 +574,21 @@ private fun rankLine(words: Words, e: com.joeysretro.joey64.achievements.RaEntry
 @Composable
 private fun LeaderboardRows(boards: List<com.joeysretro.joey64.achievements.RaBoard>, focusBoard: Int?, up: FocusRequester, modifier: Modifier,
                             onOpen: (com.joeysretro.joey64.achievements.RaBoard) -> Unit) {
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     val c = JoeyTheme.colors
     val words = rememberWords()
     val yours = remember { androidx.compose.runtime.mutableStateMapOf<Int, com.joeysretro.joey64.achievements.RaEntries?>() }
     val state = rememberLazyListState()
     LaunchedEffect(boards, focusBoard) {
-        val i = focusBoard?.let { b -> if (b == com.joeysretro.joey64.launcher.ingame.PauseScreen.RUNNING_BOARD) boards.indexOfFirst { it.running } else boards.indexOfFirst { it.id == b } } ?: -1
+        val i = focusBoard?.let { b -> if (b == com.joeysretro.joey64.achievements.RUNNING_BOARD) boards.indexOfFirst { it.running } else boards.indexOfFirst { it.id == b } } ?: -1
         if (i > 0) state.scrollToItem(maxOf(0, i - 2))
     }
-    val landOn = focusBoard?.let { b -> if (b == com.joeysretro.joey64.launcher.ingame.PauseScreen.RUNNING_BOARD) boards.firstOrNull { it.running }?.id else b }
+    val landOn = focusBoard?.let { b -> if (b == com.joeysretro.joey64.achievements.RUNNING_BOARD) boards.firstOrNull { it.running }?.id else b }
         ?.takeIf { id -> boards.any { it.id == id } } ?: boards.first().id
     LazyColumn(modifier.fillMaxWidth().padding(top = 6.dp), state = state) {
         itemsIndexed(boards, key = { _, b -> b.id }) { i, b ->
             if (!b.running && b.id !in yours) LaunchedEffect(b.id) {
-                yours[b.id] = com.joeysretro.joey64.achievements.RaLeaderboards.entries(b.id, around = true, count = 1)
+                yours[b.id] = platform.ports.achievements.boardEntries(b.id, around = true, count = 1)
             }
             val got = yours[b.id]
             val right: AnnotatedString? = when {
@@ -623,6 +622,7 @@ private fun BoardTile(running: Boolean) {
  */
 @Composable
 private fun LeaderboardDetail(board: com.joeysretro.joey64.achievements.RaBoard, game: String, onHints: (List<Hint>) -> Unit) {
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     val c = JoeyTheme.colors
     val words = rememberWords()
     val hBack = resString(Str.hint_back)
@@ -631,8 +631,8 @@ private fun LeaderboardDetail(board: com.joeysretro.joey64.achievements.RaBoard,
     var done by remember { mutableStateOf(false) }
     LaunchedEffect(hBack) { onHints(listOf(Hint("B", hBack))) }
     LaunchedEffect(board.id) {
-        top = com.joeysretro.joey64.achievements.RaLeaderboards.entries(board.id, around = false, first = 1, count = 10)
-        around = com.joeysretro.joey64.achievements.RaLeaderboards.entries(board.id, around = true, count = 5)
+        top = platform.ports.achievements.boardEntries(board.id, around = false, first = 1, count = 10)
+        around = platform.ports.achievements.boardEntries(board.id, around = true, count = 5)
         done = true
     }
     // "Getting the scores…" took the landing; once the rows are there it lands again, on Top 10's first (TV audit 2026-11-29:

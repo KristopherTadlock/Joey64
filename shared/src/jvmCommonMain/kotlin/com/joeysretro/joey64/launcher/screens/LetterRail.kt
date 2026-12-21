@@ -6,7 +6,8 @@ import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.text.resString
-import android.view.KeyEvent
+import com.joeysretro.joey64.platform.PadKey
+import com.joeysretro.joey64.platform.padEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -44,7 +45,6 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import com.joeysretro.joey64.launcher.text.resPainter
 import androidx.compose.ui.unit.dp
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.data.LibraryGame
 import com.joeysretro.joey64.launcher.library.SortBy
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
@@ -199,7 +199,7 @@ private fun RailIcon.drawable(): DrawableId = when (this) {
  * [centres] gets each entry's centre on the rail, for the big tile.
  */
 @Composable
-internal fun LetterRail(plan: RailPlan, current: Int, centres: SnapshotStateMap<Int, Float>, modifier: Modifier = Modifier,
+fun LetterRail(plan: RailPlan, current: Int, centres: SnapshotStateMap<Int, Float>, modifier: Modifier = Modifier,
                         onFocused: (Boolean) -> Unit, onPicked: (Int?) -> Unit, onLeft: () -> Unit, onJump: (Int, Boolean) -> Unit) {
     val c = JoeyTheme.colors
     val entries = plan.entries
@@ -222,21 +222,21 @@ internal fun LetterRail(plan: RailPlan, current: Int, centres: SnapshotStateMap<
                 onPicked(if (it.isFocused) picked else null)
             }
             .onPreviewKeyEvent { e ->
-                val n = e.nativeKeyEvent
-                when (n.keyCode) {
-                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
-                        if (n.action == KeyEvent.ACTION_DOWN) {
-                            picked = plan.step(picked, if (n.keyCode == KeyEvent.KEYCODE_DPAD_UP) -1 else 1)
+                val n = e.padEvent()
+                when (n.code) {
+                    PadKey.DPAD_UP, PadKey.DPAD_DOWN -> {
+                        if (n.down) {
+                            picked = plan.step(picked, if (n.code == PadKey.DPAD_UP) -1 else 1)
                             onPicked(picked)
                         }
                         true
                     }
-                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A -> {
-                        if (n.action == KeyEvent.ACTION_UP) onJump(picked, true)
+                    PadKey.DPAD_CENTER, PadKey.ENTER, PadKey.NUMPAD_ENTER, PadKey.BUTTON_A -> {
+                        if (!n.down) onJump(picked, true)
                         true
                     }
-                    KeyEvent.KEYCODE_DPAD_LEFT -> { if (n.action == KeyEvent.ACTION_DOWN) onLeft(); true }
-                    KeyEvent.KEYCODE_DPAD_RIGHT -> true
+                    PadKey.DPAD_LEFT -> { if (n.down) onLeft(); true }
+                    PadKey.DPAD_RIGHT -> true
                     else -> false
                 }
             }
@@ -286,7 +286,7 @@ internal fun LetterRail(plan: RailPlan, current: Int, centres: SnapshotStateMap<
 
 /** The big tile (mockup screen 3): beside the rail at its entry's height; a letter, an icon, or a month over its year. */
 @Composable
-internal fun BigLetter(entry: RailEntry, centreY: Float, modifier: Modifier = Modifier) {
+fun BigLetter(entry: RailEntry, centreY: Float, modifier: Modifier = Modifier) {
     val c = JoeyTheme.colors
     // Kept inside the grid at both ends, 16 dp in from its top and bottom edges (with the caller's 8 dp at the top): at Z it
     // ran past the bottom and was cut off, and flush with an edge it looked cut too (2026-12-06, Thor: "The popup Z",

@@ -1170,7 +1170,7 @@ class LibraryModel(private val platform: com.joeysretro.joey64.launcher.host.Joe
 
     suspend fun savesCounts(game: LibraryGame): SavesCounts? = withContext(Dispatchers.IO) {
         launcher.saveNameFor(game)?.let { name ->
-            SavesCounts(com.joeysretro.joey64.saves.SaveManager(platform, name).states().size,
+            SavesCounts(platform.ports.saveManager(platform, name).states().size,
                 com.joeysretro.joey64.saves.GameScreenshots(platform, name).list().size)
         }
     }

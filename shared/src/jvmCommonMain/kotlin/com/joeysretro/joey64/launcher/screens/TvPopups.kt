@@ -2,18 +2,12 @@ package com.joeysretro.joey64.launcher.screens
 
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.text.resString
-import android.content.Intent
-import android.hardware.input.InputManager
-import android.os.Handler
-import android.os.Looper
-import android.provider.Settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -32,30 +26,21 @@ import com.joeysretro.joey64.launcher.components.initialFocus
  * (Android doesn't let an app start a screen from behind another app's).
  */
 @Composable
-internal fun NeedsControllerPopup(model: LibraryModel) {
+fun NeedsControllerPopup(model: LibraryModel) {
     val ask = model.needsController.collectAsStateWithLifecycle().value ?: return
-    val context = LocalContext.current
-    val start by rememberUpdatedState<(com.joeysretro.joey64.launcher.library.GameStart) -> Unit> { com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).games.start(it) }
-    fun check() { if (com.joeysretro.joey64.launcher.layout.Tv.controllerConnected(context)) model.controllerConnected(start) }
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
+    val start by rememberUpdatedState<(com.joeysretro.joey64.launcher.library.GameStart) -> Unit> { platform.games.start(it) }
+    fun check() { if (platform.ports.device.controllerConnected()) model.controllerConnected(start) }
     DisposableEffect(Unit) {
-        val im = context.getSystemService(InputManager::class.java)
-        val l = object : InputManager.InputDeviceListener {
-            override fun onInputDeviceAdded(id: Int) = check()
-            override fun onInputDeviceRemoved(id: Int) {}
-            override fun onInputDeviceChanged(id: Int) = check()
-        }
-        im?.registerInputDeviceListener(l, Handler(Looper.getMainLooper()))
-        onDispose { im?.unregisterInputDeviceListener(l) }
+        val off = platform.ports.video.onControllerChanged { check() }
+        onDispose { off() }
     }
     LifecycleResumeEffect(Unit) { check(); onPauseOrDispose { } }
     JoeyDialog(onDismiss = { model.controllerCancelled() }, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_close))), width = 520.dp) {
         Column {
             PopupTitle(resString(Str.tv_connect_title), resString(Str.tv_connect_text, ask.game.title))
-            JoeyRow(resString(Str.tv_bluetooth_settings), Modifier.initialFocus(), detail = resString(Str.tv_bluetooth_settings_detail)) {
-                val opened = listOf(Settings.ACTION_BLUETOOTH_SETTINGS, Settings.ACTION_SETTINGS).any { action ->
-                    try { context.startActivity(Intent(action)); true } catch (e: Exception) { false }
-                }
-                if (!opened) JLog.w("Joey64Library", "no settings page to open for Bluetooth")
+            if (platform.ports.video.bluetoothSettingsAvailable) JoeyRow(resString(Str.tv_bluetooth_settings), Modifier.initialFocus(), detail = resString(Str.tv_bluetooth_settings_detail)) {
+                if (!platform.ports.video.openBluetoothSettings()) JLog.w("Joey64Library", "no settings page to open for Bluetooth")
             }
             JoeyRow(resString(Str.tv_not_now)) { model.controllerCancelled() }
         }

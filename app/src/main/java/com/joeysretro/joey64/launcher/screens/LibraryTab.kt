@@ -88,31 +88,6 @@ private enum class LibPopup { Sort, Regions, Betas, Hidden, Size, Names, Style, 
  * A removed folder's files leave the library; its games' play time, favourites, collections, saves and states
  * stay, and come back with the folder. The last folder can't be removed (the library would go back to first run).
  */
-/**
- * The library's Sort by (Settings › Library's row, and the Library's Sort chip by the filter: approved as drawn
- * 2026-11-12, scratchpad build_sortchip.py / sortchip_mock.png, one setting in both places): the four sorts, the
- * one in use ticked (A picks it and closes), then Favourites first (A switches it).
- */
-@Composable
-fun LibrarySortPopup(onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val store = remember { SettingsStore(context) }
-    val s = store.settings.collectAsState(initial = lastSettings).value ?: return
-    fun set(block: suspend SettingsStore.() -> Unit) { scope.launch { store.block() } }
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_close))), width = 470.dp) {
-        Column {
-            PopupTitle(resString(Str.library_tab_row_sort))
-            for (by in SortBy.entries) JoeyRow(resString(sortLabel(by)), Modifier.initialFocus(by == s.sortBy), detail = resString(by.detail),
-                trailing = if (by == s.sortBy) { _ -> PickerTick() } else null) { set { setSortBy(by) }; onDismiss() }
-            PopupDivider()
-            JoeyRow(resString(Str.library_tab_favourites_first), detail = resString(Str.library_tab_favourites_first_detail),
-                value = if (s.favouritesFirst) resString(Str.common_on) else resString(Str.common_off),
-                sideways = true) { set { setFavouritesFirst(!s.favouritesFirst) } }
-        }
-    }
-}
-
 @Composable
 fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current

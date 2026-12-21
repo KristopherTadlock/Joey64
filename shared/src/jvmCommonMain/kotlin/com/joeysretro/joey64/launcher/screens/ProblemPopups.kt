@@ -2,7 +2,6 @@ package com.joeysretro.joey64.launcher.screens
 
 import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Str
-import com.joeysretro.joey64.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -11,11 +10,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.joeysretro.joey64.launcher.LibraryModel
 import com.joeysretro.joey64.launcher.components.Hint
@@ -35,7 +32,7 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
  * else "Joey64 couldn't start it". Details: File, Folder, Size, MD5, What happened, then OK; B goes back.
  */
 @Composable
-internal fun StartFailedPopup(model: LibraryModel) {
+fun StartFailedPopup(model: LibraryModel) {
     val f = model.startFailed.collectAsStateWithLifecycle().value ?: return
     var details by remember(f) { mutableStateOf(false) }
     val c = JoeyTheme.colors
@@ -90,11 +87,11 @@ internal fun StartFailedPopup(model: LibraryModel) {
  * Details (mismatch): this player's file and MD5.
  */
 @Composable
-internal fun NetEndedPopup(model: LibraryModel) {
+fun NetEndedPopup(model: LibraryModel) {
     val n = model.netEnded.collectAsStateWithLifecycle().value ?: return
     var details by remember(n) { mutableStateOf(false) }
     val c = JoeyTheme.colors
-    val context = LocalContext.current
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     val turned = n.need == com.joeysretro.joey64.launcher.GameStartFailed.Need.NetTurnedDown
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
     fun w(id: StrId, vararg args: Any) = words.get(id, *args)
@@ -134,7 +131,7 @@ internal fun NetEndedPopup(model: LibraryModel) {
                     val host = n.hostName ?: w(Str.netplay_the_host)
                     PopupTitle(if (n.hostName != null) w(Str.netplay_ended_cant_join_named, n.hostName!!) else w(Str.netplay_ended_cant_join))
                     PromptText(AnnotatedStringOf(w(Str.netplay_ended_full, host)))
-                    JoeyOption(w(Str.netplay_ended_try_again), Modifier.initialFocus()) { model.netTryAgain { com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).games.start(it) } }
+                    JoeyOption(w(Str.netplay_ended_try_again), Modifier.initialFocus()) { model.netTryAgain { platform.games.start(it) } }
                     JoeyOption(w(Str.common_ok)) { model.netEndedSeen() }
                 }
                 n.need == com.joeysretro.joey64.launcher.GameStartFailed.Need.NetUnreachable -> {
@@ -174,10 +171,10 @@ private fun AnnotatedStringOf(s: String) = androidx.compose.ui.text.AnnotatedStr
  * folder again opens Android's folder picker; Not now (and B) closes it.
  */
 @Composable
-internal fun LostFolderPopup(model: LibraryModel) {
+fun LostFolderPopup(model: LibraryModel) {
     val ask = model.lostFolder.collectAsStateWithLifecycle().value ?: return
-    val context = LocalContext.current
-    val store = remember { com.joeysretro.joey64.launcher.settings.SettingsStore(context) }
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
+    val store = remember { com.joeysretro.joey64.launcher.settings.SettingsStore(platform.dirs) }
     val folders = store.settings.collectAsStateWithLifecycle(initialValue = null).value?.romFolders.orEmpty().toList()
     val picker = rememberBiosPicker(ask.tree) { uri -> uri?.let { model.lostChosen(it, folders) } }
     val words = com.joeysretro.joey64.launcher.text.rememberWords()

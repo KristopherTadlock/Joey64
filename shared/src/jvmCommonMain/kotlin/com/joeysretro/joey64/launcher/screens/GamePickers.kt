@@ -5,7 +5,7 @@ import com.joeysretro.joey64.launcher.components.PickerTick
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
-import android.view.KeyEvent
+import com.joeysretro.joey64.platform.PadKey
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,7 +21,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import com.joeysretro.joey64.launcher.text.resPainter
 import com.joeysretro.joey64.launcher.text.resPlural
 import com.joeysretro.joey64.launcher.text.resString
@@ -35,7 +34,6 @@ import com.joeysretro.joey64.launcher.components.PopupNote
 import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.data.LibraryDb
-import com.joeysretro.joey64.launcher.data.get
 import com.joeysretro.joey64.launcher.data.LibraryGame
 import com.joeysretro.joey64.launcher.library.GameLauncher
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
@@ -51,7 +49,7 @@ import kotlinx.coroutines.withContext
  */
 /** B from Pick a game comes back to the Pick a game row it was opened from (A8, 2026-11-12): set when that row
  *  opens the list, cleared by a pick there and read once by the popup that comes back. */
-internal object PickReturn { var armed = false
+object PickReturn { var armed = false
     fun take(): Boolean = armed.also { armed = false } }
 
 @Composable
@@ -68,7 +66,7 @@ fun GamesForPopup(
     onPickGame: () -> Unit,
     onRemoved: (String) -> Unit,
 ) {
-    val context = LocalContext.current
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     var games by remember { mutableStateOf(gamesWithOwn()) }
     val fromPick = remember { PickReturn.take() }
     // A game's own file is named by its save name made safe (ControlsStore.safe: reserved characters replaced, cut at
@@ -77,7 +75,7 @@ fun GamesForPopup(
     var info by remember { mutableStateOf(emptyMap<String, OwnGame>()) }
     LaunchedEffect(games) {
         info = withContext(Dispatchers.IO) {
-            val db = LibraryDb.get(context)
+            val db = platform.libraryDb
             games.associateWith { g ->
                 val save = try { db.fileNameWith(g) { com.joeysretro.joey64.controls.ControlsStore.safe(GameStates.saveNameOf(it)) } } catch (e: Exception) { null }
                     ?.let(GameStates::saveNameOf) ?: g
@@ -110,7 +108,7 @@ fun GamesForPopup(
             else listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_close))),
         onPadButton = { code ->
             val g = focusedGame
-            if (code == KeyEvent.KEYCODE_BUTTON_X && g != null) asking = g
+            if (code == PadKey.BUTTON_X && g != null) asking = g
         }) {
         Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
             PopupTitle(title, subtitle)
@@ -137,7 +135,7 @@ fun GamesForPopup(
  */
 @Composable
 fun PickGamePopup(subtitle: String, onDismiss: () -> Unit, excludeSave: String? = null, excludeTitle: String? = null, onPick: (String, String) -> Unit) {
-    val context = LocalContext.current
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var games by remember { mutableStateOf<List<LibraryGame>?>(null) }
     // A game whose files can't be read now (its ROMs folder can't be reached): said under the title, where A did
@@ -147,10 +145,10 @@ fun PickGamePopup(subtitle: String, onDismiss: () -> Unit, excludeSave: String? 
     LaunchedEffect(Unit) {
         games = withContext(Dispatchers.IO) {
             try {
-                val db = LibraryDb.get(context)
+                val db = platform.libraryDb
                 val all = db.libraryGames()
                 if (excludeSave == null) all else {
-                    val launcher = GameLauncher(com.joeysretro.joey64.platform.AndroidJoeyPlatform(context), db)
+                    val launcher = GameLauncher(platform, db)
                     all.filter { it.title != excludeTitle || runCatching { launcher.saveNameFor(it) }.getOrNull() != excludeSave }
                 }
             } catch (e: Exception) { JLog.e(TAG, "library: $e"); emptyList() }
@@ -172,7 +170,7 @@ fun PickGamePopup(subtitle: String, onDismiss: () -> Unit, excludeSave: String? 
                             looking = true
                             scope.launch {
                                 val save = withContext(Dispatchers.IO) {
-                                    try { GameLauncher(com.joeysretro.joey64.platform.AndroidJoeyPlatform(context), LibraryDb.get(context)).saveNameFor(g) } catch (e: Exception) { JLog.e(TAG, "${g.title}: $e"); null }
+                                    try { GameLauncher(platform, platform.libraryDb).saveNameFor(g) } catch (e: Exception) { JLog.e(TAG, "${g.title}: $e"); null }
                                 }
                                 looking = false
                                 if (save != null) onPick(save, g.title) else { JLog.e(TAG, "no readable file for ${g.title}"); cantRead = g.title }

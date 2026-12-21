@@ -21,7 +21,7 @@ import com.joeysretro.joey64.launcher.text.Words
  * stray press changes nothing.
  */
 @Composable
-internal fun ResetTabPopup(title: String, note: String, keep: String, reset: String, onDismiss: () -> Unit, onReset: () -> Unit) {
+fun ResetTabPopup(title: String, note: String, keep: String, reset: String, onDismiss: () -> Unit, onReset: () -> Unit) {
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_close))), width = 470.dp) {
         Column {
             PopupTitle(title, note)
@@ -33,7 +33,7 @@ internal fun ResetTabPopup(title: String, note: String, keep: String, reset: Str
 
 /** A game with nothing of its own on this tab: nothing to reset, so only OK. */
 @Composable
-internal fun NothingToResetPopup(title: String, note: String, onDismiss: () -> Unit) {
+fun NothingToResetPopup(title: String, note: String, onDismiss: () -> Unit) {
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_close))), width = 470.dp) {
         Column {
             PopupTitle(title, note)
@@ -43,7 +43,7 @@ internal fun NothingToResetPopup(title: String, note: String, onDismiss: () -> U
 }
 
 /** The hints with "Start Reset tab" before L/R (the mockup's place), or before the last one (Back). */
-internal fun withResetHint(words: Words, hints: List<Hint>): List<Hint> {
+fun withResetHint(words: Words, hints: List<Hint>): List<Hint> {
     val start = Hint("Start", words.get(Str.hint_reset_tab))
     if (start in hints || hints.isEmpty()) return hints
     val at = hints.indexOfFirst { it.key == "L/R" }.takeIf { it >= 0 } ?: hints.lastIndex
@@ -51,4 +51,4 @@ internal fun withResetHint(words: Words, hints: List<Hint>): List<Hint> {
 }
 
 /** "Its 2 changes [where] go" / "Its 1 change [where] goes": a game's changes, counted as the chip's list counts them. */
-internal fun changesGo(words: Words, n: Int, where: String) = words.plural(Plurals.reset_changes_go, n, n, where)
+fun changesGo(words: Words, n: Int, where: String) = words.plural(Plurals.reset_changes_go, n, n, where)

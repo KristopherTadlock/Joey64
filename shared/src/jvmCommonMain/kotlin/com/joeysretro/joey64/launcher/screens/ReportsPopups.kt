@@ -32,12 +32,13 @@ import com.joeysretro.joey64.launcher.text.Words
 /** Screen 4: every field a report holds, and what never goes (server/reports/README.md). */
 @Composable
 fun WhatsSentPopup(onDismiss: () -> Unit) {
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
-    TextBoxPopup(resString(Str.reports_whats_sent_title), null, whatsSent(words, com.joeysretro.joey64.BuildConfig.VERSION_NAME), onDismiss)
+    TextBoxPopup(resString(Str.reports_whats_sent_title), null, whatsSent(words, platform.build.versionName), onDismiss)
 }
 
 /** What's sent, and in a testing build (ReportSender sends every session's log there) the line that says so. */
-internal fun whatsSent(words: Words, version: String): String =
+fun whatsSent(words: Words, version: String): String =
     words.get(Str.reports_whats_sent_1) +
         (if (com.joeysretro.joey64.launcher.update.Releases.isTesting(version)) words.get(Str.reports_whats_sent_testing) else "") +
         words.get(Str.reports_whats_sent_2)
@@ -58,11 +59,11 @@ fun SendReportsPopup(on: Boolean, onDismiss: () -> Unit, onSet: (Boolean) -> Uni
             JoeyRow(resString(Str.common_on), Modifier.initialFocus(!fromSent && on), detail = resString(Str.reports_on_detail),
                 trailing = if (on) { _ -> PickerTick() } else null) { onSet(true) }
             // Send now (approved feedback1 screen 7): what's waiting goes at once, even if a report already went today.
-            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
             val scope = androidx.compose.runtime.rememberCoroutineScope()
             var result by remember { mutableStateOf<String?>(null) }
-            var sentAt by remember { mutableStateOf(com.joeysretro.joey64.reports.ReportPrefs.lastSentAt(ctx)) }
-            val sentDay = remember(sentAt) { com.joeysretro.joey64.reports.ReportPrefs.sentDayLabel(com.joeysretro.joey64.reports.ReportPrefs.lastSentDay(ctx)) }
+            var sentAt by remember { mutableStateOf(platform.ports.reports.lastSentAt) }
+            val sentDay = remember(sentAt) { platform.ports.reports.sentDayLabel }
             // The day limit's second half goes on the grey line: the value is one line of 220 dp at most (the Duo cut
             // "Sent enough for today · the rest go tomorrow" at "the rest g…").
             var resultLine by remember { mutableStateOf<String?>(null) }
@@ -76,21 +77,21 @@ fun SendReportsPopup(on: Boolean, onDismiss: () -> Unit, onSet: (Boolean) -> Uni
                 if (on && result != sending) {
                     result = sending
                     scope.launch {
-                        val out = com.joeysretro.joey64.reports.ReportSender.maybeSend(ctx, force = true)
-                        sentAt = com.joeysretro.joey64.reports.ReportPrefs.lastSentAt(ctx)
+                        val out = platform.ports.reports.maybeSend(force = true)
+                        sentAt = platform.ports.reports.lastSentAt
                         resultLine = when (out) {
-                            com.joeysretro.joey64.reports.ReportSender.Outcome.DayLimit -> words.get(Str.reports_rest_tomorrow)
-                            com.joeysretro.joey64.reports.ReportSender.Outcome.SlowDown -> words.get(Str.reports_try_in_a_minute)
+                            com.joeysretro.joey64.launcher.ports.ReportsPort.Outcome.DayLimit -> words.get(Str.reports_rest_tomorrow)
+                            com.joeysretro.joey64.launcher.ports.ReportsPort.Outcome.SlowDown -> words.get(Str.reports_try_in_a_minute)
                             else -> null
                         }
                         result = when (out) {
-                            com.joeysretro.joey64.reports.ReportSender.Outcome.Sent -> words.get(Str.reports_sent)
-                            com.joeysretro.joey64.reports.ReportSender.Outcome.NothingToSend -> words.get(Str.reports_nothing_to_send)
-                            com.joeysretro.joey64.reports.ReportSender.Outcome.Failed -> words.get(Str.reports_no_internet)
+                            com.joeysretro.joey64.launcher.ports.ReportsPort.Outcome.Sent -> words.get(Str.reports_sent)
+                            com.joeysretro.joey64.launcher.ports.ReportsPort.Outcome.NothingToSend -> words.get(Str.reports_nothing_to_send)
+                            com.joeysretro.joey64.launcher.ports.ReportsPort.Outcome.Failed -> words.get(Str.reports_no_internet)
                             // 2026-11-17
-                            com.joeysretro.joey64.reports.ReportSender.Outcome.DayLimit -> words.get(Str.reports_day_limit)
+                            com.joeysretro.joey64.launcher.ports.ReportsPort.Outcome.DayLimit -> words.get(Str.reports_day_limit)
                             // The per-minute 429 (2026-11-17).
-                            com.joeysretro.joey64.reports.ReportSender.Outcome.SlowDown -> words.get(Str.reports_too_often)
+                            com.joeysretro.joey64.launcher.ports.ReportsPort.Outcome.SlowDown -> words.get(Str.reports_too_often)
                             null -> words.get(Str.reports_already_sending)
                         }
                     }
@@ -100,18 +101,18 @@ fun SendReportsPopup(on: Boolean, onDismiss: () -> Unit, onSet: (Boolean) -> Uni
             JoeyOption(resString(Str.reports_whats_sent_title), Modifier.initialFocus(fromSent), value = "›") { whatsSent = true }
             // Report ID (approved reportid mockup 2026-12-07): the ID itself, A copies it
             // ("Copied" for 3 s, as About's Copy device info); Make a new ID is the old Reset.
-            var shown by remember { mutableStateOf(com.joeysretro.joey64.reports.ReportPrefs.shownId(ctx)) }
+            var shown by remember { mutableStateOf(platform.ports.reports.shownId) }
             var copied by remember { mutableStateOf(false) }
             androidx.compose.runtime.LaunchedEffect(copied) { if (copied) { kotlinx.coroutines.delay(3_000L); copied = false } }
             JoeyRow(resString(Str.reports_report_id), value = if (copied) resString(Str.about_copied) else shown,
                 detail = resString(Str.reports_id_line)) {
-                com.joeysretro.joey64.platform.AndroidClipboard(ctx).setText(shown, words.get(Str.reports_report_id))
+                platform.clipboard.setText(shown, words.get(Str.reports_report_id))
                 copied = true
             }
             JoeyRow(resString(Str.reports_make_new_id), value = if (reset) resString(Str.reports_new_id_made) else "›",
                 detail = resString(Str.reports_make_new_id_line)) {
                 onResetId(); reset = true; copied = false
-                shown = com.joeysretro.joey64.reports.ReportPrefs.shownId(ctx)
+                shown = platform.ports.reports.shownId
             }
         }
     }

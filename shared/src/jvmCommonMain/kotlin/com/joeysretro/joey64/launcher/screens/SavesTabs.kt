@@ -6,7 +6,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.platform.LocalContext
 import com.joeysretro.joey64.launcher.components.Hint
 import com.joeysretro.joey64.launcher.controls.Control
 import com.joeysretro.joey64.launcher.controls.ControlBus
@@ -23,9 +22,9 @@ import kotlinx.coroutines.withContext
 @Composable
 fun SavesTabsHost(g: SavesGame, on: Int, onTab: (Int) -> Unit, onHints: (List<Hint>) -> Unit,
                   content: @Composable (hints: (List<Hint>) -> Unit, tabs: @Composable () -> Unit) -> Unit) {
-    val context = LocalContext.current
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     val shots by produceState<Int?>(null, g.saveName) {
-        value = withContext(Dispatchers.IO) { GameScreenshots(context.applicationContext, g.saveName).list().size }
+        value = withContext(Dispatchers.IO) { GameScreenshots(platform, g.saveName).list().size }
     }
     val count = shots ?: 0
     // Read through state, not captured: a reference to a local fun (`::go`) was memoized with the first

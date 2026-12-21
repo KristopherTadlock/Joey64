@@ -2,7 +2,6 @@ package com.joeysretro.joey64.launcher.screens
 
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.text.resString
-import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +35,7 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
  */
 /** The download card's bar: "English speech model", "18 of 40 MB" (also Options › Speech model's, SpeechModelPopup). */
 @Composable
-internal fun VoiceProgress(m: com.joeysretro.joey64.launcher.ports.Voice.Model, done: Long) {
+fun VoiceProgress(m: com.joeysretro.joey64.launcher.ports.Voice.Model, done: Long) {
     Column(Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(bottom = 10.dp)) {
         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
             Text(resString(Str.speech_bar_name, resString(m.label)), style = JoeyTheme.type.note, color = JoeyTheme.colors.text,
@@ -51,7 +50,7 @@ internal fun VoiceProgress(m: com.joeysretro.joey64.launcher.ports.Voice.Model, 
 }
 
 @Composable
-internal fun NeedsVoicePopup(model: LibraryModel, start: (com.joeysretro.joey64.launcher.library.GameStart) -> Unit) {
+fun NeedsVoicePopup(model: LibraryModel, start: (com.joeysretro.joey64.launcher.library.GameStart) -> Unit) {
     val ask = model.needsVoice.collectAsStateWithLifecycle().value ?: return
     val m = ask.model
     // Densha de Go! 64 (issue #18) has the same cards, said for the game instead of Pikachu.

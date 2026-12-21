@@ -43,18 +43,17 @@ import com.joeysretro.joey64.launcher.components.JoeyRow
 import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
-import com.joeysretro.joey64.staterequest.StateRequests
 import com.joeysretro.joey64.launcher.ports.StateRequestsPort
 import com.joeysretro.joey64.launcher.ports.StateRequestsPort.Answer
 
 /**
  * Asks for a save state of a game on the wanted list (approved mockup 2026-11-12, scratchpad build_staterq.py /
- * staterq_mock.png, "Approve as drawn"), over the library after a play that [StateRequests.decide] picked a state from.
+ * staterq_mock.png, "Approve as drawn"), over the library after a play that [the port's decide] picked a state from.
  * One list with the panel at the right: Yes, send it (focused), Not now (B too), Don't ask for this game, Don't ask
  * again. The panel says why we want it and what's sent, or what the focused answer does.
  */
 @Composable
-internal fun StateRequestPopup(ask: StateRequestsPort.Ask, model: LibraryModel, onAnswer: (Answer) -> Unit) {
+fun StateRequestPopup(ask: StateRequestsPort.Ask, model: LibraryModel, onAnswer: (Answer) -> Unit) {
     val c = JoeyTheme.colors
     val game = remember(ask) { model.gameByMd5(ask.wanted.md5) }
     // The Short name, as the drawing and the library tiles have it: it sits in sentences ("Help Joey64 with ...").
@@ -109,7 +108,7 @@ private val ROWS = listOf(
 )
 
 /** Why we want [ask]'s state: the wanted list's why (a widescreen or 60 fps code), or its need line for a problem. */
-internal fun whyLine(words: Words, ask: StateRequestsPort.Ask): String = when {
+fun whyLine(words: Words, ask: StateRequestsPort.Ask): String = when {
     // The need line comes from the wanted list as it is (data, in English).
     ask.wanted.kind == StateRequestsPort.Kind.Problem -> words.get(Str.staterq_why_problem, ask.wanted.need.trimEnd('.'))
     ask.wanted.why.contains("60") -> words.get(Str.staterq_why_60fps)
@@ -120,7 +119,7 @@ internal fun whyLine(words: Words, ask: StateRequestsPort.Ask): String = when {
 }
 
 /** "A save state from 12 minutes into this play". */
-internal fun fromLine(words: Words, ask: StateRequestsPort.Ask): String {
+fun fromLine(words: Words, ask: StateRequestsPort.Ask): String {
     val m = (ask.state.playAt / 60).coerceAtLeast(1).toInt()
     return words.plural(Plurals.staterq_from, m, m)
 }

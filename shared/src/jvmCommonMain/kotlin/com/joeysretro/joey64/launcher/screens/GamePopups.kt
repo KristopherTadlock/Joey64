@@ -99,24 +99,24 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
     // Read again after a Box art choice, so the popup shows the new cover.
     var version by remember { mutableIntStateOf(0) }
     // Paks (approved paksmenu mockup 2026-11-17, screens 1 and 3): its card takes this one's place, B comes back to the row.
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     var paksOpen by remember(game.id) { mutableStateOf(false) }
     var paksBack by remember(game.id) { mutableStateOf(false) }
     val saveName by produceState<String?>(null, game.id) { value = model.saveNameOf(game) }
     val paksValue by produceState<String?>(null, game.id, saveName, paksOpen) {
-        value = saveName?.let { n -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { paksLabel(context, n) } }
+        value = saveName?.let { n -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { platform.ports.paksLabel(n) } }
     }
     // Speech model (approved spoff mockup 2026-12-06, shots 1-4): only in a game that listens, after Paks.
-    val speech = remember(game.id) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).ports.voice.forCode(game.headerId)?.takeIf { it.md5 != null } }
+    val speech = remember(game.id) { platform.ports.voice.forCode(game.headerId)?.takeIf { it.md5 != null } }
     var speechOpen by remember(game.id) { mutableStateOf(false) }
     var speechBack by remember(game.id) { mutableStateOf(false) }
     val speechReady by produceState<Boolean?>(null, game.id, speechOpen) {
-        value = speech?.let { m -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).ports.voice.ready(m) } }
+        value = speech?.let { m -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { platform.ports.voice.ready(m) } }
     }
     val details by produceState<GameDetails?>(null, game.id, version) { value = model.details(game) }
     val inDetails = popup == GamePopup.Details
     // Achievements only while signed in to RetroAchievements (approved: no signed-out state).
-    val signedIn = com.joeysretro.joey64.achievements.RaBridge.account.collectAsState().value != null
+    val signedIn = platform.ports.achievements.account.collectAsState().value != null
     // Game settings' value (approved mockup 2026-11-07): "3 changed" or "Global".
     // Opened again after a page (A8), they start with the values they last had, so the row focus goes back to is there.
     val kept = model.optionsLabels?.takeIf { it.first == game.id }
@@ -138,7 +138,7 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
     if (paksOpen) {
         val n = saveName
         if (n == null) paksOpen = false
-        else { PaksPopup(n, com.joeysretro.joey64.launcher.components.gameName(game.title)) { paksOpen = false; paksBack = true }; return }
+        else { val slot = com.joeysretro.joey64.launcher.LocalLauncherSlots.current.paks; if (slot == null) paksOpen = false else { slot(n, com.joeysretro.joey64.launcher.components.gameName(game.title)) { paksOpen = false; paksBack = true }; return } }
     }
     if (speechOpen && speech != null) {
         SpeechModelPopup(game.headerId, speech, speechReady == true, model) { speechOpen = false; speechBack = true }
@@ -246,8 +246,9 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
  */
 @Composable
 private fun VersionsBody(v: com.joeysretro.joey64.launcher.library.LibraryArrange.Versions, model: LibraryModel, onPick: (LibraryGame) -> Unit) {
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     val labels = remember(v) { model.versionLabels(v) }
-    val signedIn = com.joeysretro.joey64.achievements.RaBridge.account.collectAsState().value != null
+    val signedIn = platform.ports.achievements.account.collectAsState().value != null
     val withSets = model.facts.collectAsState().value?.withSets.orEmpty()
     val name = remember(v) { com.joeysretro.joey64.launcher.library.LibraryArrange.shortTitle(v.plays.title).lowercase() }
     val w = com.joeysretro.joey64.launcher.text.rememberWords()
@@ -343,8 +344,8 @@ private fun BoxArtPopup(game: LibraryGame, d: GameDetails?, model: LibraryModel,
     val c = JoeyTheme.colors
     val scope = rememberCoroutineScope()
     val pick = rememberFilePicker(FileFilter(listOf("image/*"), setOf("png", "jpg", "jpeg", "webp", "bmp"))) { ref ->
-        val uri = ref?.value?.let { android.net.Uri.parse(it) }
-        if (uri != null) scope.launch { onDone(model.chooseImage(game, uri.toString())) }
+        val uri = ref?.value
+        if (uri != null) scope.launch { onDone(model.chooseImage(game, uri)) }
     }
     val inUse = d?.art
     JoeyDialog(onDismiss = { onDone(false) }, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_close))), width = 300.dp) {

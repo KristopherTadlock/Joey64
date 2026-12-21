@@ -3,8 +3,8 @@ package com.joeysretro.joey64.launcher.screens
 import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Str
-import android.content.Intent
-import android.view.KeyEvent
+import com.joeysretro.joey64.platform.PadKey
+import com.joeysretro.joey64.platform.padEvent
 import com.joeysretro.joey64.launcher.components.PlatformBackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -50,7 +50,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.launcher.components.DescriptionLine
 import com.joeysretro.joey64.launcher.components.Hint
@@ -92,10 +91,10 @@ fun ScreenshotsScreen(g: SavesGame, onHints: (List<Hint>) -> Unit,
                       tabs: (@Composable () -> Unit)? = null,
                       /** The last one deleted: with the tabs, back to Saves rather than the library. */
                       onEmpty: (() -> Unit)? = null, onClose: () -> Unit) {
-    val context = LocalContext.current
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     val c = JoeyTheme.colors
     val s = JoeyTheme.spacing
-    val shots = remember(g.saveName) { GameScreenshots(context.applicationContext, g.saveName) }
+    val shots = remember(g.saveName) { GameScreenshots(platform, g.saveName) }
     val scope = rememberCoroutineScope()
     var version by remember { mutableIntStateOf(0) }
     var focused by remember { mutableIntStateOf(0) }
@@ -129,7 +128,7 @@ fun ScreenshotsScreen(g: SavesGame, onHints: (List<Hint>) -> Unit,
         popup = null
         scope.launch {
             val ref = withContext(Dispatchers.IO) { shots.shareRef(shot.name) } ?: return@launch
-            com.joeysretro.joey64.platform.AndroidShareService(context).shareDocument(ref, "image/png", null)
+            platform.share.shareDocument(ref, "image/png", null)
         }
     }
 
@@ -241,13 +240,13 @@ private fun ShotViewer(g: SavesGame, shots: GameScreenshots, shot: GameScreensho
                     onDragEnd = { if (kotlin.math.abs(dx) > 48.dp.toPx()) move(if (dx < 0) 1 else -1) }) { _, amount -> dx += amount }
             }
             .onPreviewKeyEvent { e ->
-                val k = e.nativeKeyEvent
-                val d = when (k.keyCode) {
-                    KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_BUTTON_L1 -> -1
-                    KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_BUTTON_R1 -> 1
+                val k = e.padEvent()
+                val d = when (k.code) {
+                    PadKey.DPAD_LEFT, PadKey.BUTTON_L1 -> -1
+                    PadKey.DPAD_RIGHT, PadKey.BUTTON_R1 -> 1
                     else -> 0
                 }
-                if (d != 0 && k.action == KeyEvent.ACTION_DOWN) onMove(d)
+                if (d != 0 && k.down) onMove(d)
                 d != 0
             }, contentAlignment = Alignment.Center) {
             picture?.let { Image(it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) }

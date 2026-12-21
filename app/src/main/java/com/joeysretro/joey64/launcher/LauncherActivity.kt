@@ -464,7 +464,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             // Controls' Search settings (queue 39): Settings opens at the picked row, and B there goes back to Controls.
             var settingsSeek by remember { mutableStateOf<String?>(null) }
             var settingsFromControls by remember { mutableStateOf(false) }
-            val controlsBack = remember { com.joeysretro.joey64.launcher.screens.ControlsBack() }
+            val controlsBack = remember { com.joeysretro.joey64.launcher.components.ControlsBack() }
             LaunchedEffect(place) { if (place != RailPlace.Settings) { settingsSeek = null; settingsFromControls = false } }
             // A texture pack notification tapped (approved mockup texpacks4): its game's Texture pack row in Settings › Video.
             val texOpen by com.joeysretro.joey64.video.TexConvert.openPanel
