@@ -1903,13 +1903,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 if (!hasExtra(EXTRA_SOURCE_URI)) putExtra(EXTRA_SOURCE_URI, d.toString())
                 if (!hasExtra(EXTRA_SOURCE_NAME)) displayName(d)?.let { putExtra(EXTRA_SOURCE_NAME, it) }
             }
-            putExtra(EXTRA_ROM_PATH, rom)
-            putExtra(EXTRA_SAVE_NAME, startSave ?: st.saveName)
-            gameMd5?.let { putExtra(EXTRA_KNOWN_MD5, it) } ?: removeExtra(EXTRA_KNOWN_MD5)
-            removeExtra(EXTRA_LOAD_STATE); removeExtra(EXTRA_PLAY_NOTE)
-            putExtra(EXTRA_CASUAL_STATE, false)
-            putExtra(EXTRA_WAS_HARDCORE, false)
-            putExtra(EXTRA_HARDCORE_PLAY, true)
+            GameLaunchIntents.applyTo(this, com.joeysretro.joey64.game.RestartRules.inHardcore(
+                GameLaunchIntents.fromIntent(this@MainActivity.intent, devBuild), rom, startSave ?: st.saveName, gameMd5,
+                sourceUri = getStringExtra(EXTRA_SOURCE_URI), sourceName = getStringExtra(EXTRA_SOURCE_NAME)))
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         plannedRestart("settings", "hardcore")
@@ -1947,16 +1943,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                         if (!hasExtra(EXTRA_SOURCE_URI)) putExtra(EXTRA_SOURCE_URI, d.toString())
                         if (!hasExtra(EXTRA_SOURCE_NAME)) displayName(d)?.let { putExtra(EXTRA_SOURCE_NAME, it) }
                     }
-                    putExtra(EXTRA_ROM_PATH, rom)
-                    putExtra(EXTRA_SAVE_NAME, startSave ?: st.saveName)
-                    gameMd5?.let { putExtra(EXTRA_KNOWN_MD5, it) } ?: removeExtra(EXTRA_KNOWN_MD5)
-                    if (saved) putExtra(EXTRA_LOAD_STATE, STATE_RECOVERY) else removeExtra(EXTRA_LOAD_STATE)
                     // A fresh restart of a start from another app: not Continue on Play's question (or its Always) again.
-                    if (fresh) removeExtra(EXTRA_OUTSIDE_START)
                     // Coming back from a state is a state load, so the restarted play is Casual; a Hardcore play says so
                     // with the approved Hardcore off pop-up (part B mockup 2026-11-16, screen 3).
-                    putExtra(EXTRA_CASUAL_STATE, saved)
-                    putExtra(EXTRA_WAS_HARDCORE, saved && com.joeysretro.joey64.achievements.RaHardcore.on())
+                    GameLaunchIntents.applyTo(this, com.joeysretro.joey64.game.RestartRules.forSettings(
+                        GameLaunchIntents.fromIntent(this@MainActivity.intent, devBuild), rom, startSave ?: st.saveName,
+                        gameMd5, fresh, saved, com.joeysretro.joey64.achievements.RaHardcore.on(),
+                        sourceUri = getStringExtra(EXTRA_SOURCE_URI), sourceName = getStringExtra(EXTRA_SOURCE_NAME)))
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 plannedRestart("settings", "settings")
@@ -5874,7 +5867,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         /** The environment keys Settings set at the last game start (not --es env's), cleared at the next one. */
         private val settingsEnvKeys = HashSet<String>()
         /** A core in one frame this long is stuck (a frame takes ms): no quit save is taken from it. */
-        private const val STUCK_MS = 2000L
+        private const val STUCK_MS = com.joeysretro.joey64.game.QuitRules.STUCK_MS
         /** The folder picker for a file:// game ([askFileFolder]); GameOverlay's registry codes start at 0x10000. */
         private const val REQ_FILE_FOLDER = 4201
         /**
@@ -5932,55 +5925,55 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         /** An intent for the game screen through [GAME_START]: use it for every start from inside Joey64. */
         fun gameStart(context: Context): Intent = Intent().setClassName(context, GAME_START)
         /** switchGame -> the next process: the ROM already unpacked, and its save name. */
-        const val EXTRA_ROM_PATH = "com.joeysretro.joey64.ROM_PATH"
-        const val EXTRA_SAVE_NAME = "com.joeysretro.joey64.SAVE_NAME"
+        const val EXTRA_ROM_PATH = com.joeysretro.joey64.game.GameLaunch.EXTRA_ROM_PATH
+        const val EXTRA_SAVE_NAME = com.joeysretro.joey64.game.GameLaunch.EXTRA_SAVE_NAME
         /** switchGame -> the next process: this game was sent by another app, so Continue on Play applies ([outsideStart]). */
-        const val EXTRA_OUTSIDE_START = "com.joeysretro.joey64.OUTSIDE_START"
+        const val EXTRA_OUTSIDE_START = com.joeysretro.joey64.game.GameLaunch.EXTRA_OUTSIDE_START
         /** The launcher: load this state once the game is up, [STATE_AUTO] (Continue) or [STATE_RECOVERY] (after a crash). */
-        const val EXTRA_LOAD_STATE = "com.joeysretro.joey64.LOAD_STATE"
+        const val EXTRA_LOAD_STATE = com.joeysretro.joey64.game.GameLaunch.EXTRA_LOAD_STATE
         /** The launcher: [EXTRA_LOAD_STATE] is a state the user chose to play in Casual with Hardcore wanted ("Play from this state?"). */
-        const val EXTRA_CASUAL_STATE = "com.joeysretro.joey64.CASUAL_STATE"
+        const val EXTRA_CASUAL_STATE = com.joeysretro.joey64.game.GameLaunch.EXTRA_CASUAL_STATE
         /** A Restart now from a Hardcore play: the restarted play is Casual (it loads a state) and says so. */
-        const val EXTRA_WAS_HARDCORE = "com.joeysretro.joey64.WAS_HARDCORE"
+        const val EXTRA_WAS_HARDCORE = com.joeysretro.joey64.game.GameLaunch.EXTRA_WAS_HARDCORE
         /** Hardcore turned on mid-game in an overclocked play ([restartInHardcore]): this start plays in Hardcore. */
-        const val EXTRA_HARDCORE_PLAY = "com.joeysretro.joey64.HARDCORE_PLAY"
+        const val EXTRA_HARDCORE_PLAY = com.joeysretro.joey64.game.GameLaunch.EXTRA_HARDCORE_PLAY
         /** The ROM as the user has it (the archive in the ROMs folder), for recently played. */
-        const val EXTRA_SOURCE_URI = "com.joeysretro.joey64.SOURCE_URI"
-        const val EXTRA_SOURCE_NAME = "com.joeysretro.joey64.SOURCE_NAME"
+        const val EXTRA_SOURCE_URI = com.joeysretro.joey64.game.GameLaunch.EXTRA_SOURCE_URI
+        const val EXTRA_SOURCE_NAME = com.joeysretro.joey64.game.GameLaunch.EXTRA_SOURCE_NAME
         /** The library's title (pause menu, recently played). */
-        const val EXTRA_TITLE = "com.joeysretro.joey64.TITLE"
+        const val EXTRA_TITLE = com.joeysretro.joey64.game.GameLaunch.EXTRA_TITLE
         /** The ROM's MD5 (.z64 order), from the launcher: Auto pak looks it up without hashing the ROM again. */
-        const val EXTRA_MD5 = "com.joeysretro.joey64.MD5"
+        const val EXTRA_MD5 = com.joeysretro.joey64.game.GameLaunch.EXTRA_MD5
         /** The library's header game code ("NALE"): a game's default Crop edges known before the held picture goes up. */
-        const val EXTRA_GAME_CODE = "com.joeysretro.joey64.GAME_CODE"
+        const val EXTRA_GAME_CODE = com.joeysretro.joey64.game.GameLaunch.EXTRA_GAME_CODE
         /**
          * Joey64's own restarts and switches (switchGame, Restart now): the ROM's MD5 as it was hashed off the main thread
          * for the start before, so the next start's Auto renderer needn't hash it in onCreate (code audit 3, M18). Unlike
          * [EXTRA_MD5] it doesn't mean the library started the game.
          */
-        const val EXTRA_KNOWN_MD5 = "com.joeysretro.joey64.KNOWN_MD5"
+        const val EXTRA_KNOWN_MD5 = com.joeysretro.joey64.game.GameLaunch.EXTRA_KNOWN_MD5
         /**
          * The launcher's mark for a game on the state-request wanted list (boolean): the host keeps the state ring in
          * [stateRingDir] this play. Read after quit: meta.json there, {"version":1,"playSeconds":N,"entries":[{"path",
          * "takenAt" (ms since 1970),"playAt" (s of play),"drew3d"}]}, oldest first; a new play of the game starts it over.
          */
-        const val EXTRA_STATE_RING = "com.joeysretro.joey64.STATE_RING"
+        const val EXTRA_STATE_RING = com.joeysretro.joey64.game.GameLaunch.EXTRA_STATE_RING
         /** Where the host keeps a game's state ring (EXTRA_STATE_RING). */
         fun stateRingDir(ctx: android.content.Context, md5: String): File = File(ctx.filesDir, "states/ring/$md5")
         private const val SESSION_TICK_MS = 5_000L
         /** A 64DD disk's cartridge, as a content URI (F-Zero X Expansion Kit: F-Zero X (Japan)); without it a disk boots alone. */
-        const val EXTRA_DD_CART = "com.joeysretro.joey64.DD_CART"
+        const val EXTRA_DD_CART = com.joeysretro.joey64.game.GameLaunch.EXTRA_DD_CART
         /** Play together: host a room, "port:players:auto" (N64_NETPLAY_SERVE); with [EXTRA_NETPLAY_JOIN] "127.0.0.1:port:own player". */
-        const val EXTRA_NETPLAY_HOST = "com.joeysretro.joey64.NETPLAY_HOST"
+        const val EXTRA_NETPLAY_HOST = com.joeysretro.joey64.game.GameLaunch.EXTRA_NETPLAY_HOST
         /** Play together: join the room at "host:port:player" (N64_NETPLAY). */
-        const val EXTRA_NETPLAY_JOIN = "com.joeysretro.joey64.NETPLAY_JOIN"
+        const val EXTRA_NETPLAY_JOIN = com.joeysretro.joey64.game.GameLaunch.EXTRA_NETPLAY_JOIN
         /** Play together: this player's name in the room (N64_NETPLAY_NAME). */
-        const val EXTRA_NETPLAY_NAME = "com.joeysretro.joey64.NETPLAY_NAME"
+        const val EXTRA_NETPLAY_NAME = com.joeysretro.joey64.game.GameLaunch.EXTRA_NETPLAY_NAME
         /** Play together, the host: the joiners' one-time keys by place, "k1,k2,k3,k4" (N64_NETPLAY_KEYS, read by the room). */
-        const val EXTRA_NETPLAY_KEYS = "com.joeysretro.joey64.NETPLAY_KEYS"
+        const val EXTRA_NETPLAY_KEYS = com.joeysretro.joey64.game.GameLaunch.EXTRA_NETPLAY_KEYS
         /** Play together, a joiner: its one-time key (N64_NETPLAY_KEY: the core registers with it). */
-        const val EXTRA_NETPLAY_KEY = "com.joeysretro.joey64.NETPLAY_KEY"
-        private val NETPLAY_ENV = listOf("N64_NETPLAY", "N64_NETPLAY_SERVE", "N64_NETPLAY_NAME", "N64_NETPLAY_KEYS", "N64_NETPLAY_KEY", "N64_NETPLAY_RB_CAP")
+        const val EXTRA_NETPLAY_KEY = com.joeysretro.joey64.game.GameLaunch.EXTRA_NETPLAY_KEY
+        private val NETPLAY_ENV = com.joeysretro.joey64.game.GameEnv.NETPLAY_ENV
         /** Extras only Joey64's own starts may carry ([fromJoey64]); a start from another app has them dropped. */
         private val LAUNCHER_EXTRAS = listOf(EXTRA_ROM_PATH, EXTRA_SAVE_NAME, EXTRA_LOAD_STATE, EXTRA_SOURCE_URI, EXTRA_SOURCE_NAME,
             EXTRA_TITLE, EXTRA_MD5, EXTRA_GAME_CODE, EXTRA_KNOWN_MD5, EXTRA_DD_CART, EXTRA_NETPLAY_HOST, EXTRA_NETPLAY_JOIN, EXTRA_NETPLAY_NAME,
@@ -5988,9 +5981,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             com.joeysretro.joey64.launcher.library.GameLauncher.EXTRA_IS_DISK, com.joeysretro.joey64.launcher.library.GameLauncher.EXTRA_NEEDS_CART)
         const val STATE_AUTO = "auto"
         /** Play's popup set Continue on Play (Y, Always do this; approved E4 2026-11-11): the line shown as the game opens. */
-        const val EXTRA_PLAY_NOTE = "com.joeysretro.joey64.PLAY_NOTE"
+        const val EXTRA_PLAY_NOTE = com.joeysretro.joey64.game.GameLaunch.EXTRA_PLAY_NOTE
         /** A driver-trial restart's one-time token for the outside start's Continue on Play answer (prefs [TRIAL_RESTART_PREFS]). */
-        const val EXTRA_TRIAL_TOKEN = "com.joeysretro.joey64.TRIAL_TOKEN"
+        const val EXTRA_TRIAL_TOKEN = com.joeysretro.joey64.game.GameLaunch.EXTRA_TRIAL_TOKEN
         const val TRIAL_RESTART_PREFS = "trial_restart"
         const val STATE_RECOVERY = "recovery"
         /** How long the GPU-lost pop-up shows before the game screen closes. */
@@ -6009,7 +6002,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         private const val PORTRAIT_TOP_PER_MILLE = 48
         /** A touch fast-forward held this long is "while held"; shorter is a tap. */
         private const val TOUCH_HOLD_MS = 400L
-        private const val UPSCALE_KEY = "mupen64plus-parallel-rdp-upscaling"
+        private const val UPSCALE_KEY = com.joeysretro.joey64.game.CoreOptions.UPSCALE_KEY
         /** parallel-RDP's Resolution steps for the Upscale hotkeys (the Duo stops at 2x, [capUpscaling]). */
         private val UPSCALES = listOf("1x", "2x", "4x", "8x")
         private const val VOLUME_FIRST_REPEAT_MS = 400L
