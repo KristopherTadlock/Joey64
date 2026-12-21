@@ -268,7 +268,7 @@ On the Thor, the Odin 2 Portal, a Retroid Pocket 5 and the RG477M (the devices t
 - [ ] Linux pad identities have the documented `sdl:` form and are stored in `linux.device`, `seen.txt` and `sticks.xml` without touching Android's values; the round-trip test passes both ways.
 - [ ] `PadRules`, `PadProfiles`, `NewPads`, `ConnectedPads`, `PadRoster`, `RumbleRouter`, `TriggerKeys`, `LidTouch`, `AxisPicker`, `PadCaptureLogic`, `Controls`/`ControlBus` and `KeyNormaliser` are shared code with no Android import; the Android app uses them through adapters.
 - [ ] `rememberKeySender`, `rememberLeaveTouchMode` and `InputNames.platformName` have Linux actuals.
-- [ ] Host tests pass; device checks 1-11 pass on both ARC models (7 on the ARC-D only); Android checks A1-A9 pass.
+- [ ] Host tests pass; device checks 1-11 pass on both ARC models (7 on the ARC-D only); CI passes; Android checks A1-A9 are recorded when run (plan open question 5: CI is the merge bar).
 
 ## Success criteria
 
