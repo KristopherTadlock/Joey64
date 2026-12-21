@@ -2,6 +2,7 @@ package com.joeysretro.joey64
 
 import android.util.Log
 import com.joeysretro.joey64.launcher.library.read
+import com.joeysretro.joey64.platform.kv
 
 /** Logcat fallback; the shared NativeLogSink tries the native session sink first. */
 object AndroidLogSink : LogSink {
@@ -32,7 +33,7 @@ object AndroidShell {
                     translations = BuildConfig.TRANSLATIONS.split(',').filter { it.isNotEmpty() },
                     ssDevId = BuildConfig.SS_DEV_ID, ssDevPassword = BuildConfig.SS_DEV_PASSWORD,
                     platform = "android", sdkInt = android.os.Build.VERSION.SDK_INT),
-                deviceInfo = com.joeysretro.joey64.platform.AndroidDeviceInfo(),
+                deviceInfo = com.joeysretro.joey64.platform.AndroidDeviceInfo(app),
                 imageCodec = com.joeysretro.joey64.platform.AndroidImageCodec(),
                 imageBudget = Runtime.getRuntime().maxMemory() / 8,
                 assets = com.joeysretro.joey64.platform.AndroidBundledAssets(app),
@@ -42,6 +43,7 @@ object AndroidShell {
                 logSink = com.joeysretro.joey64.platform.NativeLogSink(AndroidLogSink) { true },
                 platformName = android.view.KeyEvent::keyCodeToString,
                 installResources = { ResTable.install() },
+                kvFactory = { name -> app.kv(name) },
                 sevenZReader = { file, take ->
                     when (val o = com.joeysretro.joey64.launcher.library.NativeSevenZ.read(file, take)) {
                         is com.joeysretro.joey64.launcher.library.NativeSevenZ.Outcome.Read ->

@@ -81,11 +81,17 @@ class GameEnv(private val sink: EnvSink, private val log: (String) -> Unit = {})
             launch: GameLaunch,
             lastSettingsKeys: Collection<String>,
             settingsEnv: Map<String, String>,
-            alreadySet: (String) -> Boolean,
+            // Item 12 section 3: rooms only where the bundled core has them.
+            // A launch carrying netplay args on a stock core starts alone.
+            netplayRooms: Boolean = true,
+            log: (String) -> Unit = {},
+            alreadySet: (String) -> Boolean = { false },
         ): List<EnvWrite> {
             val plan = ArrayList<EnvWrite>()
             for (k in NETPLAY_ENV) plan += EnvWrite(k, null)
-            if (launch.trusted) {
+            val wantsRoom = launch.netplayHost != null || launch.netplayJoin != null
+            if (wantsRoom && !netplayRooms) log("this core has no netplay rooms")
+            if (launch.trusted && netplayRooms) {
                 launch.netplayHost?.let { plan += EnvWrite("N64_NETPLAY_SERVE", it) }
                 launch.netplayJoin?.let { plan += EnvWrite("N64_NETPLAY", it) }
                 launch.netplayName?.let { plan += EnvWrite("N64_NETPLAY_NAME", it) }

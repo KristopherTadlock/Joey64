@@ -65,8 +65,14 @@ fun UpdatePopup(prompt: Prompt, model: UpdateModel) {
                             else resString(Str.update_ready, r.version, installed)))
                     }
                     if (r.notes.isNotBlank()) PromptNotes(resString(Str.update_whats_new, r.version), r.notes)
-                    JoeyOption(resString(Str.update_update), modifier = Modifier.initialFocus()) { model.update() }
-                    JoeyOption(resString(Str.update_later)) { model.later() }
+                    if (prompt.notifyOnly) {
+                        // Linux (item 12 section 8): tell, don't download.
+                        PromptText(AnnotatedString(resString(Str.update_notify_line)))
+                        JoeyOption(resString(Str.common_ok), modifier = Modifier.initialFocus()) { model.later() }
+                    } else {
+                        JoeyOption(resString(Str.update_update), modifier = Modifier.initialFocus()) { model.update() }
+                        JoeyOption(resString(Str.update_later)) { model.later() }
+                    }
                 }
                 is Prompt.Downloading -> {
                     PromptHeader(Drawables.ic_download, resString(Str.update_updating))

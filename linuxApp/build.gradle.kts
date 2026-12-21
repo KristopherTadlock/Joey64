@@ -23,6 +23,10 @@ java {
 dependencies {
     implementation(project(":shared"))
     implementation(libs.org.json) // next.json (RunContract); :shared keeps it implementation-only
+    // sqlite-jdbc's module-info requires org.slf4j (optional in its POM, so
+    // Gradle doesn't bring it): without it jdeps in runtimeModules fails
+    // and the JDBC driver logs through a missing API. NOP binding is fine.
+    runtimeOnly(libs.slf4j.api)
     // Skiko native runtimes for both Linux arches: the host build/smoke run
     // on x86_64, the handheld dist is aarch64. proofDist keeps only the
     // target arch's native library (design section 1).
@@ -90,8 +94,14 @@ val runtimeModules by tasks.registering {
         val javaHome = System.getenv("JAVA_HOME") ?: System.getProperty("java.home")
         val jdeps = File(javaHome, "bin/jdeps")
         val proc = ProcessBuilder(
+            // sqlite-jdbc's module-info requires org.slf4j, which only
+            // resolves on the module path (the Compose jars can't go
+            // there: split packages), so that one jar rides it.
             listOf(jdeps.absolutePath, "--print-module-deps", "--ignore-missing-deps",
-                "--multi-release", "17") + jars.map { it.absolutePath },
+                "--multi-release", "17", "--module-path",
+                jars.filter { it.name.startsWith("slf4j") }
+                    .joinToString(File.pathSeparator) { it.absolutePath }) +
+                jars.map { it.absolutePath },
         ).redirectErrorStream(true).start()
         val out = proc.inputStream.bufferedReader().readText().trim()
         check(proc.waitFor() == 0) { "jdeps failed: $out" }
@@ -187,6 +197,19 @@ val proofDist by tasks.registering {
             .copyTo(File(pipelines, "common.bin"), overwrite = true)
         layout.projectDirectory.file("dist/joey64.jvmopts").asFile
             .copyTo(File(proof, "joey64.jvmopts"), overwrite = true)
+        // Item 12 section 2: the bundled unlock sounds.
+        val sounds = File(assets, "sounds").apply { mkdirs() }
+        for (name in listOf("unlock_chime", "unlock_ping", "unlock_coin")) {
+            layout.projectDirectory.file("../app/src/main/res/raw/$name.wav").asFile
+                .copyTo(File(sounds, "$name.wav"), overwrite = true)
+        }
+        // Item 12 sections 2/5: the Linux core's version (item 14's core
+        // build writes core-version-linux.txt at the repo root, as
+        // bundle-core.sh writes core-version.txt for Android; until then
+        // the asset says so rather than borrowing Android's).
+        val coreLinux = rootProject.file("core-version-linux.txt")
+        if (coreLinux.isFile) coreLinux.copyTo(File(assets, "core-version-linux.txt"), overwrite = true)
+        else File(assets, "core-version-linux.txt").writeText("branch: unknown\ncommit: unknown\n")
 
         if (!skipRuntime) {
             val hostJavaHome = System.getenv("JAVA_HOME") ?: System.getProperty("java.home")
@@ -247,6 +270,9 @@ val proofSmoke by tasks.registering {
                 put("JOEY64_WINDOW", "640x480")
                 put("JOEY64_RENDER", mode)
                 put("JOEY64_PROOF_FRAMES", "120")
+                // An idle first-run screen presents few frames; the
+                // timeout ends the run and FRAMECHECK still gates it.
+                put("JOEY64_PROOF_TIMEOUT_MS", "90000")
                 put("JOEY64_PROOF_SCROLL", "1")
                 put("JOEY64_REPORT", report.absolutePath)
                 put("XDG_CACHE_HOME", File(layout.buildDirectory.get().asFile, "proof-smoke-cache").absolutePath)
@@ -314,6 +340,8 @@ val buildInfoProps by tasks.registering {
             appendLine("translations=" + translations.joinToString(","))
             appendLine("ssDevId=" + scramble(local.getProperty("screenscraper.devId", "")))
             appendLine("ssDevPassword=" + scramble(local.getProperty("screenscraper.devPassword", "")))
+            // Item 12 section 8: Linux tarballs live on the fork's releases.
+            appendLine("updateFeed=https://api.github.com/repos/KristopherTadlock/joey64")
         })
     }
 }

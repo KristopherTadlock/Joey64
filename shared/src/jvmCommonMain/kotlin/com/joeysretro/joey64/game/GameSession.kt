@@ -129,7 +129,9 @@ class GameSession(
         if (!work.reserve()) { fail("move"); return }
         work.stores()
         val settingsEnv = work.settingsEnv()
-        val plan = GameEnv.phase1(launch, work.lastSettingsKeys(), settingsEnv) { work.alreadySet(it) }
+        val plan = GameEnv.phase1(launch, work.lastSettingsKeys(), settingsEnv, alreadySet = { work.alreadySet(it) },
+            netplayRooms = com.joeysretro.joey64.platform.Online.env?.coreFeatures()?.netplay ?: true,
+            log = log)
         env.apply(plan)
         val renderer = hooks.gpu.beforeCore()
         host.setRenderer(renderer == "parallel")

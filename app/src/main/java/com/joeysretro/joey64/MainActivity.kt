@@ -1,4 +1,15 @@
 package com.joeysretro.joey64
+import com.joeysretro.joey64.launcher.update.installedVersion
+import com.joeysretro.joey64.reports.read
+import com.joeysretro.joey64.reports.keep
+import com.joeysretro.joey64.reports.setOnce
+import com.joeysretro.joey64.reports.recording
+import com.joeysretro.joey64.reports.on
+import com.joeysretro.joey64.netplay.set
+import com.joeysretro.joey64.achievements.available
+import com.joeysretro.joey64.achievements.startPlay
+import com.joeysretro.joey64.achievements.wanted
+import com.joeysretro.joey64.achievements.init
 
 import com.joeysretro.joey64.platform.kv
 import com.joeysretro.joey64.video.prepare
@@ -1486,7 +1497,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val v = videoAtStart
         if (v[com.joeysretro.joey64.video.VideoKey.Widescreen] == "off" && v[com.joeysretro.joey64.video.VideoKey.Fps] == "off")
             return com.joeysretro.joey64.video.ExtrasOn.NONE
-        val lists = kotlinx.coroutines.runBlocking { com.joeysretro.joey64.cheats.CheatLists(this@MainActivity).sourcesForGame(keys, download = false) }
+        val lists = kotlinx.coroutines.runBlocking { com.joeysretro.joey64.cheats.CheatLists(com.joeysretro.joey64.platform.androidOnlineEnv(this@MainActivity)).sourcesForGame(keys, download = false) }
             ?: return com.joeysretro.joey64.video.ExtrasOn.NONE.copy(log = "lists not downloaded")
         val x = com.joeysretro.joey64.video.GameExtras.from(lists, keys.first())
         return com.joeysretro.joey64.video.ExtrasOn.of(x, v, com.joeysretro.joey64.achievements.RaHardcore.on())
@@ -3205,7 +3216,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             }
         }
         // Achievement pop-ups (approved toast.html / toast2.html), the challenge badges, Screenshot on unlock.
-        raPopups = com.joeysretro.joey64.achievements.RaPopups(this,
+        raPopups = com.joeysretro.joey64.achievements.RaPopups(com.joeysretro.joey64.platform.androidOnlineEnv(this),
             show = { p -> runOnUiThread { if (!destroyed) overlay?.show(p) } },
             hide = { key -> runOnUiThread { if (!destroyed) overlay?.hide(key) } },
             badges = { ids, files, timers -> runOnUiThread { if (!destroyed) overlay?.setChallengeBadges(ids, files, timers) } },
@@ -3216,7 +3227,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             pop("ra", InGamePopup.Kind.AchievementsOff, "", strText(Str.ingame_ra_off), strText(Str.ingame_ra_off_line))
         }
         // The progress cache (decided 2026-11-04): the set and its progress, for the Achievements pages.
-        raCache = com.joeysretro.joey64.achievements.RaCache(this).also { com.joeysretro.joey64.achievements.RaBridge.listeners += it }
+        raCache = com.joeysretro.joey64.achievements.RaCache(com.joeysretro.joey64.platform.androidOnlineEnv(this)).also { com.joeysretro.joey64.achievements.RaBridge.listeners += it }
         // The pause menu's title: the game's name in the library, else the ROM's (a frontend's game).
         stateHandler.post {
             val title = givenTitle ?: try {

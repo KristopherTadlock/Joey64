@@ -189,8 +189,10 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
                     }
                     // Approved netplay6 screen 8 (the v2 Play together, renamed Netplay).
                     // A 1-player game can't be hosted (2026-11-10): greyed "1 player only".
-                    if (model.onePlayerOnly(game)) JoeyOption(resString(Str.game_options_netplay), value = resString(Str.game_options_one_player_only), enabled = false) {}
-                    else JoeyOption(resString(Str.game_options_netplay), modifier = at("netplay"), value = "›") { onPopup(null); model.openNetplay(game, fromOptions = true) }
+                    if (model.netplayRoomsAvailable) {
+                        if (model.onePlayerOnly(game)) JoeyOption(resString(Str.game_options_netplay), value = resString(Str.game_options_one_player_only), enabled = false) {}
+                        else JoeyOption(resString(Str.game_options_netplay), modifier = at("netplay"), value = "›") { onPopup(null); model.openNetplay(game, fromOptions = true) }
+                    }
                     JoeyOption(resString(Str.game_options_details), modifier = Modifier.initialFocus(from == GamePopup.Details)) { from = GamePopup.Details; onPopup(GamePopup.Details) }
                     // Left out only once read as having no readable file.
                     if (gameSettings != null || !settingsRead) JoeyOption(resString(Str.game_options_game_settings), modifier = at("settings"),

@@ -1,5 +1,6 @@
 #include "joeylog.h"
 #include "audio_out.h"
+#include "play_effect.h"
 #include "hitch_monitor.h"
 #include "display_opts.h"
 #include <algorithm>
@@ -158,6 +159,7 @@ void AudioOut::endStream(bool broken) {
                      backend_->stateCode());
     backend_->close(silent);
     backend_.reset();
+    PlayEffect::setGameStreamOpen(false);
 }
 
 void AudioOut::reopenIfLost() {
@@ -192,6 +194,7 @@ bool AudioOut::openStream() {
     backend_ = makeAudioBackend(*this);
     AudioBackend::Opened opened;
     if (!backend_->open(plain_, opened)) { backend_.reset(); return false; }
+    PlayEffect::setGameStreamOpen(true);
     int dstRate = opened.rate;
     dstRate_ = dstRate;
     baseStep_ = step_ = (double)srcRate / dstRate;
@@ -694,6 +697,8 @@ bool AudioOut::render(float* out, int frames) {
     } else if (g != 1.0f) {
         for (size_t i = 0; i < samples; ++i) out[i] *= g;
     }
+    // The unlock sound, mixed after the game samples (item 12 section 2).
+    PlayEffect::mixInto(out, frames, self->dstRate_);
     if (!self->cap_buf_.empty() && self->fed_.load(std::memory_order_relaxed)) {
         size_t n = self->capN_.load(std::memory_order_relaxed), room = self->cap_buf_.size() - n;
         if (room) {

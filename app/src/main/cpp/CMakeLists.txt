@@ -9,6 +9,7 @@ add_library(joey64host SHARED
     egl_context.cpp
     ui_layer.cpp
     audio_out.cpp
+    play_effect.cpp
     perf_hint.cpp
     gpu_clock_pin.cpp
     gpu_counters.cpp

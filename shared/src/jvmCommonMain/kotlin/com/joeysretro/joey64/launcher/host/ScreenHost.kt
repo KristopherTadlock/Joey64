@@ -18,7 +18,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -189,7 +189,7 @@ fun ScreenHost(
     BindTextEntry(textEntry)
     CompositionLocalProvider(
         LocalPlatform provides platform,
-        com.joeysretro.joey64.platform.LocalPlatformCaps provides platform.capsFlow.collectAsStateWithLifecycle().value,
+        com.joeysretro.joey64.platform.LocalPlatformCaps provides platform.capsFlow.collectAsState().value,
         LocalBackDispatcher provides backDispatcher,
         LocalTextEntry provides textEntry,
         LocalPickerHost provides pickerHost,
@@ -243,7 +243,10 @@ fun <M : ViewModel> joeyViewModelFactory(
 ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: kotlin.reflect.KClass<T>, extras: CreationExtras): T {
-        val handle = extras.createSavedStateHandle()
+        // Linux has no SavedStateRegistry owner in the extras (the
+        // hand-off file below is its registry); Android's activity does.
+        val handle = try { extras.createSavedStateHandle() }
+            catch (e: IllegalArgumentException) { SavedStateHandle() }
         // Linux hand-off: seed from the restored snapshot (empty on
         // Android, where the registry already restored the handle) and
         // register for the next hand-off's snapshot.

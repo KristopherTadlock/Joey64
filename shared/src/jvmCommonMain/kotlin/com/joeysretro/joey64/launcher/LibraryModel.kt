@@ -70,6 +70,13 @@ class LibraryModel(private val platform: com.joeysretro.joey64.launcher.host.Joe
     val debugSetup: StateFlow<String?> = _debugSetup
     fun debugSetupPage(page: String?) { if (platform.build.debug) _debugSetup.value = page }
 
+    private val _netplayFor = MutableStateFlow<LibraryGame?>(null)
+    /** The game whose Netplay popup is open (a game's options › Netplay), or null. */
+    val netplayFor: StateFlow<LibraryGame?> = _netplayFor
+    /** The game of the room this device hosts or joined, for its start. */
+    private var netplayGame: LibraryGame? = null
+    private val _netEnded = MutableStateFlow<NetEnded?>(null)
+    val netEnded: StateFlow<NetEnded?> = _netEnded
     private val _offline = MutableStateFlow(false)
     /** The "Go online to get box art" popup is up (plan, Phase 2: once per scan that can't connect, never on every launch). */
     val offline: StateFlow<Boolean> = _offline
@@ -1495,8 +1502,6 @@ class LibraryModel(private val platform: com.joeysretro.joey64.launcher.host.Joe
                         /** Couldn't reach a room whose code was typed (else picked from a list). */
                         val fromCode: Boolean = false)
 
-    private val _netEnded = MutableStateFlow<NetEnded?>(null)
-    val netEnded: StateFlow<NetEnded?> = _netEnded
     fun netEndedSeen() { _netEnded.value = null }
     /** Turned down's Try again: the same join, started again at once. */
     fun netTryAgain(start: (GameStart) -> Unit) {
@@ -1511,11 +1516,6 @@ class LibraryModel(private val platform: com.joeysretro.joey64.launcher.host.Joe
 
     // ---- Netplay (approved v2 2026-11-06; netplay5 and netplay6 mockups 2026-11-10) ----
 
-    private val _netplayFor = MutableStateFlow<LibraryGame?>(null)
-    /** The game whose Netplay popup is open (a game's options › Netplay), or null. */
-    val netplayFor: StateFlow<LibraryGame?> = _netplayFor
-    /** The game of the room this device hosts or joined, for its start. */
-    private var netplayGame: LibraryGame? = null
     private var netplayLooking = 0
 
     /** While the Netplay page or popup is open: this Wi-Fi's rooms and the public list. */
@@ -1528,6 +1528,12 @@ class LibraryModel(private val platform: com.joeysretro.joey64.launcher.host.Joe
     }
 
     /** Android 17's local network permission was just granted: the Wi-Fi room search starts again if it runs. */
+    /** The RA account name when signed in (the Netplay name popup's fallback line). */
+    val raAccount: kotlinx.coroutines.flow.StateFlow<com.joeysretro.joey64.launcher.ports.Achievements.Account?> get() = platform.ports.achievements.account
+
+    /** Play together entry points show only where the core has rooms (item 12 section 3). */
+    val netplayRoomsAvailable: Boolean get() = platform.ports.netplay.roomsAvailable
+
     fun netplayLanGranted() {
         if (netplayLooking > 0) { platform.ports.netplay.stopBrowsing(); platform.ports.netplay.browse() }
     }

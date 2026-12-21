@@ -103,6 +103,95 @@ static int next_return_to_frontend(const char *run) {
     return p && strstr(p, "\"frontend\"") && strstr(p, "\"frontend\"") < p + 32;
 }
 
+/* Item 12 section 5: where the JVM's files/logs live, mirroring
+ * JvmAppDirs.resolve (--home / JOEY64_HOME, else XDG_DATA_HOME, else
+ * ~/.local/share/joey64). */
+static void files_logs_dir(char *out, size_t size, const char *home_arg) {
+    const char *explicit_home = home_arg;
+    if (!explicit_home || !*explicit_home) explicit_home = getenv("JOEY64_HOME");
+    if (explicit_home && *explicit_home) {
+        snprintf(out, size, "%s/files/logs", explicit_home);
+        return;
+    }
+    const char *xdg = getenv("XDG_DATA_HOME");
+    if (xdg && *xdg) snprintf(out, size, "%s/joey64/files/logs", xdg);
+    else {
+        const char *home = getenv("HOME");
+        snprintf(out, size, "%s/.local/share/joey64/files/logs", home ? home : "/tmp");
+    }
+}
+
+/* Append one exit record to files/logs/exits.json (item 12 section 5):
+ * the Linux ExitHistory reads it for crash evidence. A JSON array,
+ * capped at the newest 64 records; written atomically. logName comes
+ * from run/session, which the JVM writes at start. */
+static void append_exit(const char *run, const char *home_arg, pid_t pid,
+                        int code, int signalled) {
+    char dir[PATH_MAX], path[PATH_MAX], session_path[PATH_MAX], session[128] = "";
+    files_logs_dir(dir, sizeof dir, home_arg);
+    mkdirs(dir);
+    snprintf(path, sizeof path, "%s/exits.json", dir);
+    snprintf(session_path, sizeof session_path, "%s/session", run);
+    read_small(session_path, session, sizeof session);
+    for (char *p = session; *p; p++)
+        if (*p == '\n' || *p == '\r' || *p == '"' || *p == '\\' || *p == '/') *p = '\0';
+    struct timespec ts;
+    clock_gettime(CLOCK_REALTIME, &ts);
+    long long at = (long long)ts.tv_sec * 1000LL + ts.tv_nsec / 1000000LL;
+    int oom = (code == 3);
+    char record[512];
+    if (signalled)
+        snprintf(record, sizeof record,
+                 "{\"pid\":%ld,\"process\":\"joey64\",\"logName\":\"%s\",\"at\":%lld,\"signal\":%d,\"oom\":%s}",
+                 (long)pid, session, at, signalled, oom ? "true" : "false");
+    else
+        snprintf(record, sizeof record,
+                 "{\"pid\":%ld,\"process\":\"joey64\",\"logName\":\"%s\",\"at\":%lld,\"exitCode\":%d,\"oom\":%s}",
+                 (long)pid, session, at, code, oom ? "true" : "false");
+    /* Read the old array, drop oldest records past the cap, append. */
+    static char old[65536];
+    old[0] = '\0';
+    read_small(path, old, sizeof old);
+    char *body = old;
+    while (*body == ' ' || *body == '\n' || *body == '[') body++;
+    char *end = body + strlen(body);
+    while (end > body && (end[-1] == ']' || end[-1] == '\n' || end[-1] == ' ')) *--end = '\0';
+    int count = 0;
+    for (char *p = body; *p; p++) if (strncmp(p, "{\"pid\"", 6) == 0) count++;
+    while (count >= 64) {
+        char *next = strstr(body, "},{\"pid\"");
+        if (!next) { body = end; break; }
+        body = next + 2;
+        count--;
+    }
+    static char text[70000];
+    if (*body)
+        snprintf(text, sizeof text, "[%s,%s]\n", body, record);
+    else
+        snprintf(text, sizeof text, "[%s]\n", record);
+    write_atomic(path, text);
+    /* The crash marker (section 5): signal + the last log lines, for
+     * the report's summary/frames. Only on a signal. */
+    if (signalled && *session) {
+        char marker[PATH_MAX];
+        snprintf(marker, sizeof marker, "%s/%s-crash.txt", dir, session);
+        char tmp[PATH_MAX];
+        snprintf(tmp, sizeof tmp, "%s.tmp", marker);
+        FILE *f = fopen(tmp, "w");
+        if (f) {
+            fprintf(f, "signal %d\n", signalled);
+            for (int i = 0; i < LOG_RING; i++) {
+                const char *line = g_log_ring[(g_log_head + i) % LOG_RING];
+                if (*line) fprintf(f, "%s\n", line);
+            }
+            fflush(f);
+            fsync(fileno(f));
+            fclose(f);
+            rename(tmp, marker);
+        }
+    }
+}
+
 /* framesDrawn from the progress file game mode rewrites each second. */
 static long long read_progress(const char *run) {
     char path[PATH_MAX], buf[128];
@@ -417,6 +506,21 @@ int main(int argc, char **argv) {
     signal(SIGINT, forward_signal);
     signal(SIGHUP, forward_signal);
 
+    /* Item 12: --home and --dev ride to every JVM mode (the dev switches
+     * must survive the re-exec into game mode; release builds ignore
+     * them in the JVM). JOEY64_DEV already rides the environment. */
+    const char *home_arg = NULL;
+    const char *dev_arg = NULL;
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--home") == 0 && i + 1 < argc) home_arg = argv[++i];
+        else if (strncmp(argv[i], "--home=", 7) == 0) home_arg = argv[i] + 7;
+        else if (strcmp(argv[i], "--dev") == 0 && i + 1 < argc) dev_arg = argv[++i];
+        else if (strncmp(argv[i], "--dev=", 6) == 0) dev_arg = argv[i] + 6;
+    }
+    char home_child[PATH_MAX + 16] = "", dev_child[256] = "";
+    if (home_arg) snprintf(home_child, sizeof home_child, "--home=%s", home_arg);
+    if (dev_arg) snprintf(dev_child, sizeof dev_child, "--dev=%s", dev_arg);
+
     const char *mode = "launcher";
     int return_to_frontend = 0; /* the running game's next.json said so */
     /* Launcher crash-loop guard: crash times (monotonic s) + codes. */
@@ -459,6 +563,8 @@ int main(int argc, char **argv) {
         char mode_arg[64];
         snprintf(mode_arg, sizeof mode_arg, "--mode=%s", mode);
         child_argv[n++] = mode_arg;
+        if (*home_child) child_argv[n++] = home_child;
+        if (*dev_child) child_argv[n++] = dev_child;
         child_argv[n] = NULL;
 
         fprintf(stderr, "joey64: starting %s mode (tier %s)\n", mode, tier);
@@ -537,6 +643,7 @@ int main(int argc, char **argv) {
 
         int signalled = WIFSIGNALED(status) ? WTERMSIG(status) : 0;
         int code = WIFEXITED(status) ? WEXITSTATUS(status) : 1;
+        append_exit(run, home_arg, pid, code, signalled);
         t0 = monotonic_ns();
         /* A forwarded SIGTERM/SIGINT that killed the child (or the grace
          * SIGKILL after it) is a shutdown, not a crash to relaunch from. */

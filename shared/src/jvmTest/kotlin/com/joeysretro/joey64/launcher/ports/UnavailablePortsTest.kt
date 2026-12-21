@@ -11,11 +11,8 @@ import java.io.File
 class UnavailablePortsTest {
     @Test fun standInsAreNamedAndListed() {
         assertEquals(
-            listOf(
-                "NetworkStateUnavailable", "PickerStartsUnavailable", "AchievementsUnavailable",
-                "NetplayUnavailable", "VoiceUnavailable", "StateRequestsUnavailable",
-                "ReportsUnavailable", "CheatDownloadsUnavailable", "AppUpdaterUnavailable",
-            ),
+            // Item 12 landed the online actuals; voice is item 13's.
+            listOf("VoiceUnavailable"),
             LibraryPorts.UNAVAILABLE,
         )
         // Signed out / idle / off: the rows they gate stay hidden, as on Android.

@@ -22,7 +22,8 @@ class UpdateModel(private val platform: com.joeysretro.joey64.launcher.host.Joey
     sealed interface Prompt {
         val release: Releases.Release
         /** Update available: Update or Later; it must be answered. */
-        data class Available(override val release: Releases.Release) : Prompt
+        /** [notifyOnly]: this build can't install (Linux): the popup says where to get it, with OK. */
+        data class Available(override val release: Releases.Release, val notifyOnly: Boolean = false) : Prompt
         data class Downloading(override val release: Releases.Release, val startedAt: Long, val bytes: Long) : Prompt
         /** Downloaded, but Install unknown apps is off for Joey64. */
         data class NeedPermission(override val release: Releases.Release, val apk: File) : Prompt
@@ -65,7 +66,7 @@ class UpdateModel(private val platform: com.joeysretro.joey64.launcher.host.Joey
             val r = updater.check()
             if (r is AppUpdater.Check.Newer && _prompt.value == null) {
                 if (r.release.version == updater.skipped()) JLog.i(TAG, "${r.release.version} skipped (Later)")
-                else _prompt.value = Prompt.Available(r.release)
+                else _prompt.value = Prompt.Available(r.release, notifyOnly = !platform.caps.selfInstall)
             }
             if (r is AppUpdater.Check.UpToDate && _row.value == RowState.Failed) _row.value = RowState.Idle
             // Never reached the feed: About said "Not checked yet" while every background check failed (the
@@ -83,7 +84,7 @@ class UpdateModel(private val platform: com.joeysretro.joey64.launcher.host.Joey
         _row.value = RowState.Checking
         checking = viewModelScope.launch {
             when (val r = updater.check()) {
-                is AppUpdater.Check.Newer -> { _row.value = RowState.Idle; if (_prompt.value == null) _prompt.value = Prompt.Available(r.release) }
+                is AppUpdater.Check.Newer -> { _row.value = RowState.Idle; if (_prompt.value == null) _prompt.value = Prompt.Available(r.release, notifyOnly = !platform.caps.selfInstall) }
                 AppUpdater.Check.UpToDate -> _row.value = RowState.UpToDate
                 AppUpdater.Check.Failed -> _row.value = RowState.Failed
             }
@@ -120,6 +121,7 @@ class UpdateModel(private val platform: com.joeysretro.joey64.launcher.host.Joey
 
     fun update() {
         if (closedFake()) return
+        if (!platform.caps.selfInstall) { later(); return }
         val release = _prompt.value?.release ?: return
         downloading?.cancel()
         val started = elapsedRealtimeMs()

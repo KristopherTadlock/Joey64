@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OBJECTS = [
     ("shared/src/jvmCommonMain/kotlin/com/joeysretro/joey64/NativeBridge.kt",
      "Java_com_joeysretro_joey64_NativeBridge_", "host"),
-    ("app/src/main/java/com/joeysretro/joey64/achievements/RaBridge.kt",
+    ("shared/src/jvmCommonMain/kotlin/com/joeysretro/joey64/achievements/RaBridge.kt",
      "Java_com_joeysretro_joey64_achievements_RaBridge_", "host"),
     ("shared/src/jvmCommonMain/kotlin/com/joeysretro/joey64/video/TexBuild.kt",
      "Java_com_joeysretro_joey64_video_TexBuild_", "host"),
