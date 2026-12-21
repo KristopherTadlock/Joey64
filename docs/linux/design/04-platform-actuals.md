@@ -364,7 +364,7 @@ On named hardware (the Thor and the Odin 2 Portal used for PR 1), upgrading from
 - [ ] The sign-in key is 0600 in `no_backup/`, never in a backup, the settings copy or the data folder.
 - [ ] `resPainter`, `resFontFamily` and `Words` have real JVM actuals; no stub remains in `ResTextJvm.kt`.
 - [ ] One copy each, in `jvmCommonMain`, used by both platforms: the install sequence (`Platform.install`), the DataStore factory (`PlatformStores`), the sealed format (`GcmBox`), the log sink (`NativeLogSink`) and session naming and pruning (`LogSessions`); `PathSpace` delegates to `DirSpace`; build values come from `buildSrc` for both builds.
-- [ ] Host tests pass; device checks 1-10 pass on both ARC models; Android checks A1-A7, A9 and A10 pass, A8's fixtures are committed.
+- [ ] Host tests pass; device checks 1-10 pass on both ARC models; CI passes; Android checks A1-A7, A9 and A10 are recorded when run (plan open question 5: CI is the merge bar); A8's fixtures are committed.
 
 ## Success criteria
 
