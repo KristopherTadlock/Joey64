@@ -95,8 +95,10 @@ The SeedlessDS port is the model for structure, not for the UI runtime:
 
 ## The items
 
-Each item is one draft PR. Its branch is `linux/NN-name`, stacked on the
-previous item's branch, and its doc is `docs/linux/design/NN-name.md`.
+Each item is one draft PR, except items 7 and 8, which land as stacked PRs
+(7a to 7c, 8a and 8b; decided by Kristopher on 2026-12-21). Its branch is
+`linux/NN-name`, stacked on the previous item's branch, and its doc is
+`docs/linux/design/NN-name.md`.
 
 | # | Item | What it builds | Needs |
 |---|---|---|---|
@@ -107,8 +109,8 @@ previous item's branch, and its doc is `docs/linux/design/NN-name.md`.
 | 4 | Platform actuals | JVM actuals: plain-path storage and the picked-folder seam, app dirs, `KeyValueStore` writing Android's XML, DataStore paths, JDBC SQLite, credential store, build info, image codec, bundled assets, log sink, clipboard/share/URL | 1 |
 | 5 | Input | SDL2 pads and evdev fallback, pad identity, the shared UI input translator, hotplug, built-in pad tables, rumble, touch as pointer, keyboard; not controller bindings, which Kristopher decided on 2026-12-21 are platform-local, off the SD card and covered by separate controller binding work | 1, 4 |
 | 6 | UI foundation | the popup host without Android windows, back and lifecycle seams, ViewModel replacement, the in-app on-screen keyboard, the folder and file browser | 4, 5 |
-| 7 | Library screens | library grid, search, collections, per-game pages, first run, imports, BIOS and box art, moved to shared code with their models | 6 |
-| 8 | Settings and Controls | every Settings tab and the Controls pages in shared code, with the table of Android-only rows hidden on Linux | 6, 7 |
+| 7 | Library screens | library grid, search, collections, per-game pages, first run, imports, BIOS and box art, moved to shared code with their models; three stacked PRs: 7a ports, data and models, 7b screens and per-game pages, 7c first run, imports and the router | 6 |
+| 8 | Settings and Controls | every Settings tab and the Controls pages in shared code, with the table of Android-only rows hidden on Linux; two stacked PRs: 8a Settings, search and stores, 8b Controls and the touch page | 6, 7 |
 | 9 | Game session | `MainActivity`'s game logic as a shared controller: start, restart, quit and Continue on Play, states and recovery, hotkey dispatch, settings to native, netplay and RA in game | 3, 5 |
 | 10 | In-game UI | pause menu, pop-ups, badges, stats overlay, net chip, held picture, touch controls and their editor, drawn through item 3's overlay | 6, 9 |
 | 11 | Video | renderer Auto for Linux, `GpuRules` Linux profile, shaders and librashader, texture-pack conversion helper, pipeline warm-up, previews, rotation and refresh | 3, 8 |
@@ -384,5 +386,39 @@ here:
   and item 15's T1 pins one by SHA-256. The option not taken was (a),
   source only.
 
-Items 7 and 8 each ask whether to split into smaller PRs (7a to 7c, 8a and
-8b); this stack keeps one PR each until that is answered.
+The other 34 questions inside the items were decided by Kristopher on
+2026-12-21 ("Go with recommend"): each takes its doc's own recommendation,
+and each doc marks it decided, with its reason and the option not taken.
+Where a recommendation differed from the default, the doc's body now
+follows the decision:
+
+- Item 1, question 2: the measurement range is the ARC-S, the ARC-D and the
+  ARC-D under cgroup limits, with a roomier device added when Kristopher
+  names one; until then the cgroup-limited runs are the third point of
+  section 11's rule.
+- Item 2, question 1: the Linux host's build and test jobs join item 1's
+  `.github/workflows/ci.yml`, guarded to this fork, since CI is the merge
+  bar (question 5 above).
+- Item 5, question 2: Android runs the shared key repeat and stick
+  navigation stages too, with its timing from `ViewConfiguration`.
+- Items 7 and 8, the PR splits: 7a to 7c and 8a and 8b, for easier review and
+  for placing a regression, not for Android device passes (CI is the merge
+  bar).
+- Item 8, question 3: search is gated by the same capabilities as the tabs on
+  Android too, so Android TV's search no longer finds the two rows its Video
+  tab hides.
+- Item 10, question 1: Android draws the stats panel, net chip and touch
+  controls with the shared Compose code.
+- Item 13, question 1: the firmware owns volume, brightness and power keys,
+  and Joey64's `SystemControls` takes volume and brightness only when a
+  firmware sets `JOEY64_SYSTEM_KEYS=joey64`.
+- Item 14, question 3: a second `joey64` while one runs exits 4; item 3 no
+  longer hands the ROM to the running instance.
+- Item 3, question 1 (default and recommendation alike): SIGTERM writes the
+  recovery state and save RAM with no quit save, and items 14 and 15 now say
+  so for the launch script and thimsy-os's close step.
+
+One question is still open: item 2, question 2 (where `NativeBridge`'s
+declarations live). The design follows its default, which is also its
+recommendation: (a), `NativeBridge.kt` moved unchanged to `:shared`
+`jvmCommonMain` in item 2.
