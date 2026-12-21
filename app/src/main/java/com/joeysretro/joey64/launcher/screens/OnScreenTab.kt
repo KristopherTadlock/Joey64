@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.PickerTick
+
 import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str

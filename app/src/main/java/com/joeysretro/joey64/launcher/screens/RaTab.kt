@@ -1,10 +1,11 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.PlatformBackHandler
+
 import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
-import androidx.compose.foundation.layout.isImeVisible
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -172,7 +173,7 @@ private fun SignInPopup(onDismiss: () -> Unit) {
     fun submit() { if (!busy && user.isNotBlank() && password.isNotEmpty()) RaBridge.signIn(user, password) }
     fun close() { RaBridge.cancelSignIn(); onDismiss() }
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-    val keyboardUp = androidx.compose.foundation.layout.WindowInsets.Companion.isImeVisible
+    val keyboardUp = com.joeysretro.joey64.launcher.keyboard.LocalTextEntry.current?.keyboardUp?.value == true
     LaunchedEffect(state) {
         if (state == RaBridge.SignInState.Wrong) { password = ""; runCatching { passwordFocus.requestFocus() } }
     }
@@ -270,7 +271,7 @@ fun RaSetupStep(debugOnly: Boolean = false, onDone: () -> Unit) {
     LaunchedEffect(Unit) { RaBridge.clearSignInError(); landing?.arm() }
     LaunchedEffect(account) { if (account != null && !debugOnly) onDone() }
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-    val keyboardUp = androidx.compose.foundation.layout.WindowInsets.Companion.isImeVisible
+    val keyboardUp = com.joeysretro.joey64.launcher.keyboard.LocalTextEntry.current?.keyboardUp?.value == true
     LaunchedEffect(state, fakeWrong) {
         if (state == RaBridge.SignInState.Wrong || fakeWrong) { password = ""; runCatching { passwordFocus.requestFocus() } }
     }
@@ -283,7 +284,7 @@ fun RaSetupStep(debugOnly: Boolean = false, onDone: () -> Unit) {
         if (debugOnly) fakeWrong = true else RaBridge.signIn(user, password)
     }
     fun skip() { RaBridge.cancelSignIn(); onDone() }
-    androidx.activity.compose.BackHandler { if (busy) RaBridge.cancelSignIn() else skip() }
+    PlatformBackHandler { if (busy) RaBridge.cancelSignIn() else skip() }
     val yHandler: (com.joeysretro.joey64.launcher.controls.Control) -> Boolean = remember {
         { ctl -> if (ctl == com.joeysretro.joey64.launcher.controls.Control.Search && onPassword) { shown = !shown; true } else false }
     }
@@ -662,9 +663,11 @@ private fun SoundPicker(current: UnlockSoundChoice, volume: Int, onDismiss: () -
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var problem by remember { mutableStateOf<String?>(null) }
     var opened by remember { mutableStateOf(false) }
-    val files = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+    val files = com.joeysretro.joey64.launcher.files.rememberFilePicker(
+        com.joeysretro.joey64.launcher.files.FileFilter(
+            listOf("audio/wav", "audio/x-wav", "audio/ogg", "audio/mpeg", "audio/*"),
+            setOf("ogg", "mp3", "wav", "flac"))) { ref ->
+        val uri = ref?.value?.let { android.net.Uri.parse(it) } ?: return@rememberFilePicker
         scope.launch {
             val err = withContext(Dispatchers.IO) { UnlockSound.importOwn(context, uri) }
             problem = err
@@ -684,7 +687,7 @@ private fun SoundPicker(current: UnlockSoundChoice, volume: Int, onDismiss: () -
                 TickOption(if (own) resString(Str.ra_sound_own) else resString(s.label), s == current,
                     modifier = if (s == current) Modifier.initialFocus() else Modifier,
                     onFocused = { focusedOn(s, it) }) {
-                    if (own) files.launch(arrayOf("audio/wav", "audio/x-wav", "audio/ogg", "audio/mpeg", "audio/*"))
+                    if (own) files.launch()
                     else onPick(s)
                 }
             }

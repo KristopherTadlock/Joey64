@@ -1,10 +1,10 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.files.rememberFolderPicker
+
 import com.joeysretro.joey64.Str
 import android.content.Intent
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,11 +32,11 @@ import com.joeysretro.joey64.launcher.text.resString
 internal fun rememberBiosPicker(initialTree: String? = null, onPicked: (Uri?) -> Unit): () -> Unit {
     // A BIOS import copies files. Keep the retry hint in this screen only, without retaining a grant.
     val last = androidx.compose.runtime.remember(initialTree) { androidx.compose.runtime.mutableStateOf(initialTree) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) last.value = uri.toString()
-        onPicked(uri)
+    val launcher = rememberFolderPicker(needWrite = false) { ref ->
+        if (ref != null) last.value = ref.value
+        onPicked(ref?.value?.let { Uri.parse(it) })
     }
-    return { launcher.launch(pickerStart(last.value)) }
+    return { launcher.launch(last.value) }
 }
 
 /**

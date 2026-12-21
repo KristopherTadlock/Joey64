@@ -1,5 +1,9 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.PickerTick
+
+import com.joeysretro.joey64.launcher.files.rememberFolderPicker
+
 import com.joeysretro.joey64.launcher.text.strText
 
 import com.joeysretro.joey64.Str
@@ -7,8 +11,6 @@ import com.joeysretro.joey64.launcher.components.landFocus
 import com.joeysretro.joey64.R
 import android.net.Uri
 import android.view.KeyEvent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -124,7 +126,8 @@ internal fun SlangPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
     var focused by remember { mutableStateOf<SlRow?>(null) }
     var previewErr by remember { mutableStateOf<Pair<String, String>?>(null) }
     val scope = rememberCoroutineScope()
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+    val picker = rememberFolderPicker(needWrite = false) { ref ->
+        val uri = ref?.value?.let { Uri.parse(it) }
         if (uri != null) {
             scope.launch {
                 val old = store.folder()?.uri
@@ -207,7 +210,7 @@ internal fun SlangPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
                                 is SlRow.Section -> SectionLabel(r.title)
                                 SlRow.Divider -> PopupDivider()
                                 SlRow.Pick -> JoeyRow(resString(Str.picture_pick_a_folder), m, detail = resString(Str.picture_folder_picker), value = "›", sideways = true,
-                                    onFocused = { if (it) focused = r }) { picker.launch(pickerStart(folder?.uri)) }
+                                    onFocused = { if (it) focused = r }) { picker.launch(folder?.uri) }
                                 is SlRow.Preset -> {
                                     val failed = r.value in failures
                                     JoeyRow(Slang.name(r.value), m,

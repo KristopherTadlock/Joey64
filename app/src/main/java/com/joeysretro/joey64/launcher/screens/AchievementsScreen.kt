@@ -4,7 +4,7 @@ import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
 import androidx.compose.foundation.border
-import androidx.activity.compose.BackHandler
+import com.joeysretro.joey64.launcher.components.PlatformBackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -194,7 +194,7 @@ private class SetTabStep {
 /** B / Back and the launcher's buttons while a page is up (as Cheats does): the page takes them. */
 @Composable
 private fun PageShell(onClose: () -> Unit, onTab: ((Int) -> Unit)? = null, onPage: ((Int) -> Unit)? = null) {
-    BackHandler(onBack = onClose)
+    PlatformBackHandler(onBack = onClose)
     DisposableEffect(Unit) {
         val handler: (Control) -> Boolean = { ctl ->
             when (ctl) {

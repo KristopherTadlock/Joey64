@@ -2,7 +2,7 @@ package com.joeysretro.joey64.launcher.screens
 
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
-import androidx.activity.compose.BackHandler
+import com.joeysretro.joey64.launcher.components.PlatformBackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -81,7 +81,7 @@ fun SearchScreen(model: LibraryModel, onHints: (List<Hint>) -> Unit, onClose: ()
             else -> listOf(Hint("A", hType), Hint("B", if (query.isEmpty()) hBack else hClear))
         })
     }
-    BackHandler {
+    PlatformBackHandler {
         if (query.isEmpty()) onClose() else { query = ""; back = null; edit++; landing?.arm() }
     }
     Column(Modifier.fillMaxSize()) {

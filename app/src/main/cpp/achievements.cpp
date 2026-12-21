@@ -77,7 +77,12 @@ struct Env {
     bool attached = false;
     Env() {
         if (g_vm && g_vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
+#if defined(__ANDROID__)
             g_vm->AttachCurrentThread(&env, nullptr);
+#else
+            // As daemon, like the emulation thread: DestroyJavaVM must not wait on us.
+            g_vm->AttachCurrentThreadAsDaemon(reinterpret_cast<void**>(&env), nullptr);
+#endif
             attached = true;
         }
     }

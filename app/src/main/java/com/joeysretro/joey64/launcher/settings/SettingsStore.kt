@@ -8,7 +8,6 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import androidx.datastore.preferences.core.longPreferencesKey
 import com.joeysretro.joey64.launcher.library.BetaMode
 import com.joeysretro.joey64.launcher.library.CoverSize
@@ -66,8 +65,7 @@ data class LauncherSettings(
 
 // A damaged file starts over from the defaults instead of throwing on every read (the launcher would close at each start;
 // code audit 3, M10 found it for the sign-in file). The data folder's settings copy is untouched.
-private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(name = "launcher_settings",
-    corruptionHandler = damagedPreferencesHandler("launcher settings"))
+// Same file/path as the old delegate, via shared PlatformStores (item 4).
 
 /**
  * Settings in DataStore (plan: built the way JoeyOS is built). One DataStore per file per
@@ -82,7 +80,8 @@ var lastSettings: LauncherSettings? = null
     private set
 
 class SettingsStore(context: Context) {
-    private val store = context.applicationContext.settingsStore
+    private val store = com.joeysretro.joey64.platform.PlatformStores.get(
+        com.joeysretro.joey64.platform.AndroidAppDirs(context), "launcher_settings", "launcher settings")
 
     val settings: Flow<LauncherSettings> = store.data.map { p ->
         LauncherSettings(

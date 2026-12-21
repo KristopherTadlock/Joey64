@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.files.rememberFolderPicker
+
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
@@ -7,9 +9,7 @@ import com.joeysretro.joey64.launcher.text.resString
 import com.joeysretro.joey64.launcher.text.rememberWords
 import com.joeysretro.joey64.launcher.text.Words
 import android.text.format.DateFormat
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import com.joeysretro.joey64.launcher.components.PlatformBackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
@@ -80,13 +80,14 @@ fun FzImportScreen(model: FzImportModel, dataFolder: String?, firstRun: Boolean,
                    debugOnly: Boolean = false, pickAtOnce: Boolean = false, onDone: () -> Unit) {
     val step by model.step.collectAsStateWithLifecycle()
     val landing = LocalFocusLanding.current
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+    val picker = rememberFolderPicker(needWrite = false) { ref ->
+        val uri = ref?.value?.let { android.net.Uri.parse(it) }
         if (uri == null) landing?.arm() else model.look(uri, dataFolder)
     }
-    val choose = { if (debugOnly) onDone() else picker.launch(model.pickerUri()) }
-    BackHandler(enabled = step is FzStep.Offer || step is FzStep.Found) { if (step is FzStep.Offer) onBack() else model.back() }
+    val choose = { if (debugOnly) onDone() else picker.launch(model.pickerUri().toString()) }
+    PlatformBackHandler(enabled = step is FzStep.Offer || step is FzStep.Found) { if (step is FzStep.Offer) onBack() else model.back() }
     // First run (2026-11-29): Looking and Done go back to FZ's first page; Copying ignores Back.
-    BackHandler(enabled = firstRun && (step is FzStep.Looking || step is FzStep.Copying || step is FzStep.Done)) {
+    PlatformBackHandler(enabled = firstRun && (step is FzStep.Looking || step is FzStep.Copying || step is FzStep.Done)) {
         if (step !is FzStep.Copying) model.restart()
     }
 

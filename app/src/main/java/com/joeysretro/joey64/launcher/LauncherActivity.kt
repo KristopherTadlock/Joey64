@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher
 
+import com.joeysretro.joey64.launcher.components.PlatformBackHandler
+
 import com.joeysretro.joey64.platform.kv
 
 import com.joeysretro.joey64.Drawables
@@ -61,7 +63,12 @@ import com.joeysretro.joey64.launcher.components.LauncherRail
 import androidx.compose.runtime.DisposableEffect
 import com.joeysretro.joey64.launcher.components.LocalFocusLanding
 import com.joeysretro.joey64.launcher.components.RailPlace
-import com.joeysretro.joey64.launcher.controls.KeyNormaliser
+import com.joeysretro.joey64.controls.filter
+import com.joeysretro.joey64.controls.padEvent
+import com.joeysretro.joey64.controls.padMotion
+import com.joeysretro.joey64.controls.toKeyEvent
+import com.joeysretro.joey64.launcher.controls.UiInput
+import com.joeysretro.joey64.launcher.controls.UiInputAdapterRules
 import com.joeysretro.joey64.launcher.layout.ProvideScreenLayout
 import com.joeysretro.joey64.launcher.screens.FirstRunScreen
 import com.joeysretro.joey64.launcher.screens.ImportScreen
@@ -92,16 +99,60 @@ class LauncherActivity : ComponentActivity() {
     }
 
     private val isTv by lazy { com.joeysretro.joey64.launcher.layout.Tv.isTv(this) }
-    private val keys = KeyNormaliser(tv = { isTv }, leaveTouchMode = {
-        val v = window.decorView
-        if (v.isInTouchMode) (v.findFocus() ?: v).requestFocusFromTouch()
-    }) { super.dispatchKeyEvent(it) }
-    private val model: LibraryModel by viewModels()
-    private val importModel: ImportModel by viewModels()
-    private val fzModel: FzImportModel by viewModels()
-    private val updates: UpdateModel by viewModels()
+    // The shared UI input translator (item 5): repeat, stick/hat navigation, triggers and the
+    // key normaliser are shared stages; this adapter drops the framework's repeats, consumes
+    // joystick motion, and reads repeat timing from ViewConfiguration. The TV remote's OK
+    // stays Android's, intercepted in dispatchKeyEvent.
+    private var uiInput: UiInput? = null
+    private fun ui(): UiInput = uiInput ?: UiInput(
+        scheduler = com.joeysretro.joey64.controls.HandlerScheduler(),
+        clock = { android.os.SystemClock.uptimeMillis() },
+        timing = { com.joeysretro.joey64.controls.AndroidRepeatTiming(this) },
+        leaveTouchMode = {
+            val v = window.decorView
+            if (v.isInTouchMode) (v.findFocus() ?: v).requestFocusFromTouch()
+        },
+        deviceName = { id -> android.view.InputDevice.getDevice(id)?.name ?: "unknown device" },
+        triggerKeys = com.joeysretro.joey64.controls.TriggerKeys.ui,
+        sink = { super.dispatchKeyEvent(it.toKeyEvent()) },
+    ).also { uiInput = it }
+    private val okHold = com.joeysretro.joey64.launcher.layout.RemoteKeys.OkHold(android.view.ViewConfiguration.getLongPressTimeout().toLong())
+    // Item 6 section 4.4: the models take JoeyPlatform; the factory reads
+    // createSavedStateHandle() from the creation extras, so LibraryModel's
+    // saved state restores across a process restart exactly as now.
+    private val joeyPlatform by lazy { com.joeysretro.joey64.platform.AndroidJoeyPlatform(applicationContext) }
+    private val model: LibraryModel by viewModels {
+        com.joeysretro.joey64.launcher.host.joeyViewModelFactory(joeyPlatform) { platform, saved -> LibraryModel(platform, saved) }
+    }
+    private val importModel: ImportModel by viewModels {
+        com.joeysretro.joey64.launcher.host.joeyViewModelFactory(joeyPlatform) { platform, _ -> ImportModel(platform) }
+    }
+    private val fzModel: FzImportModel by viewModels {
+        com.joeysretro.joey64.launcher.host.joeyViewModelFactory(joeyPlatform) { platform, _ -> FzImportModel(platform) }
+    }
+    private val updates: UpdateModel by viewModels {
+        com.joeysretro.joey64.launcher.host.joeyViewModelFactory(joeyPlatform) { platform, _ -> UpdateModel(platform) }
+    }
+    // Debug builds only (item 6 section 6.2): SHOW what=osk-on shows the
+    // shared keyboard, osk-off restores the system keyboard.
+    private val oskDebug = androidx.compose.runtime.mutableStateOf(false)
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean { InputTrace.key(event); return keys.dispatch(event) }
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        InputTrace.key(event)
+        com.joeysretro.joey64.launcher.layout.RemoteKeys.note(event.padEvent(), isTv)
+        // A TV remote's OK: a press on release, Hold OK is Start (Android's branch, as before).
+        if (isTv && okHold.handle(event.padEvent(), click = {
+                super.dispatchKeyEvent(com.joeysretro.joey64.launcher.layout.RemoteKeys.synth(down = true).toKeyEvent())
+                super.dispatchKeyEvent(com.joeysretro.joey64.launcher.layout.RemoteKeys.synth(down = false).toKeyEvent())
+            }, hold = {
+                if (!com.joeysretro.joey64.launcher.components.RowActions.holdOnPage())
+                    com.joeysretro.joey64.launcher.controls.ControlBus.dispatch(
+                        com.joeysretro.joey64.launcher.controls.Control.Options)
+            })) return true
+        // The framework's repeats are dropped; the shared stage repeats (item 5 section 6).
+        if (UiInputAdapterRules.dropKey(event.repeatCount)) return true
+        return ui().key(event.padEvent())
+    }
 
     private val lidTouch = com.joeysretro.joey64.controls.LidTouch()
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
@@ -115,7 +166,7 @@ class LauncherActivity : ComponentActivity() {
         // Again on every return: Android's folder picker (first run, Add folder) and other apps' screens bring the
         // status and navigation bars back, and they stayed over the launcher (portrait check 2026-12-05 on the PC
         // emulator: the bottom bar's names were under the navigation bar after the first-run folder pick).
-        if (hasFocus) hideSystemBars()
+        if (hasFocus) hideSystemBars() else uiInput?.focusLost()
     }
 
     private fun hideSystemBars() {
@@ -144,9 +195,13 @@ class LauncherActivity : ComponentActivity() {
         override fun onInputDeviceChanged(id: Int) = InputTrace.mark("input device changed ${name(id)}")
     }
 
-    // A controller's stick moved: its hints again (a TV remote has no stick).
+    // A controller's stick moved: its hints again (a TV remote has no stick). Joystick motion
+    // is consumed by the shared stages (stick/hat to D-pad, triggers), so the framework makes
+    // no focus moves of its own.
     override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean {
         if (isTv && event.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK)) com.joeysretro.joey64.launcher.layout.RemoteKeys.padMoved()
+        if (UiInputAdapterRules.consumeMotion(event.source, event.action))
+            return ui().motion(event.padMotion())
         return super.dispatchGenericMotionEvent(event)
     }
 
@@ -215,7 +270,7 @@ class LauncherActivity : ComponentActivity() {
     // English plurals and digits where the app has no translation for the device's language (AppLanguage, issue #10).
     override fun attachBaseContext(base: android.content.Context) {
         super.attachBaseContext(base)
-        com.joeysretro.joey64.AndroidShell.install()
+        com.joeysretro.joey64.AndroidShell.install(base)
         com.joeysretro.joey64.launcher.text.AppLanguage.apply(this, base)
     }
 
@@ -226,8 +281,6 @@ class LauncherActivity : ComponentActivity() {
         applyTurn()
         // Settings' GPU driver lists only this GPU family's drivers (VideoChoices.driversFor).
         com.joeysretro.joey64.video.VideoChoices.gpuFamily = com.joeysretro.joey64.video.VideoChoices.familyOf(this.kv("device"))
-        // Analog-only triggers press L2 / R2 for the library's pages (TriggerKeys.Callback).
-        window.callback = com.joeysretro.joey64.controls.TriggerKeys.Callback(window.callback)
         // The session log (files/logs) starts here when the app opens to the launcher, so first run, the
         // import and library reads are in what a tester sends, not only what happens once a game is up.
         LogFiles.start(this, intent)
@@ -304,6 +357,8 @@ class LauncherActivity : ComponentActivity() {
                     else if (what == "net-room") model.debugRoom()
                     else if (what == "net-joining") com.joeysretro.joey64.netplay.PlayTogether.debugJoining()
                     else if (what.startsWith("net-")) model.debugNetEnded(what)
+                    else if (what == "osk-on") oskDebug.value = true
+                    else if (what == "osk-off") oskDebug.value = false
                     else if (what.startsWith("update")) updates.debugShow(what) else model.debugSetupPage(what.takeIf { it == "first-run" || it == "data" || it == "import" || it == "ra-setup" })
                 }
             }
@@ -322,10 +377,27 @@ class LauncherActivity : ComponentActivity() {
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
         if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         hideSystemBars()
+        // Popup keys trace through the shared hook (item 6 section 2.4).
+        com.joeysretro.joey64.platform.PopupKeyTrace.hook = { event, where ->
+            InputTrace.key(event.toKeyEvent(), where)
+        }
         // Inside a FocusSafeFrame: a focus request from the view tree that finds a Compose element gone is refused there.
         setContentView(com.joeysretro.joey64.launcher.components.FocusSafeFrame(this).apply {
             addView(androidx.compose.ui.platform.ComposeView(this@LauncherActivity).apply {
-                setContent { LauncherApp(model, importModel, fzModel, updates) }
+                setContent {
+                    val osk by oskDebug
+                    val textEntry = androidx.compose.runtime.remember(osk) {
+                        if (osk) com.joeysretro.joey64.launcher.keyboard.SharedTextEntry()
+                        else com.joeysretro.joey64.launcher.keyboard.SystemTextEntry()
+                    }
+                    com.joeysretro.joey64.launcher.host.ScreenHost(
+                        platform = joeyPlatform,
+                        textEntry = textEntry,
+                        onRootBack = { finish() },
+                    ) {
+                        LauncherApp(model, importModel, fzModel, updates)
+                    }
+                }
             })
         })
     }
@@ -488,7 +560,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             // B on the Library's grid: its tab on the bar, the grid back at the top; B on the tab leaves Joey64.
             val libraryOpen = home && place == RailPlace.Library && !importAgain && !fzAgain && cheatsFor == null && achievementsFor == null &&
                 gameSettingsFor == null && savesFor == null && screenshotsFor == null
-            androidx.activity.compose.BackHandler(enabled = libraryOpen) { if (onRail) (context as? android.app.Activity)?.finish() else { model.libraryToTop(); bar.focus(RailPlace.Library) } }
+            PlatformBackHandler(enabled = libraryOpen) { if (onRail) (context as? android.app.Activity)?.finish() else { model.libraryToTop(); bar.focus(RailPlace.Library) } }
             com.joeysretro.joey64.launcher.components.RailLayout(Modifier.weight(1f).fillMaxWidth(), rail = { bottom ->
                 // No bar during the first run (2026-11-12): its places did nothing there but looked as if they
                 // would, and the setup pages get the whole screen. The debug setup pages leave it out too.
@@ -548,12 +620,12 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                                 // Last, Sign in to RetroAchievements (approved D3 2026-11-11, rasetup1_mock.png); signed in already, it goes straight on.
                                 !s.setupDone -> com.joeysretro.joey64.launcher.screens.RaSetupStep { scope.launch { store.setSetupDone() } }
                                 fzAgain -> {
-                                    androidx.activity.compose.BackHandler { fzAgain = false }
+                                    PlatformBackHandler { fzAgain = false }
                                     com.joeysretro.joey64.launcher.screens.FzImportScreen(fzModel, s.dataFolder, firstRun = false, pickAtOnce = fzPickNow,
                                         onBack = { fzAgain = false; fzPickNow = false }) { fzAgain = false; fzPickNow = false }
                                 }
                                 importAgain -> {
-                                    androidx.activity.compose.BackHandler { importAgain = false }
+                                    PlatformBackHandler { importAgain = false }
                                     ImportScreen(importModel, s.dataFolder) { importAgain = false }
                                 }
                                 gameSettingsFor != null -> androidx.compose.runtime.key(gameSettingsFor) {

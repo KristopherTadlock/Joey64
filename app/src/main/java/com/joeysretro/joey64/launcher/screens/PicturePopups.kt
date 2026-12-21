@@ -1,5 +1,10 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.PickerTick
+
+import com.joeysretro.joey64.launcher.files.FileFilter
+import com.joeysretro.joey64.launcher.files.rememberFilePicker
+
 import com.joeysretro.joey64.Str
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.focusProperties
@@ -11,8 +16,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.view.KeyEvent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -718,7 +721,8 @@ private fun rememberImagePicker(ctx: PictureCtx, onPicked: (String) -> Unit) = r
     val scope = rememberCoroutineScope()
     val picked by rememberUpdatedState(onPicked)
     val store = ctx.store
-    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+    rememberFilePicker(FileFilter(listOf("image/png"), setOf("png"))) { ref ->
+        val uri = ref?.value?.let { Uri.parse(it) }
         // The copy reads the whole pick: off the main thread (code audit 3, M20).
         if (uri != null) scope.launch { withContext(Dispatchers.IO) { PictureImages.copyIn(context, uri, store) }?.let { picked(it) } }
     }
@@ -760,7 +764,7 @@ private fun SidesPopup(ctx: PictureCtx, rows: MutableMap<PicPage, String>, onPag
                             value = if (ch.value == "image" || ch.value == "retroarch") "›" else null, sideways = true,
                             trailing = if (on) { _ -> PickerTick() } else null, onFocused = { if (it) { focused = ch.value; rows[PicPage.Sides] = ch.value } }) {
                             when (ch.value) {
-                                "image" -> picker.launch(arrayOf("image/png"))
+                                "image" -> picker.launch()
                                 "retroarch" -> onPage(PicPage.RaOverlays)
                                 else -> ctx.set(VideoKey.Sides, ch.value)
                             }
@@ -952,7 +956,7 @@ private fun OverlayPopup(ctx: PictureCtx, onDone: () -> Unit) {
                     JoeyRow(resString(Str.common_off), Modifier.initialFocus(!on), trailing = if (!on) { _ -> PickerTick() } else null,
                         onFocused = { if (it) row = "off" }) { ctx.set(VideoKey.Overlay, "off") }
                     JoeyRow(resString(Str.picture_your_own_image), Modifier.initialFocus(on), detail = image ?: resString(Str.picture_png_you_pick), value = "›", sideways = true,
-                        trailing = if (on) { _ -> PickerTick() } else null, onFocused = { if (it) row = "image" }) { picker.launch(arrayOf("image/png")) }
+                        trailing = if (on) { _ -> PickerTick() } else null, onFocused = { if (it) row = "image" }) { picker.launch() }
                     PopupDivider()
                     StepRow(resString(Str.picture_opacity), resString(Str.picture_percent, opacity), Picture.OPACITY_STEPS, opacity, focused = row == "opacity", first = false, enabled = on,
                         onFocused = { if (it) row = "opacity" }) { ctx.set(VideoKey.OverlayOpacity, it.toString()) }
@@ -1075,7 +1079,7 @@ internal fun PicturePanel(saveName: String, row: String, onChanged: () -> Unit, 
                     sideways = more, detail = if (ch.value == "image") image else null,
                     trailing = if (on) { _ -> PickerTick() } else null, onFocused = { if (it) { focused = null; back = "sd:" + ch.value } }) {
                     when (ch.value) {
-                        "image" -> sidesPicker.launch(arrayOf("image/png"))
+                        "image" -> sidesPicker.launch()
                         "retroarch" -> page = PicPage.RaOverlays
                         else -> ctx.set(VideoKey.Sides, ch.value)
                     }
@@ -1089,7 +1093,7 @@ internal fun PicturePanel(saveName: String, row: String, onChanged: () -> Unit, 
             JoeyRow(resString(Str.common_off), Modifier.initialFocus(backTo == null && row == "ov" && !ovOn), trailing = if (!ovOn) { _ -> PickerTick() } else null,
                 onFocused = { if (it) focused = null }) { ctx.set(VideoKey.Overlay, "off") }
             JoeyRow(resString(Str.picture_your_own_image), Modifier.initialFocus(backTo == null && row == "ov" && ovOn), detail = overlay, value = "›", sideways = true,
-                trailing = if (ovOn) { _ -> PickerTick() } else null, onFocused = { if (it) focused = null }) { overlayPicker.launch(arrayOf("image/png")) }
+                trailing = if (ovOn) { _ -> PickerTick() } else null, onFocused = { if (it) focused = null }) { overlayPicker.launch() }
             if (ovOn) {
                 val op = v.int(VideoKey.OverlayOpacity)
                 StepRow(resString(Str.picture_opacity), resString(Str.picture_percent, op), Picture.OPACITY_STEPS, op, focused = opFocus, first = false, onFocused = { opFocus = it; if (it) focused = null }) { ctx.set(VideoKey.OverlayOpacity, it.toString()) }

@@ -24,36 +24,10 @@ private class LibraryDbHelper(context: Context) :
         db.enableWriteAheadLogging()
     }
 
-    override fun onCreate(db: SQLiteDatabase) {
-        for (sql in LibrarySchema.V1 + LibrarySchema.V2 + LibrarySchema.V3 + LibrarySchema.V4 + LibrarySchema.V5 + LibrarySchema.V6 + LibrarySchema.V7 + LibrarySchema.V8 + LibrarySchema.V9) db.execSQL(sql)
-    }
+    override fun onCreate(db: SQLiteDatabase) { LibrarySchema.create(AndroidSqlSession(db)) }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Version 1 is the first. Each later version adds a step here; nothing is ever dropped
-        // and rebuilt, since play time and collections can't be scanned back.
-        val session = AndroidSqlSession(db)
-        if (oldVersion < 2) for (sql in LibrarySchema.V2) session.execStep(sql)
-        if (oldVersion < 3) {
-            for (sql in LibrarySchema.V3) session.execStep(sql)
-            // Read every file again (a size no file has), so the new columns fill in. Games, play
-            // time and covers stay: they're keyed by MD5.
-            db.execSQL("UPDATE files SET size = -1")
-        }
-        if (oldVersion < 4) {
-            for (sql in LibrarySchema.V4) session.execStep(sql)
-            db.execSQL("UPDATE files SET size = -1")
-        }
-        if (oldVersion < 5) for (sql in LibrarySchema.V5) session.execStep(sql)
-        if (oldVersion < 6) for (sql in LibrarySchema.V6) session.execStep(sql)
-        if (oldVersion < 7) for (sql in LibrarySchema.V7) session.execStep(sql)
-        if (oldVersion < 8) {
-            for (sql in LibrarySchema.V8) session.execStep(sql)
-            db.execSQL("UPDATE files SET size = -1")
-        }
-        if (oldVersion < 9) for (sql in LibrarySchema.V9) session.execStep(sql)
-        if (oldVersion < 10) db.execSQL(LibrarySchema.REREAD_NOT_ROMS)
-        // A later version that adds a header column: its SQL, then db.execSQL(LibrarySchema.REREAD_HEADER).
-        // Every step goes through execStep and only adds, so a database a downgrade left can be upgraded again.
+        LibrarySchema.upgrade(AndroidSqlSession(db), oldVersion)
     }
 
     /**

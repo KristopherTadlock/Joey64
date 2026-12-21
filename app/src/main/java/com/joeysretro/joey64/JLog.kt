@@ -1,15 +1,12 @@
 package com.joeysretro.joey64
 
 import android.util.Log
+import com.joeysretro.joey64.launcher.library.read
 
-/** Android's sink: the native session-log sink first, logcat when there is no native library. */
+/** Logcat fallback; the shared NativeLogSink tries the native session sink first. */
 object AndroidLogSink : LogSink {
     override fun line(prio: Int, tag: String, msg: String) {
-        // LinkageError: no native library (UnsatisfiedLinkError), or NativeBridge couldn't load it (NoClassDefFoundError
-        // in JVM unit tests, where android.util.Log is a stub that throws too).
-        try { NativeBridge.log(prio, tag, msg) } catch (e: LinkageError) {
-            try { Log.println(prio, tag, msg) } catch (e: RuntimeException) { println("$tag: $msg") }
-        }
+        try { Log.println(prio, tag, msg) } catch (e: RuntimeException) { println("$tag: $msg") }
     }
 }
 
@@ -19,20 +16,39 @@ object AndroidLogSink : LogSink {
  * Activities and the service call it from attachBaseContext, the receiver from onReceive.
  */
 object AndroidShell {
-    fun install() {
-        JLog.sink = AndroidLogSink
-        ResTable.install()
-        com.joeysretro.joey64.controls.InputNames.platformName = android.view.KeyEvent::keyCodeToString
-        com.joeysretro.joey64.launcher.boxart.ScreenScraper.scrambledDevId = BuildConfig.SS_DEV_ID
-        com.joeysretro.joey64.launcher.boxart.ScreenScraper.scrambledDevPassword = BuildConfig.SS_DEV_PASSWORD
-        com.joeysretro.joey64.launcher.boxart.ScreenScraper.versionName = BuildConfig.VERSION_NAME
-        com.joeysretro.joey64.launcher.library.NativeSevenZReader.reader = { file, take ->
-            when (val o = com.joeysretro.joey64.launcher.library.NativeSevenZ.read(file, take)) {
-                is com.joeysretro.joey64.launcher.library.NativeSevenZ.Outcome.Read ->
-                    com.joeysretro.joey64.launcher.library.NativeSevenZReader.Outcome.Read(o.value)
-                is com.joeysretro.joey64.launcher.library.NativeSevenZ.Outcome.Unavailable ->
-                    com.joeysretro.joey64.launcher.library.NativeSevenZReader.Outcome.Unavailable(o.why)
-            }
-        }
+    fun install(context: android.content.Context) {
+        val app = context.applicationContext
+        com.joeysretro.joey64.platform.Platform.install(
+            com.joeysretro.joey64.platform.PlatformParts(
+                kind = com.joeysretro.joey64.platform.PlatformKind.Android,
+                dirs = com.joeysretro.joey64.platform.AndroidAppDirs(app),
+                storage = com.joeysretro.joey64.platform.AndroidStorage(app),
+                credentials = com.joeysretro.joey64.launcher.settings.KeystoreBox,
+                buildInfo = com.joeysretro.joey64.platform.BuildInfo(
+                    play = BuildConfig.PLAY, debug = BuildConfig.DEBUG,
+                    versionName = BuildConfig.VERSION_NAME, versionCode = BuildConfig.VERSION_CODE,
+                    gitCommit = BuildConfig.GIT_COMMIT, gitDirty = BuildConfig.GIT_DIRTY,
+                    buildTime = BuildConfig.BUILD_TIME,
+                    translations = BuildConfig.TRANSLATIONS.split(',').filter { it.isNotEmpty() },
+                    ssDevId = BuildConfig.SS_DEV_ID, ssDevPassword = BuildConfig.SS_DEV_PASSWORD,
+                    platform = "android"),
+                deviceInfo = com.joeysretro.joey64.platform.AndroidDeviceInfo(),
+                imageCodec = com.joeysretro.joey64.platform.AndroidImageCodec(),
+                assets = com.joeysretro.joey64.platform.AndroidBundledAssets(app),
+                clipboard = com.joeysretro.joey64.platform.AndroidClipboard(app),
+                share = com.joeysretro.joey64.platform.AndroidShareService(app),
+                urlOpener = com.joeysretro.joey64.platform.AndroidUrlOpener(app),
+                logSink = com.joeysretro.joey64.platform.NativeLogSink(AndroidLogSink) { true },
+                platformName = android.view.KeyEvent::keyCodeToString,
+                installResources = { ResTable.install() },
+                sevenZReader = { file, take ->
+                    when (val o = com.joeysretro.joey64.launcher.library.NativeSevenZ.read(file, take)) {
+                        is com.joeysretro.joey64.launcher.library.NativeSevenZ.Outcome.Read ->
+                            com.joeysretro.joey64.launcher.library.NativeSevenZReader.Outcome.Read(o.value)
+                        is com.joeysretro.joey64.launcher.library.NativeSevenZ.Outcome.Unavailable ->
+                            com.joeysretro.joey64.launcher.library.NativeSevenZReader.Outcome.Unavailable(o.why)
+                    }
+                },
+            ))
     }
 }

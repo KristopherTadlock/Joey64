@@ -5,7 +5,7 @@ import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Str
 import android.content.Intent
 import android.view.KeyEvent
-import androidx.activity.compose.BackHandler
+import com.joeysretro.joey64.launcher.components.PlatformBackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -106,7 +106,7 @@ fun ScreenshotsScreen(g: SavesGame, onHints: (List<Hint>) -> Unit,
     val l = list
     val at = l?.let { focused.coerceIn(0, (it.size - 1).coerceAtLeast(0)) } ?: 0
 
-    BackHandler { onClose() }
+    PlatformBackHandler { onClose() }
     // Start on the page: the focused one's options. Read through the updated state, as the handler outlives this composition.
     val onStart by androidx.compose.runtime.rememberUpdatedState {
         if (popup == null && viewing == null) l?.getOrNull(at)?.let { popup = ShotPopup.Options(it) }

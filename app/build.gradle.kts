@@ -105,8 +105,8 @@ android {
         minSdk = 29
         // Google Play: new apps and updates target Android 16 (API 36) since 2026-08-31.
         targetSdk = 36
-        versionCode = 27
-        versionName = "0.2.18"
+        versionCode = providers.gradleProperty("joey64.versionCode").get().toInt()
+        versionName = providers.gradleProperty("joey64.versionName").get()
         ndk { abiFilters += "arm64-v8a" }
         // 16 KB page alignment for the host and the driver hooks (Google Play rejects 4 KB-aligned libraries; NDK 27
         // still links at 4 KB by default). The core and librashader get theirs in their own builds.
@@ -184,6 +184,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true }
+    testOptions {
+        unitTests {
+            // Robolectric (LiteralPercentResourcesTest) reads the real
+            // compiled resources; without this it sees an empty table.
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
@@ -193,17 +200,16 @@ kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarg
 dependencies {
     implementation(platform(libs.compose.bom))
     implementation(project(":shared"))
-    // Compose Multiplatform 1.8.2 / JetBrains lifecycle transitives request
-    // coroutines 1.8.0 (DataStore 1.1.7 requests 1.7.3); without this pin the
-    // APK would silently move 1.7.3 -> 1.8.0. PR 1 changes no runtime
-    // version it does not name, so 1.7.3 ships and :shared compiles/tests
-    // against the same version (its build file pins it too). Taking 1.8.0
-    // is its own change, with device evidence.
+    // Coroutines 1.8.0, named: Compose Multiplatform 1.8.2 and JetBrains
+    // lifecycle are built against 1.8.0 and request it; DataStore 1.1.7
+    // requests 1.7.3. Forcing those libraries down to 1.7.3 (the earlier
+    // pin) risked a 1.8.0-only API at runtime, so the bump is taken
+    // openly instead. Strictly, all three artifacts, so a future
+    // transitive cannot silently move one of them and ship a mixed APK;
+    // :shared pins the same version (scoped force; see its build file).
     constraints {
-        // All three artifacts: constraining only -core would let a future
-        // transitive requesting coroutines-android:1.8.0 ship a mixed APK.
         for (m in listOf("kotlinx-coroutines-core", "kotlinx-coroutines-core-jvm", "kotlinx-coroutines-android"))
-            implementation("org.jetbrains.kotlinx:$m") { version { strictly("1.7.3") } }
+            implementation("org.jetbrains.kotlinx:$m") { version { strictly("1.8.0") } }
     }
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.graphics)
@@ -217,6 +223,9 @@ dependencies {
     implementation(libs.datastore.preferences)
     implementation(libs.documentfile)
     testImplementation(libs.junit)
+    // Real Android Resources on the JVM for the literal-% resolver test;
+    // downloads its android-all runtime jar from Maven Central on first run.
+    testImplementation(libs.robolectric)
     // The real org.json for JVM tests (Android's is a stub there): the updater's release parsing (ReleasesTest).
     testImplementation(libs.org.json)
 }

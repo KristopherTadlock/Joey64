@@ -17,6 +17,11 @@ import java.io.File
 class UiTextTest {
     private val src: File = listOf(File("src/main/java"), File("app/src/main/java")).first { it.isDirectory }
 
+    // Screens and components also live in :shared's *Main source sets now;
+    // scanning only :app skipped them.
+    private val sharedSrc: List<File> = listOf("commonMain", "jvmCommonMain", "androidMain", "jvmMain")
+        .map { File("../shared/src/$it/kotlin") }.filter { it.isDirectory }
+
     private val calls = listOf(
         Regex("""\b(?:Text|JoeyRow|JoeyOption|PopupTitle|PopupNote|PopupInfoNote|PopupWarnNote|JoeyButton|SectionLabel|PageHeader|JoeyToast)\(\s*"((?:[^"\\]|\\.)*)""""),
         Regex("""\bHint\("[^"]*",\s*"((?:[^"\\]|\\.)*)""""),
@@ -41,14 +46,17 @@ class UiTextTest {
 
     @Test fun noEnglishWrittenIntoScreens() {
         val found = ArrayList<String>()
-        src.walkTopDown().filter { it.isFile && it.extension == "kt" }.forEach { f ->
+        assertEquals("shared sources not found", true, sharedSrc.isNotEmpty())
+        (listOf(src) + sharedSrc).flatMap { root ->
+            root.walkTopDown().filter { it.isFile && it.extension == "kt" }.map { root to it }
+        }.forEach { (root, f) ->
             f.readLines().forEachIndexed { i, line ->
                 val code = line.trimStart()
                 if (code.startsWith("//") || code.startsWith("*") || code.startsWith("/*")) return@forEachIndexed
                 for (r in calls) for (m in r.findAll(line)) {
                     val s = m.groupValues[1]
                     if (s in KEEP) continue
-                    if (word.containsMatchIn(values.replace(s, ""))) found += "${f.relativeTo(src)}:${i + 1}: \"$s\""
+                    if (word.containsMatchIn(values.replace(s, ""))) found += "${f.relativeTo(root)}:${i + 1}: \"$s\""
                 }
             }
         }

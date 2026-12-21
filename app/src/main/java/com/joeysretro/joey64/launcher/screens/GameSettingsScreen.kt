@@ -3,7 +3,7 @@ package com.joeysretro.joey64.launcher.screens
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
-import androidx.activity.compose.BackHandler
+import com.joeysretro.joey64.launcher.components.PlatformBackHandler
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -65,7 +65,7 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
 @Composable
 fun GameSettingsScreen(game: GameRef, onHints: (List<Hint>) -> Unit, onClose: () -> Unit) {
     val sink = remember { ControlsSink() }
-    BackHandler { if (!sink.onBack()) onClose() }
+    PlatformBackHandler { if (!sink.onBack()) onClose() }
     DisposableEffect(Unit) {
         val handler: (Control) -> Boolean = { sink.onControl(it) }
         ControlBus.push(handler)

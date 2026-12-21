@@ -14,6 +14,8 @@
 #include <unistd.h>
 #include <errno.h>
 #include <sys/stat.h>
+#include <sys/types.h>
+#include <fcntl.h>
 #include <pthread.h>
 
 #include "7z.h"
@@ -36,6 +38,7 @@ typedef struct {
 
 typedef struct {
     FdStream in;
+    int ownFd;   /* openPath's fd: close() closes it (open's caller keeps theirs) */
     CLookToRead2 look;
     CSzArEx db;
     int dbOpen;
@@ -78,23 +81,24 @@ static void closeArchive(Archive *a) {
     if (a->block) ISzAlloc_Free(&g_alloc, a->block);
     if (a->dbOpen) SzArEx_Free(&a->db, &g_alloc);
     if (a->look.buf) ISzAlloc_Free(&g_alloc, a->look.buf);
+    if (a->ownFd && a->in.fd >= 0) close(a->in.fd);
     free(a);
 }
 
 static Archive *archiveOf(jlong h) { return (Archive *)(intptr_t)h; }
 
-JNIEXPORT jlong JNICALL
-Java_com_joeysretro_joey64_launcher_library_NativeSevenZ_open(JNIEnv *env, jclass cls, jint fd) {
+static jlong openFd(jint fd, int ownFd) {
     /* Up to 6 scan threads open archives at once: the CRC table is made once, before any of them reads it. */
     static pthread_once_t crcOnce = PTHREAD_ONCE_INIT;
     pthread_once(&crcOnce, CrcGenerateTable);
     struct stat st;
-    if (fstat(fd, &st) != 0) return 0;
+    if (fstat(fd, &st) != 0) { if (ownFd) close(fd); return 0; }
     Archive *a = (Archive *)calloc(1, sizeof(Archive));
-    if (!a) return 0;
+    if (!a) { if (ownFd) close(fd); return 0; }
     a->in.vt.Read = fdRead;
     a->in.vt.Seek = fdSeek;
     a->in.fd = fd;
+    a->ownFd = ownFd;
     a->in.size = (Int64)st.st_size;
     a->blockIndex = 0xFFFFFFFF;
     LookToRead2_CreateVTable(&a->look, False);
@@ -108,6 +112,27 @@ Java_com_joeysretro_joey64_launcher_library_NativeSevenZ_open(JNIEnv *env, jclas
     a->dbOpen = 1;
     return (jlong)(intptr_t)a;
 }
+
+JNIEXPORT jlong JNICALL
+Java_com_joeysretro_joey64_launcher_library_NativeSevenZ_open(JNIEnv *env, jclass cls, jint fd) {
+    (void)env; (void)cls;
+    return openFd(fd, 0);
+}
+
+#if !defined(__ANDROID__)
+/* Linux: a plain path (the JVM has no public way to hand over a raw fd). The archive owns the fd. */
+JNIEXPORT jlong JNICALL
+Java_com_joeysretro_joey64_launcher_library_NativeSevenZ_openPath(JNIEnv *env, jclass cls, jstring path) {
+    (void)cls;
+    if (!path) return 0;
+    const char *c = (*env)->GetStringUTFChars(env, path, NULL);
+    if (!c) return 0;
+    int fd = open(c, O_RDONLY | O_CLOEXEC);
+    (*env)->ReleaseStringUTFChars(env, path, c);
+    if (fd < 0) return 0;
+    return openFd(fd, 1);   /* owns the fd from here, success or failure */
+}
+#endif
 
 JNIEXPORT jint JNICALL
 Java_com_joeysretro_joey64_launcher_library_NativeSevenZ_count(JNIEnv *env, jclass cls, jlong h) {

@@ -1,11 +1,11 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.files.rememberFolderPicker
+
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.R
 import android.net.Uri
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import com.joeysretro.joey64.launcher.components.PlatformBackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -79,20 +79,21 @@ fun DataFolderStep(debugOnly: Boolean = false, current: String? = null, onBack: 
         landing?.arm()
     }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
-        if (uri == null) { landing?.arm(); return@rememberLauncherForActivityResult }
+    val picker = rememberFolderPicker(needWrite = true) { ref ->
+        val uri = ref?.value?.toUri()
+        if (uri == null) { landing?.arm(); return@rememberFolderPicker }
         if (debugOnly) {
             using = try { FolderNames.of(context, uri) } catch (e: Exception) { FolderName(pickedName, emptyList()) }
-            failed = false; landing?.arm(); return@rememberLauncherForActivityResult
+            failed = false; landing?.arm(); return@rememberFolderPicker
         }
         DataFolderMove.start(context, uri.toString())
     }
     val choose = {
         val tree = if (debugOnly) current else com.joeysretro.joey64.launcher.storage.DataFolders.treeUri(context) ?: current
-        picker.launch(pickerStart(tree))
+        picker.launch(tree)
     }
     // Back (2026-11-29): to the ROMs step; from "Couldn't use that folder" to the question; not while moving.
-    BackHandler(enabled = onBack != null) {
+    PlatformBackHandler(enabled = onBack != null) {
         when {
             moving -> {}
             failed -> { failed = false; landing?.arm() }

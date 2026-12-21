@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.PickerTick
+
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
@@ -183,10 +185,6 @@ fun PickGamePopup(subtitle: String, onDismiss: () -> Unit, excludeSave: String? 
     }
 }
 
-@Composable
-fun PickerTick() {
-    Icon(resPainter(Drawables.ic_tick), contentDescription = resString(Str.collection_chosen), tint = JoeyTheme.colors.gold, modifier = Modifier.size(18.dp))
-}
 
 /** A game with its own settings in a "<what> for" list: its real save name, title and how many rows it changes. */
 private data class OwnGame(val save: String, val title: String, val changes: Int)

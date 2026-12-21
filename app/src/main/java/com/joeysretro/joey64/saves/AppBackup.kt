@@ -198,6 +198,9 @@ object AppBackup {
                 for (p in PREFS) put("prefs/$p.json", prefsToJson(context.kv(p).all()).toString(1).toByteArray())
                 val s = SettingsStore(context).settings.first()
                 put("launcher.json", JSONObject().apply {
+                    context.kv("settings_mirror").getString("foreign_launcher", null)
+                        ?.let { runCatching { JSONObject(it) }.getOrNull() }
+                        ?.takeIf { it.length() > 0 }?.let { put("linux", it) }
                     GameBoyFolders.write(this, s.gbFolders)
                     put("console_colour", s.consoleColour.name)
                     put("theme", s.theme.name); put("popup_theme", s.popupTheme.name)
@@ -322,6 +325,9 @@ object AppBackup {
         if (BackupPart.Settings in parts) {
             com.joeysretro.joey64.achievements.RaSettings.reload(context)
             launcher?.let { l ->
+                l.optJSONObject("linux")?.toString()?.takeIf { it.length <= 64 * 1024 }?.let {
+                    context.kv("settings_mirror").edit().putString("foreign_launcher", it).commit()
+                }
                 val store = SettingsStore(context)
                 ThemeChoice.entries.firstOrNull { it.name == l.optString("theme") }?.let { store.setTheme(it) }
                 store.restoreGbFolders(GameBoyFolders.read(l))

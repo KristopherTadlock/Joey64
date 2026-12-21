@@ -129,7 +129,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
     // The offline note and the lost ROM folder come up on a return to the launcher: they wait until no card is open
     // (F2 audit 10, 2026-11-12), then stay up until answered. One at a time, too: the second waits for the first.
     val popupHost = com.joeysretro.joey64.launcher.components.LocalPopupHost.current
-    val cardsOpen = popupHost?.entries?.size ?: 0
+    val cardsOpen = popupHost?.openCount ?: 0
     val offline = model.offline.collectAsStateWithLifecycle().value
     val lost = model.lostFolder.collectAsStateWithLifecycle().value
     var offlineUp by remember { mutableStateOf(false) }

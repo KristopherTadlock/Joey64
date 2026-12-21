@@ -1,12 +1,12 @@
 #include "libra.h"
 #include "joeylog.h"
 #include "host_events.h"
+#include "host_window.h"
 #include <EGL/egl.h>
 #include <chrono>
 #include <dlfcn.h>
 #include <cstdlib>
 #include <cstring>
-#include <android/log.h>
 
 #define LIBRA_RUNTIME_VULKAN
 #define LIBRA_RUNTIME_OPENGL
@@ -459,7 +459,7 @@ bool prevMakeCurrent(std::string& err) {
     Preview& p = g_prev;
     for (int attempt = 0; attempt < 2; ++attempt) {
         if (p.c == EGL_NO_CONTEXT) {
-            p.d = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+            p.d = hostEglDisplay();
             if (p.d == EGL_NO_DISPLAY || !eglInitialize(p.d, nullptr, nullptr)) { err = "no EGL display"; return false; }
             const EGLint cfgAttr[] = {EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT, EGL_SURFACE_TYPE, EGL_PBUFFER_BIT,
                                       EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8, EGL_NONE};
