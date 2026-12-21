@@ -184,6 +184,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true }
+    testOptions {
+        unitTests {
+            // Robolectric (LiteralPercentResourcesTest) reads the real
+            // compiled resources; without this it sees an empty table.
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
@@ -216,6 +223,9 @@ dependencies {
     implementation(libs.datastore.preferences)
     implementation(libs.documentfile)
     testImplementation(libs.junit)
+    // Real Android Resources on the JVM for the literal-% resolver test;
+    // downloads its android-all runtime jar from Maven Central on first run.
+    testImplementation(libs.robolectric)
     // The real org.json for JVM tests (Android's is a stub there): the updater's release parsing (ReleasesTest).
     testImplementation(libs.org.json)
 }
