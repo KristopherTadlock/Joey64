@@ -335,7 +335,7 @@ pool). The `PlatformCaps` flow is collected on the shell's main dispatcher (port
 ## Risks
 
 - **Android regressions.** About 12,000 lines of focus, popup and key behaviour move at once. Mitigation: moves only (no
-  rewrites) file by file, the Android device check list below, and open question 2.
+  rewrites) file by file, CI on every step, the Android device check list below when a device is at hand, and open question 2.
 - **A gate drifts between tab and search.** Guarded by the `SettingsSearchTest` gate check.
 - **Hidden rows and data.** A tab that rebuilt a store map from shown rows only would drop the Android-only keys. Guarded by
   the round-trip tests below.
@@ -398,7 +398,7 @@ Android (every check on a handheld with touch, and 9 also on a TV or with the de
 - [ ] `PlatformCaps` has an Android actual giving today's rows and a Linux actual with the values in §1.
 - [ ] The host tests above pass in the shared JVM test task and in the fork's CI job.
 - [ ] Linux device checks 1 to 8 pass on the ARC-D, and 1 to 5 and 8 on the ARC-S.
-- [ ] Android checks 1 to 9 pass on named hardware before the PR leaves draft (plan open question 5).
+- [ ] CI passes on the PR; Android checks 1 to 9 are recorded in the PR when they have been run (plan open question 5: CI is the merge bar).
 
 ## Success criteria
 
