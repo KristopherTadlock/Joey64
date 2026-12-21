@@ -37,7 +37,7 @@ class RaOverlayStore(private val context: Context) {
     suspend fun setFolder(uri: Uri): Boolean {
         val saved = StoreFiles.selectFolder(context, uri, save = {
             val name = displayName(uri) ?: "Overlays"
-            writeJson(folderFile, JSONObject().put("uri", uri.toString()).put("name", com.joeysretro.joey64.controls.ControlsStore.safe(name)))
+            writeJson(folderFile, com.joeysretro.joey64.platform.PlatformValues.preserving(JSONObject().put("uri", uri.toString()).put("name", com.joeysretro.joey64.controls.ControlsStore.safe(name)), readJson(folderFile), com.joeysretro.joey64.platform.PlatformKind.Android))
         }, selected = { folder()?.uri })
         if (saved) indexFile.delete()
         return saved

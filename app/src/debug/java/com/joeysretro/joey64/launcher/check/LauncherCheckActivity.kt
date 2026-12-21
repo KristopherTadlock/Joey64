@@ -86,7 +86,7 @@ class LauncherCheckActivity : ComponentActivity() {
 
     override fun attachBaseContext(base: android.content.Context) {
         super.attachBaseContext(base)
-        com.joeysretro.joey64.AndroidShell.install()
+        com.joeysretro.joey64.AndroidShell.install(base)
         com.joeysretro.joey64.launcher.text.AppLanguage.apply(this, base)
     }
 

@@ -14,6 +14,14 @@ object LinuxSevenZ {
     fun <T : Any> read(file: File, take: (String, InputStream) -> T?): NativeSevenZ.Outcome<T> =
         NativeSevenZ.decode({ NativeSevenZ.Opened(NativeSevenZ.openPath(file.path)) }, take)
 
+    fun reader(): (File, (String, InputStream) -> String?) -> NativeSevenZReader.Outcome<String?> =
+        { file, take ->
+            when (val o = read(file, take)) {
+                is NativeSevenZ.Outcome.Read -> NativeSevenZReader.Outcome.Read(o.value)
+                is NativeSevenZ.Outcome.Unavailable -> NativeSevenZReader.Outcome.Unavailable(o.why)
+            }
+        }
+
     fun install() {
         NativeSevenZReader.reader = { file, take ->
             when (val o = read(file, take)) {

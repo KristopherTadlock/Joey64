@@ -1,3 +1,4 @@
+import java.util.Properties
 import java.util.zip.ZipFile
 // :linuxApp -- the Linux handheld shell (docs/linux/design/01-shell-proof.md).
 // Depends on :shared's JVM target; :shared never depends back (port design
@@ -262,3 +263,46 @@ tasks.test {
     // native lib if present, else Skiko loads from its runtime jar.
     systemProperty("java.awt.headless", "true")
 }
+
+// joey64-build.properties (item 4 §9): same derived values as Android's BuildConfig.
+val buildInfoProps by tasks.registering {
+    val outDir = layout.buildDirectory.dir("generated/buildinfo")
+    outputs.dir(outDir)
+    doLast {
+        fun git(vararg a: String): String = try {
+            val proc = ProcessBuilder(listOf("git") + a).directory(rootProject.projectDir)
+                .redirectErrorStream(true).start()
+            proc.inputStream.bufferedReader().readText().trim().also { proc.waitFor() }
+        } catch (e: Exception) { "" }
+        val res = rootProject.file("app/src/main/res")
+        val translations = res.listFiles().orEmpty().filter { d ->
+            val lang = d.resolve("lang.xml")
+            d.isDirectory && d.name.startsWith("values-") && lang.isFile &&
+                Regex(""""lang_translated"\s*>\s*true"""").containsMatchIn(lang.readText())
+        }.map { d ->
+            val q = d.name.removePrefix("values-")
+            if (q.startsWith("b+")) q.removePrefix("b+").replace('+', '-') else q.replace("-r", "-")
+        }.sorted()
+        val local = Properties().apply {
+            val f = rootProject.file("local.properties")
+            if (f.exists()) f.inputStream().use { load(it) }
+        }
+        fun scramble(v: String): String {
+            val key = "Joey64-box-art-key"
+            return v.toByteArray().mapIndexed { i, b -> "%02x".format((b.toInt() xor key[i % key.length].code) and 0xff) }.joinToString("")
+        }
+        val dir = outDir.get().asFile.apply { mkdirs() }
+        File(dir, "joey64-build.properties").writeText(buildString {
+            appendLine("debug=false")
+            appendLine("versionName=" + providers.gradleProperty("joey64.versionName").get())
+            appendLine("versionCode=" + providers.gradleProperty("joey64.versionCode").get())
+            appendLine("gitCommit=" + git("rev-parse", "--short=10", "HEAD").ifEmpty { "unknown" })
+            appendLine("gitDirty=" + git("status", "--porcelain", "--untracked-files=no").isNotEmpty())
+            appendLine("buildTime=" + System.currentTimeMillis())
+            appendLine("translations=" + translations.joinToString(","))
+            appendLine("ssDevId=" + scramble(local.getProperty("screenscraper.devId", "")))
+            appendLine("ssDevPassword=" + scramble(local.getProperty("screenscraper.devPassword", "")))
+        })
+    }
+}
+sourceSets.main { resources.srcDir(buildInfoProps) }

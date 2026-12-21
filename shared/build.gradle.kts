@@ -130,6 +130,7 @@ kotlin {
                     exclude(group = "org.jetbrains.compose.ui", module = "ui-backhandler")
                 }
                 implementation(libs.commons.compress)
+                implementation(libs.datastore.preferences.core)
                 implementation(libs.xz)
                 compileOnly(libs.org.json)
             }
@@ -147,6 +148,7 @@ kotlin {
             dependsOn(jvmCommonMain)
             dependencies {
                 implementation(libs.org.json)
+                implementation(libs.sqlite.jdbc)
                 // Only the JVM target carries generated Compose resources in
                 // PR 1; Android reads its own res/values and must not gain
                 // the resources runtime in the APK.
