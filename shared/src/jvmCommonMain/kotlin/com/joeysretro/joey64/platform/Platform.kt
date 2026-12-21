@@ -35,7 +35,10 @@ data class SimpleAppDirs(
 ) : AppDirs
 
 enum class PlatformKind { Android, Linux }
-data class Place(val name: String, val freeBytes: Long, val kind: String)
+data class Place(val name: String, val freeBytes: Long?, val kind: String)
+
+/** One file or folder in a picked tree walk: its path, its own stored ref, and its entry. */
+data class TreeEntry(val path: List<String>, val ref: String, val entry: com.joeysretro.joey64.launcher.storage.SpaceEntry)
 interface Storage {
     fun isOwn(ref: String): Boolean
     fun space(ref: String, readOnly: Boolean = false): FileSpace
@@ -47,11 +50,34 @@ interface Storage {
     fun childPrefix(ref: String): String
     fun fileRef(ref: String, path: List<String>): String
     fun place(ref: String?): Place
+    /** Every file below [ref] to [maxDepth] with each one's own ref; null when the folder can't be read. */
+    fun walkTree(ref: String, maxDepth: Int): List<TreeEntry>? = if (!readableNow(ref)) null else try {
+        space(ref, readOnly = true).walkPaths(maxDepth = maxDepth)
+            .map { (path, entry) -> TreeEntry(path, fileRef(ref, path), entry) }
+    } catch (e: Exception) { null }
+    /** The stored ref for [path] inside [ref], or null when it isn't there. */
+    fun refAt(ref: String, path: List<String>): String? = fileRef(ref, path)
+    /** The space rooted at [fileRef] inside [folderRef] (a picked pack folder), or null when it can't be read. */
+    fun spaceAt(folderRef: String, fileRef: String): FileSpace? =
+        File(fileRef).takeIf { it.isDirectory }?.let { com.joeysretro.joey64.launcher.storage.DirSpace(it) }
+    /** A picked file's display name and size, or null when it can't be read. */
+    fun pickedFile(ref: String): Pair<String, Long>? =
+        File(ref).takeIf { it.isFile }?.let { it.name to it.length() }
+    /** The picked file [ref]'s last change (ms), 0 when it can't be told. */
+    fun modified(ref: String): Long = try {
+        if (ref.startsWith("file:")) File(java.net.URI(ref)).takeIf { it.isFile }?.lastModified() ?: 0L
+        else File(ref).takeIf { it.isFile }?.lastModified() ?: 0L
+    } catch (e: Exception) { 0L }
     fun keep(ref: String, write: Boolean) {}
     fun release(ref: String) {}
     fun gameFile(arg: String): String?
     /** Open the file [ref] names for reading (a document URI on Android, a path on Linux). */
     fun openRead(ref: String): InputStream? = File(ref).takeIf { it.isFile }?.inputStream()
+    /** Open the file [ref] names for writing, truncating it (a document URI on Android, a path on Linux). */
+    fun openWrite(ref: String): java.io.OutputStream? = try {
+        val f = if (ref.startsWith("file:")) File(java.net.URI(ref)) else File(ref)
+        f.parentFile?.mkdirs(); f.outputStream()
+    } catch (e: Exception) { null }
     /** The file [ref] names as a seekable channel the caller closes, or null where there is none. */
     fun openChannel(ref: String): java.nio.channels.SeekableByteChannel? =
         File(ref).takeIf { it.isFile }?.let { java.io.FileInputStream(it).channel }
@@ -101,6 +127,8 @@ data class BuildInfo(
     val play: Boolean, val debug: Boolean, val versionName: String, val versionCode: Int,
     val gitCommit: String, val gitDirty: Boolean, val buildTime: Long,
     val translations: List<String>, val ssDevId: String, val ssDevPassword: String, val platform: String,
+    /** Android API level (driver minApi checks); 0 where there is none. */
+    val sdkInt: Int = 0,
 )
 interface DeviceInfo { fun model(): String }
 
@@ -195,6 +223,37 @@ object LogSessions {
     fun open(dir: File, session: String) {
         dir.mkdirs(); prune(dir)
         try { NativeBridge.openLog(File(dir, "$session-app.log").absolutePath) } catch (e: LinkageError) {}
+    }
+}
+
+/** About › Share logs: the session logs zipped for sharing (Android's LogFiles.zipTo, shared). */
+object LogZip {
+    private const val ZIP_KEEP_MS = 24 * 60 * 60 * 1000L
+    private const val PART_STALE_MS = 10 * 60 * 1000L
+    fun sessionCount(filesDir: File): Int =
+        File(filesDir, "logs").listFiles().orEmpty().count { it.name.endsWith("-app.log") }
+    fun zip(filesDir: File, cacheDir: File, now: Long = System.currentTimeMillis()): File =
+        zipTo(File(cacheDir, "share"), File(filesDir, "logs").apply { mkdirs() }, now)
+    fun zipTo(share: File, logs: File, now: Long): File {
+        share.mkdirs()
+        share.listFiles().orEmpty()
+            .filter { it.name.startsWith("joey64-logs") && now - it.lastModified() > (if (it.name.endsWith(".part")) PART_STALE_MS else ZIP_KEEP_MS) }
+            .forEach { it.delete() }
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date(now))
+        var out = File(share, "joey64-logs-$stamp.zip")
+        var n = 2
+        while (out.exists() || !File(share, out.name + ".part").createNewFile()) out = File(share, "joey64-logs-$stamp-${n++}.zip")
+        val part = File(share, out.name + ".part")
+        java.util.zip.ZipOutputStream(part.outputStream()).use { z ->
+            logs.listFiles().orEmpty().filter { it.isFile }.sortedBy { it.name }.forEach { f ->
+                val input = try { f.inputStream() } catch (e: java.io.FileNotFoundException) { return@forEach }
+                z.putNextEntry(java.util.zip.ZipEntry("logs/${f.name}"))
+                input.use { it.copyTo(z) }
+                z.closeEntry()
+            }
+        }
+        if (!part.renameTo(out)) { part.delete(); throw java.io.IOException("can't name the log zip ${out.name}") }
+        return out
     }
 }
 

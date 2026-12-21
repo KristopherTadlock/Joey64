@@ -56,13 +56,37 @@ class AndroidStorage(context: Context) : Storage {
     }
     override fun place(ref: String?): Place {
         val p = com.joeysretro.joey64.saves.NoSpace.placeOf(app, ref?.toUri())
-        return Place(p.name, p.free ?: 0L, p.kind.name)
+        return Place(p.name, p.free, p.kind.name)
     }
+    override fun walkTree(ref: String, maxDepth: Int): List<TreeEntry>? = try {
+        val tree = TreeSpace(app.contentResolver, ref.toUri())
+        tree.walkOrNull(maxDepth = maxDepth)?.map { (path, e) ->
+            TreeEntry(path, tree.documentUri(e.first).toString(), e.second) }
+    } catch (e: Exception) { null }
+    override fun refAt(ref: String, path: List<String>): String? =
+        TreeSpace(app.contentResolver, ref.toUri()).uriOf(path)?.toString()
+    override fun spaceAt(folderRef: String, fileRef: String): FileSpace? = try {
+        TreeSpace(app.contentResolver, folderRef.toUri(),
+            DocumentsContract.getDocumentId(fileRef.toUri()))
+    } catch (e: Exception) { null }
+    override fun pickedFile(ref: String): Pair<String, Long>? = try {
+        app.contentResolver.query(ref.toUri(),
+            arrayOf(android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE),
+            null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0)?.let { it to if (c.isNull(1)) 0L else c.getLong(1) } else null
+        }
+    } catch (e: Exception) { null }
+    override fun modified(ref: String): Long = try {
+        if (ref.startsWith("file:")) super.modified(ref) else
+        app.contentResolver.query(ref.toUri(), arrayOf(DocumentsContract.Document.COLUMN_LAST_MODIFIED), null, null, null)?.use { c ->
+            if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else 0L } ?: 0L
+    } catch (e: Exception) { 0L }
     override fun keep(ref: String, write: Boolean) = RomFolders.keep(app, ref.toUri(), write)
     override fun release(ref: String) = RomFolders.release(app, ref.toUri())
     override fun gameFile(arg: String): String? =
         if (arg.startsWith("content://")) arg else null
     override fun openRead(ref: String) = app.contentResolver.openInputStream(ref.toUri())
+    override fun openWrite(ref: String) = app.contentResolver.openOutputStream(ref.toUri(), "wt")
     override fun openChannel(ref: String) = app.contentResolver.openChannel(ref.toUri())
     override fun scanTree(ref: String) = AndroidScanTree(app, ref.toUri())
     override suspend fun releaseIfUnused(ref: String) = RomFolders.releaseIfUnused(app, ref)

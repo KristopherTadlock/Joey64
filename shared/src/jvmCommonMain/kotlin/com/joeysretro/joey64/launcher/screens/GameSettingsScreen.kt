@@ -163,10 +163,8 @@ fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSink, onHi
             GamePopupsFor(game, summary, model, popup, onPopup = { popup = it }, onChanged = { version++ }, onCopied = { copied = it })
         }
         is GsView.Tabs -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalRowSeek provides seek) {
-            val slot = com.joeysretro.joey64.launcher.LocalLauncherSlots.current.gameSettingsTab
-            if (slot != null) slot(com.joeysretro.joey64.launcher.LauncherSlots.GameSettingsTabArgs(
-                game, v.part, v.start, onHints, { tabControl = it }, onPicturePanel,
-                { tabsFocused = it }, { tabsInsideChoices = it }, inGame) { show(GsView.Tabs(it, null)) })
+            GameSettingsTabs(game, v.part, v.start, onHints, { tabControl = it }, onPicturePanel,
+                { tabsFocused = it }, { tabsInsideChoices = it }, inGame) { show(GsView.Tabs(it, null)) }
         }
         is GsView.Controls -> Column(Modifier.fillMaxSize()) {
             val slot = com.joeysretro.joey64.launcher.LocalLauncherSlots.current.gameControls
@@ -174,7 +172,8 @@ fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSink, onHi
                 game.saveName, game.title, v.player, inner, onHints, inGame) { searching = true })
         }
     }
-    if (searching) com.joeysretro.joey64.launcher.LocalLauncherSlots.current.settingsSearch?.invoke(game.saveName, { searching = false }) { tab, label, also ->
+    if (searching) SettingsSearchPopup(onDismiss = { searching = false }, gameSave = game.saveName) { row ->
+        val tab = row.tab; val label = row.label; val also = row.also
         searching = false
         seek.seek(label, also)
         val part = when (tab) { SettingsTab.Emulation -> GamePart.Emulation; SettingsTab.Audio -> GamePart.Audio; else -> GamePart.Video }

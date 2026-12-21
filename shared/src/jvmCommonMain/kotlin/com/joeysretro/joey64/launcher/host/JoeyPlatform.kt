@@ -18,6 +18,18 @@ import com.joeysretro.joey64.launcher.library.GameStart
 import com.joeysretro.joey64.launcher.library.GameStarter
 import com.joeysretro.joey64.launcher.ports.FixedDeviceInfo
 import com.joeysretro.joey64.launcher.ports.LibraryPorts
+import com.joeysretro.joey64.controls.ConnectedPads
+import com.joeysretro.joey64.controls.PadInfo
+import com.joeysretro.joey64.controls.PadRules
+import com.joeysretro.joey64.launcher.ports.AppLanguageService
+import com.joeysretro.joey64.launcher.ports.OssEntry
+import com.joeysretro.joey64.launcher.ports.StoredLanguage
+import com.joeysretro.joey64.platform.PlatformCaps
+import com.joeysretro.joey64.platform.PlatformKind
+import com.joeysretro.joey64.platform.androidCaps
+import com.joeysretro.joey64.platform.linuxCaps
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /** No game starter yet (Linux until items 3 and 9): the library shows, a start does nothing. */
 object NoGameStarter : GameStarter {
@@ -47,11 +59,25 @@ interface JoeyPlatform {
     val imageBudget: Long
     val build: BuildInfo
     val codec: ImageCodec
-    val traits: UiTraits
+    /** Item 8: what this build on this device can do; rows hide by this, search reads the same record. */
+    val capsFlow: StateFlow<PlatformCaps>
+    val caps: PlatformCaps get() = capsFlow.value
+    /** Appearance › Language (item 8 section 5; item 13 applies it on Linux). */
+    val language: AppLanguageService
+    /** About › Open-source licences' entries for this build (item 14 supplies Linux's). */
+    val licences: List<OssEntry>
+    /** Item 5's connected-device list, feeding Controls and the new-controller popup. */
+    val connectedPads: ConnectedPads
+    /** Item 5's pad rules over [connectedPads]. */
+    val padRules: PadRules
+    /** Rumble strength can be set on [pad] (Android: hasAmplitudeControl; SDL rumble takes a magnitude). */
+    fun rumbleStrength(pad: PadInfo?): Boolean = true
     /** The one library database (item 7): Android's SQLiteOpenHelper one, Linux's JDBC one over the same file. */
     val libraryDb: com.joeysretro.joey64.launcher.data.LibraryDb
     /** When this build was installed/updated (Android lastUpdateTime; box art's retry rule reads it), 0 unknown. */
     val installedAt: Long get() = 0L
+    /** A short system toast (Android Toast; Linux: the shell's toast, item 13 — silent until then). */
+    fun toast(text: String) {}
 }
 
 /** A [JoeyPlatform] over item 4's installed [PlatformParts]; the parts both shells already build. */
@@ -61,8 +87,20 @@ open class PartsJoeyPlatform(
     private val kvFactory: (String) -> KeyValueStore,
     override val games: GameStarter = NoGameStarter,
     open override val ports: LibraryPorts = LibraryPorts(device = FixedDeviceInfo("Linux handheld")),
-    open override val traits: UiTraits = UiTraits(),
+    capsFlow: StateFlow<PlatformCaps>? = null,
+    override val connectedPads: ConnectedPads = ConnectedPads(),
 ) : JoeyPlatform {
+    // The caps the parts alone can tell; each shell overrides with its device's own.
+    private val ownCaps: StateFlow<PlatformCaps> by lazy {
+        MutableStateFlow(
+            if (parts.kind == PlatformKind.Linux) linuxCaps(touchscreen = false, deviceMotor = false)
+            else androidCaps(tv = false, touch = true, motor = true, play = parts.buildInfo.play))
+    }
+    override val capsFlow: StateFlow<PlatformCaps> get() = capsOverride ?: ownCaps
+    private val capsOverride: StateFlow<PlatformCaps>? = capsFlow
+    override val language: AppLanguageService by lazy { StoredLanguage(kvFactory, parts.buildInfo.translations) }
+    override val licences: List<OssEntry> = emptyList()
+    override val padRules: PadRules by lazy { PadRules({ connectedPads.devices.value }) }
     override val dirs: AppDirs get() = parts.dirs
     override fun kv(name: String): KeyValueStore = kvFactory(name)
     override val assets: BundledAssets get() = parts.assets

@@ -163,7 +163,6 @@ fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: FzImport
             // L1 / R1 move along the bar on every page under it (2026-11-11, option 1); popups, the pause menu
             // and the picture viewer are their own windows and keep L1 / R1 for themselves.
             val hiddenPlaces = buildSet {
-                if (slots.settings == null) add(RailPlace.Settings)
                 if (slots.controls == null) add(RailPlace.Controls)
                 if (slots.netplayPage == null) add(RailPlace.Netplay)
             }
@@ -313,16 +312,18 @@ fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: FzImport
                                 }
                                 place == RailPlace.Achievements -> com.joeysretro.joey64.launcher.screens.AchievementsScreen(onHints = { settingsHints = it }) { backFromPage() }
                                 place == RailPlace.Settings -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalTabsTakePageKeys provides true) {
-                                    slots.settings?.invoke(LauncherSlots.SettingsArgs(updates, model, { settingsHints = it },
-                                        onImport = { importModel.restart(); settingsTab = com.joeysretro.joey64.launcher.screens.SettingsTab.Saves; importRow = "import"; importAgain = true },
-                                        onFzImport = { fzModel.restart(); settingsTab = com.joeysretro.joey64.launcher.screens.SettingsTab.Saves; importRow = "fzimport"; fzAgain = true },
-                                        startTab = settingsTab,
-                                        startRow = if (settingsTab == com.joeysretro.joey64.launcher.screens.SettingsTab.Saves) importRow else if (texGame != null) "tex" else null,
-                                        startTarget = texGame, startSeek = settingsSeek) {
-                                        if (settingsFromControls) { controlsBack.armed = true; place = RailPlace.Controls } else backFromPage()
-                                        texGame = null
-                                        if (place != RailPlace.Settings) settingsTab = com.joeysretro.joey64.launcher.screens.SettingsTab.entries.first()
-                                    })
+                                    androidx.compose.runtime.key(texGame, settingsSeek) {
+                                        com.joeysretro.joey64.launcher.screens.SettingsScreen(updates, model, onHints = { settingsHints = it },
+                                            onImport = { importModel.restart(); settingsTab = com.joeysretro.joey64.launcher.screens.SettingsTab.Saves; importRow = "import"; importAgain = true },
+                                            onFzImport = { fzModel.restart(); settingsTab = com.joeysretro.joey64.launcher.screens.SettingsTab.Saves; importRow = "fzimport"; fzAgain = true },
+                                            startTab = settingsTab,
+                                            startRow = if (settingsTab == com.joeysretro.joey64.launcher.screens.SettingsTab.Saves) importRow else if (texGame != null) "tex" else null,
+                                            startTarget = texGame, startSeek = settingsSeek) {
+                                            if (settingsFromControls) { controlsBack.armed = true; place = RailPlace.Controls } else backFromPage()
+                                            texGame = null
+                                            if (place != RailPlace.Settings) settingsTab = com.joeysretro.joey64.launcher.screens.SettingsTab.entries.first()
+                                        }
+                                    }
                                 }
                                 place == RailPlace.Controls -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalTabsTakePageKeys provides true) {
                                     slots.controls?.invoke(LauncherSlots.ControlsArgs({ settingsHints = it }, { tab, label ->

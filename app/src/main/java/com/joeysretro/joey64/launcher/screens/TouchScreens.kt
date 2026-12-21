@@ -502,4 +502,5 @@ private fun pausedFrame(): ImageBitmap? = try {
 } catch (e: Exception) { null }
 
 /** The editor's game picture in the launcher: its own stock picture (Super Smash Bros., [stockPicture]; null: none). */
-private fun stockShot(context: android.content.Context): ImageBitmap? = stockPicture(context, "touch")?.asImageBitmap()
+private fun stockShot(context: android.content.Context): ImageBitmap? =
+    stockPicture(com.joeysretro.joey64.platform.AndroidJoeyPlatform(context), "touch")

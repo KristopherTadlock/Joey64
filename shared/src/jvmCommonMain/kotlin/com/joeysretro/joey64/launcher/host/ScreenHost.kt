@@ -18,6 +18,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -158,7 +159,7 @@ class ScreenPickerHost(private val platform: JoeyPlatform) : PickerHost {
 
 /**
  * Item 6 section 4.3: the screen root. Provides the platform bundle, the
- * UI traits, the screen layer's back dispatcher, text entry, the picker
+ * platform caps, the screen layer's back dispatcher, text entry, the picker
  * host and words; on the JVM also the shell lifecycle owner and the
  * ViewModelStore (passed in by the shell). Draws the shared keyboard in
  * its topmost layer while a session is open, and the file browser when a
@@ -168,7 +169,6 @@ class ScreenPickerHost(private val platform: JoeyPlatform) : PickerHost {
 @Composable
 fun ScreenHost(
     platform: JoeyPlatform,
-    traits: UiTraits = platform.traits,
     onRootBack: () -> Unit = {},
     textEntry: TextEntry = remember { defaultTextEntry() },
     pickerHost: ScreenPickerHost = remember(platform) { ScreenPickerHost(platform) },
@@ -189,7 +189,7 @@ fun ScreenHost(
     BindTextEntry(textEntry)
     CompositionLocalProvider(
         LocalPlatform provides platform,
-        LocalUiTraits provides traits,
+        com.joeysretro.joey64.platform.LocalPlatformCaps provides platform.capsFlow.collectAsStateWithLifecycle().value,
         LocalBackDispatcher provides backDispatcher,
         LocalTextEntry provides textEntry,
         LocalPickerHost provides pickerHost,

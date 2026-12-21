@@ -1368,7 +1368,7 @@ class LibraryModel(private val platform: com.joeysretro.joey64.launcher.host.Joe
 
     /** A game ready to go: started, unless it's a TV with no controller connected (then [needsController] asks for one). */
     private fun startNow(game: LibraryGame, gameStart: GameStart, start: (GameStart) -> Unit) {
-        if (platform.traits.isTv && !platform.ports.device.controllerConnected()) {
+        if (platform.caps.tv && !platform.ports.device.controllerConnected()) {
             JLog.i(TAG, "${game.title}: a TV with no controller connected, asking for one")
             _needsController.value = NeedsController(game, gameStart)
         } else { InputTrace.beforeStart(game.title); started(game); start(gameStart) }

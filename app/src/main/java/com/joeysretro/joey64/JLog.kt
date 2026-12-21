@@ -31,7 +31,7 @@ object AndroidShell {
                     buildTime = BuildConfig.BUILD_TIME,
                     translations = BuildConfig.TRANSLATIONS.split(',').filter { it.isNotEmpty() },
                     ssDevId = BuildConfig.SS_DEV_ID, ssDevPassword = BuildConfig.SS_DEV_PASSWORD,
-                    platform = "android"),
+                    platform = "android", sdkInt = android.os.Build.VERSION.SDK_INT),
                 deviceInfo = com.joeysretro.joey64.platform.AndroidDeviceInfo(),
                 imageCodec = com.joeysretro.joey64.platform.AndroidImageCodec(),
                 imageBudget = Runtime.getRuntime().maxMemory() / 8,

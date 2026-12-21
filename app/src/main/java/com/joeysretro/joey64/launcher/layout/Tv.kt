@@ -54,4 +54,4 @@ object Tv {
 
 
 // RemoteKeys and TvSafeArea moved to shared code in item 6 (layout/RemoteKeys.kt, layout/TvLayout.kt);
-// the Tv object's Context checks stay here and feed UiTraits.
+// the Tv object's Context checks stay here and feed PlatformCaps (item 8).

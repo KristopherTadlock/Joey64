@@ -40,7 +40,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.components.JoeyToast
-import com.joeysretro.joey64.launcher.screens.SettingsScreen
 import com.joeysretro.joey64.launcher.screens.ControlsScreen
 import com.joeysretro.joey64.launcher.screens.UpdatePopup
 import com.joeysretro.joey64.launcher.update.UpdateModel
@@ -97,6 +96,14 @@ class LauncherActivity : ComponentActivity() {
          * state (MainActivity.afterLauncherSaved), or the library is dropped from the task when the process goes.
          */
         @Volatile var started = false
+        /** The live launcher, for the shared screens' video hooks (item 8). */
+        @Volatile var live: LauncherActivity? = null
+        fun applyTurnNow() { live?.runOnUiThread { live?.applyTurn() } }
+        fun askNotificationsNow() {
+            val a = live ?: return
+            if (android.os.Build.VERSION.SDK_INT >= 33)
+                a.runOnUiThread { try { a.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 0) } catch (e: Exception) {} }
+        }
     }
 
     private val isTv by lazy { com.joeysretro.joey64.launcher.layout.Tv.isTv(this) }
@@ -228,6 +235,7 @@ class LauncherActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        live = this
         applyTurn()
         // Again on every resume (2026-11-29: devices with a 60/120 Hz switch): a rate changed in the system's settings
         // while Joey64 was in the background reaches Frame pacing's Auto and Black frame insertion's greying.
@@ -261,6 +269,7 @@ class LauncherActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (live === this) live = null
         try { unregisterReceiver(screenEvents) } catch (_: IllegalArgumentException) {}
         getSystemService(android.hardware.input.InputManager::class.java)?.unregisterInputDeviceListener(padEvents)
         raFake?.let { unregisterReceiver(it) }
@@ -397,17 +406,10 @@ class LauncherActivity : ComponentActivity() {
                         onRootBack = { finish() },
                     ) {
                         LauncherApp(model, importModel, fzModel, updates, slots = com.joeysretro.joey64.launcher.LauncherSlots(
-                            settings = { a -> androidx.compose.runtime.key(a.startTarget, a.startSeek) {
-                                com.joeysretro.joey64.launcher.screens.SettingsScreen(a.updates, a.library, onHints = a.onHints,
-                                    onImport = a.onImport, onFzImport = a.onFzImport, startTab = a.startTab,
-                                    startRow = a.startRow, startTarget = a.startTarget, startSeek = a.startSeek, onClose = a.onClose) } },
                             controls = { a -> com.joeysretro.joey64.launcher.screens.ControlsScreen(onHints = a.onHints,
                                 onSearchPick = { row -> a.onSearchPick(row.tab, row.label) }, back = a.back, onClose = a.onClose) },
-                            gameSettingsTab = { a -> com.joeysretro.joey64.launcher.screens.GameSettingsTabSlot(a) },
                             gameControls = { a -> com.joeysretro.joey64.launcher.screens.GameControlsPage(a.saveName, a.title, a.player, a.sink, a.onHints, a.inGame, a.onSearch) },
                             paks = { name, title, onClose -> com.joeysretro.joey64.launcher.screens.PaksPopup(name, title, onClose) },
-                            settingsSearch = { gameSave, onDismiss, onPick ->
-                                com.joeysretro.joey64.launcher.screens.SettingsSearchPopup(onDismiss = onDismiss, gameSave = gameSave) { row -> onPick(row.tab, row.label, row.also) } },
                             newControllerHost = { enabled -> com.joeysretro.joey64.launcher.screens.NewControllerHost(enabled) },
                             netplayPage = { a -> com.joeysretro.joey64.launcher.screens.NetplayScreen(a.model, onHints = a.onHints, onClose = a.onClose) },
                             netplayPopups = { m -> com.joeysretro.joey64.launcher.screens.NetplayGamePopup(m); com.joeysretro.joey64.launcher.screens.NetplayRoomPopups(m) },
