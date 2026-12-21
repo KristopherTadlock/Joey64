@@ -68,7 +68,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The game whose Saves or Screenshots page is open, with its save name (the files are named after it). */
-data class SavesGame(val game: LibraryGame, val saveName: String)
 
 /** What the Saves page shows, read off the main thread in one go. */
 private class SavesData(
@@ -136,7 +135,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
         value = withContext(Dispatchers.IO) {
             val states = manager.states()
             SavesData(manager.gameSaves(), states,
-                states.mapNotNull { st -> st.picture?.let { p -> com.joeysretro.joey64.states.GameStates.decodePicture(p)?.asImageBitmap()?.let { st.slot to it } } }.toMap(),
+                states.mapNotNull { st -> st.picture?.let { p -> com.joeysretro.joey64.states.GameStates.decodePicture(p)?.let { st.slot to it } } }.toMap(),
                 manager.backups(), manager.keptCopies())
         }
     }

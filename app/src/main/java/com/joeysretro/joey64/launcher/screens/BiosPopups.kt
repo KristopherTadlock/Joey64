@@ -29,12 +29,12 @@ import com.joeysretro.joey64.launcher.text.resString
 
 /** The 64DD BIOS picker (and the missing cartridge's): Android's folder picker (2026-11-07: pick a folder, Joey64 searches it, BiosImport.importFolder). */
 @Composable
-internal fun rememberBiosPicker(initialTree: String? = null, onPicked: (Uri?) -> Unit): () -> Unit {
+internal fun rememberBiosPicker(initialTree: String? = null, onPicked: (String?) -> Unit): () -> Unit {
     // A BIOS import copies files. Keep the retry hint in this screen only, without retaining a grant.
     val last = androidx.compose.runtime.remember(initialTree) { androidx.compose.runtime.mutableStateOf(initialTree) }
     val launcher = rememberFolderPicker(needWrite = false) { ref ->
         if (ref != null) last.value = ref.value
-        onPicked(ref?.value?.let { Uri.parse(it) })
+        onPicked(ref?.value)
     }
     return { launcher.launch(last.value) }
 }
@@ -66,7 +66,7 @@ internal fun foundBiosTitle(words: Words, found: List<BiosImport.Ipl>) = words.g
  * Cancel. Shown by the library and Search, where Play is.
  */
 @Composable
-internal fun NeedsBiosPopup(model: LibraryModel, start: (Intent) -> Unit) {
+internal fun NeedsBiosPopup(model: LibraryModel, start: (com.joeysretro.joey64.launcher.library.GameStart) -> Unit) {
     val ask = model.needsBios.collectAsStateWithLifecycle().value ?: return
     val picker = rememberBiosPicker { uri ->
         uri?.let { model.biosPicked(it, start) }
@@ -94,7 +94,7 @@ internal fun NeedsBiosPopup(model: LibraryModel, start: (Intent) -> Unit) {
  * F-Zero X (Japan) in that folder" with Choose again and Cancel. Shown by the library and Search, where Play is.
  */
 @Composable
-internal fun NeedsCartPopup(model: LibraryModel, start: (Intent) -> Unit) {
+internal fun NeedsCartPopup(model: LibraryModel, start: (com.joeysretro.joey64.launcher.library.GameStart) -> Unit) {
     val ask = model.needsCart.collectAsStateWithLifecycle().value ?: return
     val picker = rememberBiosPicker { uri ->
         uri?.let { model.cartPicked(it, start) }

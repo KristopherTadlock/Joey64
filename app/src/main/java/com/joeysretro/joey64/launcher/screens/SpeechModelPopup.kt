@@ -21,7 +21,7 @@ import com.joeysretro.joey64.launcher.components.JoeyDialog
 import com.joeysretro.joey64.launcher.components.JoeyRow
 import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.initialFocus
-import com.joeysretro.joey64.voice.SpeechModels
+import com.joeysretro.joey64.launcher.ports.Voice
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -40,15 +40,15 @@ private fun shortDate(ms: Long): String {
  * then says so. Densha de Go! 64 (issue #18) says "the game" where Hey You, Pikachu! says Pikachu.
  */
 @Composable
-internal fun SpeechModelPopup(code: String?, m: SpeechModels.Model, ready: Boolean, model: LibraryModel, onDismiss: () -> Unit) {
+internal fun SpeechModelPopup(code: String?, m: Voice.Model, ready: Boolean, model: LibraryModel, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val pikachu = SpeechModels.isPikachu(code)
+    val pikachu = com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).ports.voice.isPikachu(code)
     var removing by remember { mutableStateOf(false) }
     // Back from the Remove ask: focus lands on Remove again, the row that opened it (RP5 check 2026-12-06).
     var backFromRemove by remember { mutableStateOf(false) }
     // When it came and what it takes here (Remove frees the unpacked folder, more than the download).
     val onDevice by produceState<Pair<Long, Long>?>(null, m, ready) {
-        value = if (!ready) null else withContext(Dispatchers.IO) { SpeechModels.downloadedAt(context, m) to SpeechModels.sizeOnDevice(context, m) }
+        value = if (!ready) null else withContext(Dispatchers.IO) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).ports.voice.let { it.downloadedAt(m) to it.sizeOnDevice(m) } }
     }
     val dl = model.speechDownload.collectAsStateWithLifecycle().value?.takeIf { it.model == m }
 

@@ -82,9 +82,9 @@ fun FzImportScreen(model: FzImportModel, dataFolder: String?, firstRun: Boolean,
     val landing = LocalFocusLanding.current
     val picker = rememberFolderPicker(needWrite = false) { ref ->
         val uri = ref?.value?.let { android.net.Uri.parse(it) }
-        if (uri == null) landing?.arm() else model.look(uri, dataFolder)
+        if (uri == null) landing?.arm() else model.look(uri.toString(), dataFolder)
     }
-    val choose = { if (debugOnly) onDone() else picker.launch(model.pickerUri().toString()) }
+    val choose = { if (debugOnly) onDone() else picker.launch(model.pickerStart()) }
     PlatformBackHandler(enabled = step is FzStep.Offer || step is FzStep.Found) { if (step is FzStep.Offer) onBack() else model.back() }
     // First run (2026-11-29): Looking and Done go back to FZ's first page; Copying ignores Back.
     PlatformBackHandler(enabled = firstRun && (step is FzStep.Looking || step is FzStep.Copying || step is FzStep.Done)) {

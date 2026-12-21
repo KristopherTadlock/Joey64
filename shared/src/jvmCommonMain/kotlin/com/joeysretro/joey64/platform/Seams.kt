@@ -32,6 +32,12 @@ interface Clipboard {
  */
 interface ShareService {
     fun shareFile(file: File, mime: String, subject: String?)
+    /**
+     * Item 7 section 8: share a document by stored reference (a screenshot
+     * in a picked data folder). Android sends the same ACTION_SEND chooser;
+     * Linux saves a copy through the browser. The default treats [ref] as a path.
+     */
+    fun shareDocument(ref: String, mime: String, subject: String?) = shareFile(File(ref), mime, subject)
 }
 
 /** Seam 8: opening a web page in the platform's browser. */

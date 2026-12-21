@@ -1,5 +1,9 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.storage.installed
+import com.joeysretro.joey64.launcher.storage.importFolder
+import com.joeysretro.joey64.launcher.storage.treeUri
+import com.joeysretro.joey64.launcher.storage.current
 import com.joeysretro.joey64.launcher.components.PickerTick
 
 import com.joeysretro.joey64.launcher.files.rememberFolderPicker
@@ -150,7 +154,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
         biosProgress = null
         tabWork.launch {
             val found = withContext(Dispatchers.IO) {
-                try { BiosImport.importFolder(context, uri) { done, of -> biosProgress = done to of } } catch (e: Exception) { JLog.e(TAG, "64DD BIOS: $e"); emptyList() }
+                try { BiosImport.importFolder(context, android.net.Uri.parse(uri)) { done, of -> biosProgress = done to of } } catch (e: Exception) { JLog.e(TAG, "64DD BIOS: $e"); emptyList() }
             }
             biosHave = withContext(Dispatchers.IO) { BiosImport.installed(context) }
             biosLooking = false
@@ -167,7 +171,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
             // let me"): picking it again is how the player gives it back, so take the grant and read the folders again; the
             // lost-folder popup and greyed games clear once it reads.
             try { RomFolders.keep(context, uri, write = false) } catch (e: SecurityException) { JLog.w(TAG, "can't keep $uri: $e") }
-            val all = folders.map { it.toUri() }
+            val all = folders
             library.checkFolders(all)
             library.refresh(all)
             addStatus = words.get(Str.library_tab_add_already)
@@ -175,7 +179,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
         }
         addStatus = words.get(Str.library_tab_looking)
         tabWork.launch {
-            val look = try { library.look(uri) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { JLog.e(TAG, "can't look in $uri: $e"); null }
+            val look = try { library.look(uri.toString()) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { JLog.e(TAG, "can't look in $uri: $e"); null }
             addStatus = when {
                 look == null -> words.get(Str.library_tab_add_unreadable)
                 look.roms == 0 -> words.get(Str.library_tab_add_no_games, look.folders.lastOrNull() ?: look.place)
@@ -240,7 +244,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
             row("look", resString(Str.library_tab_row_look_for), more(words.get(s.lookFor.label))) { if (!panel.enter()) popup = LibPopup.Look }
             val r = reading
             row("now", resString(Str.library_tab_row_look_now), when { r != null -> resString(Str.library_tab_reading, r.done, r.total); looking -> resString(Str.library_tab_looking); else -> lookResult }) {
-                library.lookNow(folders.map { it.toUri() })
+                library.lookNow(folders)
             }
             SectionLabel(resString(Str.library_tab_section_bios))
             val biosLabel = biosHave?.let { BiosImport.label(words, it) }

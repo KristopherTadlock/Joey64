@@ -98,3 +98,7 @@ internal fun padCodeFor(key: Key): Int = when (key) {
 }
 
 actual fun elapsedRealtimeMs(): Long = System.nanoTime() / 1_000_000L
+
+actual fun uptimeMs(): Long = try {
+    java.io.File("/proc/uptime").readText().trim().substringBefore(" ").toDouble().times(1000).toLong()
+} catch (e: Exception) { System.nanoTime() / 1_000_000L }

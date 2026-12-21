@@ -40,6 +40,8 @@ interface Storage {
     fun isOwn(ref: String): Boolean
     fun space(ref: String, readOnly: Boolean = false): FileSpace
     fun readableNow(ref: String): Boolean
+    /** The keep on [ref] is still held (Android: RomFolders.stillReadable, without listing it). */
+    fun stillReadable(ref: String): Boolean = readableNow(ref)
     fun displayName(ref: String): String?
     fun overlaps(a: String, b: String): Boolean
     fun childPrefix(ref: String): String
@@ -48,6 +50,33 @@ interface Storage {
     fun keep(ref: String, write: Boolean) {}
     fun release(ref: String) {}
     fun gameFile(arg: String): String?
+    /** Open the file [ref] names for reading (a document URI on Android, a path on Linux). */
+    fun openRead(ref: String): InputStream? = File(ref).takeIf { it.isFile }?.inputStream()
+    /** The file [ref] names as a seekable channel the caller closes, or null where there is none. */
+    fun openChannel(ref: String): java.nio.channels.SeekableByteChannel? =
+        File(ref).takeIf { it.isFile }?.let { java.io.FileInputStream(it).channel }
+    /** [openChannel] for [block] only. */
+    fun <T> withChannel(ref: String, block: (java.nio.channels.SeekableByteChannel) -> T): T {
+        val ch = openChannel(ref) ?: throw java.io.IOException("no file for $ref")
+        return ch.use(block)
+    }
+    /** The picked folder [ref] as a scan tree (item 7 section 5.1); null where this platform can't list it. */
+    fun scanTree(ref: String): com.joeysretro.joey64.launcher.library.ScanTree? =
+        com.joeysretro.joey64.launcher.library.PathScanTree(File(ref))
+    /** Releases [ref]'s keep when no folder list uses it any more (Android: RomFolders.releaseIfUnused). */
+    suspend fun releaseIfUnused(ref: String) {}
+    /** How the picked folder [ref] is named to the player ("SD card", "ROMs", "n64"). */
+    fun folderName(ref: String): com.joeysretro.joey64.launcher.storage.FolderName =
+        com.joeysretro.joey64.launcher.storage.FolderName(place(ref).name, ref.trim('/').split('/').filter { it.isNotEmpty() }.takeLast(2))
+    /** The folders a file [ref] sits in, for the won't-start Details; null where it can't be told. */
+    fun documentFolders(ref: String): List<String>? =
+        com.joeysretro.joey64.launcher.library.StartProblems.foldersOf(ref)
+    /** The native 7z reader over [ref] (item 7 section 5.2): Unavailable where there is none, and the caller reads it in Java. */
+    fun <T : Any> sevenZ(ref: String, take: (String, InputStream) -> T?):
+        com.joeysretro.joey64.launcher.library.NativeSevenZ.Outcome<T> =
+        com.joeysretro.joey64.launcher.library.NativeSevenZ.decode(
+            { com.joeysretro.joey64.launcher.library.NativeSevenZ.Opened(
+                com.joeysretro.joey64.launcher.library.NativeSevenZ.openPath(ref)) }, take)
 }
 interface CredentialStore { fun seal(plain: ByteArray): String; fun open(sealed: String): ByteArray? }
 
@@ -185,6 +214,8 @@ class PlatformParts(
     val platformName: (Int) -> String,
     val installResources: () -> Unit = {},
     val sevenZReader: ((File, (String, InputStream) -> String?) -> NativeSevenZReader.Outcome<String?>)? = null,
+    /** Decoded-cover cache budget in bytes: Android heap/8, Linux the tier's size (item 7 section 6). */
+    val imageBudget: Long = 32L * 1024 * 1024,
 )
 
 object Platform {

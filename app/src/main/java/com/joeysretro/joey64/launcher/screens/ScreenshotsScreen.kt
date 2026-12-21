@@ -128,10 +128,8 @@ fun ScreenshotsScreen(g: SavesGame, onHints: (List<Hint>) -> Unit,
     fun share(shot: GameScreenshots.Shot) {
         popup = null
         scope.launch {
-            val uri = withContext(Dispatchers.IO) { shots.shareUri(shot.name) } ?: return@launch
-            val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            runCatching { context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
+            val ref = withContext(Dispatchers.IO) { shots.shareRef(shot.name) } ?: return@launch
+            com.joeysretro.joey64.platform.AndroidShareService(context).shareDocument(ref, "image/png", null)
         }
     }
 
@@ -158,7 +156,7 @@ fun ScreenshotsScreen(g: SavesGame, onHints: (List<Hint>) -> Unit,
                 val tileFocus = remember { FocusRequester() }
                 val inputMode = androidx.compose.ui.platform.LocalInputModeManager.current
                 val picture by produceState<ImageBitmap?>(null, shot.name) {
-                    val read = withContext(Dispatchers.IO) { shots.picture(shot.name, 360)?.let { (b, wh) -> b.asImageBitmap() to wh } }
+                    val read = withContext(Dispatchers.IO) { shots.picture(shot.name, 360)?.let { (b, wh) -> b to wh } }
                     read?.let { (bmp, wh) -> sizes[shot.name] = wh; value = bmp }
                 }
                 Column(Modifier.padding(4.dp)) {
@@ -225,7 +223,7 @@ private fun ShotViewer(g: SavesGame, shots: GameScreenshots, shot: GameScreensho
                        onMove: (Int) -> Unit, onOptions: () -> Unit, onClose: () -> Unit) {
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
     val picture by produceState<ImageBitmap?>(null, shot.name) {
-        value = withContext(Dispatchers.IO) { shots.picture(shot.name, 1920)?.first?.asImageBitmap() }
+        value = withContext(Dispatchers.IO) { shots.picture(shot.name, 1920)?.first }
     }
     val focus = remember { FocusRequester() }
     val move by rememberUpdatedState(onMove) // the swipe's handler outlives a recomposition

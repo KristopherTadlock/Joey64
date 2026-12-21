@@ -150,7 +150,7 @@ fun PickGamePopup(subtitle: String, onDismiss: () -> Unit, excludeSave: String? 
                 val db = LibraryDb.get(context)
                 val all = db.libraryGames()
                 if (excludeSave == null) all else {
-                    val launcher = GameLauncher(context, db)
+                    val launcher = GameLauncher(com.joeysretro.joey64.platform.AndroidJoeyPlatform(context), db)
                     all.filter { it.title != excludeTitle || runCatching { launcher.saveNameFor(it) }.getOrNull() != excludeSave }
                 }
             } catch (e: Exception) { JLog.e(TAG, "library: $e"); emptyList() }
@@ -172,7 +172,7 @@ fun PickGamePopup(subtitle: String, onDismiss: () -> Unit, excludeSave: String? 
                             looking = true
                             scope.launch {
                                 val save = withContext(Dispatchers.IO) {
-                                    try { GameLauncher(context, LibraryDb.get(context)).saveNameFor(g) } catch (e: Exception) { JLog.e(TAG, "${g.title}: $e"); null }
+                                    try { GameLauncher(com.joeysretro.joey64.platform.AndroidJoeyPlatform(context), LibraryDb.get(context)).saveNameFor(g) } catch (e: Exception) { JLog.e(TAG, "${g.title}: $e"); null }
                                 }
                                 looking = false
                                 if (save != null) onPick(save, g.title) else { JLog.e(TAG, "no readable file for ${g.title}"); cantRead = g.title }

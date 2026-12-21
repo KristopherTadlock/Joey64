@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.platform
 
+import com.joeysretro.joey64.launcher.library.read
+import com.joeysretro.joey64.launcher.storage.openChannel
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -36,6 +38,7 @@ class AndroidStorage(context: Context) : Storage {
         return if (readOnly) ReadOnlySpace(tree) else tree
     }
     override fun readableNow(ref: String) = RomFolders.readableNow(app, ref.toUri())
+    override fun stillReadable(ref: String) = RomFolders.stillReadable(app, ref.toUri())
     override fun displayName(ref: String): String? = runCatching {
         DocumentsContract.getTreeDocumentId(ref.toUri()).substringAfterLast(':').substringAfterLast('/')
             .takeIf { it.isNotEmpty() } }.getOrNull()
@@ -59,6 +62,18 @@ class AndroidStorage(context: Context) : Storage {
     override fun release(ref: String) = RomFolders.release(app, ref.toUri())
     override fun gameFile(arg: String): String? =
         if (arg.startsWith("content://")) arg else null
+    override fun openRead(ref: String) = app.contentResolver.openInputStream(ref.toUri())
+    override fun openChannel(ref: String) = app.contentResolver.openChannel(ref.toUri())
+    override fun scanTree(ref: String) = AndroidScanTree(app, ref.toUri())
+    override suspend fun releaseIfUnused(ref: String) = RomFolders.releaseIfUnused(app, ref)
+    override fun folderName(ref: String) =
+        com.joeysretro.joey64.launcher.storage.FolderNames.of(app, ref.toUri())
+    override fun documentFolders(ref: String): List<String>? = try {
+        com.joeysretro.joey64.launcher.library.StartProblems.foldersOf(
+            android.provider.DocumentsContract.getDocumentId(ref.toUri()))
+    } catch (e: Exception) { null }
+    override fun <T : Any> sevenZ(ref: String, take: (String, java.io.InputStream) -> T?) =
+        com.joeysretro.joey64.launcher.library.NativeSevenZ.read(app.contentResolver, ref.toUri(), take)
 }
 class AndroidDeviceInfo : DeviceInfo { override fun model(): String = Build.MODEL ?: "Android" }
 class AndroidImageCodec : ImageCodec {

@@ -35,7 +35,7 @@ import com.joeysretro.joey64.launcher.components.initialFocus
 internal fun NeedsControllerPopup(model: LibraryModel) {
     val ask = model.needsController.collectAsStateWithLifecycle().value ?: return
     val context = LocalContext.current
-    val start by rememberUpdatedState<(Intent) -> Unit> { context.startActivity(it) }
+    val start by rememberUpdatedState<(com.joeysretro.joey64.launcher.library.GameStart) -> Unit> { com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).games.start(it) }
     fun check() { if (com.joeysretro.joey64.launcher.layout.Tv.controllerConnected(context)) model.controllerConnected(start) }
     DisposableEffect(Unit) {
         val im = context.getSystemService(InputManager::class.java)

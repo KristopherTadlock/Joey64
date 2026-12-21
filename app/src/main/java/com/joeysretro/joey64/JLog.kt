@@ -34,6 +34,7 @@ object AndroidShell {
                     platform = "android"),
                 deviceInfo = com.joeysretro.joey64.platform.AndroidDeviceInfo(),
                 imageCodec = com.joeysretro.joey64.platform.AndroidImageCodec(),
+                imageBudget = Runtime.getRuntime().maxMemory() / 8,
                 assets = com.joeysretro.joey64.platform.AndroidBundledAssets(app),
                 clipboard = com.joeysretro.joey64.platform.AndroidClipboard(app),
                 share = com.joeysretro.joey64.platform.AndroidShareService(app),

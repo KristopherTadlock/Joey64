@@ -14,3 +14,5 @@ actual fun KeyEvent.padEvent(): PadKeyEvent =
     (this as Any as android.view.KeyEvent).androidPadEvent()
 
 actual fun elapsedRealtimeMs(): Long = SystemClock.elapsedRealtime()
+
+actual fun uptimeMs(): Long = SystemClock.uptimeMillis()

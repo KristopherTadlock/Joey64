@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.storage.treeUri
+import com.joeysretro.joey64.launcher.storage.current
 import com.joeysretro.joey64.launcher.files.rememberFolderPicker
 
 import com.joeysretro.joey64.Str
@@ -86,7 +88,7 @@ fun DataFolderStep(debugOnly: Boolean = false, current: String? = null, onBack: 
             using = try { FolderNames.of(context, uri) } catch (e: Exception) { FolderName(pickedName, emptyList()) }
             failed = false; landing?.arm(); return@rememberFolderPicker
         }
-        DataFolderMove.start(context, uri.toString())
+        DataFolderMove.start(com.joeysretro.joey64.platform.AndroidJoeyPlatform(context), uri.toString())
     }
     val choose = {
         val tree = if (debugOnly) current else com.joeysretro.joey64.launcher.storage.DataFolders.treeUri(context) ?: current

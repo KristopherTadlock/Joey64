@@ -36,7 +36,7 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
  */
 /** The download card's bar: "English speech model", "18 of 40 MB" (also Options › Speech model's, SpeechModelPopup). */
 @Composable
-internal fun VoiceProgress(m: com.joeysretro.joey64.voice.SpeechModels.Model, done: Long) {
+internal fun VoiceProgress(m: com.joeysretro.joey64.launcher.ports.Voice.Model, done: Long) {
     Column(Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(bottom = 10.dp)) {
         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
             Text(resString(Str.speech_bar_name, resString(m.label)), style = JoeyTheme.type.note, color = JoeyTheme.colors.text,
@@ -51,11 +51,11 @@ internal fun VoiceProgress(m: com.joeysretro.joey64.voice.SpeechModels.Model, do
 }
 
 @Composable
-internal fun NeedsVoicePopup(model: LibraryModel, start: (Intent) -> Unit) {
+internal fun NeedsVoicePopup(model: LibraryModel, start: (com.joeysretro.joey64.launcher.library.GameStart) -> Unit) {
     val ask = model.needsVoice.collectAsStateWithLifecycle().value ?: return
     val m = ask.model
     // Densha de Go! 64 (issue #18) has the same cards, said for the game instead of Pikachu.
-    val pikachu = com.joeysretro.joey64.voice.SpeechModels.isPikachu(ask.game.headerId)
+    val pikachu = ask.game.headerId?.let { it.length == 4 && it.substring(1, 3) == "PG" } == true
     val title = resString(if (pikachu) Str.voice_talk_pikachu else Str.voice_talk_game)
     val hints = if (ask.phase == Phase.Downloading) listOf(Hint("A", resString(Str.hint_cancel)), Hint("B", resString(Str.hint_cancel)))
         else listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_back)))

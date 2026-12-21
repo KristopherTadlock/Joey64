@@ -13,7 +13,6 @@ import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.initialFocus
 
 /** How a game picked to start from a state starts with Hardcore wanted: in Casual from the state, or fresh in Hardcore. */
-enum class HardcoreStart { Casual, Fresh }
 
 /**
  * "Play from this state?" (approved part B mockup 2026-11-16, screen 5): Hardcore is wanted and the user picked a state to

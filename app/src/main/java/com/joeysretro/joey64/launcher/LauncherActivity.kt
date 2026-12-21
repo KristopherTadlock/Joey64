@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher
 
+import com.joeysretro.joey64.states.commitAllLater
 import com.joeysretro.joey64.launcher.components.PlatformBackHandler
 
 import com.joeysretro.joey64.platform.kv
@@ -432,7 +433,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             .keepPressedFocus()) {
         Column(Modifier.fillMaxSize().shellPage()) {
             if (s == null) return@Column
-            val folders = s.romFolders.map { it.toUri() }
+            val folders = s.romFolders.toList()
             if (folders.isNotEmpty()) {
                 LifecycleResumeEffect(folders) {
                     model.resumed()
@@ -596,7 +597,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                                 debugPage == "ra-setup" -> com.joeysretro.joey64.launcher.screens.RaSetupStep(debugOnly = true) { model.debugSetupPage(null) }
                                 !s.setupDone && backToRoms && folders.isNotEmpty() -> FirstRunScreen(model, initial = folders) { trees ->
                                     scope.launch {
-                                        for (tree in trees) if (tree !in folders) { RomFolders.keep(context, tree, write = false); store.addRomFolder(tree.toString()) }
+                                        for (tree in trees) if (tree !in folders) { RomFolders.keep(context, tree.toUri(), write = false); store.addRomFolder(tree) }
                                         // As Settings › Library's Remove: the read under way stops and the folder's files go, so its games
                                         // don't stay in the library (audit 0.2.9 low: first-run Back kept a removed folder's games).
                                         for (old in folders) if (old !in trees) { model.removeFolder(old.toString()); store.removeRomFolder(old.toString()); RomFolders.releaseIfUnused(context, old.toString()) }
@@ -606,8 +607,8 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                                 folders.isEmpty() -> FirstRunScreen(model) { trees ->
                                     scope.launch {
                                         for (tree in trees) {
-                                            RomFolders.keep(context, tree, write = false)
-                                            store.addRomFolder(tree.toString())
+                                            RomFolders.keep(context, tree.toUri(), write = false)
+                                            store.addRomFolder(tree)
                                         }
                                     }
                                 }
@@ -637,7 +638,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                                 savesFor != null -> androidx.compose.runtime.key(savesFor) {
                                     com.joeysretro.joey64.launcher.screens.SavesTabsHost(savesFor!!, 0, { model.savesTab(it) }, { settingsHints = it }) { hints, tabs ->
                                         com.joeysretro.joey64.launcher.screens.SavesScreen(savesFor!!, onHints = hints,
-                                            onPlay = { which, casual -> model.playWith(savesFor!!.game, which, casual) { intent -> context.startActivity(intent) } },
+                                            onPlay = { which, casual -> model.playWith(savesFor!!.game, which, casual) { s -> com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).games.start(s) } },
                                             tabs = tabs) { backFromGamePage { model.closeSaves(back = true) } }
                                     }
                                 }

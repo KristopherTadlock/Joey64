@@ -44,7 +44,8 @@ import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import com.joeysretro.joey64.staterequest.StateRequests
-import com.joeysretro.joey64.staterequest.StateRequests.Answer
+import com.joeysretro.joey64.launcher.ports.StateRequestsPort
+import com.joeysretro.joey64.launcher.ports.StateRequestsPort.Answer
 
 /**
  * Asks for a save state of a game on the wanted list (approved mockup 2026-11-12, scratchpad build_staterq.py /
@@ -53,7 +54,7 @@ import com.joeysretro.joey64.staterequest.StateRequests.Answer
  * again. The panel says why we want it and what's sent, or what the focused answer does.
  */
 @Composable
-internal fun StateRequestPopup(ask: StateRequests.Ask, model: LibraryModel, onAnswer: (Answer) -> Unit) {
+internal fun StateRequestPopup(ask: StateRequestsPort.Ask, model: LibraryModel, onAnswer: (Answer) -> Unit) {
     val c = JoeyTheme.colors
     val game = remember(ask) { model.gameByMd5(ask.wanted.md5) }
     // The Short name, as the drawing and the library tiles have it: it sits in sentences ("Help Joey64 with ...").
@@ -108,9 +109,9 @@ private val ROWS = listOf(
 )
 
 /** Why we want [ask]'s state: the wanted list's why (a widescreen or 60 fps code), or its need line for a problem. */
-internal fun whyLine(words: Words, ask: StateRequests.Ask): String = when {
+internal fun whyLine(words: Words, ask: StateRequestsPort.Ask): String = when {
     // The need line comes from the wanted list as it is (data, in English).
-    ask.wanted.kind == StateRequests.Kind.Problem -> words.get(Str.staterq_why_problem, ask.wanted.need.trimEnd('.'))
+    ask.wanted.kind == StateRequestsPort.Kind.Problem -> words.get(Str.staterq_why_problem, ask.wanted.need.trimEnd('.'))
     ask.wanted.why.contains("60") -> words.get(Str.staterq_why_60fps)
     // 2026-11-12: a compat check (a Starts game not yet seen past its start).
     ask.wanted.why == "compat" -> words.get(Str.staterq_why_compat)
@@ -119,12 +120,12 @@ internal fun whyLine(words: Words, ask: StateRequests.Ask): String = when {
 }
 
 /** "A save state from 12 minutes into this play". */
-internal fun fromLine(words: Words, ask: StateRequests.Ask): String {
+internal fun fromLine(words: Words, ask: StateRequestsPort.Ask): String {
     val m = (ask.state.playAt / 60).coerceAtLeast(1).toInt()
     return words.plural(Plurals.staterq_from, m, m)
 }
 
-private fun panelText(words: Words, a: Answer, ask: StateRequests.Ask, title: String) = when (a) {
+private fun panelText(words: Words, a: Answer, ask: StateRequestsPort.Ask, title: String) = when (a) {
     Answer.Yes -> whyLine(words, ask)
     Answer.No -> words.get(Str.staterq_no_panel)
     Answer.NotThisGame -> words.get(Str.staterq_not_this_game_panel, title)
@@ -133,7 +134,7 @@ private fun panelText(words: Words, a: Answer, ask: StateRequests.Ask, title: St
 
 /** WHAT'S SENT and its three lines: the wide panel's, and under the list on a narrow screen. */
 @Composable
-private fun SentLines(words: Words, ask: StateRequests.Ask) {
+private fun SentLines(words: Words, ask: StateRequestsPort.Ask) {
     val c = JoeyTheme.colors
     com.joeysretro.joey64.launcher.components.SectionLabel(resString(Str.staterq_whats_sent), Modifier.padding(top = 6.dp))
     for (line in listOf(fromLine(words, ask), resString(Str.staterq_sent_save), resString(Str.staterq_sent_version)))
@@ -141,7 +142,7 @@ private fun SentLines(words: Words, ask: StateRequests.Ask) {
 }
 
 @Composable
-private fun Panel(words: Words, a: Answer, ask: StateRequests.Ask, title: String, cover: androidx.compose.ui.graphics.ImageBitmap?) {
+private fun Panel(words: Words, a: Answer, ask: StateRequestsPort.Ask, title: String, cover: androidx.compose.ui.graphics.ImageBitmap?) {
     val c = JoeyTheme.colors
     if (a == Answer.Yes) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

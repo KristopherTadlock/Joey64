@@ -142,16 +142,16 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
     }
     if (offline && offlineUp) OfflinePopup(model::offlineSeen)
     model.recovery.collectAsStateWithLifecycle().value?.let { offer ->
-        RecoveryPopup(offer) { carryOn -> model.recoveryAnswered(carryOn) { context.startActivity(it) } }
+        RecoveryPopup(offer) { carryOn -> model.recoveryAnswered(carryOn) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).games.start(it) } }
     }
     model.askContinue.collectAsStateWithLifecycle().value?.let { ask ->
-        CarryOnPopup(ask, model) { slot, always -> model.continueAnswered(slot, always) { context.startActivity(it) } }
+        CarryOnPopup(ask, model) { slot, always -> model.continueAnswered(slot, always) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).games.start(it) } }
     }
     model.askHardcoreState.collectAsStateWithLifecycle().value?.let { a ->
         val at = a.ask.states.firstOrNull { it.slot == a.slot }?.savedAt
         PlayFromStateCard(com.joeysretro.joey64.states.StateSlots.label(com.joeysretro.joey64.launcher.text.rememberWords(), a.slot) +
             (at?.let { com.joeysretro.joey64.launcher.text.resString(Str.common_separator) + com.joeysretro.joey64.launcher.ingame.SlotDates.withTime(com.joeysretro.joey64.launcher.text.rememberWords(), it, System.currentTimeMillis()) } ?: "")) { how ->
-            model.hardcoreStateAnswered(how) { context.startActivity(it) }
+            model.hardcoreStateAnswered(how) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).games.start(it) }
         }
     }
     // Reports, asked once (approved reports mockup 2026-11-08, screen 5) when the library first shows (2026-11-11);
@@ -166,18 +166,18 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
         StateRequestPopup(askState, model, model::stateAnswered)
     // Once, for an install whose last FZ import ran before FZ's flat layout was read (approved fzagain mockup 2026-11-30):
     // after reports' question and the state request, never over another.
-    var fzAgainAt by remember { mutableStateOf(com.joeysretro.joey64.launcher.FzImportModel.askAgainAt(context)) }
+    var fzAgainAt by remember { mutableStateOf(com.joeysretro.joey64.launcher.FzImportModel.askAgainAt(com.joeysretro.joey64.platform.AndroidJoeyPlatform(context))) }
     fzAgainAt?.let { at ->
         if (askState == null && !askingSomething && !model.askReports.collectAsStateWithLifecycle().value)
             FzAgainPopup(at) { go ->
-                com.joeysretro.joey64.launcher.FzImportModel.againAnswered(context, go)
+                com.joeysretro.joey64.launcher.FzImportModel.againAnswered(com.joeysretro.joey64.platform.AndroidJoeyPlatform(context), go)
                 fzAgainAt = null
                 if (go) onFzAgain()
             }
     }
-    NeedsBiosPopup(model) { context.startActivity(it) }
-    NeedsCartPopup(model) { context.startActivity(it) }
-    NeedsVoicePopup(model) { context.startActivity(it) }
+    NeedsBiosPopup(model) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).games.start(it) }
+    NeedsCartPopup(model) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).games.start(it) }
+    NeedsVoicePopup(model) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).games.start(it) }
     StartFailedPopup(model)
     NetEndedPopup(model)
     if (lostUp) LostFolderPopup(model)
@@ -386,7 +386,7 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
             onGame = { next ->
                 if (next != id) { switched = true; if (keepPlace) model.libraryFocus = next; onFocused(next) }
                 popup = next to GamePopup.Options
-            }) { model.playAsked(g) { context.startActivity(it) } }
+            }) { model.playAsked(g) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).games.start(it) } }
     }
     run {
         // Focus moving to a row half off screen scrolls it fully in with a row gap to spare, so the
@@ -622,7 +622,7 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
                     .landFocus(move, g.id == moveTo)
                     .then(if (i == anchor && firstTile != null) Modifier.focusRequester(firstTile) else Modifier),
                     onFocus = { on -> hasFocus = on; if (on) { focusedGame = g; focusedIndex = i; keep(g) } else if (focusedGame?.id == g.id) { focusedGame = null; focusedIndex = -1 } },
-                    onOptions = { keep(g); popup = g.id to GamePopup.Options }) { keep(g); model.playAsked(g) { context.startActivity(it) } }
+                    onOptions = { keep(g); popup = g.id to GamePopup.Options }) { keep(g); model.playAsked(g) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).games.start(it) } }
             }
         }
         // The big tile: where A on the rail will jump, or the entry a page just went past.
@@ -751,7 +751,7 @@ internal fun PickStartPopup(gameTitle: String, states: List<com.joeysretro.joey6
     val landOn = focus?.takeIf { f -> states.any { it.slot == f } } ?: states.first().slot
     var focused by remember { mutableStateOf(landOn) }
     val pictures = remember(states) {
-        states.associate { s -> s.slot to s.picture?.let { p -> com.joeysretro.joey64.states.GameStates.decodePicture(p)?.asImageBitmap() } }
+        states.associate { s -> s.slot to s.picture?.let { p -> com.joeysretro.joey64.states.GameStates.decodePicture(p) } }
     }
     val canAlways = focused == com.joeysretro.joey64.states.StateSlots.AUTO || focused == FRESH
     val narrow = com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.singleColumnSettings

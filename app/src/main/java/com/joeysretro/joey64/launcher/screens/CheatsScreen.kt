@@ -71,7 +71,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The game a Cheats page is for: its name, its save name (the choices' file) and its list keys ([CheatLogic.keys]). */
-data class CheatsGame(val title: String, val saveName: String, val keys: List<String>)
 
 /**
  * Cheats (plan, Phase 6; approved mockups, 2026-11-06, scratchpad build_p6show.py): the game's

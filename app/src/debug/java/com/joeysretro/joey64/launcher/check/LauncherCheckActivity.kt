@@ -1,5 +1,8 @@
 package com.joeysretro.joey64.launcher.check
 
+import com.joeysretro.joey64.launcher.storage.openFd
+import com.joeysretro.joey64.launcher.storage.picked
+import com.joeysretro.joey64.launcher.storage.internal
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.net.Uri
@@ -238,9 +241,9 @@ private fun CheckScreen(onClose: () -> Unit) {
                     }
                     JoeyRow("Read the saved ROM folders into the library", value = results["library"]) {
                         run("library") {
-                            val folders = settings.settings.first().romFolders.map { it.toUri() }
+                            val folders = settings.settings.first().romFolders.toList()
                             if (folders.isEmpty()) return@run "no ROM folders saved"
-                            val r = LibraryScanner(context, LibraryDb.get(context)).scan(folders) { done, total ->
+                            val r = LibraryScanner(com.joeysretro.joey64.platform.AndroidJoeyPlatform(context), LibraryDb.get(context)).scan(folders) { done, total ->
                                 if (done % 10 == 0 || done == total) results["library"] = "reading $done of $total"
                             }
                             "${r.games} games; ${r.files} files: ${r.read} read, ${r.unchanged} unchanged, ${r.notRoms} not ROMs, " +

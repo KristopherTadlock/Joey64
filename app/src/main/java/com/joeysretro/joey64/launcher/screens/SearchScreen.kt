@@ -42,14 +42,14 @@ fun SearchScreen(model: LibraryModel, onHints: (List<Hint>) -> Unit, onClose: ()
     // Play here asks too (Settings › Saves › Continue on Play).
     val ctx = androidx.compose.ui.platform.LocalContext.current
     model.askContinue.collectAsStateWithLifecycle().value?.let { ask ->
-        CarryOnPopup(ask, model) { slot, always -> model.continueAnswered(slot, always) { ctx.startActivity(it) } }
+        CarryOnPopup(ask, model) { slot, always -> model.continueAnswered(slot, always) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(ctx).games.start(it) } }
     }
-    NeedsBiosPopup(model) { ctx.startActivity(it) }
+    NeedsBiosPopup(model) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(ctx).games.start(it) }
     StartFailedPopup(model)
     NetEndedPopup(model)
     LostFolderPopup(model)
-    NeedsCartPopup(model) { ctx.startActivity(it) }
-    NeedsVoicePopup(model) { ctx.startActivity(it) }
+    NeedsCartPopup(model) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(ctx).games.start(it) }
+    NeedsVoicePopup(model) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(ctx).games.start(it) }
     // Kept in the model while a game's page is over Search: the page takes Search's place, and Search's own state went
     // with it (found on the Odin 3 Portal 2026-11-11: back from Game settings, Search was empty, the keyboard up).
     var query by remember { mutableStateOf(model.searchQuery) }

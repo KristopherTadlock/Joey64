@@ -603,9 +603,6 @@ private sealed class VPopup {
     data class Picture(val page: PicPage) : VPopup()
 }
 
-internal fun sharpenValue(words: Words, v: VideoSettings) = if (v[VideoKey.Sharpen] == "off") words.get(Str.common_off)
-    else "${VideoChoices.label(words, VideoKey.Sharpen, v[VideoKey.Sharpen])} · ${v.int(VideoKey.SharpenStrength)}%"
-
 private fun describe(words: Words, row: String, v: VideoSettings): Pair<String, String> = when (row) {
     "res" -> Str.video_row_resolution to Str.video_help_resolution
     "asp" -> Str.video_row_aspect to Str.video_help_aspect

@@ -320,7 +320,7 @@ private fun TexPictures(context: Context, target: String, p: TexPack) {
         value = withContext(Dispatchers.IO) {
             val own = try {
                 val g = com.joeysretro.joey64.saves.GameScreenshots(context, target)
-                g.list().firstOrNull()?.let { g.picture(it.name, 320)?.first?.asImageBitmap() }
+                g.list().firstOrNull()?.let { g.picture(it.name, 320)?.first }
             } catch (e: Exception) { null }
             val pack = TexPackStore(context).shot(p, "pack").takeIf { it.isFile }?.let { f ->
                 BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = 2 })?.asImageBitmap() }

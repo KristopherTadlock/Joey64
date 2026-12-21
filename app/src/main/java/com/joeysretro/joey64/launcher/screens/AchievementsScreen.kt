@@ -103,7 +103,6 @@ import java.io.File
  */
 
 /** A game whose achievements page is open: the library's game id and name. */
-data class AchievementsGame(val gameId: Long, val title: String)
 
 /** The rail's Achievements: the games list, and a game's page in its place (B goes back to the list). */
 @Composable

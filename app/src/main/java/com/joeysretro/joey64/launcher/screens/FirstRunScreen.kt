@@ -60,7 +60,7 @@ import com.joeysretro.joey64.launcher.text.resPlural
  * Screens 3-4 (where saves go) follow: [DataFolderStep].
  */
 @Composable
-fun FirstRunScreen(model: LibraryModel, initial: List<Uri> = emptyList(), onUse: (List<Uri>) -> Unit) {
+fun FirstRunScreen(model: LibraryModel, initial: List<String> = emptyList(), onUse: (List<String>) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val landing = LocalFocusLanding.current
@@ -70,7 +70,7 @@ fun FirstRunScreen(model: LibraryModel, initial: List<Uri> = emptyList(), onUse:
     var looking by remember { mutableStateOf(false) }
 
     val picker = rememberFolderPicker(needWrite = false) { ref ->
-        val uri = ref?.value?.let { android.net.Uri.parse(it) }
+        val uri = ref?.value
         if (uri == null) { landing?.arm(); return@rememberFolderPicker }
         looking = true
         scope.launch {

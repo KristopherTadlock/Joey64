@@ -113,9 +113,10 @@ internal fun NetEndedPopup(model: LibraryModel) {
             fun bold(s: String) = SpanStyle(fontWeight = FontWeight.Bold, color = c.text)
             when {
                 details && n.game != null -> {
-                    PopupTitle(com.joeysretro.joey64.launcher.components.gameName(n.game.title), w(Str.netplay_ended_your_copy))
+                    val game = n.game!!
+                    PopupTitle(com.joeysretro.joey64.launcher.components.gameName(game.title), w(Str.netplay_ended_your_copy))
                     InfoRow(w(Str.netplay_ended_file), n.file, labelColor = c.textDim, valueColor = c.text)
-                    InfoRow(w(Str.netplay_ended_md5), n.game.md5, labelColor = c.textDim, valueColor = c.text, valueStyle = JoeyTheme.type.code)
+                    InfoRow(w(Str.netplay_ended_md5), game.md5, labelColor = c.textDim, valueColor = c.text, valueStyle = JoeyTheme.type.code)
                     JoeyOption(w(Str.common_ok), Modifier.initialFocus()) { model.netEndedSeen() }
                 }
                 n.need == com.joeysretro.joey64.launcher.GameStartFailed.Need.NetLost -> {
@@ -131,18 +132,18 @@ internal fun NetEndedPopup(model: LibraryModel) {
                 }
                 turned -> {
                     val host = n.hostName ?: w(Str.netplay_the_host)
-                    PopupTitle(if (n.hostName != null) w(Str.netplay_ended_cant_join_named, n.hostName) else w(Str.netplay_ended_cant_join))
+                    PopupTitle(if (n.hostName != null) w(Str.netplay_ended_cant_join_named, n.hostName!!) else w(Str.netplay_ended_cant_join))
                     PromptText(AnnotatedStringOf(w(Str.netplay_ended_full, host)))
-                    JoeyOption(w(Str.netplay_ended_try_again), Modifier.initialFocus()) { model.netTryAgain { context.startActivity(it) } }
+                    JoeyOption(w(Str.netplay_ended_try_again), Modifier.initialFocus()) { model.netTryAgain { com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).games.start(it) } }
                     JoeyOption(w(Str.common_ok)) { model.netEndedSeen() }
                 }
                 n.need == com.joeysretro.joey64.launcher.GameStartFailed.Need.NetUnreachable -> {
-                    PopupTitle(if (n.hostName != null) w(Str.netplay_ended_cant_reach_named, n.hostName) else w(Str.netplay_ended_cant_reach))
+                    PopupTitle(if (n.hostName != null) w(Str.netplay_ended_cant_reach_named, n.hostName!!) else w(Str.netplay_ended_cant_reach))
                     val h = n.hostName
                     // A room picked from a list had no code typed (2026-11-10).
                     PromptText(AnnotatedStringOf(when {
                         !n.fromCode -> w(Str.netplay_ended_no_answer)
-                        h != null -> w(Str.netplay_ended_router_named, h)
+                        h != null -> w(Str.netplay_ended_router_named, h!!)
                         else -> w(Str.netplay_ended_router)
                     }))
                     JoeyOption(w(Str.common_ok), Modifier.initialFocus()) { model.netEndedSeen() }
@@ -153,8 +154,8 @@ internal fun NetEndedPopup(model: LibraryModel) {
                     val named = com.joeysretro.joey64.launcher.components.gameName(n.hostGame ?: n.game?.title ?: "")
                     val short = com.joeysretro.joey64.launcher.library.LibraryArrange.shortTitle(named)
                     PromptText(com.joeysretro.joey64.launcher.ingame.boldParts(when {
-                        n.hostGame != null && n.game != null -> w(Str.netplay_ended_mismatch_both, short, n.hostGame, n.file)
-                        n.hostGame != null -> w(Str.netplay_ended_mismatch_not_in_library, short, n.hostGame)
+                        n.hostGame != null && n.game != null -> w(Str.netplay_ended_mismatch_both, short, n.hostGame!!, n.file)
+                        n.hostGame != null -> w(Str.netplay_ended_mismatch_not_in_library, short, n.hostGame!!)
                         else -> w(Str.netplay_ended_mismatch_yours, short, n.file)
                     }, bold("")))
                     JoeyOption(w(Str.common_ok), Modifier.initialFocus()) { model.netEndedSeen() }
@@ -177,7 +178,7 @@ internal fun LostFolderPopup(model: LibraryModel) {
     val ask = model.lostFolder.collectAsStateWithLifecycle().value ?: return
     val context = LocalContext.current
     val store = remember { com.joeysretro.joey64.launcher.settings.SettingsStore(context) }
-    val folders = store.settings.collectAsStateWithLifecycle(initialValue = null).value?.romFolders.orEmpty().map { it.toUri() }
+    val folders = store.settings.collectAsStateWithLifecycle(initialValue = null).value?.romFolders.orEmpty().toList()
     val picker = rememberBiosPicker(ask.tree) { uri -> uri?.let { model.lostChosen(it, folders) } }
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
     fun w(id: StrId, vararg args: Any) = words.get(id, *args)

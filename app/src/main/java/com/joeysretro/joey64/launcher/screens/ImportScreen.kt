@@ -78,12 +78,12 @@ fun ImportScreen(model: ImportModel, dataFolder: String?, debugOnly: Boolean = f
     val landing = LocalFocusLanding.current
     val picker = rememberFolderPicker(needWrite = false) { ref ->
         val uri = ref?.value?.let { android.net.Uri.parse(it) }
-        if (uri == null) landing?.arm() else model.look(uri, dataFolder)
+        if (uri == null) landing?.arm() else model.look(uri.toString(), dataFolder)
     }
     // The SHOW broadcast's copy (debug builds): looks only, so choosing a folder just closes it.
     // The offer lands on the button pressed last: From M64Plus FZ when back from its pages ([fromFz]), else From RetroArch.
     var lastFz by remember { mutableStateOf(fromFz) }
-    val choose = { lastFz = false; if (debugOnly) onDone() else picker.launch(model.pickerUri().toString()) }
+    val choose = { lastFz = false; if (debugOnly) onDone() else picker.launch(model.pickerStart()) }
     PlatformBackHandler(enabled = step is ImportStep.Found) { model.back() }
     // First run (2026-11-29): Back on the offer goes to the data folder step ([onBack]); on Looking or
     // Done back to the offer; Copying ignores it (the copy goes on).

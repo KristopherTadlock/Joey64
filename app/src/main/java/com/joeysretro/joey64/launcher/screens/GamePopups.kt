@@ -107,11 +107,11 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
         value = saveName?.let { n -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { paksLabel(context, n) } }
     }
     // Speech model (approved spoff mockup 2026-12-06, shots 1-4): only in a game that listens, after Paks.
-    val speech = remember(game.id) { com.joeysretro.joey64.voice.SpeechModels.forCode(game.headerId)?.takeIf { it.md5 != null } }
+    val speech = remember(game.id) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).ports.voice.forCode(game.headerId)?.takeIf { it.md5 != null } }
     var speechOpen by remember(game.id) { mutableStateOf(false) }
     var speechBack by remember(game.id) { mutableStateOf(false) }
     val speechReady by produceState<Boolean?>(null, game.id, speechOpen) {
-        value = speech?.let { m -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.joeysretro.joey64.voice.SpeechModels.ready(context, m) } }
+        value = speech?.let { m -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).ports.voice.ready(m) } }
     }
     val details by produceState<GameDetails?>(null, game.id, version) { value = model.details(game) }
     val inDetails = popup == GamePopup.Details
@@ -344,7 +344,7 @@ private fun BoxArtPopup(game: LibraryGame, d: GameDetails?, model: LibraryModel,
     val scope = rememberCoroutineScope()
     val pick = rememberFilePicker(FileFilter(listOf("image/*"), setOf("png", "jpg", "jpeg", "webp", "bmp"))) { ref ->
         val uri = ref?.value?.let { android.net.Uri.parse(it) }
-        if (uri != null) scope.launch { onDone(model.chooseImage(game, uri)) }
+        if (uri != null) scope.launch { onDone(model.chooseImage(game, uri.toString())) }
     }
     val inUse = d?.art
     JoeyDialog(onDismiss = { onDone(false) }, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_close))), width = 300.dp) {
