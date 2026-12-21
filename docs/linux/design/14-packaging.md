@@ -27,7 +27,7 @@ On Linux none of this exists. The port design fixes the shape: one aarch64 tarba
 
 ## Goal
 
-A handheld firmware or a user unpacks one tarball, runs `joey64` for the library or `joey64 <rom>` from a frontend, and gets Android's frontend behaviour with documented exit codes; the tarball's contents are checked like Android's release; the first start tells the user plainly what the device can and cannot do; and the item closes the port with a walked parity checklist in which every row has evidence.
+A handheld firmware or a user downloads one tarball from the fork's GitHub releases, which carry one for every tagged version from the first release on, unpacks it, runs `joey64` for the library or `joey64 <rom>` from a frontend, and gets Android's frontend behaviour with documented exit codes; the tarball's contents are checked like Android's release; the first start tells the user plainly what the device can and cannot do; and the item closes the port with a walked parity checklist in which every row has evidence.
 
 ## Shared core and platform layers
 
@@ -61,7 +61,7 @@ Shared-core share (an estimate from this design's file list): about 250 lines sh
 - The capability probe and the scaling tiers.
 - Docs: README Linux section, `docs/linux/building.md`, CONTRIBUTING source-set rules.
 - `docs/linux/parity-checklist.md`, the walked parity map.
-- The distribution posture.
+- The distribution posture: a not-official Linux tarball on the fork's GitHub releases for every tagged version, from the first release on, and the release steps.
 
 ## Not in scope
 
@@ -214,14 +214,15 @@ Three tiers, never a refusal and never a different feature set:
 ### 10. Docs
 
 - `README.md`: a "Linux handhelds" section after "Starting games from a frontend", with the CLI table in the shape of `README.md:245-252` (command, files, options: none), the same bullets as `:254-272` in their Linux form (plain paths, Continue on Play, play time, quitting, 64DD), the exit codes, where data goes, the requirements, the devices tested, and the not-official notice (section 11).
-- `docs/linux/building.md`: building for handheld Linux: JDK and Gradle, the aarch64 cross toolchain and sysroot for item 2's host, the Linux core and library scripts, `:linuxApp:linuxTarball`, and how to run the host tests.
+- `docs/linux/building.md`: building for handheld Linux: JDK and Gradle, the aarch64 cross toolchain and sysroot for item 2's host, the Linux core and library scripts, `:linuxApp:linuxTarball`, how to run the host tests, and "Releasing": building the tagged commit, writing `SHA256SUMS`, and attaching the tarballs, the sums and the core's source archive to the tag's release (section 11).
 - `CONTRIBUTING.md` "Where code lives" (`CONTRIBUTING.md:48-56`) gains three lines: `shared/src/jvmMain` holds the JVM (Linux) actuals only, and `linuxApp/` holds the Linux shell, CLI, probe and packaging; Linux-only code goes there and never behind a platform check in `commonMain` or `jvmCommonMain`, as Android-only code stays in `androidMain` and `app/`. The third says that `buildSrc/` holds build logic both packages use (section 5's `BundledFileCheck`).
 
 ### 11. Distribution posture
 
-- Default, as SeedlessDS's fork design decided (`seedlessds docs/linux-port-design.md:474-477`): source only from the fork. The tarball is reproducible from a fork commit with `docs/linux/building.md`; no release channel is opened without Kristopher's word (open question 1).
+- **Published from the start** (open question 1, decided by Kristopher on 2026-12-21). Every tagged version of the fork (`KristopherTadlock/joey64`), from the first release on, has a GitHub release carrying `joey64-<versionName>-linux-aarch64.tar.zst` and the `.tar.gz` beside it, a `SHA256SUMS` file for both, and joey64-core's source archive at the recorded commit (the corresponding-source offer, see Risks). Publishing does not wait for the device checks. The release title and notes say "Joey64 for Linux, not an official Joey64 release", as the tarball does.
+- **How a release is made.** The tarball is built from the tagged commit with `./gradlew :linuxApp:linuxTarball`, so `checkLinuxBundledFiles` runs first and an unchecked tarball cannot be built, and the files are attached to the tag's release; `docs/linux/building.md` has the steps under "Releasing" (section 10). Item 12's Linux update check reads these releases (item 12 section 8), and item 15's T1 pins one of these tarballs by SHA-256.
 - No official naming: the tarball, `--version`, the About screen and the README say "Joey64 for Linux, built from the KristopherTadlock fork; not an official Joey64 release". The program name `joey64` and the data layout stay Joey64's, so data moves between platforms (D7).
-- Upstream contact stays gated by D8. Item 12's updater on Linux notifies from wherever item 12 is told to look; this item adds no channel.
+- D8 still means that the design sends no code or pull requests upstream. The fork's own releases are not upstream contact; Linux builds' use of Joey64's servers is item 12's (its open question 1, decided).
 
 ### 12. The parity checklist walk
 
@@ -243,6 +244,8 @@ Three tiers, never a refusal and never a different feature set:
 - **CDS on a read-only or full cache.** The archive is an optimisation: when it cannot be written the JVM runs without it and the log says so.
 - **Licence completeness.** Each new jar brings its own notices. `checkLinuxBundledFiles` fails on a component without a licence file, and the list of components comes from the Gradle runtime classpath, not by hand.
 - **joey64-core on Linux and its source.** No Linux build of joey64-core has been tried; if one fails, the tarball carries the stock-core fallback build, with `CoreFeatures` hiding what that core lacks. A tarball carrying joey64-core owes its corresponding source (the core is GPLv2 or later): `SOURCE.txt` names the public repository and commit, and the release also attaches the core's source archive at that commit, so the offer holds even if the repository later goes private.
+- **Published before the device checks.** Tarballs go out from the first release, before every check here has passed on both ARC models (open question 1, decided). A broken release can reach users who download it, and item 12's check tells Linux users about each new one; the not-official label stays on every release, and item 15's T1 moves its SHA-256 pin only when thimsy-os chooses.
+- **The fork's release workflow.** The fork carries upstream's `.github/workflows/release-discord.yml`, which runs on every published release that is not a pre-release (`:2-4`, `:9`) and posts it to the webhook in the `DISCORD_WEBHOOK` secret (`:14`, `:29`). Forks do not get upstream's secrets, so on the fork it posts nothing and the job fails (inferred); the first Linux release confirms that nothing reaches upstream's Discord.
 - **Exit code drift with item 3.** Two docs naming codes can disagree; item 3's values win and the script test pins them.
 
 ## Testing
@@ -281,6 +284,7 @@ On an RG ARC-D and an RG ARC-S with thimsy-os (from a shell first, from Nano aft
 11. Run while another program holds the display: the message is on the console and the exit is 5, within 5 seconds.
 12. `JOEY64_TIER=roomy` on the ARC-S: the log names the override; the game still runs.
 13. Settings › About › Open-source licences lists the Linux entries; every text opens.
+14. The first published release: download its tarball on a computer, check it against `SHA256SUMS`, copy it to the device and unpack it; checks 1 and 3 pass with it, and `joey64 --version` names the release's version and the not-official notice.
 
 Android device check list (the `RecentlyPlayed` move), on one Android handheld:
 
@@ -301,19 +305,20 @@ Android device check list (the `RecentlyPlayed` move), on one Android handheld:
 - [ ] The probe runs at every start, its report is in the log, `--probe` and Device info; fatal results show a message and exit 5.
 - [ ] The tier is chosen, logged with reasons and overridable; no feature is removed by a tier.
 - [ ] `RecentlyPlayed` is shared and Android's file is byte-identical in shape.
-- [ ] README Linux section, `docs/linux/building.md` and the CONTRIBUTING lines are written.
+- [ ] README Linux section, `docs/linux/building.md` (with "Releasing") and the CONTRIBUTING lines are written.
+- [ ] Every tagged release of the fork, from the first on, carries the Linux tarballs (`.tar.zst` and `.tar.gz`), `SHA256SUMS` and joey64-core's source archive, labelled not official in the title and notes.
 - [ ] `docs/linux/parity-checklist.md` has every parity-map row with a status and evidence; `ParityChecklistTest` passes.
-- [ ] Host tests pass; device checks 1 to 13 pass on both ARC models; CI passes; the Android checks are recorded when run (plan open question 5: CI is the merge bar).
+- [ ] Host tests pass; device checks 1 to 14 pass on both ARC models; CI passes; the Android checks are recorded when run (plan open question 5: CI is the merge bar).
 
 ## Success criteria
 
-- A firmware or a user installs Joey64 on a Linux handheld from one tarball and starts games from its own frontend with Android's rules.
+- A firmware or a user installs Joey64 on a Linux handheld from one tarball downloaded from the fork's releases and starts games from its own frontend with Android's rules.
 - A device that cannot run Joey64 says why on its screen or console, never a black screen.
 - The 1 GB ARC-S runs with the constrained tier and the 2 GB ARC-D with the standard one, each named in the log.
 - The parity checklist has no silent row: each is same, Linux way with its reason, or a decided exception (00-plan `:219-220`).
 
 ## Open questions
 
-1. **Publishing release tarballs from the fork.** Options: (a) source only, as SeedlessDS's fork decided: the tarball is built by whoever needs it; (b) the fork's GitHub releases carry a tarball per tagged version, labelled not official. Default: (a). Recommendation: (b) once the device checks pass, because thimsy-os's Android build already pins a released Joey64 binary by SHA-256 (`OWNER_DECISIONS_45.md` joey64-3) and item 15's package is simplest the same way; (a) until then.
+1. **Publishing release tarballs from the fork.** Decided by Kristopher on 2026-12-21 ("From the start"): (b), the fork's GitHub releases carry a Linux tarball for each tagged version from the first release on, labelled not official, without the condition the recommendation had added of waiting until the device checks pass (section 11). Item 12's Linux update check reads these releases, and item 15's T1 pins one by SHA-256, as thimsy-os's Android build pins a released Joey64 binary (`OWNER_DECISIONS_45.md` joey64-3). The option not taken was (a), source only, as SeedlessDS's fork decided: the tarball built by whoever needs it.
 2. **A 64DD disk that needs a cartridge, started from a frontend.** Android boots the disk alone with the IPL (`README.md:270-272`, `MainActivity.kt:5999`), which for F-Zero X Expansion Kit and Dezaemon DD reaches no game. Options: (a) the same on Linux; (b) refuse with exit 3 and "start <disk> from Joey64's library, which pairs it with its cartridge"; (c) look the cartridge up in the library as `GameLauncher.cartFor` does and start both. Default: (a). Recommendation: (a), so both platforms behave alike; (b) or (c) is a behaviour change for both builds and belongs upstream (D8).
 3. **A second `joey64 <rom>` while one runs.** Android switches the running game to the new ROM (`MainActivity.kt:159`). Options: (a) refuse with exit 4; (b) hand the path to the running instance over a socket in the runtime folder, which then switches games as item 3's restart does. Default: (b). Recommendation: (a), because on bare KMS a frontend is not on screen while Joey64 runs, so the second start can only come from a shell; (b) can follow if a firmware needs it.
