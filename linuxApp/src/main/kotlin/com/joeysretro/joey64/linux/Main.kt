@@ -104,6 +104,7 @@ private fun runShell(mode: String): Int {
         // or composites; the proof scene still presents through SkiaTarget.
         var gameSequencer: GameModeSequencer? = null
         var gameRouter: GameInputRouter<Int>? = null
+        var quitGame: () -> Unit = {}
         if (mode == RunContract.MODE_GAME) {
             PaceDeadlineKms.log(Sdl.refreshHz().takeIf { it > 0 }?.toDouble() ?: 60.0) { log(it) }
             val producer = if (UiLayerBridge.available) {
@@ -127,6 +128,7 @@ private fun runShell(mode: String): Int {
             gameSequencer = sequencer
             sequencer.startProgress { stats.framesPresented.toLong() }
             val lifecycle = GameLifecycle(NoOpLifecycleHooks, onTeardown = {
+                sequencer.teardown(GameModeSequencer.Exit.LEAVE)
                 exitCode = RunContract.EXIT_LEAVE
                 stop = true
                 Sdl.wake()
@@ -140,17 +142,20 @@ private fun runShell(mode: String): Int {
                     }
                 }
             }
+            quitGame = {
+                exitCode = sequencer.teardown(
+                    GameModeSequencer.Exit.QUIT_TO_LIBRARY,
+                    result = RunContract.Result(
+                        RunContract.Ended.QUIT,
+                        framesDrawn = stats.framesPresented.toLong(),
+                    ),
+                )
+                stop = true
+            }
             gameRouter = GameInputRouter(
                 hotkeys = { padKey ->
                     if (padKey == PadKey.BUTTON_B) {
-                        exitCode = sequencer.teardown(
-                            GameModeSequencer.Exit.QUIT_TO_LIBRARY,
-                            result = RunContract.Result(
-                                RunContract.Ended.QUIT,
-                                framesDrawn = stats.framesPresented.toLong(),
-                            ),
-                        )
-                        stop = true
+                        quitGame()
                         true
                     } else {
                         false
@@ -174,9 +179,7 @@ private fun runShell(mode: String): Int {
             RunContract.MODE_GAME -> {
                 val title = next?.extras?.get(RunContract.EXTRA_TITLE) as? String ?: ""
                 sceneHost.setContent {
-                    GameProofApp(title, fonts) {
-                        switchTo(RunContract.MODE_LAUNCHER, emptyMap())
-                    }
+                    GameProofApp(title, fonts) { quitGame() }
                 }
             }
             else -> {
@@ -199,7 +202,8 @@ private fun runShell(mode: String): Int {
         val stickHeld = mutableSetOf<Int>()
         fun injectPadKey(padKey: Int, down: Boolean) {
             val key = KeyMapping.composeKeyForPadKey(padKey) ?: return
-            if (mode == RunContract.MODE_GAME && down && gameRouter?.padEvent(padKey) == true) {
+            if (mode == RunContract.MODE_GAME && down) {
+                gameRouter?.padEvent(padKey) // hotkey, UI, or game: router decides
                 return
             }
             sceneHost.sendKey(key, down)
