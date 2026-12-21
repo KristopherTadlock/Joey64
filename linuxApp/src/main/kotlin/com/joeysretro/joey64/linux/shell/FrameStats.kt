@@ -19,6 +19,21 @@ class FrameStats(private val mode: String) {
         private set
     var interactiveNs = 0L
         private set
+    private val samples = mutableListOf<Pair<String, Rss>>()
+    private var lastSampleNs = 0L
+
+    /** Sample RSS at a named milestone (first frame, interactive, end). */
+    fun sampleMilestone(name: String) {
+        samples += name to sampleRss()
+    }
+
+    /** Sample RSS once a second during measured runs (design section 8). */
+    fun samplePeriodic(nowNs: Long) {
+        if (nowNs - lastSampleNs >= 1_000_000_000L) {
+            lastSampleNs = nowNs
+            samples += "t${samples.size}" to sampleRss()
+        }
+    }
 
     fun recordFrame(frameTimeMs: Double, swapTimeMs: Double, nowNs: Long) {
         if (framesPresented == 0) firstFrameNs = nowNs
@@ -44,7 +59,7 @@ class FrameStats(private val mode: String) {
                         "Rss:" -> rss = kb
                         "Pss:" -> pss = kb
                         "Anonymous:" -> anon = kb
-                        "File:" -> file = kb
+                        "Pss_File:" -> file = kb
                     }
                 }
             }
@@ -77,11 +92,21 @@ class FrameStats(private val mode: String) {
             "RSS_KB ${rss.rssKb} PSS_KB ${rss.pssKb} ANON_KB ${rss.anonKb} FILE_KB ${rss.fileKb}",
             "HEAP_USED_KB ${(rt.totalMemory() - rt.freeMemory()) / 1024} HEAP_MAX_KB ${rt.maxMemory() / 1024}",
         )
+        // Heap / metaspace / code split (design section 8), so tuning
+        // targets the right part of RSS.
+        for (pool in java.lang.management.ManagementFactory.getMemoryPoolMXBeans()) {
+            val used = pool.usage?.used ?: continue
+            lines += "POOL_KB ${pool.name.replace(' ', '_')} ${used / 1024}"
+        }
         if (t0Ns > 0 && firstFrameNs > 0) {
             lines += "FIRST_FRAME_MS %.1f".format((firstFrameNs - t0Ns) / 1e6)
         }
         if (t0Ns > 0 && interactiveNs > 0) {
             lines += "INTERACTIVE_MS %.1f".format((interactiveNs - t0Ns) / 1e6)
+        }
+        for ((name, sample) in samples) {
+            lines += "RSS_SAMPLE $name rssKb=${sample.rssKb} pssKb=${sample.pssKb} " +
+                "anonKb=${sample.anonKb} fileKb=${sample.fileKb}"
         }
         for ((k, v) in extra) lines += "$k $v"
         return lines

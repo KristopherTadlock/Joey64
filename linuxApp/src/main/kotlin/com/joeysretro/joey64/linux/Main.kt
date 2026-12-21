@@ -45,8 +45,10 @@ fun main(args: Array<String>) {
 private fun log(message: String) = println("joey64: $message")
 
 private fun runShell(mode: String): Int {
-    val t0 = System.getenv("JOEY64_T0")?.toLongOrNull() ?: 0L
     val next = RunContract.readAndDeleteNext()
+    // The press that asked for this mode (next.json t0), else supervisor start.
+    val t0 = next?.t0?.takeIf { it > 0 }
+        ?: System.getenv("JOEY64_T0")?.toLongOrNull() ?: 0L
     if (next != null && next.mode != mode) {
         log("next.json asked for ${next.mode}, supervisor started $mode; continuing as $mode")
     }
@@ -74,7 +76,12 @@ private fun runShell(mode: String): Int {
 
         val skia = SkiaTarget(display, raster).also { it.open() }
         target = skia
-        val sceneHost = SceneHost(display, dispatcher) { }
+        val shellThread = Thread.currentThread()
+        val sceneHost = SceneHost(display, dispatcher) {
+            // A state change from another thread must wake the loop;
+            // on the shell thread the loop is already awake.
+            if (Thread.currentThread() !== shellThread) Sdl.wake()
+        }
         host = sceneHost
 
         val fonts = ProofFonts.load()
@@ -178,13 +185,19 @@ private fun runShell(mode: String): Int {
                 val swapUs = skia.present()
                 val endNs = System.nanoTime()
                 stats.recordFrame((endNs - startNs) / 1e6, swapUs / 1000.0, endNs)
-                if (stats.framesPresented == 1) log("first frame presented")
+                if (stats.framesPresented == 1) {
+                    log("first frame presented")
+                    stats.sampleMilestone("first-frame")
+                }
+                stats.samplePeriodic(endNs)
                 if (state.gridFocused || mode == RunContract.MODE_GAME) {
                     stats.markInteractive(endNs)
                 }
             }
         }
 
+        val proofTimeoutMs = System.getenv("JOEY64_PROOF_TIMEOUT_MS")?.toLongOrNull() ?: 0L
+        val loopStartNs = System.nanoTime()
         val loop = ShellLoop(
             events = SdlEventSource(),
             renderer = renderer,
@@ -201,12 +214,22 @@ private fun runShell(mode: String): Int {
                     injectPadKey(injection.padKey, injection.down)
                 }
             },
-            shouldStop = { stop },
+            shouldStop = {
+                stop || (proofTimeoutMs > 0 &&
+                    (System.nanoTime() - loopStartNs) / 1_000_000L >= proofTimeoutMs)
+            },
             maxFrames = maxFrames,
             refreshHz = Sdl.refreshHz().takeIf { it > 0 } ?: 60,
+            wakeInMs = {
+                if (proofTimeoutMs > 0)
+                    (proofTimeoutMs - (System.nanoTime() - loopStartNs) / 1_000_000L)
+                        .coerceAtLeast(0)
+                else null
+            },
         )
         loop.run()
 
+        stats.sampleMilestone("end")
         val nonEmpty = frameCheck ||
             runCatching { skia.frameNonEmpty() }.getOrDefault(false)
         val extra = mapOf(

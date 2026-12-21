@@ -538,16 +538,18 @@ JNIEXPORT jintArray JNICALL JNI_FN(createFbo)(JNIEnv *env, jobject thiz, jint wi
     p_glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT,
                                 GL_RENDERBUFFER, depth_stencil);
     p_glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    jintArray out = (*env)->NewIntArray(env, 2);
-    jint values[2] = {(jint)texture, (jint)fbo};
-    (*env)->SetIntArrayRegion(env, out, 0, 2, values);
+    jintArray out = (*env)->NewIntArray(env, 3);
+    jint values[3] = {(jint)texture, (jint)fbo, (jint)depth_stencil};
+    (*env)->SetIntArrayRegion(env, out, 0, 3, values);
     return out;
 }
 
-JNIEXPORT void JNICALL JNI_FN(deleteFbo)(JNIEnv *env, jobject thiz, jint texture, jint fbo) {
+JNIEXPORT void JNICALL JNI_FN(deleteFbo)(JNIEnv *env, jobject thiz, jint texture, jint fbo,
+                                         jint depth_stencil) {
     (void)env; (void)thiz;
-    GLuint t = (GLuint)texture, f = (GLuint)fbo;
+    GLuint t = (GLuint)texture, f = (GLuint)fbo, d = (GLuint)depth_stencil;
     if (f) p_glDeleteFramebuffers(1, &f);
+    if (d) p_glDeleteRenderbuffers(1, &d);
     if (t) p_glDeleteTextures(1, &t);
 }
 
@@ -558,11 +560,11 @@ JNIEXPORT void JNICALL JNI_FN(drawTexture)(JNIEnv *env, jobject thiz, jint textu
 }
 
 JNIEXPORT void JNICALL JNI_FN(readPixels)(JNIEnv *env, jobject thiz, jobject buffer,
-                                          jint width, jint height) {
+                                          jint width, jint height, jint fbo) {
     (void)thiz;
     void *pixels = (*env)->GetDirectBufferAddress(env, buffer);
     if (!pixels || !p_glReadPixels) return;
-    p_glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    p_glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)fbo);
     p_glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
 }
 

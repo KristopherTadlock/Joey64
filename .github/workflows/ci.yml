@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21' # shipped runtime is JDK 21 (design section 7); bytecode stays 17
 
       - name: Android SDK and NDK 27.3 (CLAUDE.md)
         uses: android-actions/setup-android@v3
@@ -30,10 +30,10 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libdrm-dev libegl-dev
 
       - name: Build Android and the Linux proof dist
-        run: ./gradlew :app:assembleDebug :linuxApp:proofDist --console=plain
+        run: bash gradlew :app:assembleDebug :linuxApp:proofDist --console=plain
 
       - name: Unit tests (shared, app, linuxApp)
-        run: ./gradlew :shared:jvmTest :app:testDebugUnitTest :linuxApp:test --console=plain
+        run: bash gradlew :shared:jvmTest :app:testDebugUnitTest :linuxApp:test --console=plain
 
       - name: Linux shell smoke (SDL offscreen, GL and raster)
-        run: ./gradlew :linuxApp:proofSmoke --console=plain
+        run: bash gradlew :linuxApp:proofSmoke --console=plain

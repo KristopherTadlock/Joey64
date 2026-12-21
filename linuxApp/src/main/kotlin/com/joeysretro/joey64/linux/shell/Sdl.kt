@@ -63,15 +63,15 @@ object Sdl {
     /** Upload an RGBA8 CPU buffer and draw it as one quad, rotated [rotation] degrees. Raster mode. */
     external fun blitRgba(buffer: ByteBuffer, width: Int, height: Int, rotation: Int)
 
-    /** Create an RGBA8 texture + FBO of [width]x[height]; returns [textureId, fboId]. Rotation pass. */
+    /** Create an RGBA8 texture + FBO; returns [textureId, fboId, depthStencilId]. Rotation pass. */
     external fun createFbo(width: Int, height: Int): IntArray
-    external fun deleteFbo(textureId: Int, fboId: Int)
+    external fun deleteFbo(textureId: Int, fboId: Int, depthStencilId: Int)
 
     /** Draw [textureId] (logical size) to the window, rotated [rotation] degrees. */
     external fun drawTexture(textureId: Int, rotation: Int)
 
     /** glReadPixels of framebuffer 0 into [buffer] (RGBA8, bottom-up). Frame check/dump. */
-    external fun readPixels(buffer: ByteBuffer, width: Int, height: Int)
+    external fun readPixels(buffer: ByteBuffer, width: Int, height: Int, fbo: Int)
 
     /** Teardown in design section 9's order: context, window, SDL_Quit. */
     external fun close()

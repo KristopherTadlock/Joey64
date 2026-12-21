@@ -138,9 +138,14 @@ val proofDist by tasks.registering {
         // GLES-only image; the supervisor uses them only when the
         // system libraries are missing).
         val stubsOut = File(native, "stubs").apply { mkdirs() }
-        File(nativeOutDir.get().asFile, "stubs").listFiles()?.forEach { stub ->
-            stub.copyTo(File(stubsOut, stub.name), overwrite = true)
-        }
+        File(nativeOutDir.get().asFile, "stubs").walkTopDown()
+            .filter { it.isFile }
+            .forEach { stub ->
+                val dest = File(stubsOut, stub.relativeTo(
+                    File(nativeOutDir.get().asFile, "stubs")).path)
+                dest.parentFile?.mkdirs()
+                stub.copyTo(dest, overwrite = true)
+            }
 
         // Jars: ours + runtime deps, minus the other arch's Skiko runtime.
         val otherArch = if (targetArch == "arm64") "linux-x64" else "linux-arm64"
@@ -185,14 +190,23 @@ val proofDist by tasks.registering {
                 .map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }
                 .joinToString(",")
             val jlink = File(hostJavaHome, "bin/jlink")
-            val proc = ProcessBuilder(
+            // --generate-cds-archive gives the image its base CDS archive,
+            // without which -XX:+AutoCreateSharedArchive cannot create the
+            // app archive (it warns and does nothing). It runs the target
+            // java, so only when the target arch is the host arch; a
+            // cross-built image generates it on first device run instead
+            // (the supervisor could run runtime/bin/java -Xshare:dump).
+            val hostArch = if (System.getProperty("os.arch") in listOf("aarch64", "arm64")) "arm64" else "x64"
+            val jlinkArgs = mutableListOf(
                 jlink.absolutePath,
                 "--module-path", modulePath,
                 "--add-modules", modules,
                 "--strip-debug", "--no-header-files", "--no-man-pages",
                 "--compress=zip-6",
-                "--output", File(proof, "runtime").absolutePath,
-            ).redirectErrorStream(true).start()
+            )
+            if (hostArch == targetArch) jlinkArgs += "--generate-cds-archive"
+            jlinkArgs += listOf("--output", File(proof, "runtime").absolutePath)
+            val proc = ProcessBuilder(jlinkArgs).redirectErrorStream(true).start()
             val out = proc.inputStream.bufferedReader().readText()
             check(proc.waitFor() == 0) { "jlink failed: $out" }
         }

@@ -56,7 +56,7 @@ Useful environment:
 | `JOEY64_PROOF_SCROLL=1` | scripted Down scroll (smoke/measurement) |
 | `JOEY64_REPORT=<file>` | append the measurement report lines |
 | `JOEY64_TIER=constrained\|standard\|roomy` | force the JVM tier |
-| `JOEY64_FORCE_STUBS=1` | use the stub GL/X11/fontconfig libraries |
+| `JOEY64_FORCE_STUBS=1` / `=gl` | force stub libraries (all, or just GL) |
 | `JOEY64_GL_DEBUG=1` | log every `glXGetProcAddress` lookup |
 
 ## Findings recorded by the proof
@@ -71,11 +71,13 @@ Useful environment:
 - **Skiko's DT_NEEDED.** `libskiko-linux-arm64.so` (and x64) hard-depends
   on `libGL.so.1`, `libX11.so.6` and `libfontconfig.so.1`, which a
   GLES-only KMS image does not provide: Skiko would not load at all.
-  `lib/native/stubs/` carries stub libraries with those SONAMEs (the
-  GL stub forwards to GLES through `eglGetProcAddress`; X11/fontconfig
-  report "none"). The supervisor puts them on the library path only
-  when a system library is missing, so a desktop's real libraries are
-  never shadowed.
+  `lib/native/stubs/{gl,x11,fontconfig}/` carries stub libraries with
+  those SONAMEs (the GL stub forwards to GLES through
+  `eglGetProcAddress`; X11/fontconfig report "none"). The supervisor
+  puts each stub on the library path only when its system library is
+  missing, so a desktop's real libraries are never shadowed for other
+  consumers (forcing the X11 stub on a desktop breaks libXrender,
+  which needs private X11 symbols).
 - **KeyEvent.** Compose Multiplatform 1.8.2 builds a `KeyEvent` from a
   `Key` and type with no AWT event. `java.desktop` still enters the
   trimmed runtime through Skiko/Compose desktop classes; it is in

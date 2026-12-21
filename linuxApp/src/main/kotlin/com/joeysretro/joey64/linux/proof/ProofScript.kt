@@ -108,6 +108,16 @@ class ProofScript private constructor(private val actions: List<Action>) {
                 System.err.println("joey64: proof script $path not found")
                 return null
             }
+            // Round-trip runs: each mode's script runs once, so returning
+            // to the launcher does not replay the press that left it.
+            if (System.getenv("JOEY64_PROOF_SCRIPT_ONCE") == "1") {
+                val marker = File(
+                    com.joeysretro.joey64.linux.run.RunContract.runDir(),
+                    "proof-script-$mode.done")
+                if (marker.exists()) return null
+                marker.parentFile?.mkdirs()
+                marker.writeText("done\n")
+            }
             return parse(file.readText())
         }
 

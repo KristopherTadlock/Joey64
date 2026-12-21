@@ -37,6 +37,8 @@ class ShellLoop(
     private val refreshHz: Int = 60,
     private val nanoTime: () -> Long = System::nanoTime,
     private val onFrame: () -> Unit = {},
+    /** Milliseconds until the loop must wake anyway (proof timeout), or null. */
+    private val wakeInMs: () -> Long? = { null },
 ) {
     var framesRendered = 0
         private set
@@ -70,11 +72,8 @@ class ShellLoop(
             // Nothing to draw: block until input, a Main dispatch (wake),
             // or the next scripted action. Delayed coroutines wake us via
             // the dispatcher's SDL user event when they resume on Main.
-            val scriptDue = script?.nextDueInMs(nanoTime())
-            val timeout = when {
-                scriptDue != null -> scriptDue.toInt().coerceAtLeast(0)
-                else -> -1
-            }
+            val dues = listOfNotNull(script?.nextDueInMs(nanoTime()), wakeInMs())
+            val timeout = if (dues.isEmpty()) -1 else dues.min().toInt().coerceAtLeast(0)
             events.waitEvents(timeout).forEach(onEvent)
         }
     }

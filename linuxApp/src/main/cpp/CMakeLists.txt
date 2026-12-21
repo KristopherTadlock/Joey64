@@ -71,7 +71,7 @@ foreach(stub gl:GL:1 x11:X11:6 fontconfig:fontconfig:1)
       OUTPUT_NAME ${libname}
       VERSION ${soversion}.0.0
       SOVERSION ${soversion}
-      LIBRARY_OUTPUT_DIRECTORY ${JOEY64_NATIVE_OUT}/stubs)
+      LIBRARY_OUTPUT_DIRECTORY ${JOEY64_NATIVE_OUT}/stubs/${src})
 endforeach()
 
 add_executable(joey64 joey64_run.c)

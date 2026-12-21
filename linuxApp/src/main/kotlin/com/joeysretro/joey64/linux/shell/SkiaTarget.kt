@@ -43,6 +43,7 @@ class SkiaTarget(
     private var renderTarget: BackendRenderTarget? = null
     private var fboTexture = 0
     private var fboId = 0
+    private var depthStencilId = 0
     private var rasterBuffer: ByteBuffer? = null
 
     val modeName: String get() = if (raster) "raster" else "gl"
@@ -69,7 +70,7 @@ class SkiaTarget(
                 display.panelWidth, display.panelHeight, 0, 8, 0, FRAMEBUFFER_FORMAT_RGBA8)
         } else {
             val ids = Sdl.createFbo(display.logicalWidth, display.logicalHeight)
-            fboTexture = ids[0]; fboId = ids[1]
+            fboTexture = ids[0]; fboId = ids[1]; depthStencilId = ids[2]
             renderTarget = BackendRenderTarget.makeGL(
                 display.logicalWidth, display.logicalHeight, 0, 8, fboId, FRAMEBUFFER_FORMAT_RGBA8)
         }
@@ -113,17 +114,20 @@ class SkiaTarget(
         }
         context!!.flush()
         context!!.submit(false)
-        val buffer = ByteBuffer.allocateDirect(display.panelWidth * display.panelHeight * 4)
+        // Rotated: the frame is in the offscreen FBO at logical size.
+        val readW = if (display.rotation == 0) display.panelWidth else display.logicalWidth
+        val readH = if (display.rotation == 0) display.panelHeight else display.logicalHeight
+        val buffer = ByteBuffer.allocateDirect(readW * readH * 4)
             .order(ByteOrder.nativeOrder())
-        Sdl.readPixels(buffer, display.panelWidth, display.panelHeight)
-        val bytes = ByteArray(display.panelWidth * display.panelHeight * 4)
+        Sdl.readPixels(buffer, readW, readH, if (display.rotation == 0) 0 else fboId)
+        val bytes = ByteArray(readW * readH * 4)
         buffer.rewind()
         buffer.get(bytes)
         // glReadPixels rows are bottom-up; flip to top-down.
-        val row = display.panelWidth * 4
+        val row = readW * 4
         val flipped = ByteArray(bytes.size)
-        for (y in 0 until display.panelHeight) {
-            System.arraycopy(bytes, (display.panelHeight - 1 - y) * row, flipped, y * row, row)
+        for (y in 0 until readH) {
+            System.arraycopy(bytes, (readH - 1 - y) * row, flipped, y * row, row)
         }
         return flipped
     }
@@ -144,8 +148,8 @@ class SkiaTarget(
 
     /** Dump the current frame as PNG (diagnostics; JOEY64_PROOF_PNG). */
     fun dumpPng(file: java.io.File) {
-        val w = if (raster) display.logicalWidth else display.panelWidth
-        val h = if (raster) display.logicalHeight else display.panelHeight
+        val w = if (raster || display.rotation != 0) display.logicalWidth else display.panelWidth
+        val h = if (raster || display.rotation != 0) display.logicalHeight else display.panelHeight
         val info = ImageInfo(w, h, ColorType.RGBA_8888, ColorAlphaType.PREMUL)
         val image = org.jetbrains.skia.Image.makeRaster(info, framePixels(), w * 4)
         val data = image.encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG) ?: return
@@ -158,8 +162,8 @@ class SkiaTarget(
         surface?.close(); surface = null
         renderTarget?.close(); renderTarget = null
         if (fboId != 0) {
-            Sdl.deleteFbo(fboTexture, fboId)
-            fboTexture = 0; fboId = 0
+            Sdl.deleteFbo(fboTexture, fboId, depthStencilId)
+            fboTexture = 0; fboId = 0; depthStencilId = 0
         }
         context?.close(); context = null
     }
