@@ -107,7 +107,7 @@ interface FileWatch {                        // StateRequests.awaitQuit; one sha
 - **Network.** `RaBridge.init` subscribes to `NetworkState.changes` instead of the callback at `:128`; the same `signInAgain("back online"); sendLater(5_000)` runs on true.
 - **Account.** `SignInStore` is item 4's credential store; `RaBridge` calls it as now. The password is never kept or logged.
 - **Processes.** On Android the launcher and the game share one rc_client in one process. On Linux, game mode replaces the launcher process (item 3), so there is still one `RaBridge` at a time: game mode signs in with the kept token at start, as Android does after a `RestartActivity` restart, and unlocks with no answer go to `RaUnlockQueue`'s file, which the launcher sends once it is back (`sendUnsent`, `:522`).
-- **User-Agent.** `agentFor(app, os, core, clause)` takes the OS string from `DeviceInfo.os`: `"Joey64/<version> (Linux 6.6.58) mupen64plus_next_libretro/<core> rcheevos/<version>"`. Android passes `"Android ${Build.VERSION.RELEASE}"`, so its string is unchanged. `<core>` is read from the bundled core's `core-version.txt` (item 14 writes one for the stock core: `branch:` and `commit:` of mupen64plus-libretro-nx), so it is the stock core's commit, not a joey64-core version.
+- **User-Agent.** `agentFor(app, os, core, clause)` takes the OS string from `DeviceInfo.os`: `"Joey64/<version> (Linux 6.6.58) mupen64plus_next_libretro/<core> rcheevos/<version>"`. Android passes `"Android ${Build.VERSION.RELEASE}"`, so its string is unchanged. `<core>` is read from the bundled core's record by today's `coreVersionOf` (`RaBridge.kt:653-659`: `v<version>` for a `rel-` branch, else the commit's 7 characters). Item 14 writes `core-version-linux.txt` for joey64-core at the branch and commit of Android's `core-version.txt` (plan open question 4), so the field is joey64-core's commit, the same one Android sends for that release; on the stock-core fallback build it is that core's commit.
 - **Hardcore on Linux.** `RaHardcore.available` becomes `APPROVED || (BuildInfo.debug && DevSwitches.on("hardcore"))`. `DevSwitches` reads the dev flags of the process: on Android, `files/dev_<name>` as today; on Linux, `--dev hardcore` on the `joey64` command line or `JOEY64_DEV=hardcore` in the environment of a debug tarball, carried into game mode across the re-exec by item 3. No file switch, no broadcast. Mid-game changes use the pause menu's Hardcore row (item 10), which exists for everyone once Hardcore is available. Release tarballs ignore the flag. The unknown-emulator warning, its pop-up and its Off switch stay as they are (`RaPopups.kt:173-174`).
 - **RAOfflineProxy.** Not built on Linux: no `RaProxyStatus`, no receiver. `OfflineBy.Proxy` read from a restored `ra` preference is treated as `OfflineBy.Joey64` for the route (`OfflineRoute.of`) and left stored. Item 8 hides the Offline unlocks choice and keeps its value line ("Joey64 · 2 waiting").
 - **Badges and pictures** go through item 4's image codec.
@@ -118,7 +118,7 @@ interface FileWatch {                        // StateRequests.awaitQuit; one sha
 - **Who you are.** `LibraryModel.netplayMe` builds `Me(name, DeviceInfo.model)`. The default name is the RA name, else `DeviceInfo.deviceName()` (null on Linux: there is no user-set device name, and the hostname is the firmware's), else the model.
 - **Router.** `RouterAddress.set` sets `N64_NETPLAY_GW` from `NetworkState.gateway()` (Linux: `/proc/net/route`), so the log line and the env are the same as on Android even though libnatpmp could read the table itself on Linux.
 - **Sockets.** UDP 45000 for beacons and the room ports 45000-45007 (UDP and the TCP lobby) are plain Java sockets and the host's server; nothing is Android-specific. A firmware firewall would block them; none is assumed (port design §7.1's reference image), and the room screen's existing "no room port free" line covers a refused bind.
-- **When rooms exist.** Rooms need the core's netplay protocol. The host cannot ask the core, so the launcher reads the bundled core's exported symbols with `CoreFeatures` (item 11, section 10): `netplay` is true only when the core exports `joey64_netplay_abort` and `joey64_netplay_rb_window`. With the stock core (D2) it is false: the Play together entry points (library and game page, item 7; Netplay name row, item 8) are hidden, a frontend launch with netplay arguments starts the game alone with the log line "this core has no netplay rooms", and `N64_NETPLAY`/`N64_NETPLAY_SERVE` are never set. Rollback and adaptive delay are host plumbing over the same exports and follow the same flag.
+- **When rooms exist.** Rooms need the core's netplay protocol. The host cannot ask the core, so the launcher reads the bundled core's exported symbols with `CoreFeatures` (item 11, section 10): `netplay` is true only when the core exports `joey64_netplay_abort` and `joey64_netplay_rb_window`. joey64-core exports both (`cpp/libretro_host.cpp:2110`, `:4329` find them by `dlsym`), so with the core Linux bundles (plan open question 4) it is true and rooms, LAN discovery and router port opening work as on Android. On the stock-core fallback build (item 14) it is false: the Play together entry points (library and game page, item 7; Netplay name row, item 8) are hidden, a frontend launch with netplay arguments starts the game alone with the log line "this core has no netplay rooms", and `N64_NETPLAY`/`N64_NETPLAY_SERVE` are never set. Rollback and adaptive delay are host plumbing over the same exports and follow the same flag.
 
 ### 4. Box art, covers, cheat lists, data feeds
 
@@ -166,7 +166,7 @@ interface UpdateTarget {
 
 | Endpoint | Android source | Request | Linux difference |
 |---|---|---|---|
-| `https://retroachievements.org/dorequest.php` (rc_client: login, game data, sessions, unlocks, leaderboards, pings) | `RaBridge.serverCall` `:442`; `sendUnsent` `:522` | form POSTs built by rcheevos; User-Agent | User-Agent's OS part `Linux <release>` and the stock core's commit |
+| `https://retroachievements.org/dorequest.php` (rc_client: login, game data, sessions, unlocks, leaderboards, pings) | `RaBridge.serverCall` `:442`; `sendUnsent` `:522` | form POSTs built by rcheevos; User-Agent | User-Agent's OS part `Linux <release>` and joey64-core's commit (the fallback build's own commit when that ships) |
 | same, `r=systemgames&s=2` | `RaGameList.kt:61` | game list for the library's RA marks | none |
 | same, `r=achievementsets`, `r=unlocks` | `RaLibraryFetch.kt:67`, `:71` | per-game sets and unlocks at import | none |
 | `https://media.retroachievements.org/...` (badges, avatar) | `RaBadges.kt:68`, `RaBridge.kt:362-372` | GET | none |
@@ -197,7 +197,8 @@ Every endpoint above is HTTPS through `HttpURLConnection`. Item 14's trimmed JRE
 - Item 4: credential store, build info (version, debug, ScreenScraper login, update feed), app dirs, `KeyValueStore`, image codec, `ShareService` and `UrlOpener` actuals.
 - Item 6: popup host, folder browser in save mode. Item 7: the library and game page entry points. Item 8: the RA, About and update rows. Item 9: RA and netplay in game.
 - Item 11: `CoreFeatures`, `probeGl`.
-- Item 13: Speech models, Wi-Fi state. Item 14: the JRE modules, `core-version.txt` for the stock core, the tarball asset name and exit-code table.
+- Plan open question 4: joey64-core as the bundled core, built from its public repository (item 14). Rooms stay hidden only on the stock-core fallback build.
+- Item 13: Speech models, Wi-Fi state. Item 14: the JRE modules, `core-version-linux.txt` for joey64-core (or the stock-core fallback build), the tarball asset name and exit-code table.
 
 ## Risks
 
@@ -237,7 +238,7 @@ Linux, RG ARC-D and ARC-S with thimsy-os, on Wi-Fi:
 6. Debug tarball with `--dev hardcore`: the Hardcore row appears; a release tarball with the flag: it does not.
 7. Box art for a fresh library (ScreenScraper and Joey64 covers); Wi-Fi off during a scan, then on: the retry starts by itself.
 8. Cheat list download for a game.
-9. With the stock core: no Play together entries anywhere. With a joey64-core build (when available): an ARC-D hosts a public room, an Android device joins by the list and by code, LAN discovery shows the room on a second Linux device, the router mapping is logged.
+9. With joey64-core (the core item 14 bundles): an ARC-D hosts a public room, an Android device joins by the list and by code, LAN discovery shows the room on a second Linux device, the router mapping is logged, and an ARC-D joins a room an Android device hosts. With the stock-core fallback build: no Play together entries anywhere.
 10. Reports on: a session report reaches the server (when Open question 1 allows) and the whole log follows; the device block as section 5.
 11. Kill game mode with `SIGSEGV` and `SIGKILL`: the next report's diagnostics say native crash and killed.
 12. Share logs saves a zip into a chosen folder; it opens on a computer.
@@ -256,7 +257,7 @@ Android (Odin 2 Portal or Thor):
 
 - [ ] The listed RA, netplay, box art, reports, state request and update-check files are in `jvmCommonMain`; `:app` keeps only `RaProxyStatus`, the receiver, `UpdateStatusActivity`, the installer and the seams' Android actuals.
 - [ ] `NetworkState`, `DeviceInfo`, `SoundPlayer`, `UpdateTarget` exist with Android and Linux actuals, and `FileWatch` has one shared implementation used by both; no shared file imports `android.*`.
-- [ ] Linux shows no RAOfflineProxy choice, no install action, no Play together entry with the stock core.
+- [ ] Linux shows no RAOfflineProxy choice and no install action; with joey64-core it shows the Play together entries and rooms work with Android devices; on the stock-core fallback build it shows no Play together entry.
 - [ ] Hardcore on Linux needs `APPROVED` or a debug build's `--dev hardcore`; no file or broadcast switch exists on Linux.
 - [ ] Every endpoint in section 9 is called only from shared code, and the table matches the code.
 - [ ] The trimmed JRE passes `TlsReachTest`.

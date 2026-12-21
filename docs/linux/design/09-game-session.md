@@ -219,7 +219,7 @@ Several of these are read by the core or librashader with `getenv`, not by the h
 ### 11. RetroAchievements, netplay, rumble, stats in game
 
 - `RaInGame` (one shared implementation in `jvmCommonMain` over `RaBridge`, `RaPopups`, `RaCache`, `RaHardcore`, which item 12 moves to `jvmCommonMain`; it is no longer an interface with an Android actual and a Linux actual, since after item 12 nothing it wraps is platform code) gives the session `init`, `gameStarting`, `gameInfo`, `pauseWait`, the event stream for pop-ups and badges, and the Hardcore state. Gating rules stay in the session: hardcore start (`RaHardcore.startPlay` `:2675`), `hardcoreFresh`, cheats and frame advance refused, pause held (`pauseHeldBack` `:4291`).
-- Netplay in game: `netWatch` (`:4336`), `netShow`, `netBlocked`, the net cards and the chip's player list move to `game/NetInGame.kt` over `NetInfo` and `NetPlayers` (shared). With the stock core there is no room, so none of it runs (D2).
+- Netplay in game: `netWatch` (`:4336`), `netShow`, `netBlocked`, the net cards and the chip's player list move to `game/NetInGame.kt` over `NetInfo` and `NetPlayers` (shared). It runs when `CoreFeatures.netplay` is true, as with joey64-core, the core Linux bundles (plan open question 4); on the stock-core fallback build there is no room, so none of it runs.
 - Rumble: the watcher thread (`:525-531`) calls `waitRumble` and posts the mask to the session, which calls `RumbleOut`.
 - Stats: `game/StatsSampler.kt` takes the game figures from the host (`framesRun`, `framesDrawn`, `frameTimes`, `contentFps`) twice a second, as `StatsOverlay` does (`StatsOverlay.kt:95-97`), and the device figures from item 13's `DeviceStats`; it produces the rows `StatsText` already formats. Item 10 draws them.
 
