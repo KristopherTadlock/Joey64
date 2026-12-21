@@ -46,7 +46,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.first
+import com.joeysretro.joey64.launcher.keyboard.LocalTextEntry
+import com.joeysretro.joey64.launcher.keyboard.SharedTextEntry
+import com.joeysretro.joey64.launcher.keyboard.TextSession
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
 /**
@@ -92,6 +94,7 @@ fun ControllerTextField(
     // The highlight-only stop comes back when typing stops; this puts focus on it as it arrives.
     val backToBox = remember { FocusLanding(armed = false) }
     val keyboard = LocalSoftwareKeyboardController.current
+    val textEntry = LocalTextEntry.current
     val focusManager = LocalFocusManager.current
     val (boxSource, boxFocused) = rememberFocusState()
     val (fieldSource, fieldFocused) = rememberFocusState()
@@ -114,13 +117,35 @@ fun ControllerTextField(
     // A B / Back press that stopped typing: its key-up is eaten as well.
     var eatBackUp by remember { mutableStateOf(false) }
 
+    var sessionDone: () -> Unit = {}
+    var sessionCancel: () -> Unit = {}
+    // The session the shared keyboard types into (item 6 section 6.1); on
+    // Android the system IME types into the field directly and the session
+    // only carries open/close. Created once; value reads the latest field.
+    val latestField = androidx.compose.runtime.rememberUpdatedState(field)
+    val latestValue = androidx.compose.runtime.rememberUpdatedState(value)
+    val latestOnValueChange = androidx.compose.runtime.rememberUpdatedState(onValueChange)
+    val session = remember {
+        TextSession(
+            kind = when { code -> TextSession.Kind.Code; isPassword -> TextSession.Kind.Password; else -> TextSession.Kind.Text },
+            value = { latestField.value },
+            onValueChange = { v ->
+                field = v
+                if (v.text != latestValue.value) latestOnValueChange.value(v.text)
+            },
+            onDone = { sessionDone() },
+            onCancel = { sessionCancel() },
+        )
+    }
     fun stopTyping(moveOn: Boolean) {
         val movedOn = moveOn && (if (onDone != null) onDone() else focusManager.moveFocus(FocusDirection.Down))
         if (!movedOn) backToBox.arm()
-        keyboard?.hide()
+        if (textEntry is SharedTextEntry) textEntry.close(session) else keyboard?.hide()
         typing = false
     }
 
+    sessionDone = { if (onSubmit != null) onSubmit() else stopTyping(moveOn = true) }
+    sessionCancel = { eatBackUp = true; stopTyping(moveOn = false) }
     val registry = LocalDialogBack.current
     val backHandler: () -> Boolean = remember { { if (typing) { stopTyping(moveOn = false); true } else false } }
     DisposableEffect(registry) {
@@ -130,15 +155,19 @@ fun ControllerTextField(
     TypingBackHandler(typing = typing, inDialog = registry != null) { stopTyping(moveOn = false) }
     // The field is always composed (only its canFocus follows typing), so it is attached when this
     // runs, after the recomposition that turned typing on.
-    val windowInfo = androidx.compose.ui.platform.LocalWindowInfo.current
-    LaunchedEffect(typing) {
-        if (typing) {
+    val popupFocused = rememberPopupFocused()
+    // Keyed on popupFocused too: it is a plain Boolean read in composition,
+    // so the effect must relaunch when the window gains focus (a popup
+    // that opens typing, New collection: Android ignores the keyboard
+    // until the popup's window has focus, found on the Thor).
+    var keyboardOpened by remember { mutableStateOf(false) }
+    LaunchedEffect(typing, popupFocused) {
+        if (!typing) keyboardOpened = false
+        else if (popupFocused && !keyboardOpened) {
+            keyboardOpened = true
             field = field.copy(selection = TextRange(field.text.length))
-            // A popup that opens typing (New collection): Android ignores the keyboard until the
-            // popup's window has focus (found on the Thor: the field had the cursor, no keyboard).
-            androidx.compose.runtime.snapshotFlow { windowInfo.isWindowFocused }.first { it }
             fieldFocus.requestFocus()
-            keyboard?.show()
+            if (textEntry is SharedTextEntry) textEntry.open(session) else keyboard?.show()
         }
     }
 

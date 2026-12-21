@@ -1,0 +1,156 @@
+package com.joeysretro.joey64.linux.video
+
+import com.joeysretro.joey64.JLog
+import com.joeysretro.joey64.launcher.host.JoeyPlatform
+import com.joeysretro.joey64.launcher.ports.TexConversion
+import com.joeysretro.joey64.launcher.ports.VideoHooks
+import com.joeysretro.joey64.video.ScreenTurn
+import com.joeysretro.joey64.video.StoreFiles
+import com.joeysretro.joey64.video.TexConvStatus
+import com.joeysretro.joey64.video.TexResult
+import com.joeysretro.joey64.video.VideoKey
+import com.joeysretro.joey64.video.VideoStore
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONArray
+import java.io.File
+
+/**
+ * Item 11's Linux ports: the launcher's video hooks and texture-pack
+ * conversion, replacing the named stand-ins. Helpers are spawned where
+ * Android calls TexConvert.kick / PipelineWarmup.kick (Joey64 opens, a
+ * folder is added, the Video tab opens, the library import step), gated
+ * by VideoCaps/CoreFeatures, and stopped before every game.
+ */
+class LinuxVideoHooks(private val platform: () -> JoeyPlatform) : VideoHooks {
+    override fun onLauncherStart() {
+        val p = platform()
+        LinuxGpu.updateDisplayModes(gameMode = false)
+        // Probe once before the first game (section 4) and kick helpers.
+        Thread({
+            LinuxVideoCaps.caps(p.dirs, p.kv("device"))
+            kickTex(p)
+            kickWarm(p)
+        }, "j64-video-start").apply { isDaemon = true; start() }
+    }
+
+    override fun onLauncherResume() {
+        val p = platform()
+        LinuxGpu.updateDisplayModes(gameMode = false)
+        Thread({ kickTex(p); kickWarm(p) }, "j64-video-resume")
+            .apply { isDaemon = true; start() }
+    }
+
+    /** Library rotation (section 12): item 3's shell rotation reads this. */
+    override fun libraryOrientation(): Int {
+        val p = platform()
+        val store = VideoStore(File(p.dirs.files, "video"), preservePlatformOwned = true)
+        val turn = ScreenTurn.library(store.all())
+        return ScreenTurn.linuxRotation(turn)
+    }
+
+    override fun applyLibraryTurn() {
+        JLog.i(TAG, "library turn: ${libraryOrientation()} degrees (item 3 applies it)")
+    }
+
+    /** The library import step's warm-up kick (blocks: called off the main thread). */
+    override fun warmPipelines(headerKeys: List<String?>, md5s: List<String>?) {
+        kickWarm(platform())
+    }
+
+    override fun refreshGpuData() {
+        // joey64-data's per-GPU fetch is item 12's; the kept switches.json
+        // is read by LinuxGpu.settings either way.
+    }
+
+    companion object {
+        private const val TAG = "Joey64Video"
+
+        /** Start --texconv when packs can convert here and none is running. */
+        fun kickTex(p: JoeyPlatform) {
+            val caps = LinuxVideoCaps.caps(p.dirs, p.kv("device"))
+            if (!caps.texturePacks) return
+            if (HelperProcess.lockHeld(TexConvMain.lockFile(p.dirs.files))) return
+            HelperProcess.spawn("--texconv", heapMb = 96)
+        }
+
+        /** Start --warm when it can run here, isn't done, and none is running. */
+        fun kickWarm(p: JoeyPlatform) {
+            val caps = LinuxVideoCaps.caps(p.dirs, p.kv("device"))
+            val probe = LinuxGpu.probe(p.dirs, p.kv("device"))
+            if (!caps.vulkanRenderer || !probe.core.warmup) return
+            val video = VideoStore(File(p.dirs.files, "video"), preservePlatformOwned = true).forGame(null)
+            if (video[VideoKey.Renderer] == "gliden64") return
+            if (HelperProcess.lockHeld(WarmMain.lockFile(p.dirs.files))) return
+            if (p is com.joeysretro.joey64.linux.LinuxJoeyPlatform && WarmMain.done(p.dirs.files, p, probe)) return
+            HelperProcess.spawn("--warm", heapMb = 128)
+        }
+
+        /** Before game mode (sections 8-9): no helper beside a game. */
+        fun stopHelpersForGame(files: File) {
+            TexConvMain.stopForGame(files)
+            WarmMain.stopForGame(files)
+        }
+    }
+}
+
+/** Linux's TexConversion port: status/results files, helper kicks. */
+class LinuxTexConversion(private val platform: () -> JoeyPlatform) : TexConversion {
+    private val statusFlow = MutableStateFlow<TexConvStatus?>(null)
+    override val status: StateFlow<TexConvStatus?> = statusFlow
+    private val resultsFlow = MutableStateFlow<List<TexResult>>(emptyList())
+    override val results: StateFlow<List<TexResult>> = resultsFlow
+
+    override fun refresh() {
+        val files = platform().dirs.files
+        statusFlow.value = StoreFiles.readJson(File(files, "video/texpacks/status.json"))
+            ?.let { try { TexConvStatus.of(it) } catch (_: Exception) { null } }
+        resultsFlow.value = readResults(files)
+    }
+
+    override fun kick() {
+        Thread({ LinuxVideoHooks.kickTex(platform()); refresh() }, "j64-tex-kick")
+            .apply { isDaemon = true; start() }
+    }
+
+    override fun stopFor(packId: String) {
+        // The runner notices a removed pack within a second (hold) and
+        // stops that pack; nothing else to signal on Linux.
+        refresh()
+    }
+
+    override fun resultShown(id: String) {
+        val files = platform().dirs.files
+        val file = TexConvMain.resultsFile(files)
+        val kept = readResults(files).filter { it.id != id }
+        try {
+            if (kept.isEmpty()) file.delete()
+            else {
+                val arr = JSONArray()
+                for (r in kept) arr.put(org.json.JSONObject()
+                    .put("id", r.id).put("kind", r.kind)
+                    .put("need", r.need).put("free", r.free).put("title", r.title))
+                val part = File(file.parentFile, file.name + ".part")
+                part.writeText(arr.toString())
+                if (!part.renameTo(file)) { file.delete(); part.renameTo(file) }
+            }
+        } catch (_: Exception) {}
+        resultsFlow.value = kept
+    }
+
+    companion object {
+        fun readResults(files: File): List<TexResult> = try {
+            val file = TexConvMain.resultsFile(files)
+            if (!file.isFile) emptyList()
+            else {
+                val arr = JSONArray(file.readText())
+                (0 until arr.length()).mapNotNull { i ->
+                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                    TexResult(o.optString("id"), o.optString("kind"),
+                        o.optLong("need"), o.optLong("free"),
+                        o.optString("title").ifEmpty { o.optString("id") })
+                }.filter { it.id.isNotEmpty() }
+            }
+        } catch (_: Exception) { emptyList() }
+    }
+}

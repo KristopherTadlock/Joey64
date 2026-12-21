@@ -1,7 +1,6 @@
 #include "vk_look.h"
 #include "joeylog.h"
 #include "shaders/post_spv.h"
-#include <android/log.h>
 
 #include <algorithm>
 #include <cstring>

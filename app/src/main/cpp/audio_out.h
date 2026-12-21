@@ -1,5 +1,6 @@
 #pragma once
-#include <aaudio/AAudio.h>
+#include "audio_backend.h"
+#include <memory>
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
@@ -7,14 +8,32 @@
 #include <string>
 #include <vector>
 
-// AAudio low-latency output fed by a lock-free SPSC ring buffer of interleaved stereo float
+// Low-latency output (AAudio on Android, SDL2 on Linux; audio_backend.h) fed by a lock-free SPSC ring buffer
+// of interleaved stereo float
 // (float matches the device mixer, which the fast path needs).
 // The stream runs at the device's native rate (so Android grants the fast path); write()
 // linearly resamples from the core's rate.
+struct AAudioStreamStruct;
+using AAudioStream = AAudioStreamStruct;   // AAudio's opaque stream (Android backend only)
+
 class AudioOut {
 public:
     bool open(int srcRate);
     void close();
+    // The backend is leaked, not closed, at destruction: the global AudioOut outlives SDL/AAudio
+    // teardown at process exit, and close() is the emulation thread's to call while running.
+    ~AudioOut() { backend_.release(); }
+    // The backend's callback body: fills [frames] stereo float frames from the ring. False = stop
+    // (only the N64_AUDIO_STALL_TEST switch). No lock, no allocation, no log.
+    __attribute__((visibility("hidden"))) bool render(float* out, int frames);
+    // A backend error callback (AAudio): the stream is lost; [timeout] counts toward plain mode.
+    __attribute__((visibility("hidden"))) void noteBackendError(bool timeout);
+    // AAudio's callbacks (Android): thin shells over render()/noteBackendError(), kept as
+    // AudioOut statics so the Android library's exported symbols do not change (design s12).
+    static int cb(AAudioStream*, void* user, void* data, int32_t frames);
+    static void onError(AAudioStream*, void* user, int error);
+    int latencyMode() const { return latencyMode_.load(std::memory_order_relaxed); }
+    int dstRate() const { return dstRate_; }
     // Called from the emulation thread. Only blocks if the ring is completely full.
     void write(const int16_t* frames, size_t frameCount);
     // Fast-forward sound (Settings › Audio): never blocks. Resamples [speed] times faster (sped up, higher
@@ -65,16 +84,14 @@ public:
 
 private:
     static constexpr int kTargetMs = 20, kMaxTargetMs = 150;
-    static aaudio_data_callback_result_t cb(AAudioStream*, void* user, void* data, int32_t frames);
     // A headset or Bluetooth device coming or going, or another route change, disconnects the
-    // stream: its callbacks stop, so the ring would fill and every write stall. The error callback
-    // only flags it (a stream can't be closed from its own callbacks); the emulation thread reopens
+    // stream: its callbacks stop, so the ring would fill and every write stall. The backend only
+    // flags it (a stream can't be closed from its own callbacks); the emulation thread reopens
     // on the default device at the next frame, and retries once a second if that fails.
-    static void onError(AAudioStream*, void* user, aaudio_result_t error);
     bool openStream();
     void reopenIfLost();
-    void endStream(bool broken = false);   // stops and closes stream_ (streamMutex_ held), see audio_out.cpp
-    std::mutex streamMutex_;  // stream_ lifetime vs setPaused (UI thread)
+    void endStream(bool broken = false);   // stops and closes backend_ (streamMutex_ held), see audio_out.cpp
+    std::mutex streamMutex_;  // backend_ lifetime vs setPaused (UI thread)
     std::atomic<bool> lost_{false};
     bool stalled_ = false;    // push gave up on a full ring; the emulation thread's own (push, open)
     bool paused_ = false;
@@ -95,12 +112,14 @@ private:
     // stopped; only DISCONNECTED reopened, so every frame waited on a ring that never drained and Paper Mario ran at
     // 3-9 fps). The callback stamps cbNs_; waitForRoom reopens a playing stream with no callback for kStallNs.
     // N64_AUDIO_STALL_WATCH=0 turns the watchdog off.
-    static constexpr int64_t kStallNs = 500000000LL;
+    static constexpr int64_t kStallNs = 500000000LL;   // N64_AUDIO_STALL_MS (dev/test) overrides
+    int64_t stallNs_ = kStallNs;
     // Audit 0.2.12 app 5: a start or resume gets kFirstNs to its first callback (a Bluetooth or USB output can be slow
     // to start, and each reopen started the 500 ms over, so one slower than that would never play); a stream that
     // ran and then stopped still gets kStallNs. After kSilentReopens reopens in a row with no callback at all, the
     // watchdog stops for this play (watchGaveUp_, kept across reopens).
-    static constexpr int64_t kFirstNs = 2000000000LL;
+    static constexpr int64_t kFirstNs = 2000000000LL;   // N64_AUDIO_FIRST_MS (dev/test) overrides
+    int64_t firstNs_ = kFirstNs;
     static constexpr int kSilentReopens = 3;
     int silentReopens_ = 0;
     bool watchGaveUp_ = false;
@@ -117,7 +136,7 @@ private:
     double loseTestS_ = 0;
     long long loseTestFrames_ = 0;
     static std::atomic<bool> loseTestDone_;
-    AAudioStream* stream_ = nullptr;
+    std::unique_ptr<AudioBackend> backend_;
     std::vector<float> ring_;
     size_t cap_ = 0; // in samples
     std::atomic<size_t> r_{0}, w_{0};
