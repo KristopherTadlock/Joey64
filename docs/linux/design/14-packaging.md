@@ -92,7 +92,7 @@ joey64 --help
 - No option passes game data. Android drops another app's extras (`MainActivity.kt:6012-6016`); the CLI has no `--state`, `--title`, `--cart` or netplay flags, so a frontend cannot name a state, a room or a cartridge. Joey64's own game starts never go through the CLI: they are item 3's internal mode switch with its launch state file.
 - The parsed request is `FrontendStart(path: File)`, handed to item 9's controller with `outside = true`, the same flag `MainActivity.outsideStart` computes. From there item 9's shared code applies Continue on Play, the file-name save naming, the dropped extras rule and `frontendPlay`, exactly as `MainActivity.kt:2570-2644` and `:2961-2966` do.
 - Play time on Linux is measured with `System.nanoTime()` (CLOCK_MONOTONIC, which stops during suspend), matching Android's `uptimeMillis` (`MainActivity.kt:5660-5667`).
-- A 64DD disk boots alone, as on Android (`README.md:270-272`); see open question 2.
+- A 64DD disk boots alone, as on Android (`README.md:270-272`; open question 2, decided).
 - `FileLaunch` (SAF document ids) and `GammaOsNano` (Android system properties) stay in `:app`. Linux needs no path-to-grant mapping. The GammaOS Nano guard's purpose, never hanging on a display another process holds, is the probe's DRM check (section 6).
 
 New files: `linuxApp/src/main/kotlin/com/joeysretro/joey64/linux/cli/LaunchArgs.kt` (parsing, pure), `cli/ExitCode.kt` (the table below), `cli/InstanceLock.kt`.
@@ -106,10 +106,10 @@ The caller sees one process. Codes it can see:
 | 0 | Normal end: Quit (to Library or Exit Joey64) after a frontend start, B on Pick where to start, or leaving the library | `finish()` / `finishAffinity()` back to the frontend (`MainActivity.kt:4476-4477`, `:2644`) |
 | 2 | Bad arguments, or the file is missing or unreadable before anything starts | none (an intent with no readable data) |
 | 3 | The game did not start: unreadable ROM, core refused it, disk with no IPL BIOS. A one-line reason on stderr and in the session log | `notStarted` closes the screen (`MainActivity.kt:3147-3156`) |
-| 4 | Another Joey64 is running (section 3) | none, see open question 3 |
+| 4 | Another Joey64 is running (section 3) | none: Android hands the ROM to the running game; Linux refuses (open question 3, decided) |
 | 5 | No usable display, input or GL path: the probe's fatal result (section 6) | the GammaOS Nano guard's close (`GammaOsNano.kt:10-11`) |
 | 70 | Crash: an uncaught error in either mode, or the crash-loop guard gave up | a process death |
-| 128+n | Killed by signal n (the shell's convention; SIGTERM is handled and ends with 0 after the quit save, item 3) | Android killing the process |
+| 128+n | Killed by signal n (the shell's convention; SIGTERM is handled and ends with 0 after the recovery state and save RAM are written, with no quit save, item 3's open question 1) | Android killing the process |
 
 Internal codes between modes (to launcher, to game, restart game) are item 3's and never reach a caller: the launch script (section 4) consumes them. This doc reserves 10 to 19 for them; if item 3's doc names other values, item 3's values win and the script follows.
 
@@ -117,7 +117,7 @@ Quit to Library after a frontend start ends the process with 0, as Android's `fi
 
 ### 3. Single instance
 
-`InstanceLock` takes `flock(LOCK_EX | LOCK_NB)` on `joey64.lock` in item 4's runtime folder (`$XDG_RUNTIME_DIR/joey64`, else the cache folder). The kernel drops the lock when the process dies, so `kill -9` leaves no stale lock. The lock is held across mode switches: the launch script holds it, not the JVM, so a re-exec cannot lose it. A second `joey64` while one runs gets exit 4 with "Joey64 is already running (pid N)". Android instead hands a ROM to the running game (`MainActivity.kt:159`); on bare KMS only one process owns the display, so the second start can only come from a shell. This is open question 3.
+`InstanceLock` takes `flock(LOCK_EX | LOCK_NB)` on `joey64.lock` in item 4's runtime folder (`$XDG_RUNTIME_DIR/joey64`, else the cache folder). The kernel drops the lock when the process dies, so `kill -9` leaves no stale lock. The lock is held across mode switches: the launch script holds it, not the JVM, so a re-exec cannot lose it. A second `joey64` while one runs gets exit 4 with "Joey64 is already running (pid N)". Android instead hands a ROM to the running game (`MainActivity.kt:159`); on bare KMS only one process owns the display, so the second start can only come from a shell. Open question 3, decided by Kristopher on 2026-12-21: refuse with exit 4.
 
 ### 4. The launch script
 
@@ -130,7 +130,7 @@ Quit to Library after a frontend start ends the process with 0, as Android's `fi
 5. Runs the CDS step (section 5).
 6. Runs `jre/bin/java ... -jar lib/app/joey64.jar "$@"` and loops on item 3's internal codes: "to game" runs the JVM in game mode with item 3's state file, "to launcher" runs launcher mode, "restart game" runs game mode again. Each turn starts a fresh JVM after the last has exited, so two JVMs are never resident (port design `:634-637`). Any other code leaves the loop and becomes the script's exit code.
 7. Counts crashes: three exits of 70 in 60 s from game mode started by the library return to launcher mode with item 3's visible error; from a frontend start the first 70 is returned to the caller at once.
-8. Traps SIGTERM, SIGINT and SIGHUP, forwards each to the running JVM and waits for it, and starts no further mode after one. A firmware's close step (SIGTERM, then SIGKILL after a grace) therefore reaches item 3's handler, which writes the quit save before the JVM exits; the script then exits with the JVM's code.
+8. Traps SIGTERM, SIGINT and SIGHUP, forwards each to the running JVM and waits for it, and starts no further mode after one. A firmware's close step (SIGTERM, then SIGKILL after a grace) therefore reaches item 3's handler, which writes the recovery state and save RAM (no quit save, item 3's open question 1, decided) before the JVM exits; the script then exits with the JVM's code.
 
 The script is short enough to read in one sitting and is tested with a fake `java` (Testing).
 
@@ -277,7 +277,7 @@ On an RG ARC-D and an RG ARC-S with thimsy-os (from a shell first, from Nano aft
 4. `joey64 /path/game.z64`, `.zip` and `.7z` start the game; Quit (to Library) returns to the shell with 0; with Quit to: Exit, also 0.
 5. Continue on Play Never, Always and Ask from a shell start; B on Pick where to start returns 0 with nothing started.
 6. A library game started from the shell gains play time and goes to the top of Recently played; a game not in the library is not recorded; `recent.json` has the entry with `file://` URI and path.
-7. A 64DD disk starts alone with the IPL BIOS set; F-Zero X Expansion Kit from the shell starts alone (open question 2); with no BIOS the exit is 3 with the reason.
+7. A 64DD disk starts alone with the IPL BIOS set; F-Zero X Expansion Kit from the shell starts alone, as on Android (open question 2); with no BIOS the exit is 3 with the reason.
 8. A second `joey64` while one runs exits 4; after `kill -9` of the first, a new start works.
 9. `kill -9` during a game: exit 137 to the shell; three crashes in a minute from the library land in the library with the error.
 10. Cold start time with and without the CDS archive, first and second run after an update (version bump).
@@ -320,5 +320,5 @@ Android device check list (the `RecentlyPlayed` move), on one Android handheld:
 ## Open questions
 
 1. **Publishing release tarballs from the fork.** Decided by Kristopher on 2026-12-21 ("From the start"): (b), the fork's GitHub releases carry a Linux tarball for each tagged version from the first release on, labelled not official, without the condition the recommendation had added of waiting until the device checks pass (section 11). Item 12's Linux update check reads these releases, and item 15's T1 pins one by SHA-256, as thimsy-os's Android build pins a released Joey64 binary (`OWNER_DECISIONS_45.md` joey64-3). The option not taken was (a), source only, as SeedlessDS's fork decided: the tarball built by whoever needs it.
-2. **A 64DD disk that needs a cartridge, started from a frontend.** Android boots the disk alone with the IPL (`README.md:270-272`, `MainActivity.kt:5999`), which for F-Zero X Expansion Kit and Dezaemon DD reaches no game. Options: (a) the same on Linux; (b) refuse with exit 3 and "start <disk> from Joey64's library, which pairs it with its cartridge"; (c) look the cartridge up in the library as `GameLauncher.cartFor` does and start both. Default: (a). Recommendation: (a), so both platforms behave alike; (b) or (c) is a behaviour change for both builds and belongs upstream (D8).
-3. **A second `joey64 <rom>` while one runs.** Android switches the running game to the new ROM (`MainActivity.kt:159`). Options: (a) refuse with exit 4; (b) hand the path to the running instance over a socket in the runtime folder, which then switches games as item 3's restart does. Default: (b). Recommendation: (a), because on bare KMS a frontend is not on screen while Joey64 runs, so the second start can only come from a shell; (b) can follow if a firmware needs it.
+2. **A 64DD disk that needs a cartridge, started from a frontend.** Android boots the disk alone with the IPL (`README.md:270-272`, `MainActivity.kt:5999`), which for F-Zero X Expansion Kit and Dezaemon DD reaches no game. Decided by Kristopher on 2026-12-21: (a), the same on Linux, so both platforms behave alike. The options not taken were (b), refusing with exit 3 and "start <disk> from Joey64's library, which pairs it with its cartridge", and (c), looking the cartridge up in the library as `GameLauncher.cartFor` does and starting both; either is a behaviour change for both builds and belongs upstream (D8).
+3. **A second `joey64 <rom>` while one runs.** Android switches the running game to the new ROM (`MainActivity.kt:159`). Decided by Kristopher on 2026-12-21: (a), refuse with exit 4 (section 3), because on bare KMS a frontend is not on screen while Joey64 runs, so the second start can only come from a shell. The option not taken was (b), handing the path to the running instance over a socket in the runtime folder, which then switches games as item 3's restart does; it can follow if a firmware needs it.

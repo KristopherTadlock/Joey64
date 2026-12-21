@@ -20,7 +20,7 @@ What is already shared and can be drawn now: `JoeyTheme` (`shared/src/jvmCommonM
 
 ## Goal
 
-A `:linuxApp` module that opens one SDL2 KMSDRM window on an aarch64 handheld, renders shared Compose UI into it with Skia on GLES, moves focus with the built-in pad, presents only when something changed, and runs the launcher-to-game-mode-and-back round trip, with every port design §9 target measured on the RG ARC-S, the RG ARC-D and at least one roomier device. The result is a report that answers whether the JVM shell scales (port design §4.1) and confirms Kristopher's 2026-12-21 choice of the shared Compose UI with numbers, or brings it back to him under section 11's rule.
+A `:linuxApp` module that opens one SDL2 KMSDRM window on an aarch64 handheld, renders shared Compose UI into it with Skia on GLES, moves focus with the built-in pad, presents only when something changed, and runs the launcher-to-game-mode-and-back round trip, with every port design §9 target measured on the RG ARC-S and the RG ARC-D, on the ARC-D again under cgroup memory limits, and on a roomier aarch64 handheld once Kristopher names one (open question 2). The result is a report that answers whether the JVM shell scales (port design §4.1) and confirms Kristopher's 2026-12-21 choice of the shared Compose UI with numbers, or brings it back to him under section 11's rule.
 
 ## Shared core and platform layers
 
@@ -199,13 +199,13 @@ Android runs the launcher and the first game in one process (`launcher/GameStart
 - **Modes.** `--mode=launcher` and `--mode=game`. In this item the game mode is a stand-in: it opens SDL, clears to the cover colour, draws one Compose frame (a title over a dark background), waits for B, and exits.
 - **Start file.** `<cache>/run/next.json`, written atomically (temp file and rename) by the mode that exits, read and deleted by the next mode: `{"v":1,"mode":"game","extras":{...},"returnTo":"library","t0":<ns>}`. `extras` carries the same keys `MainActivity` takes as Intent extras (for example `com.joeysretro.joey64.ROM_PATH`, `MainActivity.kt:5963`); item 3 defines the full content. It lives in the cache, not the data folder, because Android has no such file and the data folder layout stays identical (D7).
 - **Exit codes** (JVM to supervisor): 0 leave Joey64; 10 start game mode with `next.json`; 11 start launcher mode. Any other code, or a signal, is a crash; in this item the supervisor logs it and stops. Item 3 adds the restart code and the crash-loop guard; item 14 defines what `joey64` returns to a frontend.
-- **Lock.** `<cache>/run/joey64.lock`, `flock(LOCK_EX|LOCK_NB)` held by the supervisor for its lifetime; a second `joey64` exits with a message. Item 3 adds handing a ROM to the running instance.
+- **Lock.** `<cache>/run/joey64.lock`, `flock(LOCK_EX|LOCK_NB)` held by the supervisor for its lifetime; a second `joey64` exits with a message. Item 14 gives it exit 4 and keeps the refusal (its open question 3, decided by Kristopher on 2026-12-21); no ROM is handed to the running instance.
 - **Teardown order** before every exit, so the next process can take DRM master: release Skia's `DirectContext` and surfaces → `SDL_GL_DeleteContext` → `SDL_DestroyWindow` (SDL restores the CRTC and drops master) → `SDL_Quit` → `exitProcess(code)`.
 - **Timestamps.** The supervisor passes `JOEY64_T0` (its `CLOCK_MONOTONIC` at the moment the user's press reached the exiting mode, carried in `next.json`'s `t0`, or its own start for a cold start) so the next mode can log "first frame" and "interactive" relative to it.
 
 ### 10. Measurement protocol
 
-**Devices.** RG ARC-S (1 GB) and RG ARC-D (2 GB) on thimsy-os (RK3566, Panfrost GLES, 640x480), plus at least one roomier aarch64 handheld (open question 2). On the ARC-D, the same runs again inside a cgroup with `memory.max` of 1 GB, 768 MB and 512 MB, to draw the low end of the curve beyond the devices at hand (the SeedlessDS fork's design does the same: "cgroup/QEMU memory limits", its `docs/linux-port-design.md` §5).
+**Devices.** RG ARC-S (1 GB) and RG ARC-D (2 GB) on thimsy-os (RK3566, Panfrost GLES, 640x480). On the ARC-D, the same runs again inside a cgroup with `memory.max` of 1 GB, 768 MB and 512 MB, to draw the low end of the curve beyond the devices at hand (the SeedlessDS fork's design does the same: "cgroup/QEMU memory limits", its `docs/linux-port-design.md` §5). The report keeps a slot for a roomier aarch64 handheld (open question 2: Kristopher named none on 2026-12-21); its runs are added to the report, with the same metrics, when he names one, and do not hold up the section 11 decision.
 
 **Conditions.** Panel-native resolution; the 500-game fixture on the device's SD card; warm runs after one unmeasured run; cold runs after a reboot. Nothing else started by the user. Each measurement 10 runs; report median and p95.
 
@@ -228,6 +228,7 @@ The game-mode resident targets (≤ 250 MB JVM, ≤ 900 MB total with host, core
 
 The port design revisits the JVM shell only if it "cannot scale across a broad class of in-scope handhelds even after tier tuning" (§4.1, D12); a single small device in a degraded tier is not that trigger. This item makes the rule checkable:
 
+- **The classes.** Until Kristopher names the roomier device, the classes are by memory: 2 GB (the ARC-D), 1 GB (the ARC-S, and the ARC-D held to 1 GB), and below 1 GB (the ARC-D held to 768 MB and 512 MB). The cgroup-limited runs supply the third point that port design §9's range asks for, and the below-1 GB class is the smallest. When the roomier device is named, its runs add a class at the top and the rule is applied again to all of them.
 - A device class **fails** when, after constrained-tier tuning, any of these holds: M8 sees an OOM kill or swap thrash (sustained major faults over 100/s) in 2 of 10 round-trip runs; M2 median exceeds 3x its target (9 s); M3 p95 exceeds two panel intervals.
 - **The JVM shell stands** if no measured class fails, or only the smallest one does. The report then states the ARC-S's tier and its numbers.
 - **The question goes back to Kristopher** if the ARC-S fails or two classes fail: the report lays out the native-shell options the port design names (§5: a fully native shell, or a native game mode with the JVM only in the launcher) with the measured numbers, and items 3 to 10 wait for the answer (open question 1). This item does not decide it.
@@ -263,7 +264,7 @@ All under `linuxApp/src/test/kotlin/com/joeysretro/joey64/linux/`, run by `./gra
 - `:linuxApp:runtimeModules`: fails on a module outside the allowlist.
 - `:linuxApp:proofSmoke`: runs `bin/joey64` with `SDL_VIDEODRIVER=offscreen` (EGL on Mesa llvmpipe) in raster and GL mode for 120 scripted frames and checks that both runs exit 0 and drew a non-empty frame. This proves the loop and the GL path on desktop Mesa only; it proves nothing about Panfrost or KMS (port design §9).
 
-### Device (RG ARC-D, RG ARC-S, the roomier device)
+### Device (RG ARC-D, RG ARC-S, and the roomier device once named)
 
 1. `bin/joey64` from a terminal-free session (the firmware's launch path) shows the proof screen on the panel at native resolution, landscape, with the rail and the grid.
 2. The log names the video driver (`kmsdrm`), the GL renderer and version, the render mode (GL), and the Skia interface path used.
@@ -283,9 +284,9 @@ All under `linuxApp/src/test/kotlin/com/joeysretro/joey64/linux/`, run by `./gra
 - [ ] The runtime module list passes the allowlist check, and the allowlist states the reason for every module.
 - [ ] Host tests and `proofSmoke` pass.
 - [ ] `.github/workflows/ci.yml` runs on the PR and passes.
-- [ ] Device checks 1 to 11 pass on the ARC-D and ARC-S, and 1 to 10 on the roomier device.
+- [ ] Device checks 1 to 11 pass on the ARC-D and ARC-S. Checks 1 to 10 on the roomier device are added when Kristopher names it, and are not needed for this PR to merge.
 - [ ] `docs/linux/measurements/01-shell-proof.md` reports M1 to M8 for every device and memory limit, with the RSS split and the tuning tried for each missed target.
-- [ ] The report applies section 11's rule and says which outcome holds.
+- [ ] The report applies section 11's rule to the ARC-S, the ARC-D and the cgroup-limited classes, says which outcome holds, and keeps an empty slot for the roomier device.
 - [ ] `linuxApp/README.md` records the Skia interface path, the KeyEvent finding, and the cross-build sysroot.
 
 ## Success criteria
@@ -297,5 +298,5 @@ All under `linuxApp/src/test/kotlin/com/joeysretro/joey64/linux/`, run by `./gra
 ## Open questions
 
 1. **JVM shell or native shell on 1 GB** (plan question 1). Decided by Kristopher on 2026-12-21: (a), the JVM shell as decided (D3, D12), running the shared Compose UI on every Linux device including the 1 GB ARC-S. This item's measurements still run first, and section 11's rule is the only thing that brings the question back to him: if the ARC-S fails or two classes fail, the report gives him the numbers and the native options the port design names (§5). The options not taken were (b), a native shell like thimsy-os's SeedlessDS frontend, and (c), a JVM launcher with a native game mode.
-2. **The measurement devices** (port design §10.2: "Which handhelds form the §9 measurement range"). Options: (a) ARC-S and ARC-D plus one roomier aarch64 handheld Kristopher names (for example an RK3588 or Snapdragon device), plus cgroup-limited runs on the ARC-D; (b) the two ARC models and the cgroup runs only. Default: (a), as port design §9 asks for "smallest-RAM device available, a mid-range device, a roomy device". Recommendation: (a); without a roomy point the curve has no top, and section 11's "two classes fail" test needs at least three points.
-3. **Logical UI size on Linux panels.** Android takes density from the firmware's display configuration, which Linux has no equivalent of. Options: (a) `max(1.0, shortSidePx / 480)`, so 640x480 is 640x480 dp and 16:9 panels are about 853x480 dp; (b) density from the panel's physical size (DRM connector millimetres) bucketed as Android does; (c) always 1.0. Default: (a), because it gives the densities Android's own 4:3 handhelds run at (640x480 at 1x, 1280x960 at 2x, `ScreenLayoutTest.kt:31`) and the mockups' 832-wide frame on 16:9. Recommendation: (a); physical sizes are often missing or wrong on handheld panels, and device check 11 compares with Android on the same device.
+2. **The measurement devices** (port design §10.2: "Which handhelds form the §9 measurement range"). Decided by Kristopher on 2026-12-21: (a), the ARC-S and ARC-D plus one roomier aarch64 handheld he names (for example an RK3588 or Snapdragon device), plus cgroup-limited runs on the ARC-D, because without a roomy point the curve has no top. He has not named the third device yet, so the proof runs on the two ARC models and the cgroup limits, the cgroup-limited runs supply section 11's third point, and the roomier device's runs are added to the report when he names it (section 10). The option not taken was (b), the two ARC models and the cgroup runs only, with no roomy point ever.
+3. **Logical UI size on Linux panels.** Decided by Kristopher on 2026-12-21: (a), `density = max(1.0, shortSidePx / 480)`, so 640x480 is 640x480 dp and 16:9 panels are about 853x480 dp, the densities Android's own 4:3 handhelds run at (640x480 at 1x, 1280x960 at 2x, `ScreenLayoutTest.kt:31`), because physical sizes are often missing or wrong on handheld panels and device check 11 compares with Android on the same device. The options not taken were (b), density from the panel's physical size (DRM connector millimetres) bucketed as Android does, and (c), always 1.0.
