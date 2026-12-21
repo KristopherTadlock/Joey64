@@ -509,6 +509,9 @@ int main(int argc, char **argv) {
         int signalled = WIFSIGNALED(status) ? WTERMSIG(status) : 0;
         int code = WIFEXITED(status) ? WEXITSTATUS(status) : 1;
         t0 = monotonic_ns();
+        /* A forwarded SIGTERM/SIGINT that killed the child (or the grace
+         * SIGKILL after it) is a shutdown, not a crash to relaunch from. */
+        if (g_term_at && signalled) return 0;
         if (!signalled) {
             if (code == 0) return 0;
             if (code == 10 || code == 12) { mode = "game"; continue; }

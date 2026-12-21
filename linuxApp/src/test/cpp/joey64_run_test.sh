@@ -45,6 +45,7 @@ case "$*" in *--mode=game*)
     fi ;;
 esac
 if [ "$code" = "sig" ]; then kill -TERM $$; fi
+if [ "$code" = "sleep" ]; then sleep 30 >/dev/null 2>&1; exit 0; fi
 exit "$code"
 EOF
 chmod +x "$WORK/fake-java"
@@ -146,5 +147,23 @@ kill $LOCK_PID 2>/dev/null || true
 [ "$code" = "4" ] || fail "second instance should exit 4, got $code"
 grep -q 'Joey64 is already running (pid ' "$WORK/second.err" || fail "second instance message missing"
 echo "ok: second instance refused"
+
+# SIGTERM to the supervisor: forwarded to the child; its death by that
+# signal is a shutdown (exit 0), not a crash to relaunch from.
+printf 'sleep\n' > "$WORK/seq"
+: > "$WORK/log"
+JOEY64_JAVA="$WORK/fake-java" XDG_CACHE_HOME="$WORK/cache" \
+JOEY64_TEST_LOG="$WORK/log" JOEY64_TEST_SEQ="$WORK/seq" \
+JOEY64_MEMINFO="$WORK/meminfo" "$WORK/bin/joey64" &
+SUP_PID=$!
+sleep 1
+kill -TERM $SUP_PID
+set +e
+wait $SUP_PID
+code=$?
+set -e
+[ "$code" = "0" ] || fail "SIGTERM shutdown should exit 0, got $code"
+[ "$(grep -c -- '--mode=launcher' "$WORK/log")" = "1" ] || fail "launcher relaunched after SIGTERM"
+echo "ok: SIGTERM shutdown"
 
 echo "joey64_run_test: all passed"
