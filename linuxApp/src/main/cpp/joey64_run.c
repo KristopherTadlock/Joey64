@@ -1,0 +1,300 @@
+/* bin/joey64: the supervisor (docs/linux/design/01-shell-proof.md
+ * section 9). Takes the lock, picks the JVM tier from MemTotal, starts
+ * the JVM in one mode, waits, and acts on the exit code: 0 leave,
+ * 10 start game mode, 11 start launcher mode, anything else (or a
+ * signal) is a crash and stops. Item 3 adds the restart code and the
+ * crash-loop guard; item 14 defines what joey64 returns to a frontend.
+ *
+ * A C supervisor rather than a shell script because it needs flock,
+ * exact timestamps and signal forwarding on images whose shell has no
+ * flock. */
+#define _GNU_SOURCE
+#include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
+#include <signal.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/file.h>
+#include <sys/stat.h>
+#include <sys/statvfs.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+#include <dlfcn.h>
+
+static pid_t g_child = -1;
+
+static void forward_signal(int sig) {
+    if (g_child > 0) kill(g_child, sig);
+}
+
+static int64_t monotonic_ns(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (int64_t)ts.tv_sec * 1000000000LL + ts.tv_nsec;
+}
+
+static void mkdirs(const char *path) {
+    char tmp[PATH_MAX];
+    snprintf(tmp, sizeof tmp, "%s", path);
+    for (char *p = tmp + 1; *p; p++) {
+        if (*p == '/') { *p = '\0'; mkdir(tmp, 0755); *p = '/'; }
+    }
+    mkdir(tmp, 0755);
+}
+
+/* Directory of this executable (bin/), so lib/ and runtime/ are found
+ * relative to the install, wherever it was unpacked. */
+static int exe_dir(char *out, size_t size) {
+    ssize_t n = readlink("/proc/self/exe", out, size - 1);
+    if (n <= 0) return 0;
+    out[n] = '\0';
+    char *slash = strrchr(out, '/');
+    if (!slash) return 0;
+    *slash = '\0';
+    return 1;
+}
+
+static void cache_dir(char *out, size_t size) {
+    const char *xdg = getenv("XDG_CACHE_HOME");
+    if (xdg && *xdg) snprintf(out, size, "%s/joey64", xdg);
+    else {
+        const char *home = getenv("HOME");
+        snprintf(out, size, "%s/.cache/joey64", home ? home : "/tmp");
+    }
+}
+
+/* Tier from MemTotal (design section 7): constrained <= 1.5 GB,
+ * standard <= 3 GB, roomy above. JOEY64_MEMINFO overrides the file
+ * (the supervisor test feeds a fake one). */
+static const char *pick_tier(void) {
+    const char *override = getenv("JOEY64_TIER");
+    if (override && *override) return override;
+    const char *path = getenv("JOEY64_MEMINFO");
+    if (!path || !*path) path = "/proc/meminfo";
+    FILE *f = fopen(path, "r");
+    if (!f) return "standard";
+    char line[256];
+    long long mem_kb = 0;
+    while (fgets(line, sizeof line, f)) {
+        if (sscanf(line, "MemTotal: %lld kB", &mem_kb) == 1) break;
+    }
+    fclose(f);
+    if (mem_kb <= 0) return "standard";
+    if (mem_kb <= 1536LL * 1024) return "constrained";
+    if (mem_kb <= 3072LL * 1024) return "standard";
+    return "roomy";
+}
+
+/* Read joey64.jvmopts: sections [common], [constrained], [standard],
+ * [roomy], one flag per line, '#' comments. ${CACHE} and ${APP} expand.
+ * Returns the number of flags appended to argv. */
+static int read_jvmopts(const char *path, const char *tier, const char *app,
+                        const char *cache, char **argv, int max) {
+    FILE *f = fopen(path, "r");
+    if (!f) return 0;
+    int count = 0;
+    int in_section = 0;
+    char line[1024];
+    while (fgets(line, sizeof line, f) && count < max) {
+        char *s = line;
+        while (*s == ' ' || *s == '\t') s++;
+        char *end = s + strlen(s);
+        while (end > s && (end[-1] == '\n' || end[-1] == '\r' || end[-1] == ' ')) *--end = '\0';
+        if (!*s || *s == '#') continue;
+        if (*s == '[') {
+            in_section = (strstr(s, "common") != NULL) || (strstr(s, tier) != NULL);
+            continue;
+        }
+        if (!in_section) continue;
+        char expanded[2048];
+        expanded[0] = '\0';
+        const char *p = s;
+        while (*p) {
+            if (strncmp(p, "${CACHE}", 8) == 0) { strncat(expanded, cache, sizeof expanded - strlen(expanded) - 1); p += 8; }
+            else if (strncmp(p, "${APP}", 6) == 0) { strncat(expanded, app, sizeof expanded - strlen(expanded) - 1); p += 6; }
+            else {
+                size_t len = strlen(expanded);
+                if (len + 1 < sizeof expanded) { expanded[len] = *p; expanded[len + 1] = '\0'; }
+                p++;
+            }
+        }
+        argv[count++] = strdup(expanded);
+    }
+    fclose(f);
+    return count;
+}
+
+int main(int argc, char **argv) {
+    (void)argc; (void)argv;
+    char bin[PATH_MAX], app[PATH_MAX], cache[PATH_MAX], run[PATH_MAX];
+    if (!exe_dir(bin, sizeof bin)) {
+        fprintf(stderr, "joey64: cannot find own path\n");
+        return 1;
+    }
+    snprintf(app, sizeof app, "%s/..", bin);
+    cache_dir(cache, sizeof cache);
+    snprintf(run, sizeof run, "%s/run", cache);
+    mkdirs(run);
+    char tmpdir[PATH_MAX];
+    snprintf(tmpdir, sizeof tmpdir, "%s/tmp", cache);
+    mkdirs(tmpdir);
+
+    /* The lock, held for the supervisor's lifetime. A second joey64
+     * exits with a message (exit 4, item 14's decided code); no ROM is
+     * handed to the running instance. */
+    char lock_path[PATH_MAX];
+    snprintf(lock_path, sizeof lock_path, "%s/joey64.lock", run);
+    int lock_fd = open(lock_path, O_CREAT | O_RDWR, 0644);
+    if (lock_fd < 0 || flock(lock_fd, LOCK_EX | LOCK_NB) != 0) {
+        fprintf(stderr, "joey64: already running (lock %s)\n", lock_path);
+        return 4;
+    }
+
+    /* Native libraries must be on an exec-capable filesystem. */
+    char native_dir[PATH_MAX];
+    snprintf(native_dir, sizeof native_dir, "%s/lib/native", app);
+    struct statvfs vfs;
+    if (statvfs(native_dir, &vfs) == 0 && (vfs.f_flag & ST_NOEXEC)) {
+        fprintf(stderr, "joey64: %s is on a noexec filesystem; unpack Joey64 somewhere exec-capable\n",
+                native_dir);
+        return 1;
+    }
+
+    const char *tier = pick_tier();
+    setenv("JOEY64_TIER", tier, 1);
+
+    /* Java: JOEY64_JAVA (tests), else the bundled jlink runtime, else
+     * JAVA_HOME, else PATH. */
+    char java_path[PATH_MAX];
+    const char *java_env = getenv("JOEY64_JAVA");
+    if (java_env && *java_env) {
+        snprintf(java_path, sizeof java_path, "%s", java_env);
+    } else {
+        snprintf(java_path, sizeof java_path, "%s/runtime/bin/java", app);
+        if (access(java_path, X_OK) != 0) {
+            const char *java_home = getenv("JAVA_HOME");
+            if (java_home && *java_home)
+                snprintf(java_path, sizeof java_path, "%s/bin/java", java_home);
+            else
+                snprintf(java_path, sizeof java_path, "java");
+        }
+    }
+
+    char classpath[PATH_MAX];
+    snprintf(classpath, sizeof classpath, "%s/lib/*", app);
+    char jvmopts_path[PATH_MAX];
+    snprintf(jvmopts_path, sizeof jvmopts_path, "%s/joey64.jvmopts", app);
+
+    /* The GLX shim must win over libGL (design section 3): preload the
+     * shell library, which exports glXGetProcAddress forwarding to
+     * eglGetProcAddress. */
+    char preload[PATH_MAX];
+    snprintf(preload, sizeof preload, "%s/libjoey64shell.so", native_dir);
+    const char *existing_preload = getenv("LD_PRELOAD");
+    if (existing_preload && *existing_preload) {
+        char combined[PATH_MAX * 2];
+        snprintf(combined, sizeof combined, "%s:%s", preload, existing_preload);
+        setenv("LD_PRELOAD", combined, 1);
+    } else {
+        setenv("LD_PRELOAD", preload, 1);
+    }
+
+    /* Skiko needs libGL/libX11/libfontconfig present to load at all;
+     * on a GLES-only image the bundled stubs satisfy the loader
+     * (design section 3). Only when a system library is actually
+     * missing, so a desktop's real libraries are never shadowed. */
+    {
+        int force = getenv("JOEY64_FORCE_STUBS") &&
+                    strcmp(getenv("JOEY64_FORCE_STUBS"), "1") == 0;
+        int missing = force;
+        const char *needed[] = {"libGL.so.1", "libX11.so.6", "libfontconfig.so.1"};
+        for (size_t i = 0; i < sizeof needed / sizeof *needed && !missing; i++) {
+            void *handle = dlopen(needed[i], RTLD_LAZY);
+            if (handle) dlclose(handle);
+            else missing = 1;
+        }
+        if (missing) {
+            char stubs[PATH_MAX];
+            snprintf(stubs, sizeof stubs, "%s/stubs", native_dir);
+            const char *existing = getenv("LD_LIBRARY_PATH");
+            char combined[PATH_MAX * 2];
+            if (existing && *existing)
+                snprintf(combined, sizeof combined, "%s:%s", stubs, existing);
+            else
+                snprintf(combined, sizeof combined, "%s", stubs);
+            setenv("LD_LIBRARY_PATH", combined, 1);
+            fprintf(stderr, "joey64: using stub GL/X11/fontconfig libraries from %s\n", stubs);
+        }
+    }
+
+    signal(SIGTERM, forward_signal);
+    signal(SIGINT, forward_signal);
+    signal(SIGHUP, forward_signal);
+
+    const char *mode = "launcher";
+    int64_t t0 = monotonic_ns();
+    for (;;) {
+        char t0_str[32];
+        snprintf(t0_str, sizeof t0_str, "%lld", (long long)t0);
+        setenv("JOEY64_T0", t0_str, 1);
+
+        char *child_argv[128];
+        int n = 0;
+        child_argv[n++] = java_path;
+        n += read_jvmopts(jvmopts_path, tier, app, cache,
+                          child_argv + n, 100 - n);
+        char native_prop[PATH_MAX + 32], skiko_prop[PATH_MAX + 32];
+        char fonts_prop[PATH_MAX + 32], tmp_prop[PATH_MAX + 32];
+        snprintf(native_prop, sizeof native_prop, "-Djoey64.nativeDir=%s", native_dir);
+        snprintf(skiko_prop, sizeof skiko_prop, "-Dskiko.library.path=%s", native_dir);
+        snprintf(fonts_prop, sizeof fonts_prop, "-Djoey64.fontsDir=%s/lib/fonts", app);
+        snprintf(tmp_prop, sizeof tmp_prop, "-Djava.io.tmpdir=%s", tmpdir);
+        child_argv[n++] = native_prop;
+        child_argv[n++] = skiko_prop;
+        child_argv[n++] = fonts_prop;
+        child_argv[n++] = tmp_prop;
+        child_argv[n++] = "-cp";
+        child_argv[n++] = classpath;
+        child_argv[n++] = "com.joeysretro.joey64.linux.MainKt";
+        char mode_arg[64];
+        snprintf(mode_arg, sizeof mode_arg, "--mode=%s", mode);
+        child_argv[n++] = mode_arg;
+        child_argv[n] = NULL;
+
+        fprintf(stderr, "joey64: starting %s mode (tier %s)\n", mode, tier);
+        pid_t pid = fork();
+        if (pid < 0) {
+            fprintf(stderr, "joey64: fork failed: %s\n", strerror(errno));
+            return 1;
+        }
+        if (pid == 0) {
+            execvp(java_path, child_argv);
+            fprintf(stderr, "joey64: cannot exec %s: %s\n", java_path, strerror(errno));
+            _exit(127);
+        }
+        g_child = pid;
+        int status = 0;
+        while (waitpid(pid, &status, 0) < 0) {
+            if (errno != EINTR) break;
+        }
+        g_child = -1;
+
+        if (WIFSIGNALED(status)) {
+            fprintf(stderr, "joey64: %s mode killed by signal %d; stopping\n",
+                    mode, WTERMSIG(status));
+            return 1;
+        }
+        int code = WIFEXITED(status) ? WEXITSTATUS(status) : 1;
+        t0 = monotonic_ns();
+        if (code == 0) return 0;
+        if (code == 10) { mode = "game"; continue; }
+        if (code == 11) { mode = "launcher"; continue; }
+        fprintf(stderr, "joey64: %s mode exited %d; stopping\n", mode, code);
+        return code == 3 ? 3 : 1; /* 3: ExitOnOutOfMemoryError, reported as-is */
+    }
+}
