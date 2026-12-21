@@ -98,6 +98,8 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
     val flags = (if (allowDesktop) Sdl.FLAG_ALLOW_DESKTOP else 0)
 
     LinuxShell.install(args)   // platform actuals (item 4); also installs the 7z reader
+    // Item 13 section 7: the language before any scene is built.
+    LinuxSystemServicesHolder.language().applyAtStart()
     // Item 12: RA sign-in/queue in both modes, as Android's activities do.
     com.joeysretro.joey64.achievements.RaBridge.init(LinuxOnline.env(args))
     Sdl.open(flags, window?.getOrNull(0) ?: 0, window?.getOrNull(1) ?: 0)
@@ -105,12 +107,60 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
     val dispatcher = ShellMainDispatcherFactory.dispatcher
 
     var exitCode = RunContract.EXIT_LEAVE
+    var keepAwake: AutoCloseable? = null
     var target: SkiaTarget? = null
     var host: SceneHost? = null
     var inputReader: EvdevReader? = null
     try {
         val (panelW, panelH) = Sdl.drawableSize().let { it[0] to it[1] }
-        val display = ShellDisplay.fromEnvironment(panelW, panelH, Sdl.panelRotation())
+        // Item 13 sections 4/9: system services, display decided at start.
+        val panelTurn = Sdl.panelRotation().takeIf { it >= 0 } ?: 0
+        val displayState = com.joeysretro.joey64.linux.system.linuxDisplayState(
+            panelW, panelH, panelTurn)
+        val network = LinuxOnline.env(args).network
+            as? com.joeysretro.joey64.platform.LinuxNetworkState
+            ?: com.joeysretro.joey64.platform.LinuxNetworkState()
+        val systemServices = com.joeysretro.joey64.linux.system.LinuxSystem
+            .services(displayState, network)
+        LinuxSystemServicesHolder.services = systemServices
+        var display = ShellDisplay.fromEnvironment(panelW, panelH, Sdl.panelRotation())
+        // Item 13 section 10: the library's turn at shell start (launcher
+        // only; a game's turn is item 11's). A change applies next start.
+        if (mode != RunContract.MODE_GAME && displayState.canTurn && !displayState.external &&
+            System.getenv("JOEY64_ROTATION") == null) {
+            val turn = runCatching {
+                val store = com.joeysretro.joey64.video.VideoStore(
+                    File(LinuxShell.dirs!!.files, "video"), preservePlatformOwned = true)
+                when (com.joeysretro.joey64.video.ScreenTurn.library(store.all())) {
+                    com.joeysretro.joey64.video.ScreenTurn.Turn.PORTRAIT ->
+                        com.joeysretro.joey64.video.ScreenTurn.PORTRAIT_DEGREES
+                    com.joeysretro.joey64.video.ScreenTurn.Turn.LANDSCAPE -> 0
+                    else -> if (com.joeysretro.joey64.linux.system.IioAccelerometer().portrait())
+                        com.joeysretro.joey64.video.ScreenTurn.PORTRAIT_DEGREES else 0
+                }
+            }.getOrDefault(0)
+            if (turn != 0) {
+                display = display.copy(rotation = (display.rotation + turn) % 360)
+                log("library turn ${turn} degrees (rotation ${display.rotation})")
+            }
+        }
+        // Item 13: keep-awake for the game process; the launcher lets the
+        // firmware's idle policy run.
+        keepAwake = if (mode == RunContract.MODE_GAME)
+            systemServices.keepAwake.hold("a game is running") else null
+        // System events are logged and wake the loop; the firmware owns
+        // what power/lid/sleep actually do.
+        Thread({
+            kotlinx.coroutines.runBlocking {
+                systemServices.events.events.collect { event ->
+                    log("system event: $event")
+                    Sdl.wake()
+                }
+            }
+        }, "j64-system-log").apply { isDaemon = true; start() }
+        com.joeysretro.joey64.linux.system.LinuxSystem.controls?.onVolume = { percent ->
+            log("volume $percent% (JOEY64_SYSTEM_KEYS=joey64)")
+        }
         LinuxShell.screen = Triple(panelW, panelH, (display.density * 160).toInt())
         log("driver=${Sdl.driverName()} gl=${Sdl.glVersion()} renderer=${Sdl.glRenderer()}")
         log("panel=${panelW}x$panelH rotation=${display.rotation} density=${display.density} " +
@@ -244,7 +294,7 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
                 SavedStateFile.readAndDelete()
                 screenLifecycle.create()
                 val screenPlatform = LinuxJoeyPlatform(connectedPads)
-                sceneHost.setContent {
+                val launcherContent: @androidx.compose.runtime.Composable () -> Unit = {
                     com.joeysretro.joey64.launcher.host.ScreenHost(
                         platform = screenPlatform,
                         textEntry = screenTextEntry,
@@ -265,6 +315,14 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
                         com.joeysretro.joey64.launcher.update.UpdateModel(platform) }
                     com.joeysretro.joey64.launcher.LauncherApp(model, importModel, fzModel, updates)
                     }
+                }
+                sceneHost.setContent(launcherContent)
+                // Item 13 section 7: a language pick rebuilds the scene
+                // (ViewModels are retained; the reopen flag opens Settings).
+                LinuxSystemServicesHolder.language().rebuild = {
+                    dispatcher.dispatch(kotlin.coroutines.EmptyCoroutineContext, Runnable {
+                        sceneHost.setContent(launcherContent)
+                    })
                 }
                 screenLifecycle.presented()
             }
@@ -325,10 +383,18 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
                     }
                 }
                 override fun systemKey(e: PadKeyEvent) {
-                    // Item 13 acts on volume/power/home/sleep; deliver/log now.
-                    log("system key device=${e.device} code=${e.code} down=${e.down}")
+                    // Item 13: power/sleep/wakeup become system events;
+                    // volume/brightness step only under the opt-in. The
+                    // firmware still sees every key (nothing is grabbed).
+                    com.joeysretro.joey64.linux.system.LinuxSystem.events
+                        ?.systemKey(e.code, e.down)
+                    val acted = com.joeysretro.joey64.linux.system.LinuxSystem.controls
+                        ?.handleKey(e.code, e.down) ?: false
+                    log("system key device=${e.device} code=${e.code} down=${e.down}" +
+                        if (acted) " (joey64 stepped it)" else "")
                 }
                 override fun switch(device: Int, code: Int, value: Int) {
+                    com.joeysretro.joey64.linux.system.LinuxSystem.events?.switch(code, value)
                     log("input switch device=$device code=$code value=$value")
                 }
             },
@@ -491,6 +557,7 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
         }
         return exitCode
     } finally {
+        runCatching { keepAwake?.close() }
         runCatching { inputReader?.stop() }
         runCatching { host?.close() }
         runCatching { target?.close() }

@@ -335,9 +335,10 @@ JNIEXPORT jint JNICALL JNI_FN(fdForPath)(JNIEnv *env, jobject thiz, jstring path
 }
 
 /* Layout: bus, vendor, product, version (ints), then key bits (96 bytes),
- * abs bits (8), rel bits (2), prop bits (4), ff bits (16), then per abs
- * axis present, in axis order: min, max, fuzz, flat, value, resolution.
- * Two pad bytes after the ff bits keep the axis ints 4-byte aligned. */
+ * abs bits (8), rel bits (2), prop bits (4), ff bits (16), switch bits
+ * (2, item 13: SW_LID), then per abs axis present, in axis order: min,
+ * max, fuzz, flat, value, resolution. The switch bits fill what was the
+ * alignment pad, so the axis ints stay 4-byte aligned. Never grabs. */
 JNIEXPORT jint JNICALL JNI_FN(caps)(JNIEnv *env, jobject thiz, jint fd, jobject out) {
     (void)thiz;
     unsigned char *buf = (*env)->GetDirectBufferAddress(env, out);
@@ -357,7 +358,8 @@ JNIEXPORT jint JNICALL JNI_FN(caps)(JNIEnv *env, jobject thiz, jint fd, jobject 
     ioctl(fd, EVIOCGBIT(EV_ABS, 8), p); p += 8;
     ioctl(fd, EVIOCGBIT(EV_REL, 2), p); p += 2;
     ioctl(fd, EVIOCGPROP(4), p); p += 4;
-    ioctl(fd, EVIOCGBIT(EV_FF, 16), p); p += 16 + 2; /* + pad to 4-byte alignment */
+    ioctl(fd, EVIOCGBIT(EV_FF, 16), p); p += 16;
+    ioctl(fd, EVIOCGBIT(EV_SW, 2), p); p += 2;
     int32_t *axis = (int32_t *)p;
     for (int a = 0; a < 64; a++) {
         if (!(abs_bits[a / 8] & (1 << (a % 8)))) continue;

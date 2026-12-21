@@ -690,3 +690,228 @@ JNIEXPORT void JNICALL JNI_FN(close)(JNIEnv *env, jobject thiz) {
     if (g_window) { SDL_DestroyWindow(g_window); g_window = NULL; }
     SDL_Quit();
 }
+
+/* ---- Item 13: system services shim calls (all dlopen, graceful absence) ---- */
+
+/* The connector driving the current drawable ("HDMI-A-1", "eDP-1", ...),
+ * or null when it cannot be told (desktop driver, no libdrm, several
+ * connected connectors and none matches the drawable size). The active
+ * connector is the connected one whose encoder's CRTC mode matches the
+ * drawable (either orientation: a turned panel's drawable is swapped);
+ * a single connected connector is taken as-is. */
+JNIEXPORT jstring JNICALL JNI_FN(displayConnector)(JNIEnv *env, jobject thiz,
+                                                   jint width, jint height) {
+    (void)thiz;
+#if defined(SDL_VIDEO_DRIVER_KMSDRM)
+    if (!g_window) return NULL;
+    SDL_SysWMinfo info;
+    SDL_VERSION(&info.version);
+    if (!SDL_GetWindowWMInfo(g_window, &info)) return NULL;
+    if (info.subsystem != SDL_SYSWM_KMSDRM) return NULL;
+    int fd = info.info.kmsdrm.drm_fd;
+    if (fd < 0) return NULL;
+    void *drm = dlopen("libdrm.so.2", RTLD_NOW);
+    if (!drm) return NULL;
+    typedef struct {
+        uint32_t connector_id, encoder_id, connector_type, connector_type_id;
+        uint32_t connection, mm_width, mm_height, subpixel;
+        int count_modes; void *modes;
+        int count_props; uint32_t *props; uint64_t *prop_values;
+        int count_encoders; uint32_t *encoders;
+    } connector_t;
+    typedef struct {
+        uint32_t encoder_id, encoder_type, crtc_id, possible_crtcs, possible_clones;
+    } encoder_t;
+    typedef struct {
+        uint32_t crtc_id, buffer_id, x, y, width, height;
+        int mode_valid; char mode[64];
+        int gamma_size;
+    } crtc_t;
+    typedef struct { uint32_t count_connectors; uint32_t *connectors; } res_t;
+    res_t *(*get_resources)(int) = dlsym(drm, "drmModeGetResources");
+    connector_t *(*get_connector)(int, uint32_t) = dlsym(drm, "drmModeGetConnector");
+    encoder_t *(*get_encoder)(int, uint32_t) = dlsym(drm, "drmModeGetEncoder");
+    crtc_t *(*get_crtc)(int, uint32_t) = dlsym(drm, "drmModeGetCrtc");
+    void (*free_resources)(res_t *) = dlsym(drm, "drmModeFreeResources");
+    void (*free_connector)(connector_t *) = dlsym(drm, "drmModeFreeConnector");
+    void (*free_encoder)(encoder_t *) = dlsym(drm, "drmModeFreeEncoder");
+    void (*free_crtc)(crtc_t *) = dlsym(drm, "drmModeFreeCrtc");
+    static const char *type_names[] = {
+        "Unknown", "VGA", "DVI-I", "DVI-D", "DVI-A", "Composite", "SVIDEO",
+        "LVDS", "Component", "DIN", "DP", "HDMI-A", "HDMI-B", "TV", "eDP",
+        "Virtual", "DSI", "DPI", "Writeback", "SPI", "USB",
+    };
+    char found[64] = "";
+    char only[64] = "";
+    int connected = 0;
+    res_t *res = get_resources ? get_resources(fd) : NULL;
+    if (res && get_connector) {
+        for (uint32_t c = 0; c < res->count_connectors && !found[0]; c++) {
+            connector_t *conn = get_connector(fd, res->connectors[c]);
+            if (!conn) continue;
+            if (conn->connection == 1 /* DRM_MODE_CONNECTED */) {
+                const char *type = conn->connector_type <
+                        sizeof(type_names) / sizeof(type_names[0])
+                    ? type_names[conn->connector_type] : "Unknown";
+                char name[64];
+                snprintf(name, sizeof name, "%s-%u", type, conn->connector_type_id);
+                connected++;
+                snprintf(only, sizeof only, "%s", name);
+                if (conn->encoder_id && get_encoder && get_crtc) {
+                    encoder_t *enc = get_encoder(fd, conn->encoder_id);
+                    if (enc && enc->crtc_id) {
+                        crtc_t *crtc = get_crtc(fd, enc->crtc_id);
+                        if (crtc && (((int)crtc->width == width && (int)crtc->height == height) ||
+                                     ((int)crtc->width == height && (int)crtc->height == width)))
+                            snprintf(found, sizeof found, "%s", name);
+                        if (crtc && free_crtc) free_crtc(crtc);
+                    }
+                    if (enc && free_encoder) free_encoder(enc);
+                }
+            }
+            if (free_connector) free_connector(conn);
+        }
+    }
+    if (res && free_resources) free_resources(res);
+    dlclose(drm);
+    const char *name = found[0] ? found : connected == 1 ? only : NULL;
+    return name ? (*env)->NewStringUTF(env, name) : NULL;
+#else
+    (void)env; (void)width; (void)height;
+    return NULL;
+#endif
+}
+
+/* Item 13 section 5 (opt-in JOEY64_SYSTEM_KEYS=joey64 only; the Kotlin side
+ * never calls this otherwise): step the ALSA Master (or first playback
+ * volume element) by delta_percent of its range. Returns the new percent
+ * 0..100, or -1 when there is no mixer/element (libasound dlopen'd). */
+JNIEXPORT jint JNICALL JNI_FN(alsaStepVolume)(JNIEnv *env, jobject thiz, jint delta_percent) {
+    (void)env; (void)thiz;
+    void *asound = dlopen("libasound.so.2", RTLD_NOW);
+    if (!asound) return -1;
+    typedef struct snd_mixer snd_mixer_t;
+    typedef struct snd_mixer_elem snd_mixer_elem_t;
+    int (*mixer_open)(snd_mixer_t **, int) = dlsym(asound, "snd_mixer_open");
+    int (*mixer_attach)(snd_mixer_t *, const char *) = dlsym(asound, "snd_mixer_attach");
+    int (*selem_register)(snd_mixer_t *, void *, void *) = dlsym(asound, "snd_mixer_selem_register");
+    int (*mixer_load)(snd_mixer_t *) = dlsym(asound, "snd_mixer_load");
+    snd_mixer_elem_t *(*first_elem)(snd_mixer_t *) = dlsym(asound, "snd_mixer_first_elem");
+    snd_mixer_elem_t *(*elem_next)(snd_mixer_elem_t *) = dlsym(asound, "snd_mixer_elem_next");
+    int (*is_active)(snd_mixer_elem_t *) = dlsym(asound, "snd_mixer_selem_is_active");
+    const char *(*get_name)(snd_mixer_elem_t *) = dlsym(asound, "snd_mixer_selem_get_name");
+    int (*has_volume)(snd_mixer_elem_t *) = dlsym(asound, "snd_mixer_selem_has_playback_volume");
+    int (*get_range)(snd_mixer_elem_t *, long *, long *) =
+        dlsym(asound, "snd_mixer_selem_get_playback_volume_range");
+    int (*get_volume)(snd_mixer_elem_t *, int, long *) =
+        dlsym(asound, "snd_mixer_selem_get_playback_volume");
+    int (*set_volume_all)(snd_mixer_elem_t *, long) =
+        dlsym(asound, "snd_mixer_selem_set_playback_volume_all");
+    int (*mixer_close)(snd_mixer_t *) = dlsym(asound, "snd_mixer_close");
+    jint result = -1;
+    snd_mixer_t *mixer = NULL;
+    if (mixer_open && mixer_attach && selem_register && mixer_load && first_elem &&
+        elem_next && has_volume && get_range && get_volume && set_volume_all &&
+        mixer_open(&mixer, 0) == 0 && mixer_attach(mixer, "default") == 0 &&
+        selem_register(mixer, NULL, NULL) == 0 && mixer_load(mixer) == 0) {
+        snd_mixer_elem_t *chosen = NULL;
+        for (snd_mixer_elem_t *e = first_elem(mixer); e; e = elem_next(e)) {
+            if (!has_volume(e)) continue;
+            if (is_active && !is_active(e)) continue;
+            if (!chosen) chosen = e;
+            if (get_name && strcmp(get_name(e), "Master") == 0) { chosen = e; break; }
+        }
+        if (chosen) {
+            long min = 0, max = 0, value = 0;
+            if (get_range(chosen, &min, &max) == 0 && max > min &&
+                get_volume(chosen, 0 /* SND_MIXER_SCHN_FRONT_LEFT */, &value) == 0) {
+                long step = (max - min) * delta_percent / 100;
+                if (step == 0) step = delta_percent > 0 ? 1 : -1;
+                long next = value + step;
+                if (next < min) next = min;
+                if (next > max) next = max;
+                if (set_volume_all(chosen, next) == 0)
+                    result = (jint)((next - min) * 100 / (max - min));
+            }
+        }
+    }
+    if (mixer && mixer_close) mixer_close(mixer);
+    dlclose(asound);
+    return result;
+}
+
+/* Item 13 section 4: logind's PrepareForSleep over sd-bus (dlopen
+ * libsystemd.so.0), where logind exists. A thread waits on the bus and
+ * records 1 (about to sleep) / 2 (resumed); Kotlin polls. No logind or
+ * no libsystemd: start returns false and poll returns -1. thimsy-os has
+ * no logind, so there resume is the uptime-gap check alone. */
+#include <pthread.h>
+#include <stdatomic.h>
+static atomic_int g_sleep_event = 0; /* 0 none, 1 sleep, 2 wake */
+static atomic_int g_sleep_state = 0; /* 0 not started, 1 running, -1 unavailable */
+
+typedef struct sd_bus sd_bus_t;
+typedef struct sd_bus_message sd_bus_message_t;
+typedef struct sd_bus_error sd_bus_error_t;
+static int (*p_sd_bus_message_read)(sd_bus_message_t *, const char *, ...);
+
+static int prepare_for_sleep_cb(sd_bus_message_t *msg, void *userdata, sd_bus_error_t *error) {
+    (void)userdata; (void)error;
+    int sleeping = 0;
+    if (p_sd_bus_message_read && p_sd_bus_message_read(msg, "b", &sleeping) >= 0)
+        atomic_store(&g_sleep_event, sleeping ? 1 : 2);
+    return 0;
+}
+
+static void *prepare_for_sleep_thread(void *arg) {
+    (void)arg;
+    void *systemd = dlopen("libsystemd.so.0", RTLD_NOW);
+    if (!systemd) { atomic_store(&g_sleep_state, -1); return NULL; }
+    int (*default_system)(sd_bus_t **) = dlsym(systemd, "sd_bus_default_system");
+    int (*add_match)(sd_bus_t *, void *, const char *,
+                     int (*)(sd_bus_message_t *, void *, sd_bus_error_t *), void *) =
+        dlsym(systemd, "sd_bus_add_match");
+    int (*process)(sd_bus_t *, sd_bus_message_t **) = dlsym(systemd, "sd_bus_process");
+    int (*wait)(sd_bus_t *, uint64_t) = dlsym(systemd, "sd_bus_wait");
+    p_sd_bus_message_read = dlsym(systemd, "sd_bus_message_read");
+    sd_bus_t *bus = NULL;
+    if (!default_system || !add_match || !process || !wait || !p_sd_bus_message_read ||
+        default_system(&bus) < 0 || !bus ||
+        add_match(bus, NULL,
+                  "type='signal',interface='org.freedesktop.login1.Manager',"
+                  "member='PrepareForSleep',path='/org/freedesktop/login1'",
+                  prepare_for_sleep_cb, NULL) < 0) {
+        atomic_store(&g_sleep_state, -1);
+        return NULL;
+    }
+    atomic_store(&g_sleep_state, 1);
+    for (;;) {
+        int r = process(bus, NULL);
+        if (r < 0) break;
+        if (r == 0 && wait(bus, 1000000) < 0) break;
+    }
+    atomic_store(&g_sleep_state, -1);
+    return NULL;
+}
+
+JNIEXPORT jboolean JNICALL JNI_FN(prepareForSleepStart)(JNIEnv *env, jobject thiz) {
+    (void)env; (void)thiz;
+    int expected = 0;
+    if (!atomic_compare_exchange_strong(&g_sleep_state, &expected, 2)) {
+        return atomic_load(&g_sleep_state) >= 0 ? JNI_TRUE : JNI_FALSE;
+    }
+    pthread_t thread;
+    if (pthread_create(&thread, NULL, prepare_for_sleep_thread, NULL) != 0) {
+        atomic_store(&g_sleep_state, -1);
+        return JNI_FALSE;
+    }
+    pthread_detach(thread);
+    return JNI_TRUE;
+}
+
+/* -1 unavailable, 0 no event, 1 about to sleep, 2 resumed. */
+JNIEXPORT jint JNICALL JNI_FN(prepareForSleepPoll)(JNIEnv *env, jobject thiz) {
+    (void)env; (void)thiz;
+    if (atomic_load(&g_sleep_state) < 0) return -1;
+    return atomic_exchange(&g_sleep_event, 0);
+}

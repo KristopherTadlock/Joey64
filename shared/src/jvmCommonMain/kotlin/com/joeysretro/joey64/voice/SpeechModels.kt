@@ -2,7 +2,6 @@ package com.joeysretro.joey64.voice
 
 import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Str
-import android.content.Context
 import com.joeysretro.joey64.JLog
 import java.io.File
 import java.io.IOException
@@ -15,7 +14,9 @@ import java.util.zip.ZipInputStream
 /**
  * Hey You, Pikachu!'s speech models (approved vrudl mockup 2026-12-01): vosk's small models,
  * downloaded once from our copy on joey64-data's release (`vru/`) and unpacked to `files/system/vru/<lang>/`, where the
- * host's VRU reads the one the game needs (N64_VRU_MODEL, vru.cpp). The US and European game get English, Japan's
+ * host's VRU reads the one the game needs (N64_VRU_MODEL, vru.cpp). Shared (item 13 section 2):
+ * the caller passes the app files dir (AppDirs.files) and whether this is a debug build, so a
+ * card carries a downloaded model between platforms. The US and European game get English, Japan's
  * Pikachu Genki Dechu Japanese. A download is kept as `<lang>.zip.part` until it's whole, so a cancelled or broken one
  * carries on where it stopped; the whole zip must have [Model.md5] before it's unpacked.
  */
@@ -52,27 +53,27 @@ object SpeechModels {
     /** joey64-data's `vru/`; debug builds read a stand-in from `files/dev_vru_base` (a feed on the PC, adb reverse). */
     private const val BASE = "https://raw.githubusercontent.com/JoeysRetroHandhelds/joey64-data/release/vru/"
 
-    private fun base(context: Context): String {
-        if (com.joeysretro.joey64.BuildConfig.DEBUG) {
-            val dev = try { File(context.filesDir, "dev_vru_base").readText().trim() } catch (e: IOException) { "" }
+    private fun base(filesDir: File, debug: Boolean): String {
+        if (debug) {
+            val dev = try { File(filesDir, "dev_vru_base").readText().trim() } catch (e: IOException) { "" }
             if (dev.isNotEmpty()) return dev.trimEnd('/') + "/"
         }
         return BASE
     }
 
-    private fun root(context: Context) = File(context.filesDir, "system/vru")
+    fun root(filesDir: File) = File(filesDir, "system/vru")
 
     /** Where [m] is unpacked: the folder vosk opens (am/, conf/, graph/, ivector/ in it). */
-    fun dir(context: Context, m: Model) = File(root(context), m.lang)
+    fun dir(filesDir: File, m: Model) = File(root(filesDir), m.lang)
 
     /** [m] is downloaded and unpacked (the `.ok` mark is written last); an old copy a cut-off swap left is put back first. */
-    fun ready(context: Context, m: Model): Boolean {
-        restoreOld(root(context), m)
-        return File(dir(context, m), ".ok").isFile
+    fun ready(filesDir: File, m: Model): Boolean {
+        restoreOld(root(filesDir), m)
+        return File(dir(filesDir, m), ".ok").isFile
     }
 
     /** Bytes of [m] already downloaded (a kept `.part`). */
-    fun partBytes(context: Context, m: Model) = File(root(context), "${m.lang}.zip.part").let { if (it.isFile) it.length() else 0L }
+    fun partBytes(filesDir: File, m: Model) = File(root(filesDir), "${m.lang}.zip.part").let { if (it.isFile) it.length() else 0L }
 
     /** Why a download stopped: [why] in English for the log, [res] (with [arg]) said on the failed card. */
     class Failed(val why: String, val res: StrId, val arg: Any? = null, cause: Throwable? = null) : IOException(why, cause)
@@ -83,9 +84,9 @@ object SpeechModels {
      * One at a time (audit 0.2.12 app 3): a cancelled download still checking or unpacking finishes before the next
      * starts, and the next one returns at once when that left the model ready.
      */
-    fun download(context: Context, m: Model, progress: (Long, Long) -> Unit, alive: () -> Boolean) = synchronized(oneAtATime) {
-        if (ready(context, m)) { progress(m.bytes, m.bytes); return@synchronized }
-        downloadNow(context, m, progress, alive)
+    fun download(filesDir: File, debug: Boolean, m: Model, progress: (Long, Long) -> Unit, alive: () -> Boolean) = synchronized(oneAtATime) {
+        if (ready(filesDir, m)) { progress(m.bytes, m.bytes); return@synchronized }
+        downloadNow(filesDir, debug, m, progress, alive)
     }
     private val oneAtATime = Any()
 
@@ -94,12 +95,12 @@ object SpeechModels {
      * beside the one there (`fresh/`, kept as a part when cancelled) and swapped in once whole and checked; until then the
      * game keeps the old one. Blocking, one at a time with [download].
      */
-    fun downloadFresh(context: Context, m: Model, progress: (Long, Long) -> Unit, alive: () -> Boolean) = synchronized(oneAtATime) {
-        if (fetchFresh(root(context), base(context) + m.file, m, progress, alive))
-            JLog.i(TAG, "${m.name} speech model: a fresh copy replaced the old one in ${dir(context, m)}")
+    fun downloadFresh(filesDir: File, debug: Boolean, m: Model, progress: (Long, Long) -> Unit, alive: () -> Boolean) = synchronized(oneAtATime) {
+        if (fetchFresh(root(filesDir), base(filesDir, debug) + m.file, m, progress, alive))
+            JLog.i(TAG, "${m.name} speech model: a fresh copy replaced the old one in ${dir(filesDir, m)}")
     }
 
-    /** [downloadFresh] without a Context (SpeechModelsTest): false when [alive] stopped it, the old model untouched. */
+    /** [downloadFresh] on a root dir (SpeechModelsTest): false when [alive] stopped it, the old model untouched. */
     internal fun fetchFresh(rootDir: File, url: String, m: Model, progress: (Long, Long) -> Unit, alive: () -> Boolean): Boolean {
         val stage = File(rootDir, "fresh")
         if (!fetch(stage, url, m, progress, alive)) return false
@@ -134,8 +135,8 @@ object SpeechModels {
     }
 
     /** Options › Speech model › Remove (approved spoff mockup 2026-12-06, shot 3): [m] and any kept part of it go. */
-    fun remove(context: Context, m: Model) = synchronized(oneAtATime) {
-        removeFrom(root(context), m)
+    fun remove(filesDir: File, m: Model) = synchronized(oneAtATime) {
+        removeFrom(root(filesDir), m)
         JLog.i(TAG, "${m.name} speech model: removed")
     }
 
@@ -152,18 +153,18 @@ object SpeechModels {
     }
 
     /** When [m] was downloaded (its `.ok` mark's time), 0 when it isn't. */
-    fun downloadedAt(context: Context, m: Model) = File(dir(context, m), ".ok").let { if (it.isFile) it.lastModified() else 0L }
+    fun downloadedAt(filesDir: File, m: Model) = File(dir(filesDir, m), ".ok").let { if (it.isFile) it.lastModified() else 0L }
 
     /** Bytes [m] takes on this device, unpacked (what Remove frees). */
-    fun sizeOnDevice(context: Context, m: Model) = dir(context, m).walkBottomUp().filter { it.isFile }.sumOf { it.length() }
+    fun sizeOnDevice(filesDir: File, m: Model) = dir(filesDir, m).walkBottomUp().filter { it.isFile }.sumOf { it.length() }
 
-    private fun downloadNow(context: Context, m: Model, progress: (Long, Long) -> Unit, alive: () -> Boolean) {
-        if (fetch(root(context), base(context) + m.file, m, progress, alive))
-            JLog.i(TAG, "${m.name} speech model: downloaded and unpacked to ${dir(context, m)}")
+    private fun downloadNow(filesDir: File, debug: Boolean, m: Model, progress: (Long, Long) -> Unit, alive: () -> Boolean) {
+        if (fetch(root(filesDir), base(filesDir, debug) + m.file, m, progress, alive))
+            JLog.i(TAG, "${m.name} speech model: downloaded and unpacked to ${dir(filesDir, m)}")
     }
 
     /**
-     * [downloadNow] without a Context (SpeechModelsTest runs it against a local server): downloads [url] into
+     * [downloadNow] on a root dir (SpeechModelsTest runs it against a local server): downloads [url] into
      * `<root>/<lang>.zip.part` from where a kept part stopped, checks size and md5, unpacks to `<root>/<lang>`. False
      * when [alive] stopped it (the part is kept).
      */

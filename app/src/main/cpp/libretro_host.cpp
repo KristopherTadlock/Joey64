@@ -215,6 +215,7 @@ static void npPauseStop() {
 void vruAttach(void* coreHandle, const char* systemDir);
 void vruDetach();
 int vruMicAsks();
+int vruMicFailed();
 void vruGameLoading();
 std::string vruStateWords();
 void vruStateLoaded(const uint8_t* data, size_t size);
@@ -4083,6 +4084,23 @@ JNIEXPORT jlong JNICALL JNI(coreStuckMs)(JNIEnv*, jobject) {
 // The core's pipeline compiles (joey64_rdp_compiling: running in the low 16 bits, finished above), -1 on an older core.
 JNIEXPORT jint JNICALL JNI(vruMicAsks)(JNIEnv*, jobject) {
     return vruMicAsks();
+}
+
+// Item 13 section 2: capture-device open failures (Linux's "No microphone").
+JNIEXPORT jint JNICALL JNI(vruMicFailed)(JNIEnv*, jobject) {
+    return vruMicFailed();
+}
+
+// Item 13 section 6: the hottest thermal zone (Linux; NaN on Android) and
+// the thermal status, for the Kotlin ThermalInfo actual.
+JNIEXPORT jdouble JNICALL JNI(thermalHottestC)(JNIEnv*, jobject) {
+    Thermal::update();
+    return Thermal::hottestC();
+}
+
+JNIEXPORT jint JNICALL JNI(thermalStatus)(JNIEnv*, jobject) {
+    Thermal::update();
+    return Thermal::status();
 }
 
 JNIEXPORT jlong JNICALL JNI(coreCompiling)(JNIEnv*, jobject) {

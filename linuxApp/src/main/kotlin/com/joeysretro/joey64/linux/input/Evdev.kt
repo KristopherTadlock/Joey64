@@ -41,6 +41,12 @@ object Ev {
     const val KEY_VOLUMEDOWN = 114
     const val KEY_SLEEP = 142
     const val KEY_HOME = 102
+    const val KEY_MUTE = 113
+    const val KEY_WAKEUP = 143
+    const val KEY_BRIGHTNESSDOWN = 224
+    const val KEY_BRIGHTNESSUP = 225
+
+    const val SW_LID = 0x00 // set = lid shut
 
     const val INPUT_PROP_DIRECT = 1
     const val FF_RUMBLE = 0x50
@@ -70,6 +76,8 @@ class NodeCaps(
     val rel: Set<Int>,
     val props: Set<Int>,
     val ff: Set<Int>,
+    /** EV_SW bits (item 13: SW_LID picks the lid node). */
+    val switches: Set<Int> = emptySet(),
 ) {
     override fun toString() = "NodeCaps($path '$name' bus=$bus %04x:%04x)".format(vendor, product)
 }
@@ -92,8 +100,11 @@ fun classify(caps: NodeCaps): PadClass {
         return PadClass.PAD
     }
     if (caps.keys.any { it in Ev.KEY_A..Ev.KEY_Z }) return PadClass.KEYBOARD
-    val systemKeys = setOf(Ev.KEY_POWER, Ev.KEY_VOLUMEUP, Ev.KEY_VOLUMEDOWN, Ev.KEY_SLEEP, Ev.KEY_HOME)
+    val systemKeys = setOf(Ev.KEY_POWER, Ev.KEY_VOLUMEUP, Ev.KEY_VOLUMEDOWN, Ev.KEY_SLEEP,
+        Ev.KEY_HOME, Ev.KEY_MUTE, Ev.KEY_WAKEUP, Ev.KEY_BRIGHTNESSDOWN, Ev.KEY_BRIGHTNESSUP)
     if (caps.keys.isNotEmpty() && caps.keys.all { it in systemKeys }) return PadClass.SYSTEM_KEYS
+    // A lid-only node (item 13): no keys, SW_LID switch.
+    if (caps.keys.isEmpty() && Ev.SW_LID in caps.switches) return PadClass.SYSTEM_KEYS
     if (caps.rel.isNotEmpty()) return PadClass.MOUSE
     return PadClass.OTHER
 }

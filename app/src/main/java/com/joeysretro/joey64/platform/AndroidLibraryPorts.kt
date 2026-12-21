@@ -28,7 +28,6 @@ import com.joeysretro.joey64.launcher.ports.PickerStarts
 import com.joeysretro.joey64.launcher.ports.ReportsPort
 import com.joeysretro.joey64.launcher.ports.StateRequestsPort
 import com.joeysretro.joey64.launcher.ports.VideoHooks
-import com.joeysretro.joey64.launcher.ports.Voice
 import com.joeysretro.joey64.launcher.storage.RomFolders
 import com.joeysretro.joey64.launcher.storage.SrmSync
 import com.joeysretro.joey64.netplay.PlayTogether
@@ -38,7 +37,6 @@ import com.joeysretro.joey64.reports.ReportSender
 import com.joeysretro.joey64.saves.SettingsMirror
 import com.joeysretro.joey64.staterequest.StateRequests
 import com.joeysretro.joey64.staterequest.StateUpload
-import com.joeysretro.joey64.voice.SpeechModels
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -117,26 +115,7 @@ private fun buildAndroidLibraryPorts(app: Context): LibraryPorts {
         },
         achievements = com.joeysretro.joey64.launcher.ports.onlineAchievements(androidOnlineEnv(app)),
         netplay = com.joeysretro.joey64.launcher.ports.onlineNetplay(androidOnlineEnv(app)),
-        voice = object : Voice {
-            private fun m(m: Voice.Model) = SpeechModels.Model(m.lang, m.name, m.file, m.md5, m.bytes, m.label, m.withArticle)
-            private fun m(m: SpeechModels.Model) = Voice.Model(m.lang, m.name, m.file, m.md5, m.bytes, m.label, m.withArticle)
-            override fun supported(gameCode: String?): Boolean = SpeechModels.forCode(gameCode) != null
-            override fun ready(gameCode: String?): Boolean =
-                SpeechModels.forCode(gameCode)?.let { it.md5 == null || SpeechModels.ready(app, it) } ?: true
-            override fun forCode(code: String?): Voice.Model? = SpeechModels.forCode(code)?.let { m(it) }
-            override fun models(): List<Voice.Model> = listOf(m(SpeechModels.ENGLISH), m(SpeechModels.JAPANESE))
-            override fun ready(m: Voice.Model): Boolean = SpeechModels.ready(app, m(m))
-            override fun partBytes(m: Voice.Model): Long = SpeechModels.partBytes(app, m(m))
-            override fun downloadedAt(m: Voice.Model): Long = SpeechModels.downloadedAt(app, m(m))
-            override fun sizeOnDevice(m: Voice.Model): Long = SpeechModels.sizeOnDevice(app, m(m))
-            override fun download(m: Voice.Model, progress: (Long, Long) -> Unit, alive: () -> Boolean) =
-                try { SpeechModels.download(app, m(m), progress, alive) }
-                catch (e: SpeechModels.Failed) { throw Voice.Failed(e.why, e.res, e.arg, e.cause) }
-            override fun downloadFresh(m: Voice.Model, progress: (Long, Long) -> Unit, alive: () -> Boolean) =
-                try { SpeechModels.downloadFresh(app, m(m), progress, alive) }
-                catch (e: SpeechModels.Failed) { throw Voice.Failed(e.why, e.res, e.arg, e.cause) }
-            override fun remove(m: Voice.Model) { SpeechModels.remove(app, m(m)) }
-        },
+        voice = com.joeysretro.joey64.voice.SharedVoice(app.filesDir, com.joeysretro.joey64.BuildConfig.DEBUG),
         stateRequests = com.joeysretro.joey64.launcher.ports.onlineStateRequests(androidOnlineEnv(app)),
         reports = com.joeysretro.joey64.launcher.ports.onlineReports(androidOnlineEnv(app)),
         cheatDownloads = com.joeysretro.joey64.launcher.ports.onlineCheatDownloads(androidOnlineEnv(app)),

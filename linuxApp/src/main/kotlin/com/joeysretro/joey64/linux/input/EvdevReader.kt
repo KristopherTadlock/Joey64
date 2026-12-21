@@ -154,7 +154,7 @@ class EvdevReader(private val wake: () -> Unit) {
         val rel = bits(2)         // REL_MAX 0x0f
         val props = bits(4)       // INPUT_PROP_MAX 0x1f
         val ff = bits(16)         // FF_MAX 0x7f
-        o += 2                    // pad to 4-byte alignment (see evdev_input.c)
+        val switches = bits(2)    // SW_MAX 0x0f (item 13; was the alignment pad)
         val abs = HashMap<Int, AbsInfo>()
         for (axis in absBits.sorted()) {
             if (o + 24 > bytes) break
@@ -166,7 +166,7 @@ class EvdevReader(private val wake: () -> Unit) {
             bus = bus, vendor = vendor, product = product, version = version,
             uniq = EvdevNative.nodeUniq(fd) ?: "",
             parent = EvdevNative.nodeParent(fd) ?: "",
-            keys = keys, abs = abs, rel = rel, props = props, ff = ff,
+            keys = keys, abs = abs, rel = rel, props = props, ff = ff, switches = switches,
         )
     }
 

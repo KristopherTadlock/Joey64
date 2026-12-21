@@ -13,34 +13,56 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Item 12 section 1: Linux's network state. A background coroutine reads
- * /sys/class/net/<iface>/operstate and /proc/net/route every 5 s while a Joey64
- * process runs. Online is "an interface other than lo is up and the main
- * table has a default route"; gateway() is that route's gateway. No
- * netlink, no DNS probe: Android's capability flag is not a reachability
- * test either, and every caller already copes with a failed request.
+ * Item 12 section 1 + item 13 section 4: Linux's network state, feeding
+ * both the online features' [NetworkState] port and item 13's
+ * [SystemNetworkState] flows from one poller. A background coroutine reads
+ * /sys/class/net/<iface>/operstate and /proc/net/route every 2 s while a
+ * Joey64 process runs. Online is "an interface other than lo is up and the
+ * main table has a default route"; gateway() is that route's gateway.
+ * Wifi is the wireless interfaces under /sys/class/net (a `wireless`
+ * directory): up is Connected, present-but-down Disconnected, none is
+ * [WifiState.None]. No netlink, no DNS probe: Android's capability flag
+ * is not a reachability test either, and every caller already copes with
+ * a failed request.
  */
 class LinuxNetworkState(
     private val netDir: File = File("/sys/class/net"),
     private val routeFile: File = File("/proc/net/route"),
-    private val pollMs: Long = 5_000,
+    private val pollMs: Long = 2_000,
     startPolling: Boolean = true,
-) : NetworkState {
+) : NetworkState, SystemNetworkState {
     private val listeners = mutableListOf<() -> Unit>()
     private val _changes = MutableStateFlow(probe().first)
     override val changes: Flow<Boolean> = _changes
+    override val online: MutableStateFlow<Boolean> = MutableStateFlow(_changes.value)
+    override val wifi: MutableStateFlow<WifiState> = MutableStateFlow(probeWifi())
 
     init {
         if (startPolling) CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             while (true) {
                 delay(pollMs)
                 val now = probe().first
+                online.value = now
+                wifi.value = probeWifi()
                 if (now != _changes.value) {
                     _changes.value = now
                     if (now) synchronized(listeners) { listeners.toList() }.forEach { runCatching { it() } }
                 }
             }
         }
+    }
+
+    /** Wifi from the wireless interfaces' operstate (see the class doc). */
+    fun probeWifi(): WifiState {
+        val wireless = netDir.listFiles().orEmpty().filter { iface ->
+            iface.name != "lo" && File(iface, "wireless").isDirectory
+        }
+        if (wireless.isEmpty()) return WifiState.None
+        val up = wireless.any { iface ->
+            runCatching { File(iface, "operstate").readText().trim() == "up" }
+                .getOrDefault(false)
+        }
+        return if (up) WifiState.Connected else WifiState.Disconnected
     }
 
     override fun hasInternet(): Boolean = probe().first

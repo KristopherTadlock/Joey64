@@ -183,6 +183,11 @@ val proofDist by tasks.registering {
             layout.projectDirectory.file("../app/src/main/res/font/$name").asFile
                 .copyTo(File(fonts, name), overwrite = true)
         }
+        // Item 13 section 7: the bundled CJK fallback face, when fetched
+        // (devtools/linux/fetch-cjk-font.sh; item 14's package must run it).
+        val cjk = layout.projectDirectory.file("fonts/noto_sans_cjk.otf").asFile
+        if (cjk.isFile) cjk.copyTo(File(fonts, "noto_sans_cjk.otf"), overwrite = true)
+        else logger.warn("proofDist: no linuxApp/fonts/noto_sans_cjk.otf (run devtools/linux/fetch-cjk-font.sh); zh-CN/zh-TW will fall back to the image's fonts")
         // Item 11 sections 6-7, 9: bundled assets the video code reads --
         // stock preview pictures, gametrim.tsv, the warm-up pipeline list.
         val assets = File(proof, "share/joey64/assets").apply { mkdirs() }

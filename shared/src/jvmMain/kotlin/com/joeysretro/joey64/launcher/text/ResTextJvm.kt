@@ -84,8 +84,25 @@ actual fun resFontFamily(vararg specs: FontSpec): androidx.compose.ui.text.font.
         // Variable-font weight setting has no desktop Font form; weight/style select the face.
         androidx.compose.ui.text.platform.Font(name, bytes, s.weight, s.style)
     }
-    return if (fonts.isEmpty()) androidx.compose.ui.text.font.FontFamily.Default
-        else androidx.compose.ui.text.font.FontFamily(fonts)
+    // Item 13 section 7: one bundled full Noto Sans CJK face as the fallback
+    // for zh-CN/zh-TW (Rubik has no CJK), fetched by
+    // devtools/linux/fetch-cjk-font.sh into the install's fonts dir.
+    val cjk = listOfNotNull(
+        System.getenv("JOEY64_FONTS")?.let { File(it, "noto_sans_cjk.otf") },
+        System.getenv("JOEY64_FONTS_DIR")?.let { File(it, "noto_sans_cjk.otf") },
+        File("lib/fonts/noto_sans_cjk.otf"), File("../lib/fonts/noto_sans_cjk.otf"),
+        File("linuxApp/fonts/noto_sans_cjk.otf"), File("../linuxApp/fonts/noto_sans_cjk.otf"),
+    ).firstOrNull { it.isFile }?.let { file ->
+        runCatching {
+            androidx.compose.ui.text.platform.Font(
+                "noto_sans_cjk", file.readBytes(),
+                androidx.compose.ui.text.font.FontWeight.Normal,
+                androidx.compose.ui.text.font.FontStyle.Normal)
+        }.getOrNull()
+    }
+    val all = if (cjk != null) fonts + cjk else fonts
+    return if (all.isEmpty()) androidx.compose.ui.text.font.FontFamily.Default
+        else androidx.compose.ui.text.font.FontFamily(all)
 }
 
 /** JVM Words (item 4): Compose resources read synchronously, float tables applied. */

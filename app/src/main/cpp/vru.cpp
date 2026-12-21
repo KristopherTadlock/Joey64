@@ -83,6 +83,7 @@ Vosk g_vosk;
 std::unordered_set<std::string> g_vocab;
 std::string g_systemDir;   // the core's system folder (<system>/vru/model)
 std::atomic<int> g_micAsks{0};   // times the game turned the mic on this play (the app's "Microphone off" pop-up)
+std::atomic<int> g_micFailed{0}; // times opening the capture device failed (item 13: Linux's "No microphone")
 // The microphone's input preset (2026-12-08, a player's Retroid Pocket 2S, Unisoc T618, Android 11: the stream opened
 // and ran, 0.6-4.5 s per press, yet vosk heard nothing every time; the phone's recorder app worked). Voice recognition
 // first; a recording of 0.3 s or more that is digital silence (peak under 4: a real microphone's noise floor is far
@@ -132,7 +133,7 @@ void openMic()
         preset = g_preset;
     }
     int rate = kRate;
-    if (!micOpen(kRate, preset, &micFrames, rate)) return;
+    if (!micOpen(kRate, preset, &micFrames, rate)) { g_micFailed.fetch_add(1, std::memory_order_relaxed); return; }
     {
         std::lock_guard<std::mutex> l(g_lock);
         g_resampler.reset(rate);
@@ -592,10 +593,14 @@ void vruGameLoading()
 // How many times the game has turned the mic on since the game started (player 1 holding Z).
 int vruMicAsks() { return g_micAsks.load(std::memory_order_relaxed); }
 
+// How many times the capture device would not open this play (no microphone).
+int vruMicFailed() { return g_micFailed.load(std::memory_order_relaxed); }
+
 // When the game closes: stop the microphone.
 void vruDetach()
 {
     g_micAsks.store(0, std::memory_order_relaxed);
+    g_micFailed.store(0, std::memory_order_relaxed);
     {
         std::lock_guard<std::mutex> l(g_lock);
         g_micOn = false;
