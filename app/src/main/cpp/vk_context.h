@@ -17,6 +17,7 @@
 #include "libretro_vulkan.h"
 #include "vk_post.h"
 #include "vk_look.h"
+#include "vk_ui.h"
 #include "libra.h"
 
 // Vulkan frontend for libretro cores that render with RETRO_HW_CONTEXT_VULKAN (parallel-RDP).
@@ -324,6 +325,26 @@ private:
     VkPost post_;
     // Settings › Video's Shader, Sides of the picture, Overlay and colour-blind help (vk_look.h).
     VkLook look_;
+    // The UI layer + panel-rotation turn pass (design 03 sections 4 and 6), inert on
+    // Android. rotation_ is the panel's quarter turn; when the swapchain's preTransform
+    // cannot do it, the picture and UI draw into turnImage_ (logical size) and the turn
+    // pass draws it onto the swapchain. extent_ is the logical size either way;
+    // swapExtent_ is the swapchain image's.
+    VkUi ui_;
+    int rotation_ = 0;
+    bool turnPass_ = false;
+    VkExtent2D swapExtent_{};
+    VkImage turnImage_ = VK_NULL_HANDLE;
+    VkDeviceMemory turnMem_ = VK_NULL_HANDLE;
+    VkImageView turnView_ = VK_NULL_HANDLE;
+    VkFramebuffer turnFb_ = VK_NULL_HANDLE;
+    std::vector<VkImageView> swapViews_;
+    std::vector<VkFramebuffer> swapFbs_;
+    uint32_t uiGenSeen_ = 0;
+    bool ensureTurnImage();
+    void destroyTurnImage();
+    bool ensureSwapViews(); // views/framebuffers for the UI pass, made with the swapchain
+    void destroySwapViews();
     // Your own RetroArch preset through librashader (libra.h), drawn into libraImage_ at the picture's shown
     // size, then blitted in or drawn by the Picture pass (Sides, Overlay).
     LibraVk libra_;
