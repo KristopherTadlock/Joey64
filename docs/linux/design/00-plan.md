@@ -105,7 +105,7 @@ previous item's branch, and its doc is `docs/linux/design/NN-name.md`.
 | 2 | Native host on Linux | `app/src/main/cpp` built for aarch64 Linux: CMake platform split, logging shim, surface-handle type, SDL2 audio backend, JNI loading from the JVM, host tests, a fork CI job | 1 |
 | 3 | Game mode | the process model (re-exec into game mode, restart, crash guard), Vulkan and GLES surfaces on KMS, the UI overlay texture in both renderers, presentation timing, suspend and resume | 1, 2 |
 | 4 | Platform actuals | JVM actuals: plain-path storage and the picked-folder seam, app dirs, `KeyValueStore` writing Android's XML, DataStore paths, JDBC SQLite, credential store, build info, image codec, bundled assets, log sink, clipboard/share/URL | 1 |
-| 5 | Input | SDL2 pads and evdev fallback, pad identity, the shared UI input translator, hotplug, built-in pad tables, rumble, touch as pointer, keyboard | 1, 4 |
+| 5 | Input | SDL2 pads and evdev fallback, pad identity, the shared UI input translator, hotplug, built-in pad tables, rumble, touch as pointer, keyboard; not controller bindings, which Kristopher decided on 2026-12-21 are platform-local, off the SD card and covered by separate controller binding work | 1, 4 |
 | 6 | UI foundation | the popup host without Android windows, back and lifecycle seams, ViewModel replacement, the in-app on-screen keyboard, the folder and file browser | 4, 5 |
 | 7 | Library screens | library grid, search, collections, per-game pages, first run, imports, BIOS and box art, moved to shared code with their models | 6 |
 | 8 | Settings and Controls | every Settings tab and the Controls pages in shared code, with the table of Android-only rows hidden on Linux | 6, 7 |
@@ -114,7 +114,7 @@ previous item's branch, and its doc is `docs/linux/design/NN-name.md`.
 | 11 | Video | renderer Auto for Linux, `GpuRules` Linux profile, shaders and librashader, texture-pack conversion helper, pipeline warm-up, previews, rotation and refresh | 3, 8 |
 | 12 | Online | RetroAchievements, netplay rooms and LAN discovery, box art and data feed, cheat lists, reports and logs, state requests, updater notify-only | 4, 9 |
 | 13 | System services | audio settings, VRU microphone and models, battery, brightness, volume keys, power and lid, thermal, language, theme, docked display | 3, 4 |
-| 14 | Packaging | `joey64 <rom>` CLI, exit codes, the tarball with a trimmed JRE, capability probe and tiers, licences, README, the walked parity checklist | all above |
+| 14 | Packaging | `joey64 <rom>` CLI, exit codes, the tarball with a trimmed JRE (on the fork's releases from the first), capability probe and tiers, licences, README, the walked parity checklist | all above |
 | 15 | thimsy-os integration | the matching thimsy-os PRs: Buildroot package, emulator definition, hotkey profile, first-run seed, path seams, Button Map reader, BIOS slot | 14 |
 
 Order reasoning: item 1 decides whether the JVM shell scales (port design
@@ -174,14 +174,26 @@ as joey64-core since open question 4, which amends D2's stock core),
 Compose composited over the game (D3), `strings.xml` canonical (D4), Linux
 parity exceptions (D6), identical data-folder layout with per-platform
 folder references (D7), nothing sent upstream until Kristopher says so
-(D8), tarball first (D9), mappings carried over and pad bindings per
+(D8, with one exception below), tarball first (D9), mappings carried over and pad bindings per
 platform (D10), host stays in `app/src/main/cpp` (D11), no hardware floor
-(D12). Three facts from PR 1 shape the items:
+(D12). For D10, Kristopher decided on 2026-12-21 that controller bindings
+(which pad each player uses, and what is kept about pads for that) are
+platform-local system settings: not on the SD card or in the data folder,
+not shared between Linux and Android, and covered by separate controller
+binding work on its own branch, outside this design (item 5 §5). Mappings
+still carry over. For D8, Kristopher decided on 2026-12-21 (item 12's open
+question 1, "Same as Android") that Linux builds use Joey64's servers as
+Android does: reports, whole logs, state uploads and public room listings
+go to the same workers, with item 12's device block. D8 still means that the
+design sends no code or pull requests upstream. Publishing Linux tarballs on
+the fork's own GitHub releases, from the first release on (item 14's open
+question 1), is not upstream contact. Three facts from PR 1 shape the items:
 
 - Key and axis codes are Android's numbers on every platform
   (`shared/src/commonMain/.../platform/PadKeys.kt`: "each shell translates
   its own events into these codes"). Saved controls JSON and hotkeys are
-  therefore the same file on both platforms; only pad identity differs.
+  therefore the same file on both platforms; only pad identity differs, and
+  the bindings that use it are platform-local (D10 above).
 - Resource ids are typed and platform-neutral (`Str`, `Plurals`,
   `Drawables`, `FontRes`), with JVM resources generated from `res/values*`.
 - The JVM target compiles but has stub actuals (`PlatformUiJvm.kt`,
@@ -217,7 +229,7 @@ Mali-G52):
   `verify.sh`, the two skipped tests, the coroutines pin, the description's
   string count). They are PR 1's to fix; this stack rebases when PR 1's head
   moves.
-- Upstream contact (D8) and a desktop Linux target (D1).
+- Sending code or pull requests upstream (D8) and a desktop Linux target (D1).
 
 ## Dependencies
 
@@ -335,21 +347,42 @@ Each later doc repeats the question that is its own, with options.
 
 ## Questions inside the items
 
-Each item's doc ends with its own open questions (46 across items 1 to 15,
-each with a default that matches Android and a recommendation). Three of
-them change an earlier decision or reach outside the fork, so they are
-named here:
+Each item's doc ends with its own open questions (47 across items 1 to 15,
+each with a default that matches Android and a recommendation). These
+change an earlier decision or reach outside the fork, so they are named
+here:
 
 - Item 5, question 1: decided by Kristopher on 2026-12-21: pad events are
   read from the kernel with Android's key layout tables, not through SDL2's
   GameController as the port design says (§7.4). This amends the port
   design for input, and keeps the Auto map tables and face-button profiles
-  shared with Android unchanged.
-- Item 12, question 1: whether Linux builds send reports, logs, state
-  uploads and public room listings to upstream's servers. Recommended: send
-  nothing to them until Kristopher decides, since D8 gates upstream contact.
-- Item 14, question 1: whether the fork publishes release tarballs.
-  Item 15's package source depends on the answer.
+  shared with Android unchanged. Item 5's two questions about bindings (an
+  Android pad setting read on Linux, and telling two identical pads apart
+  for a saved choice) were dropped: Kristopher decided on 2026-12-21 that
+  controller bindings are platform-local, not on the SD card, and covered
+  by separate controller binding work, outside this design.
+- Item 12, question 1: decided by Kristopher on 2026-12-21 ("Same as
+  Android"): (a), Linux builds send reports, whole logs, state uploads and
+  public room listings to Joey64's servers exactly as Android does, with
+  item 12's device block, so the Send reports and state-request rows and
+  public rooms are on Linux as on Android. This is the exception to D8
+  above; D8 still means no code or pull requests go upstream. The option
+  not taken was (b), sending nothing to those servers until he said so.
+- Item 12, question 3: decided by Kristopher on 2026-12-21 ("Keep update
+  check"): (a), no marker file and no launch flag; Joey64 keeps its own
+  update check on Linux, inside the thimsy-os image too (item 15). The
+  option not taken was (b), a marker that a firmware package installs to
+  turn the check off. Question 2 follows from this and from item 14's
+  question 1: the feed is a build-info value, and Linux tarball builds
+  point it at the fork's releases (KristopherTadlock/joey64), which carry
+  the Linux tarballs; the option not taken was (a), Android's feed, which
+  has no Linux asset.
+- Item 14, question 1: decided by Kristopher on 2026-12-21 ("From the
+  start"): (b), the fork's GitHub releases carry a not-official Linux
+  tarball for each tagged version from the first release on, without
+  waiting for the device checks. Item 12's Linux update check reads them,
+  and item 15's T1 pins one by SHA-256. The option not taken was (a),
+  source only.
 
 Items 7 and 8 each ask whether to split into smaller PRs (7a to 7c, 8a and
 8b); this stack keeps one PR each until that is answered.
