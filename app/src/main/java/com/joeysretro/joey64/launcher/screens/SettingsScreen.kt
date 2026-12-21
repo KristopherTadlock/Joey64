@@ -539,7 +539,7 @@ private fun shareLogs(context: Context, scope: kotlinx.coroutines.CoroutineScope
                 runCatching { com.joeysretro.joey64.LogFiles.zip(context) }.getOrNull()
             } ?: return@launch
             com.joeysretro.joey64.platform.AndroidShareService(context)
-                .shareFile(zip, "application/zip", words.get(Str.about_logs_subject))
+                .shareFile(zip, "application/zip", subject = words.get(Str.about_logs_subject))
         } finally {
             sharingLogs = false
         }
