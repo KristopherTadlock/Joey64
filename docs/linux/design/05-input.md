@@ -48,7 +48,7 @@ Everything that decides what an input means is shared: the event types, the pad 
 | Player assignment | `controls/PadRoster.kt` | none (item 9 wires `MainActivity`) | none | nothing platform-specific |
 | Rumble routing | `controls/RumbleRouter.kt` | `Vibrators` over `Vibrator`/`VibratorManager` | `Vibrators` over `EVIOCSFF` | motor APIs |
 | Trigger keys, lid touch, axis picker, capture logic | `TriggerKeys` core, `LidTouch` rule, `AxisPicker`/`AxisRest`, `PadCaptureLogic.kt` | window-callback glue (`TriggerKeys.kt:69-88`, `LidTouch.kt:43-79`) | none (run as `UiInput` stages) | Android window callbacks |
-| Launcher input stages | `launcher/controls/UiInput.kt`, `Controls.kt`, `KeyNormaliser` over a `Scheduler` | adapter; key repeat and stick navigation stay the framework's (open question 2) | shell clock as `Scheduler` | Android's framework repeats keys and moves focus from sticks before the app sees them |
+| Launcher input stages | `launcher/controls/UiInput.kt`, `Controls.kt`, `KeyNormaliser` over a `Scheduler` | adapter that drops the framework's repeated keys and consumes stick and hat motion, so the shared stages do both (open question 2, decided); timing hook from `ViewConfiguration` | shell clock as `Scheduler`, pinned timing | where the events and the timing come from; Android's framework repeats keys and moves focus from sticks unless the adapter stops it |
 | Touch | `PointerEvent`, `LidTouch` rule | `MotionEvent` adapter | `linuxApp/.../input/TouchDecoder.kt` | protocol B decoding is a kernel format |
 | Key names | `InputNames` | `KeyEvent::keyCodeToString` | generated `KEYCODE_*` name table | Android's names are a framework call |
 
@@ -155,14 +155,14 @@ What this item provides is the device facts that work can use, without deciding 
 
 1. **Capture hooks.** A popup capturing input (remap, stick feel) sees key and motion events first and may consume them, as a dialog window's callback does (`PadCapture.kt:115-153`). Item 8's composables register through `InputHooks`.
 2. **Triggers as keys.** `TriggerKeys` turns analog-only triggers into L2/R2 presses and drops the key that follows its axis (`TriggerKeys.kt:69-88`).
-3. **Key repeat.** A held key repeats with `repeatCount` 1, 2, ...; only the most recent key held repeats, as Android's input dispatcher does. Timing: Android's key repeat starts after the long-press timeout and repeats every 50 ms (inferred from `ViewConfiguration`; 400 ms is the current default). The first implementation step measures both on two Android devices with `InputTrace` (`launcher/InputTrace.kt`) and pins them in a test.
+3. **Key repeat.** A held key repeats with `repeatCount` 1, 2, ...; only the most recent key held repeats, as Android's input dispatcher does. Timing: Android's key repeat starts after the long-press timeout and repeats every 50 ms (inferred from `ViewConfiguration`; 400 ms is the current default). The stage takes both from a timing hook, `RepeatTiming { val firstMs: Long; val everyMs: Long }`: on Android `ViewConfiguration.getKeyRepeatTimeout()` and `getKeyRepeatDelay()` (API 28, under `minSdk` 29), so a user's accessibility touch-and-hold setting still counts; on Linux the pinned values. The first implementation step measures the framework's own repeat on two Android devices with `InputTrace` (`launcher/InputTrace.kt`), checks that the hook's values match it, and pins the Linux values in a test.
 4. **Stick and hat to D-pad.** Motion no stage consumed becomes D-pad key presses: a stick past half its reach or a hat in a direction presses that D-pad key, which repeats at the same timing while held and releases on return (inferred from Android's synthetic joystick handling in `ViewRootImpl`; behaviour named in `PadCapture.kt:80-83`).
 5. **`KeyNormaliser`** as today (`Controls.kt:163-235`): a capture's swallowed release first; a gamepad press leaves touch mode before A's release acts; A and Select become DPAD centre on a release whose press was seen; B becomes Back; Start, X, Y, L1, R1, L2, R2 become `Control`s on the bus with the L2/R2 hold repeat; unknown pad buttons logged once. Escape from a keyboard is Back, Android's fallback for it (inferred from AOSP's `Generic.kcm`). The TV remote branch stays Android's; Linux passes `tv = false`.
 6. **Out to the scene**: Compose key events into item 1's scene; `rememberKeySender` injects a press here, and `rememberLeaveTouchMode` switches the scene's input mode to keyboard.
 
 **Focus loss.** When the shell loses input (DRM master lost, suspend, the re-exec into game mode of item 3), every held key gets an up with `canceled = true` and every axis returns to 0, as Android cancels held keys when a window loses focus (inferred). A key already down when a node is opened sends no down (only its later up, which `KeyNormaliser` ignores, `Controls.kt:150-152`). Focus placement and restore are already shared (`Focus.kt`: `landFocus` `:126`, `initialFocus` `:157`, `PressedFocus` `:193`) and need only these events.
 
-On Android the same translator replaces `KeyNormaliser`'s Android form and the trigger callback in `LauncherActivity` and `JoeyDialog`; stages 3 and 4 stay Android's own there (the adapter skips them), so Android's timing is untouched. Whether Android should run the shared stages 3 and 4 too, so one implementation drives both platforms, is open question 4.
+On Android the same translator replaces `KeyNormaliser`'s Android form and the trigger callback in `LauncherActivity` and `JoeyDialog`, and runs every stage, 3 and 4 included (open question 2, decided by Kristopher on 2026-12-21), so one tested implementation drives both platforms. The Android adapter drops the framework's repeated key events (`repeatCount > 0`) before they reach stage 1, and consumes joystick and hat motion in `dispatchGenericMotionEvent` (returning true) before the framework turns it into focus moves; stage 4 then makes the D-pad presses from that motion. The repeat timing comes from the `RepeatTiming` hook above, so Android's delays are the ones the framework used.
 
 ### 7. Hotplug
 
@@ -182,10 +182,11 @@ A keyboard is a device like any other: its keys arrive translated by `Generic.kl
 
 ### 11. Android changes in this item
 
-Moves and adapters only; Android's behaviour and files are unchanged:
+Moves and adapters, and one change of who does the work, with the behaviour kept:
 
 1. `PadDevices`, `Controllers` (minus the `Settings.System` read), `NewPads`, `TriggerKeys` core, `LidTouch` rule, `AxisPicker`/`AxisRest`, `PadCapture`'s logic, `Controls.kt` and `KeyNormaliser` to shared code; Android adapters for `InputDevice`, `KeyEvent`, `MotionEvent`, `Handler`, `Vibrator`.
 2. `LauncherActivity`, `JoeyDialog` and `MainActivity` call the shared code through the adapters. `MainActivity`'s assignment code moves onto `PadRoster` in item 9, not here.
+3. Key repeat and stick and hat navigation in the launcher and popups move from Android's framework to the shared stages 3 and 4 (§6): the adapter drops repeated key events and consumes stick and hat motion, and `RepeatTiming` reads `ViewConfiguration`. A1 compares `InputTrace` logs before and after on each Android device.
 
 ## Dependencies
 
@@ -202,6 +203,7 @@ Moves and adapters only; Android's behaviour and files are unchanged:
 - **A virtual pad that declares sticks the device lacks** (Thimsy Gamepad always declares both, `README.md`, "Merge Controllers") is not seen as stickless, so a stickless device gets the stick setup. The stickless setup stays one choice away in Controls. Item 15 can ask the firmware for the true capabilities.
 - **Input latency.** Events cross a native thread and a queue to the shell thread. Mitigation: the shell wakes on input, not only on the frame clock; item 9's latency check (`inputLat`) is run on the ARC against Android on comparable hardware.
 - **Repeat timing differs from Android's** on a given device. Mitigation: measured values pinned in a test (§6, stage 3).
+- **Android's navigation feel changes** now that the shared stages repeat keys and move focus from sticks there too (open question 2, decided). Mitigation: Android's timing comes from `ViewConfiguration` through `RepeatTiming`, and A1's `InputTrace` comparison before and after on each Android device shows any difference in delay, rate or which key repeats.
 - **Touch panels mounted at another rotation than the display** report swapped axes. The kernel's touchscreen properties normally correct this; a device that needs more gets an entry in a small transform table keyed by the touch device's name, added from a log.
 
 ## Testing
@@ -215,7 +217,10 @@ Shared tests (`shared/src/jvmTest/kotlin/com/joeysretro/joey64/...`), dev-machin
 - `controls/ConnectedPadsTest`: added and removed events update the list once each; a device that changes is replaced, not doubled; a listener added late sees the current list.
 - `controls/RumbleRouterTest`: each `RumbleOn` value, last-used pad first, fallback to the device for the built-in player and for player 1.
 - `launcher/controls/UiInputTest`, synthetic events in, key events and `Control`s out: A acts on release only after its press; B is Back; Start is Options; L2/R2 page and repeat at 400 then 160 ms; a held D-pad repeats, only the last key; a stick past half reach moves once then repeats, a hat the same; a trigger axis presses L2 once and its key does not press again; focus loss cancels held keys and A's later release does nothing; a gamepad press leaves touch mode before the release; a capture hook takes a stick push only after rest, through `AxisPicker`.
+- `launcher/controls/UiInputTest` also runs stages 3 and 4 with a `RepeatTiming` other than the pinned one (a 600 ms first repeat, as a long accessibility touch-and-hold gives) and checks that the first repeat waits for it.
 - `controls/TriggerKeysTest`, `LidTouchTest`, `AxisPickerTest`: moved from `app/src/test/.../controls/` unchanged.
+
+Android unit test (`app/src/test/java/com/joeysretro/joey64/launcher/controls/UiInputAdapterTest.kt`, run by `./gradlew :app:testDebugUnitTest` in CI): a `KeyEvent` with `repeatCount > 0` is dropped and one with 0 passes; joystick and hat motion is reported consumed; `RepeatTiming` returns `ViewConfiguration`'s values.
 
 `:linuxApp` tests (`linuxApp/src/test/kotlin/com/joeysretro/joey64/linux/input/`), with recorded capability dumps and event traces under `src/test/resources/input/`:
 
@@ -246,7 +251,7 @@ On the RG ARC-D and ARC-S with thimsy-os:
 
 On the Thor, the Odin 2 Portal, a Retroid Pocket 5 and the RG477M (the devices the current rules were checked on):
 
-- A1. Launcher and popups: A on release, B back, Start options, X and Y, L1/R1 tabs, L2/R2 page and hold repeat, D-pad and stick navigation, exactly as before (`InputTrace` logs before and after the change compared).
+- A1. Launcher and popups: A on release, B back, Start options, X and Y, L1/R1 tabs, L2/R2 page and hold repeat, D-pad and stick navigation, exactly as before (`InputTrace` logs before and after the change compared), including the first-repeat delay and the rate of a held D-pad, a held stick and a held hat, which now come from the shared stages; with the system's touch-and-hold delay set to long, the first repeat waits longer, as it did before.
 - A2. Analog-only triggers page lists and press hotkeys (Retroid Pocket 5 on Analog).
 - A3. Remap capture: a button, a stick direction (diagonal picks the larger), a trigger, a hat; the release does not land behind the popup.
 - A4. New controller card in the launcher and in game; Not now; a disconnect pauses the game and the pad's return resumes it.
@@ -262,6 +267,7 @@ On the Thor, the Odin 2 Portal, a Retroid Pocket 5 and the RG477M (the devices t
 - [ ] Linux device identities have the documented `sdl:` form and are reported with each device's name, IDs, bus and class and its connect and disconnect events; this item adds no reader or writer of controller bindings (a player's `device`, `seen.txt`, `sticks.xml`) on Linux, and nothing on Linux reads Android's.
 - [ ] `PadRules`, `PadProfiles`, `NewPads`, `ConnectedPads`, `PadRoster`, `RumbleRouter`, `TriggerKeys`, `LidTouch`, `AxisPicker`, `PadCaptureLogic`, `Controls`/`ControlBus` and `KeyNormaliser` are shared code with no Android import; the Android app uses them through adapters.
 - [ ] `rememberKeySender`, `rememberLeaveTouchMode` and `InputNames.platformName` have Linux actuals.
+- [ ] On Android the adapter drops repeated key events and consumes stick and hat motion, and stages 3 and 4 run from shared code with `RepeatTiming` read from `ViewConfiguration`; `UiInputAdapterTest` passes.
 - [ ] Host tests pass; device checks 1-10 pass on both ARC models (7 on the ARC-D only); CI passes; Android checks A1-A8 are recorded when run (plan open question 5: CI is the merge bar).
 
 ## Success criteria
@@ -273,4 +279,4 @@ On the Thor, the Odin 2 Portal, a Retroid Pocket 5 and the RG477M (the devices t
 ## Open questions
 
 1. **Where pad events come from.** Decided by Kristopher on 2026-12-21: (b), every pad read from the kernel and translated with Android's key layout rules, with SDL2 used for video only. `PadTable`'s rows, the face-code profiles, `PadRules` and every saved setup are written against Android's codes for kernel events (`AutoMap.kt:171-172`, `Controllers.kt:25-37`), so they run unchanged on both platforms, and the Linux-only code is the reader, the classifier and merger, and a generated layout table. This amends the port design's choice of SDL2's GameController (§4.4 item 5, §7.4). The option not taken was (a), SDL2 GameController with SDL's mapping database, which would have given Linux its own button tables and left pads SDL has no mapping for without input.
-2. **Key repeat and stick navigation on Android.** §6's stages 3 (key repeat) and 4 (stick and hat to D-pad) are shared code, but on Android the adapter skips them because Android's framework already does both before Joey64 sees an event. Options: (a) Android keeps the framework's repeat and stick navigation, and the shared stages run on Linux only; (b) Android runs the shared stages too: its adapter drops the framework's repeated key events (`repeatCount > 0`) and consumes stick and hat motion before the framework turns it into focus moves, and the repeat timing comes in through a timing hook (Android: `ViewConfiguration`'s long-press timeout, so a user's accessibility setting still counts; Linux: the pinned values). Default: (a), Android unchanged. Recommendation: (b), so one tested implementation gives the same feel on both platforms, checked by A1's `InputTrace` comparison before and after on each Android device (Kristopher's rule of 2026-12-21: keep reusable code in a shared core).
+2. **Key repeat and stick navigation on Android.** §6's stages 3 (key repeat) and 4 (stick and hat to D-pad) are shared code; Android's framework already does both before Joey64 sees an event. Decided by Kristopher on 2026-12-21: (b), Android runs the shared stages too: its adapter drops the framework's repeated key events (`repeatCount > 0`) and consumes stick and hat motion before the framework turns it into focus moves, and the repeat timing comes in through the `RepeatTiming` hook (Android: `ViewConfiguration`, so a user's accessibility setting still counts; Linux: the pinned values), because one tested implementation then gives the same feel on both platforms, checked by A1's `InputTrace` comparison before and after on each Android device (Kristopher's rule of 2026-12-21: keep reusable code in a shared core). The option not taken was (a), Android keeping the framework's repeat and stick navigation with the shared stages run on Linux only.
