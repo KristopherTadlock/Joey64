@@ -177,14 +177,18 @@ tasks.matching {
     )
 }.configureEach { dependsOn(generateComposeResources) }
 
-// Compile and test against the coroutines that ships: CMP/lifecycle
-// transitives request 1.8.0, :app pins the APK to 1.7.3, and without the
-// same pin here shared code would compile/test on 1.8.0 and could use an
-// API that is absent on device.
-configurations.configureEach {
+// Compile and test against the coroutines that ships (1.8.0, pinned
+// strictly in :app too): CMP/lifecycle request 1.8.0, DataStore 1.7.3.
+// The KMP source-set DSL has no constraints block, so this is a force --
+// but scoped to compile/runtime classpaths only, not every configuration:
+// tool classpaths (Kotlin compiler plugins and the like) resolve their
+// own coroutines untouched.
+configurations.matching {
+    it.name.endsWith("CompileClasspath") || it.name.endsWith("RuntimeClasspath")
+}.configureEach {
     resolutionStrategy {
-        force("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3")
-        force("org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.7.3")
-        force("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
+        force("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.0")
+        force("org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.8.0")
+        force("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.0")
     }
 }

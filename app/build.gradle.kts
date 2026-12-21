@@ -193,17 +193,16 @@ kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarg
 dependencies {
     implementation(platform(libs.compose.bom))
     implementation(project(":shared"))
-    // Compose Multiplatform 1.8.2 / JetBrains lifecycle transitives request
-    // coroutines 1.8.0 (DataStore 1.1.7 requests 1.7.3); without this pin the
-    // APK would silently move 1.7.3 -> 1.8.0. PR 1 changes no runtime
-    // version it does not name, so 1.7.3 ships and :shared compiles/tests
-    // against the same version (its build file pins it too). Taking 1.8.0
-    // is its own change, with device evidence.
+    // Coroutines 1.8.0, named: Compose Multiplatform 1.8.2 and JetBrains
+    // lifecycle are built against 1.8.0 and request it; DataStore 1.1.7
+    // requests 1.7.3. Forcing those libraries down to 1.7.3 (the earlier
+    // pin) risked a 1.8.0-only API at runtime, so the bump is taken
+    // openly instead. Strictly, all three artifacts, so a future
+    // transitive cannot silently move one of them and ship a mixed APK;
+    // :shared pins the same version (scoped force; see its build file).
     constraints {
-        // All three artifacts: constraining only -core would let a future
-        // transitive requesting coroutines-android:1.8.0 ship a mixed APK.
         for (m in listOf("kotlinx-coroutines-core", "kotlinx-coroutines-core-jvm", "kotlinx-coroutines-android"))
-            implementation("org.jetbrains.kotlinx:$m") { version { strictly("1.7.3") } }
+            implementation("org.jetbrains.kotlinx:$m") { version { strictly("1.8.0") } }
     }
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.graphics)

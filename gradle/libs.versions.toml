@@ -21,7 +21,7 @@ org-json = "20240303"
 commons-compress = "1.27.1"
 xz = "1.10"
 compose-multiplatform = "1.8.2"
-kotlinx-coroutines = "1.7.3"
+kotlinx-coroutines = "1.8.0"
 
 [libraries]
 compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "compose-bom" }
