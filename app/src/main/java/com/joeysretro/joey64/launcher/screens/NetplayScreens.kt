@@ -5,7 +5,7 @@ import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Str
 import androidx.compose.foundation.basicMarquee
 import android.view.KeyEvent
-import androidx.activity.compose.BackHandler
+import com.joeysretro.joey64.launcher.components.PlatformBackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -160,7 +160,7 @@ fun NetplayScreen(model: LibraryModel, onHints: (List<Hint>) -> Unit, onClose: (
     val scroll = rememberScrollState()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val currentOnClose by rememberUpdatedState(onClose)
-    BackHandler { scope.launch { scroll.scrollTo(0) }; currentOnClose() }
+    PlatformBackHandler { scope.launch { scroll.scrollTo(0) }; currentOnClose() }
     DisposableEffect(Unit) {
         // L1 / R1 belong to the top bar now; Start is still Join by code.
         val handler: (Control) -> Boolean = { ctl -> if (ctl == Control.Options) { joinCode = true; true } else false }
@@ -213,7 +213,7 @@ fun NetplayScreen(model: LibraryModel, onHints: (List<Hint>) -> Unit, onClose: (
                     if (g == null) words.get(Str.netplay_room_not_yours)
                     else words.get(if (private) Str.netplay_room_count_private else Str.netplay_room_count, r.players, model.netPlaces(r.md5)),
                     r.pingMs, lock = private, Modifier.initialFocus(back == "room wifi ${r.ip}:${r.port}"), onFocused = { focusKey = "room wifi ${r.ip}:${r.port}" }) {
-                    if (g != null) { cardBack = "room wifi ${r.ip}:${r.port}"; model.netplayJoin(PlayTogether.Target(r.ip, r.port, r.hostName)) }
+                    if (g != null) { cardBack = "room wifi ${r.ip}:${r.port}"; model.netplayJoin(com.joeysretro.joey64.launcher.ports.Netplay.Target(r.ip, r.port, r.hostName)) }
                 }
             }
         }
@@ -233,7 +233,7 @@ fun NetplayScreen(model: LibraryModel, onHints: (List<Hint>) -> Unit, onClose: (
                     RoomCard(model, g, r.md5, r.game, words.get(Str.netplay_room_of, r.name),
                         if (g == null) words.get(Str.netplay_room_not_yours) else words.get(Str.netplay_room_count, r.players, model.netPlaces(r.md5)),
                         pings["${r.ip}:${r.port}"], lock = false, Modifier.initialFocus(back == "room public ${r.ip}:${r.port}"), onFocused = { focusKey = "room public ${r.ip}:${r.port}" }) {
-                        if (g != null) { cardBack = "room public ${r.ip}:${r.port}"; model.netplayJoin(PlayTogether.Target(r.ip, r.port, r.name)) }
+                        if (g != null) { cardBack = "room public ${r.ip}:${r.port}"; model.netplayJoin(com.joeysretro.joey64.launcher.ports.Netplay.Target(r.ip, r.port, r.name)) }
                     }
                 }
             }
@@ -533,12 +533,12 @@ fun NetplayGamePopup(model: LibraryModel) {
             for (r in wifi) {
                 val have = games.any { it.md5.equals(r.md5, true) }
                 NetOption(words.get(Str.netplay_room_of, r.hostName), detail = if (have) roomLine(words, r.game, r.players, model.netPlaces(r.md5)) else words.get(Str.netplay_room_line_not_yours, shortGame(r.game)),
-                    pingMs = r.pingMs, enabled = have) { model.netplayJoin(PlayTogether.Target(r.ip, r.port, r.hostName)) }
+                    pingMs = r.pingMs, enabled = have) { model.netplayJoin(com.joeysretro.joey64.launcher.ports.Netplay.Target(r.ip, r.port, r.hostName)) }
             }
             SectionLabel(resString(Str.netplay_game_public))
             if (publicHere.isEmpty()) RoomsEmpty(resString(Str.netplay_game_no_public), onPage = false)
             for (r in publicHere) NetOption(words.get(Str.netplay_room_of, r.name), detail = roomLine(words, r.game, r.players, model.netPlaces(r.md5)), pingMs = pings["${r.ip}:${r.port}"]) {
-                model.netplayJoin(PlayTogether.Target(r.ip, r.port, r.name))
+                model.netplayJoin(com.joeysretro.joey64.launcher.ports.Netplay.Target(r.ip, r.port, r.name))
             }
             NetOption(resString(Str.netplay_game_join_code), Modifier.initialFocus(backToCode), detail = resString(Str.netplay_game_join_code_detail), value = "›") { joinCode = true }
         }
@@ -620,10 +620,10 @@ private fun KeyCap(label: String, modifier: Modifier, word: Boolean = false, onC
  */
 @Composable
 fun NetplayRoomPopups(model: LibraryModel) {
-    val context = LocalContext.current
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     val state = PlayTogether.state.collectAsStateWithLifecycle().value
     val go = PlayTogether.go.collectAsStateWithLifecycle().value
-    LaunchedEffect(go) { go?.let { model.netplayGo(it) { i -> context.startActivity(i) } } }
+    LaunchedEffect(go) { go?.let { model.netplayGo(com.joeysretro.joey64.launcher.ports.Netplay.Go(it.md5, it.join, it.name, it.key)) { s -> platform.games.start(s) } } }
     when (state) {
         is PlayTogether.Hosting -> YourRoom(model, state)
         is PlayTogether.InRoom -> TheirRoom(state, model.netPlaces(state.game.md5))
@@ -681,7 +681,7 @@ private fun PlayerRow(n: Int, p: PlayTogether.Player?, line: String?, modifier: 
 
 @Composable
 private fun YourRoom(model: LibraryModel, s: PlayTogether.Hosting) {
-    val context = LocalContext.current
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     val c = JoeyTheme.colors
     val words = rememberWords()
     // Focus follows the player X moved (2026-11-10), so X again moves the same player on.
@@ -751,7 +751,7 @@ private fun YourRoom(model: LibraryModel, s: PlayTogether.Hosting) {
             }, right = {
                 com.joeysretro.joey64.launcher.components.SectionLabel(resString(Str.netplay_section_room))
                 JoeyRow(resString(Str.netplay_start_game), land("start"), detail = resString(Str.netplay_start_game_detail), sideways = true, onFocused = seen("start")) {
-                    model.netplayStartHosted { context.startActivity(it) }
+                    model.netplayStartHosted { platform.games.start(it) }
                 }
                 val canList = s.reach == PlayTogether.Reach.Anywhere
                 val who = resString(Str.netplay_who_can_join)

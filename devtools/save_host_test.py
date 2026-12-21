@@ -53,6 +53,7 @@ head = r'''
 #include <thread>
 #include <vector>
 #include <fcntl.h>
+#include <dlfcn.h>   // crashInstall's libjsig check (Linux host)
 #include <pthread.h>
 #include <signal.h>
 #include <unistd.h>

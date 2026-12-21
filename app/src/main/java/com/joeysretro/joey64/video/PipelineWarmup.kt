@@ -365,7 +365,7 @@ open class PipelineWarmupService : Service() {
         super.attachBaseContext(base)
         // :warm/:warm2 are their own processes: without this, JLog falls
         // back to println and the warm-up's lines never reach the session log.
-        com.joeysretro.joey64.AndroidShell.install()
+        com.joeysretro.joey64.AndroidShell.install(base)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

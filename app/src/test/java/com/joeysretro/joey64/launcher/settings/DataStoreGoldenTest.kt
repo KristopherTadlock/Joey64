@@ -7,7 +7,8 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -72,7 +73,10 @@ class DataStoreGoldenTest {
         val scope = kotlinx.coroutines.CoroutineScope(
             kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.SupervisorJob())
         storeOn(file, scope).edit { it[theme] = "Light" }
-        scope.cancel()
+        // Join, not just cancel: DataStore forbids two active stores on one
+        // file, and a bare cancel returns while the first store may still
+        // hold it, racing the reopen below.
+        scope.coroutineContext[Job]!!.cancelAndJoin()
         // Reopen a fresh store: the same instance's cache could mask a
         // serialization break.
         val prefs = storeOn(file).data.first()

@@ -1,0 +1,231 @@
+package com.joeysretro.joey64.linux.game
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Canvas
+import com.joeysretro.joey64.launcher.components.LocalPopupHost
+import com.joeysretro.joey64.launcher.components.PopupHost
+import com.joeysretro.joey64.launcher.components.PopupHostWindow
+import com.joeysretro.joey64.launcher.host.JoeyPlatform
+import com.joeysretro.joey64.launcher.host.ScreenHost
+import com.joeysretro.joey64.launcher.ingame.InGameLayers
+import com.joeysretro.joey64.launcher.ingame.InGameTouch
+import com.joeysretro.joey64.launcher.ingame.InGameUiModel
+import com.joeysretro.joey64.launcher.ingame.PauseActions
+import com.joeysretro.joey64.launcher.theme.ThemeChoice
+import com.joeysretro.joey64.linux.shell.SceneHost
+import com.joeysretro.joey64.linux.shell.ShellDisplay
+import com.joeysretro.joey64.linux.shell.ShellMainDispatcher
+import com.joeysretro.joey64.platform.PadKeyEvent
+import com.joeysretro.joey64.platform.PointerAction
+import com.joeysretro.joey64.platform.PointerEvent
+
+/**
+ * How the scene fills item 3's overlay texture (item 10 section 4). CPU raster is the baseline for
+ * both renderers (Skia cannot draw into parallel-RDP's Vulkan swapchain); GL into an FBO is taken
+ * for GLideN64 only if item 1's measurements show CPU raster plus upload over the frame budget.
+ * No such measurement exists yet, so both renderers use CPU raster through [UiLayerProducer],
+ * whose tile diff uploads only the dirty rectangles.
+ */
+enum class OverlayRenderPath { CpuRaster, GlFbo }
+
+object OverlayRendering {
+    val parallelRdp: OverlayRenderPath = OverlayRenderPath.CpuRaster
+    val glideN64: OverlayRenderPath = OverlayRenderPath.CpuRaster
+}
+
+/**
+ * The Linux in-game UI (item 10 sections 3, 5-7): one Compose scene at panel size whose root is
+ * the shared [InGameLayers], rasterised into item 3's overlay texture by [UiLayerProducer].
+ *
+ * Update policy: nothing shown means no composition, no rendering and the layer invisible, so the
+ * post pass skips it and a game with no pop-up costs nothing. Paused, the scene renders only when
+ * invalidated (up to panel refresh); running, at most 30 renders a second and only on a change
+ * ([OverlayPacer]). The scene and its raster surfaces are made on first show; when nothing has
+ * been shown for [FREE_AFTER_MS] they are freed, and closing the pause menu with nothing else up
+ * disposes the scene on that same rule (the 1 GB ARC-S rule).
+ *
+ * Input: pad events go to the scene only while a screen is up (the game gets none); touch goes
+ * through the shared [InGameTouch] router, and only on a device with a touchscreen.
+ */
+class InGameScene(
+    private val display: ShellDisplay,
+    private val dispatcher: ShellMainDispatcher,
+    private val platform: JoeyPlatform?,
+    val model: InGameUiModel,
+    private val actions: PauseActions,
+    refreshHz: Int = 60,
+    private val hasTouchscreen: () -> Boolean = { platform?.capsFlow?.value?.touchscreen ?: false },
+    private val touchActive: () -> Boolean = { model.screen == null },
+    private val openTap: (InGameUiModel.Tap) -> Unit = {},
+    private val wake: () -> Unit = {},
+    private val clockMs: () -> Long = { System.nanoTime() / 1_000_000 },
+    private val producerFactory: (render: (Canvas, Long) -> Unit) -> UiLayerProducer? = { render ->
+        if (UiLayerBridge.available) {
+            UiLayerProducer(display.logicalWidth, display.logicalHeight, render)
+                .takeIf { it.open() }
+        } else null
+    },
+) {
+    /** Pause menu theme (Settings › Appearance › Theme; Match system is Dark on Linux). */
+    var theme by mutableStateOf(ThemeChoice.Dark)
+    /** Pop-up/badge theme (Settings › Appearance › Pop-ups). */
+    var popupTheme by mutableStateOf(ThemeChoice.Dark)
+
+    private var lastTickNs = System.nanoTime()
+    private val pacer = OverlayPacer(refreshHz) { lastTickNs }
+    private var visibleSent: Boolean? = null
+    private var sceneHost: SceneHost? = null
+    private var producer: UiLayerProducer? = null
+    private var nothingSinceMs: Long? = null
+    private var wasScreen = false
+    private var closed = false
+
+    /** The scene exists (made on first show, freed after [FREE_AFTER_MS] with nothing shown). */
+    val created: Boolean get() = sceneHost != null
+
+    val router = InGameTouch(
+        model = model,
+        touchControls = { model.touchControls },
+        touchActive = touchActive,
+        hasTouchscreen = hasTouchscreen,
+        routeToTouchControls = true,
+        openTap = openTap,
+        toScene = { /* whole PointerEvents are forwarded in pointer(), once */ },
+    )
+
+    private fun ensureScene(): Boolean {
+        if (sceneHost != null) return producer != null
+        val host = SceneHost(display, dispatcher) {
+            pacer.invalidate()
+            wake()
+        }
+        val popupHost = PopupHost()
+        host.setContent {
+            val layers: @androidx.compose.runtime.Composable () -> Unit = {
+                CompositionLocalProvider(
+                    com.joeysretro.joey64.platform.LocalPlatformCaps provides
+                        (platform?.capsFlow?.value ?: com.joeysretro.joey64.platform.linuxCaps(
+                            touchscreen = hasTouchscreen(), deviceMotor = false)),
+                    com.joeysretro.joey64.launcher.LocalLauncherSlots provides
+                        com.joeysretro.joey64.launcher.LauncherSlots(
+                            touchEditor = { a ->
+                                com.joeysretro.joey64.launcher.screens.TouchEditor(
+                                    a.portrait, a.start, a.resetTo, a.opacity, a.macros, a.inGame, a.macrosPopup, a.onDone)
+                            }),
+                    LocalPopupHost provides popupHost,
+                ) {
+                    InGameLayers(model, actions, theme, popupTheme)
+                    PopupHostWindow(popupHost)
+                }
+            }
+            // With a platform, ScreenHost provides words/caps/keyboard/browser around the layers;
+            // without one (host tests) the layers compose on their own.
+            val p = platform
+            if (p != null) ScreenHost(platform = p) { layers() } else layers()
+        }
+        sceneHost = host
+        producer = producerFactory { canvas, ns -> host.render(canvas, ns) }
+        pacer.invalidate()
+        return producer != null
+    }
+
+    /**
+     * One shell-loop turn: renders/uploads only when something is shown and the pacer allows.
+     * True when a frame was published to the overlay texture.
+     */
+    fun tick(nanoTime: Long = System.nanoTime()): Boolean {
+        if (closed) return false
+        lastTickNs = nanoTime
+        if (!model.anythingShown.value) {
+            if (visibleSent != false) { producer?.setVisible(false); visibleSent = false }
+            // Closing the pause menu with nothing else up disposes the scene (section 7);
+            // other layers free it after FREE_AFTER_MS with nothing shown.
+            if (wasScreen) { wasScreen = false; disposeScene(); return false }
+            val since = nothingSinceMs ?: clockMs().also { nothingSinceMs = it }
+            if (sceneHost != null && clockMs() - since >= FREE_AFTER_MS) disposeScene()
+            return false
+        }
+        wasScreen = model.screen != null
+        nothingSinceMs = null
+        if (!ensureScene()) return false
+        val host = sceneHost ?: return false
+        val prod = producer ?: return false
+        if (visibleSent != true) { prod.setVisible(true); visibleSent = true }
+        if (host.frameWanted()) pacer.invalidate()
+        if (!pacer.shouldRender(visible = true, paused = model.screen != null)) return false
+        return prod.produce(nanoTime)
+    }
+
+    /** Milliseconds until a pending render may run, for the loop's wake; null when none is pending. */
+    fun wakeInMs(): Long? =
+        if (model.anythingShown.value) pacer.wakeInMs(visible = true, paused = model.screen != null) else null
+
+    /**
+     * A pad event: to the scene while a screen is up (the game gets none, as the card's window
+     * took the keys on Android); otherwise not taken, for item 9's hotkeys/session.
+     */
+    fun padEvent(event: PadKeyEvent): Boolean {
+        if (model.screen == null) return false
+        if (!ensureScene()) return true
+        sceneHost?.sendPadEvent(event)
+        pacer.invalidate()
+        wake()
+        return true
+    }
+
+    /** A pointer event through the shared router; true when the UI took it. */
+    fun pointer(event: PointerEvent): Boolean {
+        if (!hasTouchscreen()) return false
+        val changed = event.pointers.getOrNull(event.actionIndex) ?: return false
+        val fingers = when (event.action) {
+            PointerAction.MOVE -> event.pointers.map {
+                InGameTouch.Finger(it.id, InGameTouch.Action.Move, it.x, it.y)
+            }
+            PointerAction.DOWN, PointerAction.POINTER_DOWN -> listOf(
+                InGameTouch.Finger(changed.id, InGameTouch.Action.Down, changed.x, changed.y,
+                    first = event.action == PointerAction.DOWN))
+            PointerAction.UP, PointerAction.POINTER_UP -> listOf(
+                InGameTouch.Finger(changed.id, InGameTouch.Action.Up, changed.x, changed.y,
+                    last = event.action == PointerAction.UP))
+            PointerAction.CANCEL -> listOf(
+                InGameTouch.Finger(changed.id, InGameTouch.Action.Cancel, changed.x, changed.y))
+        }
+        var result = InGameTouch.Result.Pass
+        for (f in fingers) {
+            val r = router.finger(f)
+            if (r != InGameTouch.Result.Pass) result = r
+        }
+        if (result == InGameTouch.Result.Scene) {
+            if (ensureScene()) sceneHost?.sendPointer(event)
+            pacer.invalidate()
+            wake()
+            return true
+        }
+        if (result != InGameTouch.Result.Pass) {
+            pacer.invalidate()
+            wake()
+        }
+        return result != InGameTouch.Result.Pass
+    }
+
+    private fun disposeScene() {
+        visibleSent = null
+        producer?.close()
+        producer = null
+        sceneHost?.close()
+        sceneHost = null
+    }
+
+    fun close() {
+        closed = true
+        disposeScene()
+    }
+
+    companion object {
+        /** Nothing shown for this long frees the raster surface and texture (item 10 section 7). */
+        const val FREE_AFTER_MS = 5_000L
+    }
+}

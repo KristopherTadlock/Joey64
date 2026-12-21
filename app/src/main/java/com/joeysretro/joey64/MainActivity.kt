@@ -13,14 +13,13 @@ import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import androidx.compose.ui.graphics.asAndroidBitmap
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.os.VibrationEffect
 import android.os.Vibrator
-import android.os.VibratorManager
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.os.Build
@@ -42,6 +41,17 @@ import java.io.File
 import androidx.compose.ui.graphics.asImageBitmap
 import com.joeysretro.joey64.launcher.ingame.InGamePopup
 import com.joeysretro.joey64.states.GameStates
+import com.joeysretro.joey64.launcher.diskNeedsBios
+import com.joeysretro.joey64.launcher.diskNeedsCart
+import com.joeysretro.joey64.launcher.netEnded
+import com.joeysretro.joey64.launcher.romFailed
+import com.joeysretro.joey64.launcher.storage.current
+import com.joeysretro.joey64.launcher.storage.refresh
+import com.joeysretro.joey64.reports.open
+import com.joeysretro.joey64.reports.pending
+import com.joeysretro.joey64.states.clear
+import com.joeysretro.joey64.states.commitAllLater
+import androidx.core.net.toUri
 import com.joeysretro.joey64.states.StateSlots
 import com.joeysretro.joey64.controls.ControlsSet
 import com.joeysretro.joey64.controls.ControlsStore
@@ -52,6 +62,10 @@ import com.joeysretro.joey64.controls.Hotkeys
 import com.joeysretro.joey64.controls.Pak
 import com.joeysretro.joey64.controls.PakDb
 import com.joeysretro.joey64.controls.PadDevices
+import com.joeysretro.joey64.controls.filter
+import com.joeysretro.joey64.controls.toPadInfo
+import com.joeysretro.joey64.controls.answer
+import com.joeysretro.joey64.controls.cardFor
 import com.joeysretro.joey64.controls.PlayerInput
 import com.joeysretro.joey64.controls.QuitTo
 import com.joeysretro.joey64.controls.SlowMode
@@ -134,7 +148,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     // English plurals and digits where the app has no translation for the device's language (AppLanguage, issue #10).
     override fun attachBaseContext(base: android.content.Context) {
         super.attachBaseContext(base)
-        com.joeysretro.joey64.AndroidShell.install()
+        com.joeysretro.joey64.AndroidShell.install(base)
         com.joeysretro.joey64.launcher.text.AppLanguage.apply(this, base)
     }
 
@@ -460,62 +474,20 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     // it has a motor (players 2-4 since 2026-11-07); the player with the built-in controls vibrates the
     // device, and so does player 1 when nobody has the built-in controls (as before: a pad without a motor).
     private var padDeviceId = -1
-    /** Bit p: player p+1's motor is running. */
-    private var rumbling = 0
-    private val rumbleVibrators = arrayOfNulls<Vibrator>(4)
-
-    private fun padVibrator(pad: InputDevice?): Vibrator? {
-        val v = if (Build.VERSION.SDK_INT >= 31) pad?.vibratorManager?.defaultVibrator
-            else @Suppress("DEPRECATION") pad?.vibrator
-        return v?.takeIf { it.hasVibrator() }
-    }
-
-    private fun systemVibrator(): Vibrator? {
-        val sys = if (Build.VERSION.SDK_INT >= 31)
-            (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
-            else @Suppress("DEPRECATION") getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-        return sys.takeIf { it.hasVibrator() }
-    }
-
-    private fun vibratorFor(p: Int): Vibrator? {
-        // Controls › Rumble on (approved paks mockup 2026-11-08): Off shakes nothing; This device shakes the device for any controller.
-        when (controls.players.getOrNull(p)?.rumbleOn) {
-            com.joeysretro.joey64.controls.RumbleOn.Off -> return null
-            com.joeysretro.joey64.controls.RumbleOn.Device -> return systemVibrator()
-            else -> {}
-        }
-        // The pads playing as p, the one last used first; then a connected pad that is p's controller but hasn't been pressed yet.
-        val ids = playerOfDevice.filterValues { it == p }.keys.sortedByDescending { it == padDeviceId }
-        for (id in ids) padVibrator(InputDevice.getDevice(id))?.let { return it }
-        val choice = controls.players.getOrNull(p)?.device
-        if (choice is DeviceChoice.Pad) for (id in InputDevice.getDeviceIds()) {
-            val d = InputDevice.getDevice(id) ?: continue
-            if (PadDevices.isPad(d) && PadDevices.matches(choice, d)) padVibrator(d)?.let { return it }
-        }
-        val builtInPlayer = controls.players.indexOfFirst { it.device == DeviceChoice.BuiltIn }
-        if (p != builtInPlayer && !(p == 0 && builtInPlayer < 0)) return null
-        return systemVibrator()
+    // Routing is shared (RumbleRouter, item 5); Android supplies the motors.
+    private val rumbleRouter by lazy {
+        com.joeysretro.joey64.controls.RumbleRouter(com.joeysretro.joey64.controls.AndroidVibrators(this))
     }
 
     private fun setRumbling(mask: Int) {
-        for (p in 0..3) {
-            val on = (mask shr p) and 1 == 1
-            if (on == ((rumbling shr p) and 1 == 1)) continue
-            if (on) {
-                rumbleVibrators[p] = vibratorFor(p)
-                JLog.i(TAG, "rumble player ${p + 1} on: ${rumbleVibrators[p] ?: "no vibrator"}")
-                // Long one-shot, cancelled when the game switches the motor off. Rumble strength sets the amplitude on a
-                // motor that has amplitude control (the others shake at full: the row says "Full only").
-                val v = rumbleVibrators[p]
-                val pct = controls.players.getOrNull(p)?.rumbleStrength ?: 100
-                val amp = if (v != null && v.hasAmplitudeControl() && pct < 100) (255 * pct / 100).coerceIn(1, 255) else VibrationEffect.DEFAULT_AMPLITUDE
-                v?.vibrate(VibrationEffect.createOneShot(10_000, amp))
-            } else {
-                rumbleVibrators[p]?.cancel()
-                rumbleVibrators[p] = null
-            }
-        }
-        rumbling = mask
+        rumbleRouter.setRumbling(mask,
+            strength = { p -> controls.players.getOrNull(p)?.rumbleStrength ?: 100 },
+            motorFor = { p ->
+                val motor = rumbleRouter.motorFor(p, controls, playerOfDevice, padDeviceId,
+                    PadDevices.pads().map { it.toPadInfo() }, PadDevices.rules())
+                JLog.i(TAG, "rumble player ${p + 1} on: ${motor ?: "no vibrator"}")
+                motor
+            })
     }
 
     @Volatile private var resumed = false
@@ -1931,13 +1903,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 if (!hasExtra(EXTRA_SOURCE_URI)) putExtra(EXTRA_SOURCE_URI, d.toString())
                 if (!hasExtra(EXTRA_SOURCE_NAME)) displayName(d)?.let { putExtra(EXTRA_SOURCE_NAME, it) }
             }
-            putExtra(EXTRA_ROM_PATH, rom)
-            putExtra(EXTRA_SAVE_NAME, startSave ?: st.saveName)
-            gameMd5?.let { putExtra(EXTRA_KNOWN_MD5, it) } ?: removeExtra(EXTRA_KNOWN_MD5)
-            removeExtra(EXTRA_LOAD_STATE); removeExtra(EXTRA_PLAY_NOTE)
-            putExtra(EXTRA_CASUAL_STATE, false)
-            putExtra(EXTRA_WAS_HARDCORE, false)
-            putExtra(EXTRA_HARDCORE_PLAY, true)
+            GameLaunchIntents.applyTo(this, com.joeysretro.joey64.game.RestartRules.inHardcore(
+                GameLaunchIntents.fromIntent(this@MainActivity.intent, devBuild), rom, startSave ?: st.saveName, gameMd5,
+                sourceUri = getStringExtra(EXTRA_SOURCE_URI), sourceName = getStringExtra(EXTRA_SOURCE_NAME)))
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         plannedRestart("settings", "hardcore")
@@ -1975,16 +1943,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                         if (!hasExtra(EXTRA_SOURCE_URI)) putExtra(EXTRA_SOURCE_URI, d.toString())
                         if (!hasExtra(EXTRA_SOURCE_NAME)) displayName(d)?.let { putExtra(EXTRA_SOURCE_NAME, it) }
                     }
-                    putExtra(EXTRA_ROM_PATH, rom)
-                    putExtra(EXTRA_SAVE_NAME, startSave ?: st.saveName)
-                    gameMd5?.let { putExtra(EXTRA_KNOWN_MD5, it) } ?: removeExtra(EXTRA_KNOWN_MD5)
-                    if (saved) putExtra(EXTRA_LOAD_STATE, STATE_RECOVERY) else removeExtra(EXTRA_LOAD_STATE)
                     // A fresh restart of a start from another app: not Continue on Play's question (or its Always) again.
-                    if (fresh) removeExtra(EXTRA_OUTSIDE_START)
                     // Coming back from a state is a state load, so the restarted play is Casual; a Hardcore play says so
                     // with the approved Hardcore off pop-up (part B mockup 2026-11-16, screen 3).
-                    putExtra(EXTRA_CASUAL_STATE, saved)
-                    putExtra(EXTRA_WAS_HARDCORE, saved && com.joeysretro.joey64.achievements.RaHardcore.on())
+                    GameLaunchIntents.applyTo(this, com.joeysretro.joey64.game.RestartRules.forSettings(
+                        GameLaunchIntents.fromIntent(this@MainActivity.intent, devBuild), rom, startSave ?: st.saveName,
+                        gameMd5, fresh, saved, com.joeysretro.joey64.achievements.RaHardcore.on(),
+                        sourceUri = getStringExtra(EXTRA_SOURCE_URI), sourceName = getStringExtra(EXTRA_SOURCE_NAME)))
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 plannedRestart("settings", "settings")
@@ -2519,7 +2484,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     // game with no border at that moment, and a border borrowed from another slot would cut it.
                     trim = com.joeysretro.joey64.states.FramePicture.trimOf(it)
                         ?: if (slot != null && (states.savedAt(slot) ?: Long.MAX_VALUE) < BORDERS_SAVED_FROM) borrowedTrim(states, slot) else null
-                    com.joeysretro.joey64.states.GameStates.decodePicture(it)
+                    com.joeysretro.joey64.states.GameStates.decodePicture(it)?.asAndroidBitmap()
                 }
             } catch (e: Exception) { JLog.w(TAG, "held picture: can't read it: $e"); null }
             if (bmp != null) runOnUiThread {
@@ -3552,37 +3517,58 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * over the paused game. The pop-up windows can't be touched (the game keeps the pad), so the
      * game's window checks where a tap lands. Other pop-ups do nothing.
      */
-    private var tapDown: GameOverlay.Tap? = null
     private val lidTouch = com.joeysretro.joey64.controls.LidTouch()
+    private var inGameTouch: com.joeysretro.joey64.launcher.ingame.InGameTouch? = null
+    private var inGameTouchOverlay: GameOverlay? = null
+
+    /** The shared touch router for [o]'s model (item 10 section 6); Android's touch window takes its own fingers. */
+    private fun touchRouter(o: GameOverlay): com.joeysretro.joey64.launcher.ingame.InGameTouch {
+        if (inGameTouchOverlay !== o) {
+            inGameTouchOverlay = o
+            o.model.touchControls = touch?.controls
+            inGameTouch = com.joeysretro.joey64.launcher.ingame.InGameTouch(
+                model = o.model,
+                touchControls = { touch?.controls },
+                touchActive = { touchActive() },
+                routeToTouchControls = false,
+                openTap = { openAchievementsAt(it) },
+                tapAt = { x, y -> o.tapAt(x, y) },
+            )
+        }
+        return inGameTouch!!
+    }
+
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        lidTouch.filter(ev) { tapDown = null; super.dispatchTouchEvent(it) }?.let { return it }
+        // Only the lid filter and the MotionEvent conversion stay here; InGameTouch decides.
+        lidTouch.filter(ev) { inGameTouch?.retract(); super.dispatchTouchEvent(it) }?.let { return it }
         val o = overlay
         if (o == null || menuOpen) return super.dispatchTouchEvent(ev)
-        when (ev.actionMasked) {
-            MotionEvent.ACTION_DOWN -> tapDown = o.tapAt(ev.rawX, ev.rawY)?.takeIf { opensAchievements(it) }
-            MotionEvent.ACTION_UP -> {
-                val down = tapDown
-                tapDown = null
-                if (down != null && o.tapAt(ev.rawX, ev.rawY) == down) { openAchievementsAt(down); return true }
-            }
-            MotionEvent.ACTION_CANCEL -> tapDown = null
+        val action = when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN ->
+                com.joeysretro.joey64.launcher.ingame.InGameTouch.Action.Down
+            MotionEvent.ACTION_MOVE -> com.joeysretro.joey64.launcher.ingame.InGameTouch.Action.Move
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP ->
+                com.joeysretro.joey64.launcher.ingame.InGameTouch.Action.Up
+            MotionEvent.ACTION_CANCEL -> com.joeysretro.joey64.launcher.ingame.InGameTouch.Action.Cancel
+            else -> return super.dispatchTouchEvent(ev)
         }
-        if (tapDown != null) return true
-        if (touch?.touchedWhileHidden(ev) == true) return true
-        return super.dispatchTouchEvent(ev)
+        val i = ev.actionIndex
+        val result = touchRouter(o).finger(
+            com.joeysretro.joey64.launcher.ingame.InGameTouch.Finger(
+                id = ev.getPointerId(i), action = action, x = ev.getX(i), y = ev.getY(i),
+                first = ev.actionMasked == MotionEvent.ACTION_DOWN,
+                last = ev.actionMasked == MotionEvent.ACTION_UP,
+                rawX = ev.rawX, rawY = ev.rawY,
+            ))
+        return when (result) {
+            com.joeysretro.joey64.launcher.ingame.InGameTouch.Result.Scene,
+            com.joeysretro.joey64.launcher.ingame.InGameTouch.Result.Pass -> super.dispatchTouchEvent(ev)
+            else -> true
+        }
     }
 
-    private fun opensAchievements(t: GameOverlay.Tap) = when (t) {
-        is GameOverlay.Tap.Badges, GameOverlay.Tap.Timer -> true
-        is GameOverlay.Tap.Popup -> t.popup.kind in setOf(InGamePopup.Kind.Achievement, InGamePopup.Kind.Progress,
-            InGamePopup.Kind.Leaderboard, InGamePopup.Kind.LeaderboardResult,
-            InGamePopup.Kind.ChallengeFailed, InGamePopup.Kind.Game) || signsIn(t)
-    }
-
-    private fun signsIn(t: GameOverlay.Tap) = t is GameOverlay.Tap.Popup && t.popup.key == "ra" && t.popup.kind == InGamePopup.Kind.Account
-
-    private fun openAchievementsAt(t: GameOverlay.Tap) {
-        if (signsIn(t)) {
+    private fun openAchievementsAt(t: com.joeysretro.joey64.launcher.ingame.InGameUiModel.Tap) {
+        if (com.joeysretro.joey64.launcher.ingame.InGameTouch.signsIn(t)) {
             overlay?.hide("ra")
             if (!openMenu(retry = { openAchievementsAt(t) })) return
             overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.SignIn
@@ -3590,15 +3576,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         // A leaderboard pop-up opens the Leaderboards tab on its board, the timer on the board running (approved 2026-11-04).
         val board = when {
-            t is GameOverlay.Tap.Timer -> com.joeysretro.joey64.launcher.ingame.PauseScreen.RUNNING_BOARD
-            t is GameOverlay.Tap.Popup && t.popup.kind in setOf(InGamePopup.Kind.Leaderboard, InGamePopup.Kind.LeaderboardResult) ->
+            t is com.joeysretro.joey64.launcher.ingame.InGameUiModel.Tap.Timer -> com.joeysretro.joey64.launcher.ingame.PauseScreen.RUNNING_BOARD
+            t is com.joeysretro.joey64.launcher.ingame.InGameUiModel.Tap.Popup && t.popup.kind in setOf(InGamePopup.Kind.Leaderboard, InGamePopup.Kind.LeaderboardResult) ->
                 t.popup.key.substringAfter('-', "").toIntOrNull()
             else -> null
         }
         val id = when (t) {
-            is GameOverlay.Tap.Badges -> t.newest
-            is GameOverlay.Tap.Popup -> if (board != null) null else t.popup.key.substringAfter('-', "").toIntOrNull()
-            GameOverlay.Tap.Timer -> null
+            is com.joeysretro.joey64.launcher.ingame.InGameUiModel.Tap.Badges -> t.newest
+            is com.joeysretro.joey64.launcher.ingame.InGameUiModel.Tap.Popup -> if (board != null) null else t.popup.key.substringAfter('-', "").toIntOrNull()
+            com.joeysretro.joey64.launcher.ingame.InGameUiModel.Tap.Timer -> null
         }
         if (!openMenu(retry = { openAchievementsAt(t) })) return
         overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Achievements(id, board = board)
@@ -3664,7 +3650,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 com.joeysretro.joey64.states.GameStates.decodePicture(it, 2)
             }
             com.joeysretro.joey64.launcher.ingame.SlotView(f.slot, slotName(f.slot), f.savedAt,
-                bmp?.asImageBitmap())
+                bmp)
         }
 
     private val pauseActions = object : com.joeysretro.joey64.launcher.ingame.PauseActions {
@@ -4738,8 +4724,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         override fun onEmptyTap(downX: Float, downY: Float, upX: Float, upY: Float) {
             // A tap on an achievement pop-up under the controls opens it, as on the game's own window.
             val o = overlay ?: return
-            val d = o.tapAt(downX, downY)?.takeIf { opensAchievements(it) } ?: return
-            if (o.tapAt(upX, upY) == d) openAchievementsAt(d)
+            touchRouter(o).emptyTap(downX, downY, upX, upY)
         }
     }
 
@@ -5205,7 +5190,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // The game's own save is written to Joey64's own files first (a picked data folder gets a copy).
         val tree = if (what == com.joeysretro.joey64.saves.NoSpace.What.GameSave) null
             else com.joeysretro.joey64.launcher.storage.DataFolders.current(this).treeUri
-        val place = com.joeysretro.joey64.saves.NoSpace.placeOf(this, tree)
+        val place = com.joeysretro.joey64.saves.NoSpace.placeOf(this, tree?.toUri())
         val free = devFree ?: place.free
         if (free == null || !com.joeysretro.joey64.saves.NoSpace.isFull(free, need)) return false
         JLog.e(TAG, "not enough space: ${what.name} needs $need bytes, ${place.kind} storage has $free free")
@@ -5725,7 +5710,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         debugEnv?.let { unregisterReceiver(it) }
         destroyed = true
         stats?.destroy()
-        netChip?.remove()
+        netChip?.destroy()
         raPopups?.stop()
         raCache?.stop()
         touch?.destroy()
@@ -5902,7 +5887,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         /** The environment keys Settings set at the last game start (not --es env's), cleared at the next one. */
         private val settingsEnvKeys = HashSet<String>()
         /** A core in one frame this long is stuck (a frame takes ms): no quit save is taken from it. */
-        private const val STUCK_MS = 2000L
+        private const val STUCK_MS = com.joeysretro.joey64.game.QuitRules.STUCK_MS
         /** The folder picker for a file:// game ([askFileFolder]); GameOverlay's registry codes start at 0x10000. */
         private const val REQ_FILE_FOLDER = 4201
         /**
@@ -5960,55 +5945,55 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         /** An intent for the game screen through [GAME_START]: use it for every start from inside Joey64. */
         fun gameStart(context: Context): Intent = Intent().setClassName(context, GAME_START)
         /** switchGame -> the next process: the ROM already unpacked, and its save name. */
-        const val EXTRA_ROM_PATH = "com.joeysretro.joey64.ROM_PATH"
-        const val EXTRA_SAVE_NAME = "com.joeysretro.joey64.SAVE_NAME"
+        const val EXTRA_ROM_PATH = com.joeysretro.joey64.game.GameLaunch.EXTRA_ROM_PATH
+        const val EXTRA_SAVE_NAME = com.joeysretro.joey64.game.GameLaunch.EXTRA_SAVE_NAME
         /** switchGame -> the next process: this game was sent by another app, so Continue on Play applies ([outsideStart]). */
-        const val EXTRA_OUTSIDE_START = "com.joeysretro.joey64.OUTSIDE_START"
+        const val EXTRA_OUTSIDE_START = com.joeysretro.joey64.game.GameLaunch.EXTRA_OUTSIDE_START
         /** The launcher: load this state once the game is up, [STATE_AUTO] (Continue) or [STATE_RECOVERY] (after a crash). */
-        const val EXTRA_LOAD_STATE = "com.joeysretro.joey64.LOAD_STATE"
+        const val EXTRA_LOAD_STATE = com.joeysretro.joey64.game.GameLaunch.EXTRA_LOAD_STATE
         /** The launcher: [EXTRA_LOAD_STATE] is a state the user chose to play in Casual with Hardcore wanted ("Play from this state?"). */
-        const val EXTRA_CASUAL_STATE = "com.joeysretro.joey64.CASUAL_STATE"
+        const val EXTRA_CASUAL_STATE = com.joeysretro.joey64.game.GameLaunch.EXTRA_CASUAL_STATE
         /** A Restart now from a Hardcore play: the restarted play is Casual (it loads a state) and says so. */
-        const val EXTRA_WAS_HARDCORE = "com.joeysretro.joey64.WAS_HARDCORE"
+        const val EXTRA_WAS_HARDCORE = com.joeysretro.joey64.game.GameLaunch.EXTRA_WAS_HARDCORE
         /** Hardcore turned on mid-game in an overclocked play ([restartInHardcore]): this start plays in Hardcore. */
-        const val EXTRA_HARDCORE_PLAY = "com.joeysretro.joey64.HARDCORE_PLAY"
+        const val EXTRA_HARDCORE_PLAY = com.joeysretro.joey64.game.GameLaunch.EXTRA_HARDCORE_PLAY
         /** The ROM as the user has it (the archive in the ROMs folder), for recently played. */
-        const val EXTRA_SOURCE_URI = "com.joeysretro.joey64.SOURCE_URI"
-        const val EXTRA_SOURCE_NAME = "com.joeysretro.joey64.SOURCE_NAME"
+        const val EXTRA_SOURCE_URI = com.joeysretro.joey64.game.GameLaunch.EXTRA_SOURCE_URI
+        const val EXTRA_SOURCE_NAME = com.joeysretro.joey64.game.GameLaunch.EXTRA_SOURCE_NAME
         /** The library's title (pause menu, recently played). */
-        const val EXTRA_TITLE = "com.joeysretro.joey64.TITLE"
+        const val EXTRA_TITLE = com.joeysretro.joey64.game.GameLaunch.EXTRA_TITLE
         /** The ROM's MD5 (.z64 order), from the launcher: Auto pak looks it up without hashing the ROM again. */
-        const val EXTRA_MD5 = "com.joeysretro.joey64.MD5"
+        const val EXTRA_MD5 = com.joeysretro.joey64.game.GameLaunch.EXTRA_MD5
         /** The library's header game code ("NALE"): a game's default Crop edges known before the held picture goes up. */
-        const val EXTRA_GAME_CODE = "com.joeysretro.joey64.GAME_CODE"
+        const val EXTRA_GAME_CODE = com.joeysretro.joey64.game.GameLaunch.EXTRA_GAME_CODE
         /**
          * Joey64's own restarts and switches (switchGame, Restart now): the ROM's MD5 as it was hashed off the main thread
          * for the start before, so the next start's Auto renderer needn't hash it in onCreate (code audit 3, M18). Unlike
          * [EXTRA_MD5] it doesn't mean the library started the game.
          */
-        const val EXTRA_KNOWN_MD5 = "com.joeysretro.joey64.KNOWN_MD5"
+        const val EXTRA_KNOWN_MD5 = com.joeysretro.joey64.game.GameLaunch.EXTRA_KNOWN_MD5
         /**
          * The launcher's mark for a game on the state-request wanted list (boolean): the host keeps the state ring in
          * [stateRingDir] this play. Read after quit: meta.json there, {"version":1,"playSeconds":N,"entries":[{"path",
          * "takenAt" (ms since 1970),"playAt" (s of play),"drew3d"}]}, oldest first; a new play of the game starts it over.
          */
-        const val EXTRA_STATE_RING = "com.joeysretro.joey64.STATE_RING"
+        const val EXTRA_STATE_RING = com.joeysretro.joey64.game.GameLaunch.EXTRA_STATE_RING
         /** Where the host keeps a game's state ring (EXTRA_STATE_RING). */
         fun stateRingDir(ctx: android.content.Context, md5: String): File = File(ctx.filesDir, "states/ring/$md5")
         private const val SESSION_TICK_MS = 5_000L
         /** A 64DD disk's cartridge, as a content URI (F-Zero X Expansion Kit: F-Zero X (Japan)); without it a disk boots alone. */
-        const val EXTRA_DD_CART = "com.joeysretro.joey64.DD_CART"
+        const val EXTRA_DD_CART = com.joeysretro.joey64.game.GameLaunch.EXTRA_DD_CART
         /** Play together: host a room, "port:players:auto" (N64_NETPLAY_SERVE); with [EXTRA_NETPLAY_JOIN] "127.0.0.1:port:own player". */
-        const val EXTRA_NETPLAY_HOST = "com.joeysretro.joey64.NETPLAY_HOST"
+        const val EXTRA_NETPLAY_HOST = com.joeysretro.joey64.game.GameLaunch.EXTRA_NETPLAY_HOST
         /** Play together: join the room at "host:port:player" (N64_NETPLAY). */
-        const val EXTRA_NETPLAY_JOIN = "com.joeysretro.joey64.NETPLAY_JOIN"
+        const val EXTRA_NETPLAY_JOIN = com.joeysretro.joey64.game.GameLaunch.EXTRA_NETPLAY_JOIN
         /** Play together: this player's name in the room (N64_NETPLAY_NAME). */
-        const val EXTRA_NETPLAY_NAME = "com.joeysretro.joey64.NETPLAY_NAME"
+        const val EXTRA_NETPLAY_NAME = com.joeysretro.joey64.game.GameLaunch.EXTRA_NETPLAY_NAME
         /** Play together, the host: the joiners' one-time keys by place, "k1,k2,k3,k4" (N64_NETPLAY_KEYS, read by the room). */
-        const val EXTRA_NETPLAY_KEYS = "com.joeysretro.joey64.NETPLAY_KEYS"
+        const val EXTRA_NETPLAY_KEYS = com.joeysretro.joey64.game.GameLaunch.EXTRA_NETPLAY_KEYS
         /** Play together, a joiner: its one-time key (N64_NETPLAY_KEY: the core registers with it). */
-        const val EXTRA_NETPLAY_KEY = "com.joeysretro.joey64.NETPLAY_KEY"
-        private val NETPLAY_ENV = listOf("N64_NETPLAY", "N64_NETPLAY_SERVE", "N64_NETPLAY_NAME", "N64_NETPLAY_KEYS", "N64_NETPLAY_KEY", "N64_NETPLAY_RB_CAP")
+        const val EXTRA_NETPLAY_KEY = com.joeysretro.joey64.game.GameLaunch.EXTRA_NETPLAY_KEY
+        private val NETPLAY_ENV = com.joeysretro.joey64.game.GameEnv.NETPLAY_ENV
         /** Extras only Joey64's own starts may carry ([fromJoey64]); a start from another app has them dropped. */
         private val LAUNCHER_EXTRAS = listOf(EXTRA_ROM_PATH, EXTRA_SAVE_NAME, EXTRA_LOAD_STATE, EXTRA_SOURCE_URI, EXTRA_SOURCE_NAME,
             EXTRA_TITLE, EXTRA_MD5, EXTRA_GAME_CODE, EXTRA_KNOWN_MD5, EXTRA_DD_CART, EXTRA_NETPLAY_HOST, EXTRA_NETPLAY_JOIN, EXTRA_NETPLAY_NAME,
@@ -6016,9 +6001,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             com.joeysretro.joey64.launcher.library.GameLauncher.EXTRA_IS_DISK, com.joeysretro.joey64.launcher.library.GameLauncher.EXTRA_NEEDS_CART)
         const val STATE_AUTO = "auto"
         /** Play's popup set Continue on Play (Y, Always do this; approved E4 2026-11-11): the line shown as the game opens. */
-        const val EXTRA_PLAY_NOTE = "com.joeysretro.joey64.PLAY_NOTE"
+        const val EXTRA_PLAY_NOTE = com.joeysretro.joey64.game.GameLaunch.EXTRA_PLAY_NOTE
         /** A driver-trial restart's one-time token for the outside start's Continue on Play answer (prefs [TRIAL_RESTART_PREFS]). */
-        const val EXTRA_TRIAL_TOKEN = "com.joeysretro.joey64.TRIAL_TOKEN"
+        const val EXTRA_TRIAL_TOKEN = com.joeysretro.joey64.game.GameLaunch.EXTRA_TRIAL_TOKEN
         const val TRIAL_RESTART_PREFS = "trial_restart"
         const val STATE_RECOVERY = "recovery"
         /** How long the GPU-lost pop-up shows before the game screen closes. */
@@ -6037,7 +6022,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         private const val PORTRAIT_TOP_PER_MILLE = 48
         /** A touch fast-forward held this long is "while held"; shorter is a tap. */
         private const val TOUCH_HOLD_MS = 400L
-        private const val UPSCALE_KEY = "mupen64plus-parallel-rdp-upscaling"
+        private const val UPSCALE_KEY = com.joeysretro.joey64.game.CoreOptions.UPSCALE_KEY
         /** parallel-RDP's Resolution steps for the Upscale hotkeys (the Duo stops at 2x, [capUpscaling]). */
         private val UPSCALES = listOf("1x", "2x", "4x", "8x")
         private const val VOLUME_FIRST_REPEAT_MS = 400L
