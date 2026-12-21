@@ -26,7 +26,7 @@ Android runs a game in `MainActivity` on an Android `Surface`, with the in-game 
 
 ## Goal
 
-On a Linux handheld, the same binary that runs the launcher runs one game per process in game mode, with the same restart, quit and recovery behaviour as Android; the game renders through GLideN64 on EGL/GLES (every first device) or parallel-RDP on Vulkan where a driver exists; the in-game UI is composited by both renderers after every picture effect; pacing, audio and suspend/resume behave as Android's do; and the round trip stays within port design §9's targets, measured.
+On a Linux handheld, the same binary that runs the launcher runs one game per process in game mode, with the same restart, quit and recovery behaviour as Android; the game renders through parallel-RDP on Vulkan where a driver exists (the ARC once thimsy-os enables PanVK, item 15's T3) or GLideN64 on EGL/GLES (the fallback, and today's ARC image); the in-game UI is composited by both renderers after every picture effect; pacing, audio and suspend/resume behave as Android's do; and the round trip stays within port design §9's targets, measured.
 
 ## Shared core and platform layers
 
@@ -69,7 +69,7 @@ Shared-core share: by the design's file list, an estimate of 7 shared native fil
 - The shell thread, the Compose scene host, `Dispatchers.Main`, JVM flags and the launcher side of the contract skeleton: item 1 (this item builds on them).
 - What the game session does at start, restart, quit and recovery (which extras mean what, what is saved, Continue on Play, hotkey dispatch): item 9. This item gives it the transport and the hooks.
 - The in-game UI content (pause menu, pop-ups, badges, stats, net chip, held picture, touch controls) drawn into the layer: item 10. Detailed input rules: items 5 and 10.
-- Renderer Auto, the `GpuRules` Linux profile, the screen orientation setting, refresh changes and Vulkan on RK3566 (plan question 2): item 11.
+- Renderer Auto, the `GpuRules` Linux profile, the screen orientation setting, refresh changes and the Vulkan path on RK3566 (plan question 2, decided 2026-12-21: plan for Vulkan): item 11; the image's PanVK and SDL2 Vulkan: item 15's T3.
 - Where the suspend, power-button and lid signals come from, and launcher-mode power behaviour: item 13.
 - The `joey64 <rom>` command line and the exit codes it returns to a frontend: item 14.
 - thimsy-os definitions and hooks: item 15.
@@ -111,7 +111,7 @@ Item 1's supervisor (`bin/joey64`, `linuxApp/src/main/cpp/joey64_run.c`) is comp
 
 Item 2 defines the host's surface-handle type and the platform split; on Linux the handle is the `SDL_Window*` plus the renderer kind. This item fills the Linux side and leaves the Android code paths (`egl_context.cpp:57-71`, `vk_context.cpp:450-468`) as they are.
 
-**GLES (GLideN64), the path every first device takes.** SDL2's KMSDRM driver makes its EGL display on a GBM device and its window surface on a GBM surface, and does its own page flips inside `SDL_GL_SwapWindow`. If the host created its own EGL display and surface, it would also have to do SDL's page flipping; so on Linux the host uses SDL's EGL:
+**GLES (GLideN64), the fallback path and today's ARC image's only one.** SDL2's KMSDRM driver makes its EGL display on a GBM device and its window surface on a GBM surface, and does its own page flips inside `SDL_GL_SwapWindow`. If the host created its own EGL display and surface, it would also have to do SDL's page flipping; so on Linux the host uses SDL's EGL:
 
 - `egl_context_sdl.cpp` (Linux only) implements `init`, `attachWindow`, `makeCurrent`, `setSwapInterval` and the swap: `SDL_GL_SetAttribute` for an ES context, trying 3.2, 3.1, 3.0 as `egl_context.cpp:29-33` does, with RGBA8, depth 24 and stencil 8 as `:19-23`. Those values are lifted into one table, `egl_config.h` (colour bits, depth, stencil, the ES minor versions in order), which `egl_context.cpp` and `egl_context_sdl.cpp` both read, so the two context paths cannot drift; Android's attribute list and order are unchanged. It then uses `SDL_GL_CreateContext`, `SDL_GL_MakeCurrent`, `SDL_GL_SetSwapInterval`, and `SDL_GL_SwapWindow` in place of `eglSwapBuffers` (`egl_context.cpp:142`, `:187`). The window exists before the host starts, so Android's 1x1 pbuffer phase (`:36-38`) is not needed.
 - Everything else in `egl_context.cpp` (FBOs, crop, post, look, librashader, capture) is GLES code and is shared unchanged.
@@ -119,7 +119,7 @@ Item 2 defines the host's surface-handle type and the platform split; on Linux t
 
 **Vulkan (parallel-RDP), where a driver with `VK_KHR_display` exists.** `vk_surface_sdl.cpp` (Linux only): the loader is the system `libvulkan.so.1`; instance extensions come from `SDL_Vulkan_GetInstanceExtensions` (`VK_KHR_surface`, `VK_KHR_display`) in place of the Android pair (`vk_context.cpp:287`); the surface comes from `SDL_Vulkan_CreateSurface`; when `currentExtent` is undefined the size is `SDL_Vulkan_GetDrawableSize` in place of `ANativeWindow_getWidth/Height` (`vk_context.cpp:517-521`). Swapchain creation, the 250 ms retry and `swapWatch` are shared: a device whose display surface never yields a swapchain gets the same `swapWatch` restart into GLideN64 Android has (`MainActivity.kt:1386-1397`; exit 12 with kind `fallback`). Custom drivers stay Android-only (port design D6).
 
-**When Vulkan is unavailable.** SDL built without Vulkan (thimsy-os's SDL2 is, `linux/package/thimsy-sdl2/thimsy-sdl2.mk:79`), no ICD, or no `VK_KHR_display`: item 11's Auto picks GLideN64 and hides parallel-RDP. On the ARC devices this is always the case (thimsy-os D11, `docs/linux/DECISIONS.md:80`); whether that changes is plan question 2, item 11's.
+**When Vulkan is unavailable.** SDL built without Vulkan (thimsy-os's SDL2 is today, `linux/package/thimsy-sdl2/thimsy-sdl2.mk:79`), no ICD, or no `VK_KHR_display`: item 11's Auto picks GLideN64 and hides parallel-RDP. On the ARC devices this is the case on today's image (thimsy-os D11, `docs/linux/DECISIONS.md:80`). Kristopher decided on 2026-12-21 to plan for Vulkan there (plan question 2): once thimsy-os enables PanVK and builds its SDL2 with Vulkan (item 15's T3), the ARC takes the Vulkan path above, and this paragraph still covers an image without it.
 
 ### 4. The UI layer
 
@@ -242,13 +242,13 @@ Added to item 1's report (`docs/linux/measurements/`) on the same devices, with 
 - Item 2: the host built for Linux, its surface-handle type and platform split, the SDL2 audio backend, JNI loading, the fake core used in host tests.
 - Consumers: item 9 (session logic over this contract; its shared `GameLaunch` fills `extras` and its `GameSession` implements `GameLifecycleHooks`), item 10 (UI drawn into the layer), item 11 (renderer Auto, Vulkan on RK3566, orientation), item 13 (power signals), item 14 (external exit codes).
 - PR 1 (73097018): `QuitTo`, `PadKey`, the shared session pieces that exist (`StateFormat`, `SlotDates`).
-- thimsy-os: Vulkan off on RK3566 (`docs/linux/DECISIONS.md:80`, D11), so the ARC devices exercise the GLES path only; SDL2 with KMSDRM, GLES and no Vulkan (`thimsy-sdl2.mk:64-79`).
+- thimsy-os: Vulkan off on RK3566 on today's image (`docs/linux/DECISIONS.md:80`, D11), and SDL2 with KMSDRM, GLES and no Vulkan (`thimsy-sdl2.mk:64-79`). Item 15's T3 turns on PanVK and SDL2's Vulkan for Joey64 (Kristopher, 2026-12-21): the ARC devices then exercise the Vulkan surface path, and the GLES path as the fallback; both are tested.
 
 ## Risks
 
 - **SDL's GL calls from the emulation thread.** SDL2 expects GL calls on the thread that made the context current; the design keeps every GL call (context creation included) on the emulation thread, and the shell thread never touches GL in game mode. A KMSDRM swap racing SDL's event pump is checked under load (device check 6).
 - **CPU raster cost.** A full-screen menu at 1920x1080 is about 8 MB per redraw. Mitigations: dirty tiles, 30 Hz while running, the half-size tier option; G5 measures it on the ARC-S.
-- **`VK_KHR_display` behaviour** varies by Mesa driver (swapchain sizes, transforms, present modes). `swapWatch`'s fallback to GLideN64 covers the no-swapchain case.
+- **`VK_KHR_display` behaviour** varies by Mesa driver (swapchain sizes, transforms, present modes), and PanVK's on the ARC's Bifrost GPU has not been run (check 15). `swapWatch`'s fallback to GLideN64 covers the no-swapchain case.
 - **Two processes' worth of startup per game.** JVM start sits on the transition path twice per play; class-data sharing (item 1) is the mitigation, G3/G4 measure it.
 - **Suspend without notice.** Some firmwares freeze or suspend without a signal; the resume detector catches resume, but nothing can write the recovery state before an unannounced suspend. The timed recovery state (item 9) remains the safety net, as it is for an Android process killed without `onStop`.
 - **Shared renderer code.** The UI and rotation passes touch `vk_context.cpp` and `egl_context.cpp`, which Android ships; inert paths and the Android checks below guard it.
@@ -268,7 +268,7 @@ Added to item 1's report (`docs/linux/measurements/`) on the same devices, with 
 - `linuxApp/src/test/cpp/ui_composite_vk_test.cpp` (lavapipe, offscreen image in place of a display surface): the same for the Vulkan UI and turn passes.
 - Host tests prove protocol and pixels on desktop Mesa only; KMS, Panfrost and `VK_KHR_display` behaviour are device checks (port design §9).
 
-### Device (RG ARC-D and ARC-S; Vulkan checks on a device with a Vulkan driver, if one is available)
+### Device (RG ARC-D and ARC-S; checks 1 to 14 on the GLES path, today's image or Renderer GLideN64; check 15 on the Vulkan path, an ARC image with item 15's T3)
 
 1. From the library, A starts the test ROM in game mode with GLideN64; the log names the GL renderer and the game runs at full speed.
 2. Open the pause menu: it draws over the game, moves with the D-pad without lag, and Resume continues; the game was paused underneath.
@@ -284,7 +284,7 @@ Added to item 1's report (`docs/linux/measurements/`) on the same devices, with 
 12. Suspend and resume 20 times mid-game and 5 times with the menu open: picture, sound and pad return; the menu stays paused.
 13. Unplug and replug headphones (ARC-D/ARC-S where the jack exists): sound continues.
 14. G1 to G7 recorded.
-15. Vulkan device only: parallel-RDP starts on `VK_KHR_display`, checks 2 to 4 and 12 pass; with a swapchain forced to fail (`N64_SWAP_FAIL_TEST=1`, `vk_context.cpp:493-495`) the game restarts in GLideN64.
+15. Vulkan path (ARC with T3, or another Vulkan device): parallel-RDP starts on `VK_KHR_display`, checks 2 to 9 and 12 pass; with a swapchain forced to fail (`N64_SWAP_FAIL_TEST=1`, `vk_context.cpp:493-495`) the game restarts in GLideN64; on an image without T3 the same build plays GLideN64 with item 11's log line.
 
 **Android** (this item changes `vk_context.cpp` and `egl_context.cpp`; on one Vulkan and one GLES-only Android handheld):
 
@@ -304,7 +304,7 @@ Added to item 1's report (`docs/linux/measurements/`) on the same devices, with 
 - [ ] `GameLifecycle` implements section 9's table, SIGTERM and master loss, and does each state's work only through `GameLifecycleHooks` (no pause, save or resume logic of its own in `:linuxApp`).
 - [ ] `StartRequest` holds only the envelope; the `extras` names are Android's and, once item 9 lands, are read and written only by `GameLaunch`.
 - [ ] `egl_context.cpp` and `egl_context_sdl.cpp` take their EGL attributes and ES versions from `egl_config.h`; Android's chosen config and context version are unchanged (Android check 1's log lines).
-- [ ] Host tests pass; Linux device checks 1 to 14 pass on both ARC models, 15 where a Vulkan device is available; Android checks 1 to 5 pass.
+- [ ] Host tests pass; Linux device checks 1 to 14 pass on both ARC models on the GLES path, and 15 on both models once item 15's T3 image exists; Android checks 1 to 5 pass.
 - [ ] G1 to G7 are in the measurements report, with any missed target stated with its number and tuning.
 
 ## Success criteria
