@@ -1,7 +1,7 @@
 package com.joeysretro.joey64.launcher.screens
 
 import com.joeysretro.joey64.Str
-import android.view.KeyEvent
+import com.joeysretro.joey64.platform.PadKey
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -93,9 +93,9 @@ fun StickFeelPopup(player: Int, setup: PlayerSetup, changed: Set<String>, allGam
     JoeyDialog(onDismiss = onDismiss, width = 700.dp,
         hints = listOf(if (row in STEP_ROWS) Hint("◀▶", resString(Str.hint_change)) else Hint("A", resString(Str.hint_change)), y,
             Hint("B", resString(Str.hint_close))),
-        onPadButton = { code -> if (code == KeyEvent.KEYCODE_BUTTON_Y) onReset(row) }) {
+        onPadButton = { code -> if (code == PadKey.BUTTON_Y) onReset(row) }) {
         Column {
-            StickWatch { axes = it } // the dialog's own window
+            StickWatch { axes = it }
             PopupTitle(resString(Str.stickfeel_title, player + 1))
             com.joeysretro.joey64.launcher.components.TwoColumns(Modifier.weight(1f, fill = false), gap = 18.dp, left = {
                     @Composable

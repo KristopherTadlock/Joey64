@@ -1,11 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
 import com.joeysretro.joey64.Str
-import android.hardware.input.InputManager
-import android.os.Handler
-import android.os.Looper
-import android.view.InputDevice
-import android.view.KeyEvent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.launcher.text.resString
 import com.joeysretro.joey64.JLog
@@ -27,8 +21,6 @@ import com.joeysretro.joey64.controls.ConnectSettings
 import com.joeysretro.joey64.controls.ControlsStore
 import com.joeysretro.joey64.controls.NewPadCard
 import com.joeysretro.joey64.controls.NewPads
-import com.joeysretro.joey64.controls.answer
-import com.joeysretro.joey64.controls.cardFor
 import com.joeysretro.joey64.launcher.components.Hint
 import com.joeysretro.joey64.launcher.components.JoeyDialog
 import com.joeysretro.joey64.launcher.components.JoeyRow
@@ -36,6 +28,8 @@ import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.SectionLabel
 import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
+import com.joeysretro.joey64.platform.PadKey
+import com.joeysretro.joey64.platform.padEvent
 
 /**
  * The new controller card (approved newpad3 mockup 2026-11-17, joey64-notes docs/img/newpad3.png, "Approve as drawn"),
@@ -74,10 +68,10 @@ fun NewControllerCard(card: NewPadCard, onSettings: (ConnectSettings) -> Unit, i
 @Composable
 private fun CycleRow(label: String, detail: String?, value: String, onStep: (Int) -> Unit) {
     JoeyRow(label, Modifier.onPreviewKeyEvent { e ->
-        val n = e.nativeKeyEvent
-        val step = when (n.keyCode) { KeyEvent.KEYCODE_DPAD_LEFT -> -1; KeyEvent.KEYCODE_DPAD_RIGHT -> 1; else -> 0 }
+        val n = e.padEvent()
+        val step = when (n.code) { PadKey.DPAD_LEFT -> -1; PadKey.DPAD_RIGHT -> 1; else -> 0 }
         if (step == 0) return@onPreviewKeyEvent false
-        if (n.action == KeyEvent.ACTION_DOWN) onStep(step)
+        if (n.down) onStep(step)
         true
     }, value = "◀ $value ▶", detail = detail, sideways = true) { onStep(1) }
 }
@@ -90,8 +84,8 @@ private fun CycleRow(label: String, detail: String?, value: String, onStep: (Int
  */
 @Composable
 internal fun NewControllerHost(enabled: Boolean) {
-    val context = LocalContext.current
-    val store = remember { ControlsStore(java.io.File(context.filesDir, "controls")) }
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
+    val store = remember { ControlsStore(java.io.File(platform.dirs.files, "controls")) }
     val cardsOpen = com.joeysretro.joey64.launcher.components.LocalPopupHost.current?.openCount ?: 0
     // Device ids waiting, with whether each connected while the launcher was up.
     var queue by remember { mutableStateOf(listOf<Pair<Int, Boolean>>()) }
@@ -99,21 +93,24 @@ internal fun NewControllerHost(enabled: Boolean) {
     fun offer(id: Int, event: Boolean) {
         if (queue.none { it.first == id } && shown?.first != id) queue = queue + (id to event)
     }
-    DisposableEffect(Unit) {
-        val im = context.getSystemService(InputManager::class.java)
-        val l = object : InputManager.InputDeviceListener {
-            // Not while a game is up (the launcher stays under it in this process): the game's own card asks, and this
-            // one asked again over the library on the way back (settings audit round 2, P4).
-            override fun onInputDeviceAdded(id: Int) { if (!com.joeysretro.joey64.MainActivity.gameRunning) offer(id, true) }
-            override fun onInputDeviceRemoved(id: Int) {
-                queue = queue.filter { it.first != id }
-                if (shown?.first == id) shown = null
+    DisposableEffect(platform) {
+        // Item 8: item 5's connected-pads feed, not an InputManager listener of its own.
+        // Not while a game is up (the launcher stays under it in this process): the game's own
+        // card asks, and this one asked again over the library on the way back (settings audit
+        // round 2, P4).
+        val listener = object : com.joeysretro.joey64.controls.ConnectedPads.Listener {
+            override fun added(info: com.joeysretro.joey64.controls.PadInfo) {
+                if (!platform.ports.video.gameRunning) offer(info.id, true)
             }
-            override fun onInputDeviceChanged(id: Int) {}
+            override fun removed(info: com.joeysretro.joey64.controls.PadInfo) {
+                queue = queue.filter { it.first != info.id }
+                if (shown?.first == info.id) shown = null
+            }
+            override fun changed(info: com.joeysretro.joey64.controls.PadInfo) {}
         }
-        im?.registerInputDeviceListener(l, Handler(Looper.getMainLooper()))
-        for (id in InputDevice.getDeviceIds()) offer(id, false)
-        onDispose { im?.unregisterInputDeviceListener(l) }
+        platform.connectedPads.addListener(listener)
+        for (info in platform.connectedPads.devices.value) offer(info.id, false)
+        onDispose { platform.connectedPads.removeListener(listener) }
     }
     LaunchedEffect(queue, cardsOpen, enabled, shown) {
         if (shown != null || !enabled || cardsOpen > 0) return@LaunchedEffect
@@ -124,8 +121,10 @@ internal fun NewControllerHost(enabled: Boolean) {
             // (Odin 3 Portal, 2026-11-26). Its removal takes it off the queue and restarts this.
             if (event) kotlinx.coroutines.delay(NewPads.SETTLE_MS)
             queue = queue.drop(1)
-            val d = InputDevice.getDevice(id) ?: continue
-            val card = NewPads.cardFor(store, d, event) ?: continue
+            val d = platform.connectedPads.byId(id) ?: continue
+            val card = NewPads.cardFor(platform.padRules, d, event,
+                seen = store.padSeen(d.identity), settings = store.connecting(), all = store.all(),
+                builtInPresent = platform.padRules.builtIn() != null) ?: continue
             JLog.i(TAG, "controls: ${card.logTitle}, asking which player (focus Player ${card.focus + 1})")
             shown = id to card
             break
@@ -134,7 +133,9 @@ internal fun NewControllerHost(enabled: Boolean) {
     val (id, card) = shown ?: return
     androidx.compose.runtime.key(id) {
         NewControllerCard(card, { store.saveConnecting(it) }, inGame = false) { p ->
-            NewPads.answer(store, card, InputDevice.getDevice(id), p)
+            val answer = NewPads.answer(platform.padRules, card, platform.connectedPads.byId(id), p, store.connecting())
+            answer.markSeen?.let { store.markPadSeen(it) }
+            answer.set?.let { store.saveAll(it) }
             JLog.i(TAG, "controls: ${card.pad.name} " + if (p < 0) "not now" else "is player ${p + 1}")
             shown = null
         }

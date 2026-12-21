@@ -49,9 +49,13 @@ class AndroidJoeyPlatform(
         }
     }
     override fun rumbleStrength(pad: com.joeysretro.joey64.controls.PadInfo?): Boolean {
-        val id = pad?.id ?: return true
-        val vibrator = android.view.InputDevice.getDevice(id)?.vibrator ?: return true
-        return vibrator.hasAmplitudeControl()
+        // The pad's own motor when it has one, else this device's (the Controls row's old rule).
+        val padVibrator = pad?.id?.let { android.view.InputDevice.getDevice(it)?.vibrator }?.takeIf { it.hasVibrator() }
+        val sys = if (android.os.Build.VERSION.SDK_INT >= 31)
+            (context.getSystemService(android.content.Context.VIBRATOR_MANAGER_SERVICE) as android.os.VibratorManager).defaultVibrator
+            else @Suppress("DEPRECATION") context.getSystemService(android.content.Context.VIBRATOR_SERVICE) as android.os.Vibrator
+        val v = padVibrator ?: sys.takeIf { it.hasVibrator() } ?: return true
+        return v.hasAmplitudeControl()
     }
 }
 

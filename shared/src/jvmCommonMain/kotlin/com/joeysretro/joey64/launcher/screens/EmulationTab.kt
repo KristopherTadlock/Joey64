@@ -182,7 +182,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
             note = when (fk) { EmuKey.RunAhead -> runAheadNote; EmuKey.FrameSkip -> frameSkipNote(words, e)
                 EmuKey.ExpansionPak -> if (inGame) words.get(Str.emulation_pak_next_fresh) else null
                 EmuKey.SaveType -> words.get(Str.emulation_save_note); else -> null }) { i -> set(fk, chs[i].value) } }
-    } else speedInfo(words, focused, hk, game, sameForAll) { f -> setHk(f) }
+    } else speedInfo(words, focused, hk, game, sameForAll, platform.padRules.xboxLetters(platform.padRules.builtIn())) { f -> setHk(f) }
 
     com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, modifier) {
         @Composable
@@ -241,7 +241,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
     }
     // The narrow screens' popups for the Speed group's choice rows (no panel there).
     speedPopup?.let { id ->
-        val i = speedInfo(words, id, hk, game, sameForAll) { f -> setHk(f) }
+        val i = speedInfo(words, id, hk, game, sameForAll, platform.padRules.xboxLetters(platform.padRules.builtIn())) { f -> setHk(f) }
         JoeyDialog(onDismiss = { speedPopup = null }, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_close))), width = 470.dp) {
             Column {
                 PopupTitle(i.title, i.help)
@@ -262,11 +262,11 @@ private const val SPEED_RW = "speed_rw"
 private const val SPEED_RW_BACK = "speed_rw_back"
 
 /** The Speed group's panel (emuspeed_mock): its help, which button turns it on, and the choices of a mode row. */
-private fun speedInfo(words: Words, id: String, h: com.joeysretro.joey64.controls.Hotkeys, game: Boolean, sameForAll: String,
+private fun speedInfo(words: Words, id: String, h: com.joeysretro.joey64.controls.Hotkeys, game: Boolean, sameForAll: String, xbox: Boolean,
                       set: ((com.joeysretro.joey64.controls.Hotkeys) -> com.joeysretro.joey64.controls.Hotkeys) -> Unit):
     com.joeysretro.joey64.launcher.components.PanelInfo {
     fun button(a: com.joeysretro.joey64.controls.HotkeyAction) = words.get(Str.emulation_line_button) to (if (h.keys[a] == null) words.get(Str.emulation_button_not_set)
-        else words.get(Str.emulation_button_change, hotkeyValue(words, h, a)))
+        else words.get(Str.emulation_button_change, hotkeyValue(words, h, a, xbox)))
     fun g(help: String) = if (game) sameForAll else help
     val hk = com.joeysretro.joey64.controls.Hotkeys
     return when (id) {

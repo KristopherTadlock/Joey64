@@ -40,7 +40,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.components.JoeyToast
-import com.joeysretro.joey64.launcher.screens.ControlsScreen
 import com.joeysretro.joey64.launcher.screens.UpdatePopup
 import com.joeysretro.joey64.launcher.update.UpdateModel
 import kotlinx.coroutines.delay
@@ -406,11 +405,7 @@ class LauncherActivity : ComponentActivity() {
                         onRootBack = { finish() },
                     ) {
                         LauncherApp(model, importModel, fzModel, updates, slots = com.joeysretro.joey64.launcher.LauncherSlots(
-                            controls = { a -> com.joeysretro.joey64.launcher.screens.ControlsScreen(onHints = a.onHints,
-                                onSearchPick = { row -> a.onSearchPick(row.tab, row.label) }, back = a.back, onClose = a.onClose) },
-                            gameControls = { a -> com.joeysretro.joey64.launcher.screens.GameControlsPage(a.saveName, a.title, a.player, a.sink, a.onHints, a.inGame, a.onSearch) },
-                            paks = { name, title, onClose -> com.joeysretro.joey64.launcher.screens.PaksPopup(name, title, onClose) },
-                            newControllerHost = { enabled -> com.joeysretro.joey64.launcher.screens.NewControllerHost(enabled) },
+                            touchEditor = { a -> com.joeysretro.joey64.launcher.screens.TouchEditor(a.portrait, a.start, a.resetTo, a.opacity, a.macros, a.inGame, a.macrosPopup, a.onDone) },
                             netplayPage = { a -> com.joeysretro.joey64.launcher.screens.NetplayScreen(a.model, onHints = a.onHints, onClose = a.onClose) },
                             netplayPopups = { m -> com.joeysretro.joey64.launcher.screens.NetplayGamePopup(m); com.joeysretro.joey64.launcher.screens.NetplayRoomPopups(m) },
                         ), onRootBack = { finish() })

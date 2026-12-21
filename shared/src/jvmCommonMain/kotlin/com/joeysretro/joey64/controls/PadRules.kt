@@ -149,6 +149,13 @@ class PadRules(
         return d.with(0, autoSetup(builtIn(), DeviceChoice.BuiltIn))
     }
 
+    /** [code] from [d] as its layout toggle's Nintendo position sends it (capture saves that). */
+    fun faceKey(d: PadInfo?, code: Int): Int = PadProfiles.faceKey(d, code, toggle)
+
+    /** The input a captured key names, with this rules' toggle read (PadCaptureLogic.keyInput). */
+    fun captureKey(e: com.joeysretro.joey64.platform.PadKeyEvent, d: PadInfo?): PadInput? =
+        PadCaptureLogic.keyInput(e, d, toggle)
+
     /** Whether [d] is in its Xbox position now (PadProfiles over this rules' toggle seam). */
     fun xboxLetters(d: PadInfo?): Boolean = PadProfiles.xboxLetters(d, toggle)
 

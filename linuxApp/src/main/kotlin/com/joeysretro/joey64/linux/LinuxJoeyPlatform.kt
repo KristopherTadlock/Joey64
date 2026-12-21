@@ -62,6 +62,7 @@ class LinuxJoeyPlatform(
     override val ports: LibraryPorts = LibraryPorts(
         device = DeviceInfoLinux,
         pickerStarts = PickerStartsLinux { StorageRoots.roots(dataFolder = null) },
+        paksLabel = { name -> com.joeysretro.joey64.launcher.screens.paksLabel(this, name) },
         // Item 8: About's version is this build's; the release check itself is item 12's
         // notify-only updater, so a check honestly fails until then (caps.updateCheck
         // still shows the row, as the design decides).

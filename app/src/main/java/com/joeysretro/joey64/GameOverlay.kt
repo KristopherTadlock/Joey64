@@ -130,6 +130,8 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
                     },
                 ) {
                 CompositionLocalProvider(LocalActivityResultRegistryOwner provides resultsOwner,
+                    com.joeysretro.joey64.launcher.LocalLauncherSlots provides com.joeysretro.joey64.launcher.LauncherSlots(
+                        touchEditor = { a -> com.joeysretro.joey64.launcher.screens.TouchEditor(a.portrait, a.start, a.resetTo, a.opacity, a.macros, a.inGame, a.macrosPopup, a.onDone) }),
                     com.joeysretro.joey64.launcher.components.LocalPopupHost provides popupHost,
                     com.joeysretro.joey64.launcher.components.LocalTidyNames provides (settings?.tidyNames ?: true)) {
                     PausePopup(s, title, saveSlotName, System.currentTimeMillis(), actions)

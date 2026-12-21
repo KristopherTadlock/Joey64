@@ -105,6 +105,15 @@ private fun buildAndroidLibraryPorts(app: Context): LibraryPorts {
                     RomFolders.EXTERNAL_STORAGE,
                     com.joeysretro.joey64.launcher.storage.RomFolderRules.PRIMARY + ":M64Plus",
                 ).toString()
+            override fun gbGamesStart(romFolders: List<String>): String? {
+                val docId = romFolders.firstOrNull()?.let {
+                    try { android.provider.DocumentsContract.getTreeDocumentId(android.net.Uri.parse(it)) } catch (e: Exception) { null } }
+                if (docId != null && docId.contains('/')) return android.provider.DocumentsContract.buildDocumentUri(
+                    RomFolders.EXTERNAL_STORAGE, docId.substringBeforeLast('/')).toString()
+                return RomFolders.initialPickerUri(app).toString()
+            }
+            override fun gbSavesStart(): String = android.provider.DocumentsContract.buildDocumentUri(
+                RomFolders.EXTERNAL_STORAGE, "primary:RetroArch/saves").toString()
             override fun ancestorStart(ref: String, folders: List<String>): String? {
                 val uri = android.net.Uri.parse(ref)
                 val docId = android.provider.DocumentsContract.getTreeDocumentId(uri)
@@ -316,7 +325,7 @@ private fun buildAndroidLibraryPorts(app: Context): LibraryPorts {
         settingsBroughtIn = SettingsMirror.broughtIn,
         pushAllSaves = { SrmSync.pushAll(app) },
         forgetSaveSync = { SrmSync.forget(app) },
-        paksLabel = { name -> com.joeysretro.joey64.launcher.screens.paksLabel(app, name) },
+        paksLabel = { name -> com.joeysretro.joey64.launcher.screens.paksLabel(AndroidJoeyPlatform(app), name) },
         saveManager = { _, name -> com.joeysretro.joey64.saves.SaveManager(app, name) },
         settingsMoved = { old, onLoading -> SettingsMirror.moved(app, old, onLoading) },
         driversMoved = { com.joeysretro.joey64.video.DriverMirror.sync(app) },

@@ -1,7 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
 import com.joeysretro.joey64.Str
-import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -11,10 +10,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.JLog
-import com.joeysretro.joey64.launcher.text.ContextWords
 import com.joeysretro.joey64.launcher.text.rememberWords
 import com.joeysretro.joey64.controls.ControlsEditor
 import com.joeysretro.joey64.controls.ControlsStore
@@ -22,15 +19,12 @@ import com.joeysretro.joey64.controls.DeviceChoice
 import com.joeysretro.joey64.controls.Pak
 import com.joeysretro.joey64.controls.PakDb
 import com.joeysretro.joey64.controls.PakSummary
-import com.joeysretro.joey64.controls.PadDevices
 import com.joeysretro.joey64.launcher.components.Hint
 import com.joeysretro.joey64.launcher.components.JoeyDialog
 import com.joeysretro.joey64.launcher.components.JoeyRow
 import com.joeysretro.joey64.launcher.components.LocalFocusLanding
 import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.initialFocus
-import com.joeysretro.joey64.launcher.data.LibraryDb
-import com.joeysretro.joey64.launcher.data.get
 import com.joeysretro.joey64.states.GameStates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -40,18 +34,19 @@ private const val TAG = "Joey64Paks"
 /** What the Paks card needs to know about a game: its Auto pak, whether it has no Rumble Pak support, its Transfer Pak games. */
 private data class PakFacts(val md5: String?, val auto: Pak?, val cpOnly: Boolean, val tpakGroup: String?)
 
-private fun pakFacts(context: Context, saveName: String): PakFacts = try {
-    val md5 = LibraryDb.get(context).gameWithFile(saveName, GameStates::saveNameOf)?.md5
-    PakFacts(md5, PakDb.auto(PakDb.load(com.joeysretro.joey64.platform.AndroidBundledAssets(context)), PakDb.loadTransferAuto(com.joeysretro.joey64.platform.AndroidBundledAssets(context)), md5), PakDb.controllerOnly(PakDb.loadControllerOnly(com.joeysretro.joey64.platform.AndroidBundledAssets(context)), md5),
-        com.joeysretro.joey64.controls.TransferPakDb.groupOf(com.joeysretro.joey64.controls.TransferPakDb.load(com.joeysretro.joey64.platform.AndroidBundledAssets(context)), md5))
+private fun pakFacts(platform: com.joeysretro.joey64.launcher.host.JoeyPlatform, saveName: String): PakFacts = try {
+    val md5 = platform.libraryDb.gameWithFile(saveName, GameStates::saveNameOf)?.md5
+    PakFacts(md5, PakDb.auto(PakDb.load(platform.assets), PakDb.loadTransferAuto(platform.assets), md5),
+        PakDb.controllerOnly(PakDb.loadControllerOnly(platform.assets), md5),
+        com.joeysretro.joey64.controls.TransferPakDb.groupOf(com.joeysretro.joey64.controls.TransferPakDb.load(platform.assets), md5))
 } catch (e: Exception) { JLog.e(TAG, "paks: can't look up $saveName: $e"); PakFacts(null, null, false, null) }
 
 /** The Paks row's value for [saveName] (PakSummary.label), read off the main thread. */
-fun paksLabel(context: Context, saveName: String): String {
-    val set = ControlsStore(java.io.File(context.filesDir, "controls")).forGame(saveName)
-    val md5 = pakFacts(context, saveName).md5
-    val rumble = PakDb.load(com.joeysretro.joey64.platform.AndroidBundledAssets(context)); val cpOnly = PakDb.loadControllerOnly(com.joeysretro.joey64.platform.AndroidBundledAssets(context)); val transfer = PakDb.loadTransferAuto(com.joeysretro.joey64.platform.AndroidBundledAssets(context))
-    return PakSummary.label(ContextWords(context), set.players.map { p -> if (!p.plugged) null else PakDb.resolve(p.pak, rumble, transfer, cpOnly, md5) })
+fun paksLabel(platform: com.joeysretro.joey64.launcher.host.JoeyPlatform, saveName: String): String {
+    val set = ControlsStore(java.io.File(platform.dirs.files, "controls")).forGame(saveName)
+    val md5 = pakFacts(platform, saveName).md5
+    val rumble = PakDb.load(platform.assets); val cpOnly = PakDb.loadControllerOnly(platform.assets); val transfer = PakDb.loadTransferAuto(platform.assets)
+    return PakSummary.label(platform.words, set.players.map { p -> if (!p.plugged) null else PakDb.resolve(p.pak, rumble, transfer, cpOnly, md5) })
 }
 
 private sealed interface PaksCard {
@@ -71,16 +66,16 @@ private sealed interface PaksCard {
  */
 @Composable
 fun PaksPopup(saveName: String, gameTitle: String, onDismiss: () -> Unit) {
-    val context = LocalContext.current
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     val words = rememberWords()
-    val store = remember { ControlsStore(java.io.File(context.filesDir, "controls")) }
+    val store = remember { ControlsStore(java.io.File(platform.dirs.files, "controls")) }
     val editor = remember(saveName) {
-        ControlsEditor(store, saveName) { setup -> PadDevices.autoSetup(PadDevices.deviceFor(setup.device), setup.device, keep = null) }
+        ControlsEditor(store, saveName) { setup -> platform.padRules.autoSetup(platform.padRules.deviceFor(setup.device), setup.device, keep = null) }
     }
     var version by remember { mutableIntStateOf(0) }
     fun edit(block: () -> Unit) { block(); version++ }
     var facts by remember(saveName) { mutableStateOf<PakFacts?>(null) }
-    LaunchedEffect(saveName) { facts = withContext(Dispatchers.IO) { pakFacts(context, saveName) } }
+    LaunchedEffect(saveName) { facts = withContext(Dispatchers.IO) { pakFacts(platform, saveName) } }
     var card by remember { mutableStateOf<PaksCard?>(null) }
     // The row focus comes back to from a card.
     var back by remember { mutableIntStateOf(0) }
@@ -145,7 +140,7 @@ fun PaksPopup(saveName: String, gameTitle: String, onDismiss: () -> Unit) {
         onDismiss = onDismiss,
         hints = listOf(Hint("A", words.get(Str.hint_change)), Hint("Y", words.get(Str.hint_use_global)), Hint("B", words.get(Str.hint_back))),
         onPadButton = { code ->
-            if (code == android.view.KeyEvent.KEYCODE_BUTTON_Y && "Pak" in editor.changed(focused)) {
+            if (code == com.joeysretro.joey64.platform.PadKey.BUTTON_Y && "Pak" in editor.changed(focused)) {
                 edit { editor.resetRow(focused, "Pak") }
                 JLog.i(TAG, "paks: $saveName player ${focused + 1} uses global")
             }

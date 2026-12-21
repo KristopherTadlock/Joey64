@@ -62,6 +62,14 @@ interface PickerStarts {
     fun retroArchStart(): String?
     /** The M64Plus FZ import's start. */
     fun fzStart(): String?
+    /** Where Choose your Game Boy folder opens: above the first ROM folder, else the ROM picker's start. */
+    fun gbGamesStart(romFolders: List<String>): String? {
+        val first = romFolders.firstOrNull() ?: return romsStart()
+        val parent = first.trim('/').substringBeforeLast('/', "")
+        return if (parent.isEmpty()) romsStart() else "/$parent"
+    }
+    /** Where Choose your saves folder opens: RetroArch's saves folder. */
+    fun gbSavesStart(): String? = retroArchStart()?.let { "$it/saves" }
     /** The folder holding [ref]'s first [folders] segment (RetroArch's saves/states pick opens at its parent). */
     fun ancestorStart(ref: String, folders: List<String>): String? {
         val parts = ref.trim('/').split('/').filter { it.isNotEmpty() }

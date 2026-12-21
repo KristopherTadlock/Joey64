@@ -163,7 +163,6 @@ fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: FzImport
             // L1 / R1 move along the bar on every page under it (2026-11-11, option 1); popups, the pause menu
             // and the picture viewer are their own windows and keep L1 / R1 for themselves.
             val hiddenPlaces = buildSet {
-                if (slots.controls == null) add(RailPlace.Controls)
                 if (slots.netplayPage == null) add(RailPlace.Netplay)
             }
             val barPlaces = RailPlace.entries.filter { (it != RailPlace.Achievements || raAccount != null) && it != RailPlace.Search && it !in hiddenPlaces }
@@ -326,10 +325,11 @@ fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: FzImport
                                     }
                                 }
                                 place == RailPlace.Controls -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalTabsTakePageKeys provides true) {
-                                    slots.controls?.invoke(LauncherSlots.ControlsArgs({ settingsHints = it }, { tab, label ->
-                                        com.joeysretro.joey64.JLog.i("Joey64Settings", "search from Controls: to ${'$'}{tab.name} › $label")
-                                        settingsTab = tab; settingsSeek = label; place = RailPlace.Settings; settingsFromControls = true
-                                    }, controlsBack) { backFromPage() })
+                                    com.joeysretro.joey64.launcher.screens.ControlsScreen(onHints = { settingsHints = it },
+                                        onSearchPick = { row ->
+                                            com.joeysretro.joey64.JLog.i("Joey64Settings", "search from Controls: to ${'$'}{row.tab.name} › ${'$'}{row.label}")
+                                            settingsTab = row.tab; settingsSeek = row.label; place = RailPlace.Settings; settingsFromControls = true
+                                        }, back = controlsBack) { backFromPage() }
                                 }
                                 // Search is part of the Library (2026-11-12, not on the bar): B goes back to what opened
                                 // it, the Search chip or the tile Y was pressed on (A8).
@@ -397,7 +397,7 @@ fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: FzImport
             if (home) updates.prompt.collectAsStateWithLifecycle().value?.let { UpdatePopup(it, updates) }
             com.joeysretro.joey64.launcher.screens.NeedsControllerPopup(model)
             // A controller that connects: which player it is (approved newpad3 mockup 2026-11-17).
-            slots.newControllerHost?.invoke(home && s?.setupDone == true && place != RailPlace.Controls && gameSettingsFor == null)
+            com.joeysretro.joey64.launcher.screens.NewControllerHost(home && s?.setupDone == true && place != RailPlace.Controls && gameSettingsFor == null)
             // Netplay: a game's options › Netplay, and the room screens wherever a room was opened or joined.
             if (home) slots.netplayPopups?.invoke(model)
             // A netplay start that couldn't read its file says so on the Netplay page too (the library and Search draw their own).

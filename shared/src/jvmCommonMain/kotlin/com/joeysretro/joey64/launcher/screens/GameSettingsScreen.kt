@@ -167,9 +167,7 @@ fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSink, onHi
                 { tabsFocused = it }, { tabsInsideChoices = it }, inGame) { show(GsView.Tabs(it, null)) }
         }
         is GsView.Controls -> Column(Modifier.fillMaxSize()) {
-            val slot = com.joeysretro.joey64.launcher.LocalLauncherSlots.current.gameControls
-            if (slot != null) slot(com.joeysretro.joey64.launcher.LauncherSlots.GameControlsArgs(
-                game.saveName, game.title, v.player, inner, onHints, inGame) { searching = true })
+            GameControlsPage(game.saveName, game.title, v.player, inner, onHints, inGame) { searching = true }
         }
     }
     if (searching) SettingsSearchPopup(onDismiss = { searching = false }, gameSave = game.saveName) { row ->

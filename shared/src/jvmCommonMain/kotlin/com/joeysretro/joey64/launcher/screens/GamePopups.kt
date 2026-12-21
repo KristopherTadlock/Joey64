@@ -138,7 +138,7 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
     if (paksOpen) {
         val n = saveName
         if (n == null) paksOpen = false
-        else { val slot = com.joeysretro.joey64.launcher.LocalLauncherSlots.current.paks; if (slot == null) paksOpen = false else { slot(n, com.joeysretro.joey64.launcher.components.gameName(game.title)) { paksOpen = false; paksBack = true }; return } }
+        else { PaksPopup(n, com.joeysretro.joey64.launcher.components.gameName(game.title)) { paksOpen = false; paksBack = true }; return }
     }
     if (speechOpen && speech != null) {
         SpeechModelPopup(game.headerId, speech, speechReady == true, model) { speechOpen = false; speechBack = true }

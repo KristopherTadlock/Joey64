@@ -1,7 +1,8 @@
 package com.joeysretro.joey64.launcher.screens
 
 import com.joeysretro.joey64.Str
-import android.view.KeyEvent
+import com.joeysretro.joey64.platform.PadKey
+import com.joeysretro.joey64.platform.padEvent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -62,15 +63,15 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
 /** Left / Right on a row: [onStep] with -1 or 1, on the down edge. */
 private fun Modifier.sideways(enabled: Boolean = true, onStep: (Int) -> Unit) = onPreviewKeyEvent { e ->
-    val n = e.nativeKeyEvent
-    val step = when (n.keyCode) { KeyEvent.KEYCODE_DPAD_LEFT -> -1; KeyEvent.KEYCODE_DPAD_RIGHT -> 1; else -> 0 }
+    val n = e.padEvent()
+    val step = when (n.code) { PadKey.DPAD_LEFT -> -1; PadKey.DPAD_RIGHT -> 1; else -> 0 }
     if (step == 0 || !enabled) return@onPreviewKeyEvent false
-    if (n.action == KeyEvent.ACTION_DOWN) onStep(step)
+    if (n.down) onStep(step)
     true
 }
 
 /** The Macros popup's button name: "R3", "Hotkey + Y", Not set. */
-internal fun macroKeyLabel(words: Words, m: Macro, xbox: Boolean = builtInXbox()): String {
+internal fun macroKeyLabel(words: Words, m: Macro, xbox: Boolean): String {
     val k = m.key ?: return InputNames.notSet(words)
     return if (m.withHotkey) words.get(Str.macro_key_with_hotkey, hotkeyKey(words, k, xbox)) else hotkeyKey(words, k, xbox)
 }
@@ -158,7 +159,7 @@ private sealed interface MacroPage {
 /** Player [player]'s macros: the list, a macro, a step. [onSet] saves the player's macros as they change. */
 @Composable
 internal fun MacrosPopup(player: Int, macros: List<Macro>, hotkeys: Hotkeys, onSet: (List<Macro>) -> Unit, onDismiss: () -> Unit,
-                         xbox: Boolean = builtInXbox()) {
+                         xbox: Boolean) {
     var page by remember { mutableStateOf<MacroPage>(MacroPage.List()) }
     val words = rememberWords()
     fun setMacro(i: Int, m: Macro) = onSet(macros.toMutableList().also { it[i] = m })
@@ -230,7 +231,7 @@ private fun MacroList(player: Int, macros: List<Macro>, xbox: Boolean, focus: In
     val hSelect = Hint("A", resString(Str.hint_select))
     JoeyDialog(onDismiss = onDismiss, width = 520.dp,
         hints = if (focused >= 0) listOf(hEdit, hRemove, hClose) else listOf(hSelect, hClose),
-        onPadButton = { code -> if (code == KeyEvent.KEYCODE_BUTTON_X && focused >= 0) onRemove(focused) }) {
+        onPadButton = { code -> if (code == PadKey.BUTTON_X && focused >= 0) onRemove(focused) }) {
         Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
             PopupTitle(resString(Str.macro_list_title, player + 1), resString(Str.macro_list_subtitle))
             macros.forEachIndexed { i, m ->
@@ -261,7 +262,7 @@ private fun MacroEditor(m: Macro, hotkeys: Hotkeys, xbox: Boolean, startRow: Str
                 Hint("X", resString(Str.hint_remove)), Hint("B", resString(Str.hint_close)))
             else listOf(Hint("A", resString(Str.extras_hint_edit)), Hint("B", resString(Str.hint_close))),
         onPadButton = { code ->
-            if (code == KeyEvent.KEYCODE_BUTTON_X && stepIdx in m.steps.indices) {
+            if (code == PadKey.BUTTON_X && stepIdx in m.steps.indices) {
                 onSet(m.copy(steps = m.steps.filterIndexed { i, _ -> i != stepIdx }))
                 if (stepIdx > m.steps.lastIndex - 1) row = if (m.steps.size > 1) "s${m.steps.size - 2}" else "add"
             }
@@ -308,7 +309,7 @@ private fun MacroButtonPopup(m: Macro, h: Hotkeys, xbox: Boolean, onResult: (Int
     val now = m.key
     val words = rememberWords()
     JoeyDialog(onDismiss = { finish(null, false) }, hints = listOf(Hint("", resString(Str.macro_hint_any_button))), dismissible = false, width = 400.dp) {
-        CaptureInput(active = !done, keysOnly = true) { input, _ ->
+        CaptureInput(active = !done, keysOnly = true) { input ->
             val code = (input as? com.joeysretro.joey64.controls.PadInput.Key)?.code ?: return@CaptureInput
             if (!withHotkey && code == h.button) withHotkey = true else finish(code, withHotkey)
         }

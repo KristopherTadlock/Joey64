@@ -31,8 +31,8 @@ object PadCapture {
         com.joeysretro.joey64.controls.PadCaptureLogic.swallowRelease(e.padEvent())
 
     /** The input a key event names, or null (consumed either way while capturing). */
-    fun keyInput(e: KeyEvent): PadInput? = com.joeysretro.joey64.controls.PadCaptureLogic.keyInput(
-        e.padEvent(), e.device?.toPadInfo(), com.joeysretro.joey64.Controllers.layoutToggle())
+    fun keyInput(e: KeyEvent, toggle: com.joeysretro.joey64.platform.LayoutToggle): PadInput? =
+        com.joeysretro.joey64.controls.PadCaptureLogic.keyInput(e.padEvent(), e.device?.toPadInfo(), toggle)
 
     /** A hat D-pad press, as the D-pad key it is (no rest or release wait: it's a button). */
     fun hatInput(e: MotionEvent): PadInput? =
@@ -59,7 +59,7 @@ object PadCapture {
  * stay in the popup (they no longer move focus); a hat D-pad still does.
  */
 @Composable
-fun StickWatch(onAxes: (FloatArray) -> Unit) {
+actual fun StickWatch(onAxes: (FloatArray) -> Unit) {
     val view = LocalView.current
     val current = rememberUpdatedState(onAxes)
     DisposableEffect(view) {
@@ -89,7 +89,8 @@ fun StickWatch(onAxes: (FloatArray) -> Unit) {
  * Sticks and triggers go through [AxisPicker], so the popup stays until the picked one is let go.
  */
 @Composable
-fun CaptureInput(active: Boolean, keysOnly: Boolean = false, onInput: (PadInput, KeyEvent?) -> Unit) {
+actual fun CaptureInput(active: Boolean, keysOnly: Boolean, onInput: (PadInput) -> Unit) {
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current
     val view = LocalView.current
     val current = rememberUpdatedState(onInput)
     DisposableEffect(view, active, keysOnly) {
@@ -99,7 +100,7 @@ fun CaptureInput(active: Boolean, keysOnly: Boolean = false, onInput: (PadInput,
         // A stick held still sends no events: time moves the pick on (window, release wait).
         val ticker = object : Runnable {
             override fun run() {
-                picker.tick(android.os.SystemClock.uptimeMillis())?.let { current.value(it, null) }
+                picker.tick(android.os.SystemClock.uptimeMillis())?.let { current.value(it) }
                 if (picker.waiting) view.postDelayed(this, 25)
             }
         }
@@ -107,16 +108,19 @@ fun CaptureInput(active: Boolean, keysOnly: Boolean = false, onInput: (PadInput,
             window.callback = object : Window.Callback by original {
                 override fun dispatchKeyEvent(event: KeyEvent): Boolean {
                     if (PadCapture.swallowRelease(event)) return true
-                    PadCapture.keyInput(event)?.let { current.value(it, event); return true }
+                    val dev = event.device?.toPadInfo()
+                    val input = platform?.padRules?.captureKey(event.padEvent(), dev)
+                        ?: PadCapture.keyInput(event, com.joeysretro.joey64.platform.LayoutToggle.NEVER)
+                    input?.let { current.value(it); return true }
                     return if (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
                         original.dispatchKeyEvent(event) else true
                 }
                 override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
                     if (event.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK) return true
-                    PadCapture.hatInput(event)?.let { current.value(it, null); return true }
+                    PadCapture.hatInput(event)?.let { current.value(it); return true }
                     val wasWaiting = picker.waiting
                     PadCapture.note(event)
-                    PadCapture.feed(picker, event)?.let { current.value(it, null) }
+                    PadCapture.feed(picker, event)?.let { current.value(it) }
                     if (picker.waiting && !wasWaiting) view.postDelayed(ticker, 25)
                     return true
                 }
