@@ -199,8 +199,8 @@ Pickers opened from pause pages (Your own image, Choose a file for a Transfer Pa
 Android keeps its windows and moves to the shared composables and model:
 
 - `GameOverlay` becomes the Android host of `InGameUiModel`: the same three `ComposeView`s and panel windows (`TYPE_APPLICATION_PANEL`, not focusable or touchable), the same `OverlayOwner`, results registry and TalkBack `Announcer`, each window composing one shared layer. Reason: the windows are what make pop-ups untouchable and unfocusable and let SurfaceFlinger composite them at no cost; a single full-screen `ComposeView` would take focus and touches from the game window.
-- `StatsOverlay`, `NetChip` and `HeldPicture` keep their panel windows; their content becomes `ComposeView`s with `StatsPanel`, `NetChipView` and `HeldPictureLayer`, and `TouchLayer` hosts `TouchControlsLayer` in its touchable window. This replaces three Canvas views with Compose on Android; Open question 1.
-- Moves are done in this order, each device-checked: (1) `OnScreen`, `JoeyToast`, `InGamePopups`, `PauseScreens` composables to shared; (2) `InGameUiModel` behind `GameOverlay`, and `InGameTouch` behind `dispatchTouchEvent`; (3) `TouchInput`, `TouchStore`, `TouchScreens` to shared; (4) the Canvas views to shared Compose (if Open question 1 says so).
+- `StatsOverlay`, `NetChip` and `HeldPicture` keep their panel windows; their content becomes `ComposeView`s with `StatsPanel`, `NetChipView` and `HeldPictureLayer`, and `TouchLayer` hosts `TouchControlsLayer` in its touchable window. This replaces three Canvas views with Compose on Android (open question 1, decided by Kristopher on 2026-12-21: one drawing for both platforms).
+- Moves are done in this order, each device-checked: (1) `OnScreen`, `JoeyToast`, `InGamePopups`, `PauseScreens` composables to shared; (2) `InGameUiModel` behind `GameOverlay`, and `InGameTouch` behind `dispatchTouchEvent`; (3) `TouchInput`, `TouchStore`, `TouchScreens` to shared; (4) the Canvas views to shared Compose.
 
 ## Dependencies
 
@@ -217,7 +217,7 @@ Android keeps its windows and moves to the shared composables and model:
 
 - **Upload cost on the ARC-S.** A full-panel upload per change while a page scrolls may cost frames of a paused game only, but pop-ups during play upload while the game runs. Mitigation: dirty rectangles, the 30 Hz cap, item 1's measurement choosing GL for GLideN64.
 - **Focus and key behaviour in a scene with no windows.** Android's cards rely on window focus; item 6's popup host must reproduce it. Device checks walk every card with the pad.
-- **Compose instead of Canvas on Android for stats, chip and touch.** Different text rendering may shift the stats panel by a pixel or change its width. Open question 1 keeps Android as is by default.
+- **Compose instead of Canvas on Android for stats, chip and touch.** Different text rendering may shift the stats panel by a pixel or change its width. Mitigation: `StatsPanel`, `NetChipView` and `TouchPainter` keep `StatsView`'s, `ChipView`'s and `TouchDraw`'s sizes, colours and layout rules, and Android checks 4 and 6 compare each with a screenshot from the build before.
 - **Pages from other items.** If item 7 or 8 has not moved a page the menu opens, item 10 cannot show it on Linux; its row is hidden until then and listed in item 14's checklist.
 
 ## Testing
@@ -256,9 +256,9 @@ Android check list (an Adreno device, Thor or Odin 2 Portal, and a Mali device),
 1. Pause menu, every card and page, with pad and with touch; Back and B behave as before.
 2. Pop-ups and badges at each place; they cannot be touched or focused; a tap on one opens Achievements.
 3. TalkBack on: each pop-up is read once.
-4. Stats overlay in each corner and the side bar; net chip in a room.
+4. Stats overlay in each corner and the side bar; net chip in a room; each matches a screenshot from the build before the change (now drawn by `StatsPanel` and `NetChipView`), with no text cut off and the side bar's width unchanged.
 5. Continue: the held picture still fades into the game.
-6. Touch controls on a phone: multi-touch, slide between buttons, hide after, editor from Controls and from the pause menu.
+6. Touch controls on a phone: multi-touch, slide between buttons, hide after, editor from Controls and from the pause menu; the controls (now drawn by `TouchPainter`) match a screenshot from the build before in shape, label, opacity and pressed state.
 7. Picking Your own image from the pause menu's Picture panel still returns to the page.
 
 ## Acceptance criteria
@@ -278,5 +278,5 @@ Android check list (an Adreno device, Thor or Odin 2 Portal, and a Mali device),
 
 ## Open questions
 
-1. **Android's Canvas-drawn views.** Options: (a) the stats panel, net chip and touch controls are drawn by the shared Compose code on both platforms; (b) Android keeps `StatsView`, `ChipView` and `TouchDraw`, and Linux gets Compose versions written to match. Default: (b), Android's drawing as it is. Recommendation: (a), one drawing for both platforms, checked by Android checks 4 and 6 (Kristopher's rule of 2026-12-21: keep reusable code in a shared core).
+1. **Android's Canvas-drawn views.** Decided by Kristopher on 2026-12-21: (a), the stats panel, net chip and touch controls are drawn by the shared Compose code on both platforms, one drawing for both, checked by Android checks 4 and 6 (Kristopher's rule of 2026-12-21: keep reusable code in a shared core). The option not taken was (b), Android keeping `StatsView`, `ChipView` and `TouchDraw` and Linux getting Compose versions written to match.
 2. **Android device checks before merge** (the plan's open question 5, as it applies here). Decided by Kristopher on 2026-12-21 for the whole plan: (b), CI is enough; the PR leaves draft once CI passes, and the Android check list is run when a device is at hand. The option not taken was (a), draft until the list passes on the two named devices after each step.

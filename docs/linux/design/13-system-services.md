@@ -185,10 +185,13 @@ same holds by default: Joey64 opens key nodes without `EVIOCGRAB`, never writes 
 still refuses `KEY_VOLUMEUP`, `KEY_VOLUMEDOWN` and `KEY_POWER` (their Android key codes, `PadKeys.kt`). On thimsy-os the
 session does all three (G3b-11 to G3b-14).
 
-For a firmware that handles none of them, a `SystemControls` actual can own them (open question 1): volume keys step the
+For a firmware that handles none of them, a `SystemControls` actual owns them (open question 1, decided by Kristopher on
+2026-12-21: (b)): volume keys step the
 ALSA `Master` (or the first playback element) by 5% through the shell's JNI shim (alsa-lib), with Joey64's own volume
 pop-up (`InGamePopup.Kind.Volume`); brightness keys step `/sys/class/backlight/*/brightness` within `max_brightness`, if
-writable (else logged once and ignored). It is off unless the launch sets `JOEY64_SYSTEM_KEYS=joey64`.
+writable (else logged once and ignored). It is off unless the launch sets `JOEY64_SYSTEM_KEYS=joey64`, so nothing changes
+where a firmware owns the keys, thimsy-os included. The power key stays the firmware's either way: Joey64 never suspends
+the device.
 
 ### 6. Thermal
 
@@ -197,7 +200,7 @@ parsing and trip mapping are in one portable file, `cpp/thermal_zones.cpp` (file
 the dev machine; the Linux reader reads the zones as §4 and gives `status()` and `text()` (", thermal <status>, <C> C") for the stats log line and reports.
 The Kotlin `ThermalInfo` actual reads `status()` and a new hottest-zone value through item 2's JNI, beside the thermal status
 `sessionStats` already returns (`NativeBridge.kt:250`). `headroom()` stays NaN. The governor exists but nothing turns it on: the Thermal fallback row is hidden
-(`PlatformCaps.thermalGovernor` false, port design §3.2), and the shell does not pass `N64_THERMAL_GOV` (open question 3).
+(`PlatformCaps.thermalGovernor` false, port design §3.2), and the shell does not pass `N64_THERMAL_GOV` (open question 3, decided).
 
 ### 7. Language
 
@@ -222,8 +225,8 @@ overrides, `recreate()` and its resources cache, and calls `LanguageRules` for t
   as Android 13 restarts the screens. That the JVM resources follow `Locale.getDefault()` is inferred from Compose
   Multiplatform's resource environment; item 1's shell proof confirms it.
 - Fonts: the bundled Rubik faces do not cover Chinese. The JVM `resFontFamily` actual (the stub at `ResTextJvm.kt:55-57`)
-  gets a fallback face for CJK (open question 2), so zh-CN and zh-TW text and CJK game names draw on a firmware without
-  system CJK fonts.
+  gets a fallback face for CJK, one full Noto Sans CJK face in one weight (OFL), bundled by item 14 (open question 2,
+  decided), so zh-CN and zh-TW text and CJK game names draw on a firmware without system CJK fonts.
 
 ### 8. Theme
 
@@ -237,7 +240,7 @@ Pop-ups' Match theme follows (`PopupTheme.resolve`, `Theme.kt:26`).
 Android TV: the safe area (`Tv.kt:55-67`, the in-game windows' margins), the TV dialog look, hidden Screen orientation and
 cutout rows. The decision is taken when the shell starts on a display; Joey64 runs one game per process (item 3), so a
 plug-in takes effect at the next start, and the shell does not move its picture to a display plugged in while it runs
-(open question 4). TV-only Android pieces with no Linux meaning stay off: the remote's hints (a remote is a pad without
+(open question 4, decided). TV-only Android pieces with no Linux meaning stay off: the remote's hints (a remote is a pad without
 face buttons, which item 5 does not report on Linux) and Bluetooth settings in "Connect a controller".
 
 ### 10. Screen orientation
@@ -247,7 +250,7 @@ says): `canTurn` is true when the shell can draw the scene at each quarter turn 
 already, so it can). Which way maps to: Landscape, the panel's natural landscape; Portrait, a
 quarter turn from it; Auto, an IIO accelerometer (`/sys/bus/iio/devices/*/in_accel_*`) when one exists, else Landscape.
 "Either way up" (`strings.xml:2557,2559`) needs that sensor too; without it the picture keeps one way up. Item 11 draws the
-game turned; the launcher's turn goes through item 8's `ScreenTurn` seam (open question 5).
+game turned; the launcher's turn goes through item 8's `ScreenTurn` seam (open question 5, decided: the row stays).
 
 ### 11. What Android changes
 
@@ -278,7 +281,8 @@ wrapper, not a rewrite.
 - **libvosk and glibc.** The upstream aarch64 build may need a newer glibc than a firmware ships; then VRU hears nothing,
   as on Android without the library, and diagnostics name it (item 14's probe).
 - **GPU load on Panfrost** may have no readable source; the Load line then shows CPU only, by design.
-- **Font size.** A full CJK face is several megabytes in the package (open question 2).
+- **Font size.** A full CJK face is several megabytes in the package (open question 2, decided: disk on the card is
+  cheaper than tofu in a game name); it is loaded only when text needs a glyph Rubik lacks.
 - **Locale switch on the JVM** may not reach every cached string; the scene rebuild is the guard, confirmed in item 1.
 
 ## Testing
@@ -294,6 +298,10 @@ In `linuxApp/src/test/` (JUnit, fixture trees under `testdata/sysfs/`):
   host test below.
 - `StatsSourcesTest`: the Linux actual's source order (kgsl files, devfreq, none) and a missing GPU (null).
 - `NetRouteTest`: default route present and absent, interface down, wireless detection.
+- `SystemControlsTest` (fake mixer through the JNI seam, a temp `backlight/` tree): without `JOEY64_SYSTEM_KEYS` nothing is
+  written and no key is handled; with `joey64`, volume up and down step the mixer 5% within 0-100% and raise the volume
+  pop-up, brightness keys step `brightness` within `max_brightness`, an unwritable `brightness` is logged once and
+  ignored, and the power key is never handled.
 - `ResumeGapTest`: fake uptime and monotonic clocks: a 30 s sleep reports `Resumed(30000)`; a stopped process (both
   clocks move) reports nothing.
 - `InputCapsTest`: capability bitmaps pick power and lid nodes and skip a gamepad.
@@ -328,6 +336,9 @@ Linux (RG ARC-D and ARC-S, thimsy-os):
    again: the handheld layout.
 10. Screen orientation Portrait in the launcher and in a game: both turned a quarter; Landscape back.
 11. ARC-S: no Wi-Fi interface reported if the hardware has none; RetroAchievements says offline as on Android.
+12. Started with `JOEY64_SYSTEM_KEYS=joey64` and the firmware's own volume and brightness handling stopped: volume keys
+    change the ALSA volume in 5% steps with Joey64's volume pop-up, brightness keys change the backlight, the power key
+    does nothing in Joey64; without the variable, check 4's result.
 
 Android (a handheld and, for 4, a TV or `files/dev_tv`):
 
@@ -345,13 +356,15 @@ Android (a handheld and, for 4, a TV or `files/dev_tv`):
 ## Acceptance criteria
 
 - [ ] `SystemServices.kt` seams exist with Android actuals wrapping today's code and Linux actuals in `:linuxApp`.
-- [ ] No Linux actual grabs an input node, writes the mixer or the backlight unless `JOEY64_SYSTEM_KEYS=joey64`.
+- [ ] No Linux actual grabs an input node, writes the mixer or the backlight unless `JOEY64_SYSTEM_KEYS=joey64`; with it,
+      `SystemControls` steps the mixer and the backlight and never handles the power key.
+- [ ] The Linux font fallback is one bundled full Noto Sans CJK face in one weight.
 - [ ] `SpeechModels` and the two voice popups are shared; a model downloaded on one platform is used by the other.
 - [ ] `LanguageRules`, `ProcStats` and `MemInfo` are in `shared/src/jvmCommonMain` and both platforms call them; no Linux
       file repeats their logic, and the thermal zones are read in one place (the host).
 - [ ] libvosk for Linux aarch64 is fetched by md5 and loads on the ARC (log line `VRU:` without "not loaded").
 - [ ] Every stats line either shows a measured value or is left out on the ARC-D and ARC-S.
-- [ ] Host tests above pass in the fork's CI job; Linux device checks 1 to 10 pass on the ARC-D, 1 to 8 and 10 to 11 on
+- [ ] Host tests above pass in the fork's CI job; Linux device checks 1 to 10 and 12 pass on the ARC-D, 1 to 8 and 10 to 12 on
       the ARC-S; CI passes; Android checks 1 to 7 are recorded when run (plan open question 5: CI is the merge bar).
 
 ## Success criteria
@@ -363,21 +376,22 @@ Android (a handheld and, for 4, a TV or `files/dev_tv`):
 
 ## Open questions
 
-1. **Who owns volume, brightness and power keys.** Options: (a) the firmware always; Joey64 never grabs or writes them;
-   (b) (a) by default, with Joey64's `SystemControls` taking them when `JOEY64_SYSTEM_KEYS=joey64` is set by a firmware
-   that has no handler. Default: (a), as Android (`PadCapture.kt:35-37`). Recommendation: (b), since it changes nothing
-   where a firmware owns the keys and makes Joey64 usable where none does.
-2. **CJK font coverage.** Options: (a) bundle a CJK face cut to the glyphs of the zh-CN and zh-TW strings, and use system
-   fonts through fontconfig for anything else; (b) bundle one full CJK face (Noto Sans CJK, OFL, one weight). Default:
-   (b), since Android draws any CJK text, game names included. Recommendation: (b), since tofu in a Japanese game name is
-   a visible defect and disk on the card is cheaper than RAM.
-3. **Thermal fallback on Linux.** Options: (a) hidden, as the port design decided (§3.2); (b) show it and drive the
-   existing governor from the sysfs trip points of §6. Default: (a). Recommendation: (a) for this item; the readings make
-   (b) a small later change once trip points are seen on real devices.
-4. **Docked switch timing.** Options: (a) TV layout decided when the shell starts, taking effect at the next start after
-   plugging in; (b) move to the external display and relayout live on hotplug. Default: (a), since one game runs per
-   process and Android TV does not change mode while running. Recommendation: (a); (b) needs item 3's surface recreation
-   and KMS mode change on hotplug.
-5. **Screen orientation on Linux.** Options: (a) keep the row: the shell draws the scene turned and item 11 the game;
-   (b) hide it, panels being fixed. Default: (a), matching Android. Recommendation: (a), since the shell already turns the
-   ARC's portrait panel, so Portrait costs only a second turn.
+1. **Who owns volume, brightness and power keys.** Decided by Kristopher on 2026-12-21: (b), the firmware by default, as
+   Android (`PadCapture.kt:35-37`), with Joey64's `SystemControls` taking volume and brightness when
+   `JOEY64_SYSTEM_KEYS=joey64` is set by a firmware that has no handler (§5), since it changes nothing where a firmware
+   owns the keys and makes Joey64 usable where none does. The option not taken was (a), the firmware always, with Joey64
+   never grabbing or writing them.
+2. **CJK font coverage.** Decided by Kristopher on 2026-12-21: (b), bundle one full CJK face (Noto Sans CJK, OFL, one
+   weight), as Android draws any CJK text, game names included, since tofu in a Japanese game name is a visible defect
+   and disk on the card is cheaper than RAM. The option not taken was (a), a CJK face cut to the glyphs of the zh-CN and
+   zh-TW strings, with system fonts through fontconfig for anything else.
+3. **Thermal fallback on Linux.** Decided by Kristopher on 2026-12-21: (a), hidden, as the port design decided (§3.2),
+   for this item; the readings make the other option a small later change once trip points are seen on real devices. The
+   option not taken was (b), showing the row and driving the existing governor from the sysfs trip points of §6.
+4. **Docked switch timing.** Decided by Kristopher on 2026-12-21: (a), TV layout decided when the shell starts, taking
+   effect at the next start after plugging in, since one game runs per process and Android TV does not change mode while
+   running. The option not taken was (b), moving to the external display and relaying out live on hotplug, which needs
+   item 3's surface recreation and a KMS mode change on hotplug.
+5. **Screen orientation on Linux.** Decided by Kristopher on 2026-12-21: (a), keep the row, matching Android: the shell
+   draws the scene turned and item 11 the game, since the shell already turns the ARC's portrait panel, so Portrait costs
+   only a second turn. The option not taken was (b), hiding the row because panels are fixed.
