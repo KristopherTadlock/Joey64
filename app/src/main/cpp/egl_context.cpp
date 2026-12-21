@@ -788,11 +788,11 @@ bool EglContext::ensureUi() {
 void EglContext::drawUi(int winW, int winH) {
     Display::UiLayer& layer = Display::uiLayer();
     if (!layer.configured() || !layer.visible()) return; // one atomic load while playing
+    if (!ensureUi()) return; // before take(): a failure must not eat the dirty mask
     int slot = -1;
     std::vector<uint64_t> dirty;
     if (!layer.take(slot, dirty)) return;
     struct Release { Display::UiLayer& l; int slot; ~Release() { l.release(slot); } } rel{layer, slot};
-    if (!ensureUi()) return;
     const int lw = layer.width(), lh = layer.height();
     bool fullUpload = false;
     if (!uiTex_ || uiTexW_ != lw || uiTexH_ != lh) {

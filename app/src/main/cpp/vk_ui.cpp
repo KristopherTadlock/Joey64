@@ -38,21 +38,24 @@ VkRenderPass VkUi::renderPass(VkFormat format) {
 
 bool VkUi::ensurePipeline(VkFormat format) {
     if (pipe_ && format == format_) return true;
-    if (failed_ || !device_) return false;
+    if (!device_) return false;
     if (pipe_ && idle_) idle_(); // format changed: earlier frames may use the old pass
     if (pipe_) { vkDestroyPipeline(device_, pipe_, nullptr); pipe_ = VK_NULL_HANDLE; }
     if (pass_) { vkDestroyRenderPass(device_, pass_, nullptr); pass_ = VK_NULL_HANDLE; }
-    failed_ = true; // until everything below is made
-
-    if (!samplerNear_) {
+    // Retryable: each object is guarded on its own, so a transient failure
+    // (or a format change after one) does not latch the pass off forever.
+    if (!samplerNear_ || !samplerLinear_) {
         for (auto [sampler, filter] : {std::pair{&samplerNear_, VK_FILTER_NEAREST},
                                        std::pair{&samplerLinear_, VK_FILTER_LINEAR}}) {
+            if (*sampler) continue;
             VkSamplerCreateInfo si{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
             si.magFilter = si.minFilter = filter;
             si.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
             si.addressModeU = si.addressModeV = si.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
             if (vkCreateSampler(device_, &si, nullptr, sampler) != VK_SUCCESS) return false;
         }
+    }
+    if (!setLayout_) {
         VkDescriptorSetLayoutBinding b{};
         b.binding = 0; b.descriptorCount = 1;
         b.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
@@ -61,11 +64,15 @@ bool VkUi::ensurePipeline(VkFormat format) {
         dli.bindingCount = 1; dli.pBindings = &b;
         if (vkCreateDescriptorSetLayout(device_, &dli, nullptr, &setLayout_) != VK_SUCCESS)
             return false;
+    }
+    if (!layout_) {
         VkPushConstantRange pr{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, 12};
         VkPipelineLayoutCreateInfo pli{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
         pli.setLayoutCount = 1; pli.pSetLayouts = &setLayout_;
         pli.pushConstantRangeCount = 1; pli.pPushConstantRanges = &pr;
         if (vkCreatePipelineLayout(device_, &pli, nullptr, &layout_) != VK_SUCCESS) return false;
+    }
+    if (!pool_) {
         VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 2 * kFrames};
         VkDescriptorPoolCreateInfo dpi{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
         dpi.maxSets = 2 * kFrames; dpi.poolSizeCount = 1; dpi.pPoolSizes = &size;
@@ -75,10 +82,18 @@ bool VkUi::ensurePipeline(VkFormat format) {
         VkDescriptorSetAllocateInfo dai{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
         dai.descriptorPool = pool_; dai.descriptorSetCount = 2 * kFrames;
         dai.pSetLayouts = layouts;
-        if (vkAllocateDescriptorSets(device_, &dai, &sets_[0][0]) != VK_SUCCESS) return false;
+        if (vkAllocateDescriptorSets(device_, &dai, &sets_[0][0]) != VK_SUCCESS) {
+            vkDestroyDescriptorPool(device_, pool_, nullptr);
+            pool_ = VK_NULL_HANDLE;
+            return false;
+        }
+    }
+    if (!vert_) {
         VkShaderModuleCreateInfo vmi{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
         vmi.codeSize = sizeof(k_ui_vert_spv); vmi.pCode = k_ui_vert_spv;
         if (vkCreateShaderModule(device_, &vmi, nullptr, &vert_) != VK_SUCCESS) return false;
+    }
+    if (!frag_) {
         VkShaderModuleCreateInfo fmi{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
         fmi.codeSize = sizeof(k_ui_frag_spv); fmi.pCode = k_ui_frag_spv;
         if (vkCreateShaderModule(device_, &fmi, nullptr, &frag_) != VK_SUCCESS) return false;
@@ -162,7 +177,6 @@ bool VkUi::ensurePipeline(VkFormat format) {
         return false;
     }
     format_ = format;
-    failed_ = false;
     LOGI("vulkan: ui layer pass ready (format %d)", (int)format);
     return true;
 }
@@ -238,7 +252,10 @@ bool VkUi::ensureImage(int w, int h) {
             VkBufferCreateInfo bi{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
             bi.size = bytes; bi.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
             bi.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-            if (vkCreateBuffer(device_, &bi, nullptr, &staging_[i]) != VK_SUCCESS) return false;
+            if (vkCreateBuffer(device_, &bi, nullptr, &staging_[i]) != VK_SUCCESS) {
+                freeImage(image_);
+                return false;
+            }
             VkMemoryRequirements req;
             vkGetBufferMemoryRequirements(device_, staging_[i], &req);
             uint32_t type = UINT32_MAX;
@@ -254,6 +271,7 @@ bool VkUi::ensureImage(int w, int h) {
                 vkBindBufferMemory(device_, staging_[i], stagingMem_[i], 0) != VK_SUCCESS ||
                 vkMapMemory(device_, stagingMem_[i], 0, VK_WHOLE_SIZE, 0, &stagingMap_[i]) != VK_SUCCESS) {
                 LOGE("vulkan: ui layer staging %dx%d failed", w, h);
+                freeImage(image_); // imageW_ stays 0: the next present retries both
                 return false;
             }
         }
@@ -302,6 +320,7 @@ bool VkUi::recordUi(VkCommandBuffer cmd, uint32_t frame, VkFramebuffer fb, VkExt
     Display::UiLayer& layer = Display::uiLayer();
     if (!layer.configured() || !layer.visible()) return false;
     if (!ensurePipeline(format) || !ensureImage(layer.width(), layer.height())) return false;
+    if (!stagingMap_[frame]) return false; // before take(): do not eat the dirty mask
     int slot = -1;
     std::vector<uint64_t> dirty;
     if (!layer.take(slot, dirty)) return false;
@@ -395,6 +414,5 @@ void VkUi::destroy() {
     if (samplerNear_) { vkDestroySampler(device_, samplerNear_, nullptr); samplerNear_ = VK_NULL_HANDLE; }
     if (samplerLinear_) { vkDestroySampler(device_, samplerLinear_, nullptr); samplerLinear_ = VK_NULL_HANDLE; }
     format_ = VK_FORMAT_UNDEFINED;
-    failed_ = false;
     device_ = VK_NULL_HANDLE;
 }

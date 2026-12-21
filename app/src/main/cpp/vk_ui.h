@@ -55,7 +55,6 @@ private:
     VkDevice device_ = VK_NULL_HANDLE;
     VkPhysicalDeviceMemoryProperties mem_{};
     std::function<void()> idle_;
-    bool failed_ = false;
 
     VkSampler samplerNear_ = VK_NULL_HANDLE, samplerLinear_ = VK_NULL_HANDLE;
     VkDescriptorSetLayout setLayout_ = VK_NULL_HANDLE;
