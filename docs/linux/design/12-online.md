@@ -261,7 +261,7 @@ Android (Odin 2 Portal or Thor):
 - [ ] Hardcore on Linux needs `APPROVED` or a debug build's `--dev hardcore`; no file or broadcast switch exists on Linux.
 - [ ] Every endpoint in section 9 is called only from shared code, and the table matches the code.
 - [ ] The trimmed JRE passes `TlsReachTest`.
-- [ ] Host tests pass; Linux device checks 1 to 14 pass on both ARC models (9 and 10 as far as the core and Open question 1 allow); Android checks 1 to 5 pass.
+- [ ] Host tests pass; Linux device checks 1 to 14 pass on both ARC models (9 and 10 as far as the core and Open question 1 allow); CI passes; Android checks 1 to 5 are recorded when run (plan open question 5: CI is the merge bar).
 
 ## Success criteria
 

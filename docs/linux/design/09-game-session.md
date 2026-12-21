@@ -237,7 +237,7 @@ The debug receivers (`:5775-5895`) let adb press buttons, move sticks, raise pro
 
 ### 14. Android extraction order
 
-Each step builds, passes the unit tests and is checked on an Android device before the next (plan Open question 5):
+Each step builds and passes CI before the next (plan open question 5, decided: CI is the merge bar); the Android check list under Testing is run when a device is at hand:
 
 1. `GameHost` over `NativeBridge` (which item 2 already moved to `jvmCommonMain`) with `HostLibrary`. No behaviour change.
 2. `GameLaunch` and `GameLaunchIntents`; MainActivity reads the record, restarts and the library write it.
@@ -303,7 +303,7 @@ Linux (RG ARC-D and ARC-S, thimsy-os, GLideN64 on Panfrost):
 11. Dev `hang` (`N64_HANG_TEST`) makes the core stuck: quit writes no quit save and the process ends to the launcher.
 12. ARC-S: the game-mode process stays within item 1's measured budget over 30 minutes of play.
 
-Android check list (Adreno device: Thor or Odin 2 Portal; Mali device: an RK3566 or similar), after each step of section 14 and in full after step 9:
+Android check list (Adreno device: Thor or Odin 2 Portal; Mali device: an RK3566 or similar), run when a device is at hand, ideally after each step of section 14 and in full after step 9:
 
 1. Library Play, Continue, a slot's Play from here, and a frontend start (ES-DE or Daijisho) with Continue on Play on Ask, Always and Never.
 2. Every hotkey as above; adaptive fast-forward on an analog trigger; a pad with no Back key opens the menu with hotkey button + Y.
@@ -324,7 +324,7 @@ Android check list (Adreno device: Thor or Odin 2 Portal; Mali device: an RK3566
 - [ ] The `GameLaunch` key table equals the Android extra constants; the restarts, switch and library build launches only through it.
 - [ ] Linux writes env only through `EnvSink`, phase 1 before SDL video init and host load, phase 2 before `loadGame`, none after `start()`.
 - [ ] The debug-build dev socket exists on Linux and nothing listens in a release build.
-- [ ] Host tests above pass; Linux device checks 1-12 pass on both ARC models; the Android check list passes on both named devices.
+- [ ] Host tests above pass; Linux device checks 1-12 pass on both ARC models; CI passes on the PR; the Android check list's results are recorded when it has been run (plan open question 5).
 
 ## Success criteria
 
@@ -336,4 +336,4 @@ Android check list (Adreno device: Thor or Odin 2 Portal; Mali device: an RK3566
 
 1. **When Linux writes the per-game env (phase 2).** Options: (a) after the window and GL or Vulkan driver are up, before `loadGame`, as Android writes it after its surface exists; (b) only before any window: `prepareGame` runs first, then all env, then the window, so the held picture, Pick where to start and the Preparing card come later (by the ROM's unpack time) and Pick where to start must move before the re-exec. Default: (a), Android's order. Recommendation: (a), since the host's own threads are not running yet; revisit with (b) only if device checks show a crash in a driver thread's `getenv`.
 2. **Debug controls on Linux.** Options: (a) the debug-build Unix socket of section 13, same verbs as the Android broadcasts; (b) none on Linux. Default: (a), matching Android's debug-build receivers. Recommendation: (a), because the device checks of items 9 and 10 need scripted presses and problem cards.
-3. **Android device checks before merge** (the plan's Open question 5, as it applies here). Options: (a) this item's PR stays draft until the Android check list passes on the two named devices after each step; (b) merge on host tests. Default: (a). Recommendation: (a), because this is the largest change to Android in the stack.
+3. **Android device checks before merge** (the plan's open question 5, as it applies here). Decided by Kristopher on 2026-12-21 for the whole plan: (b), CI is enough; the PR leaves draft once CI passes, and the Android check list is run when a device is at hand. The option not taken was (a), draft until the list passes on the two named devices after each step.

@@ -303,7 +303,7 @@ Android device check list (the `RecentlyPlayed` move), on one Android handheld:
 - [ ] `RecentlyPlayed` is shared and Android's file is byte-identical in shape.
 - [ ] README Linux section, `docs/linux/building.md` and the CONTRIBUTING lines are written.
 - [ ] `docs/linux/parity-checklist.md` has every parity-map row with a status and evidence; `ParityChecklistTest` passes.
-- [ ] Host tests pass; device checks 1 to 13 pass on both ARC models; the Android checks pass.
+- [ ] Host tests pass; device checks 1 to 13 pass on both ARC models; CI passes; the Android checks are recorded when run (plan open question 5: CI is the merge bar).
 
 ## Success criteria
 
