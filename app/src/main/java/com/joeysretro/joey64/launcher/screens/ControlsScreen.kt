@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.ControlsSink
+import com.joeysretro.joey64.launcher.components.ControlsBack
 import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Plurals
@@ -7,7 +9,7 @@ import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.components.PopupRows
 import com.joeysretro.joey64.launcher.components.TwoColumns
 import android.view.KeyEvent
-import androidx.activity.compose.BackHandler
+import com.joeysretro.joey64.launcher.components.PlatformBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -118,30 +120,13 @@ import kotlinx.coroutines.withContext
  * library or over the paused game, set to that game. The host passes the launcher's buttons in
  * through [ControlsSink] (X, Y, L / R) and asks it about B first.
  */
-class ControlsSink {
-    var onControl: (Control) -> Boolean = { false }
-    /** B / Back: true when the page took it (closed a sub-page), false to close the page. */
-    var onBack: () -> Boolean = { false }
-}
-
-/**
- * Where Controls was when Y opened Search settings (the tab, the touch page, the focused row's name), so B back from
- * the Settings row it picked lands there again (RP5 nit 2026-12-06: it came back on Controller). [armed] only for that
- * return; opening Controls from the rail starts as before.
- */
-class ControlsBack {
-    internal var tab = 0
-    internal var touch = false
-    internal var row: String? = null
-    var armed = false
-}
 
 /** Controls on the launcher's rail. */
 @Composable
 fun ControlsScreen(onHints: (List<Hint>) -> Unit, onSearchPick: ((SearchRow) -> Unit)? = null, back: ControlsBack? = null,
                    onClose: () -> Unit) {
     val sink = remember { ControlsSink() }
-    BackHandler { if (!sink.onBack()) onClose() }
+    PlatformBackHandler { if (!sink.onBack()) onClose() }
     DisposableEffect(Unit) {
         val handler: (Control) -> Boolean = { sink.onControl(it); true }
         ControlBus.push(handler)

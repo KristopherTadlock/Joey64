@@ -206,6 +206,24 @@ object LibrarySchema {
 
     /** Tables the cache owns; emptied on sign-out. */
     val RA_CACHE = listOf("ra_achievements", "ra_sets")
+
+    /** Shared create steps (item 4): both SQLiteOpenHelper and JDBC run these, in this order. */
+    fun create(session: com.joeysretro.joey64.platform.SqlSession) {
+        for (sql in V1 + V2 + V3 + V4 + V5 + V6 + V7 + V8 + V9) session.exec(sql)
+    }
+
+    /** Shared upgrade ladder (item 4); only adds, so a downgraded database can upgrade again. */
+    fun upgrade(session: com.joeysretro.joey64.platform.SqlSession, oldVersion: Int) {
+        if (oldVersion < 2) for (sql in V2) session.execStep(sql)
+        if (oldVersion < 3) { for (sql in V3) session.execStep(sql); session.exec("UPDATE files SET size = -1") }
+        if (oldVersion < 4) { for (sql in V4) session.execStep(sql); session.exec("UPDATE files SET size = -1") }
+        if (oldVersion < 5) for (sql in V5) session.execStep(sql)
+        if (oldVersion < 6) for (sql in V6) session.execStep(sql)
+        if (oldVersion < 7) for (sql in V7) session.execStep(sql)
+        if (oldVersion < 8) { for (sql in V8) session.execStep(sql); session.exec("UPDATE files SET size = -1") }
+        if (oldVersion < 9) for (sql in V9) session.execStep(sql)
+        if (oldVersion < 10) session.exec(REREAD_NOT_ROMS)
+    }
 }
 
 /**

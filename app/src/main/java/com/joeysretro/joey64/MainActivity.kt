@@ -13,14 +13,13 @@ import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import androidx.compose.ui.graphics.asAndroidBitmap
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.os.VibrationEffect
 import android.os.Vibrator
-import android.os.VibratorManager
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.os.Build
@@ -42,6 +41,17 @@ import java.io.File
 import androidx.compose.ui.graphics.asImageBitmap
 import com.joeysretro.joey64.launcher.ingame.InGamePopup
 import com.joeysretro.joey64.states.GameStates
+import com.joeysretro.joey64.launcher.diskNeedsBios
+import com.joeysretro.joey64.launcher.diskNeedsCart
+import com.joeysretro.joey64.launcher.netEnded
+import com.joeysretro.joey64.launcher.romFailed
+import com.joeysretro.joey64.launcher.storage.current
+import com.joeysretro.joey64.launcher.storage.refresh
+import com.joeysretro.joey64.reports.open
+import com.joeysretro.joey64.reports.pending
+import com.joeysretro.joey64.states.clear
+import com.joeysretro.joey64.states.commitAllLater
+import androidx.core.net.toUri
 import com.joeysretro.joey64.states.StateSlots
 import com.joeysretro.joey64.controls.ControlsSet
 import com.joeysretro.joey64.controls.ControlsStore
@@ -52,6 +62,10 @@ import com.joeysretro.joey64.controls.Hotkeys
 import com.joeysretro.joey64.controls.Pak
 import com.joeysretro.joey64.controls.PakDb
 import com.joeysretro.joey64.controls.PadDevices
+import com.joeysretro.joey64.controls.filter
+import com.joeysretro.joey64.controls.toPadInfo
+import com.joeysretro.joey64.controls.answer
+import com.joeysretro.joey64.controls.cardFor
 import com.joeysretro.joey64.controls.PlayerInput
 import com.joeysretro.joey64.controls.QuitTo
 import com.joeysretro.joey64.controls.SlowMode
@@ -134,7 +148,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     // English plurals and digits where the app has no translation for the device's language (AppLanguage, issue #10).
     override fun attachBaseContext(base: android.content.Context) {
         super.attachBaseContext(base)
-        com.joeysretro.joey64.AndroidShell.install()
+        com.joeysretro.joey64.AndroidShell.install(base)
         com.joeysretro.joey64.launcher.text.AppLanguage.apply(this, base)
     }
 
@@ -460,62 +474,20 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     // it has a motor (players 2-4 since 2026-11-07); the player with the built-in controls vibrates the
     // device, and so does player 1 when nobody has the built-in controls (as before: a pad without a motor).
     private var padDeviceId = -1
-    /** Bit p: player p+1's motor is running. */
-    private var rumbling = 0
-    private val rumbleVibrators = arrayOfNulls<Vibrator>(4)
-
-    private fun padVibrator(pad: InputDevice?): Vibrator? {
-        val v = if (Build.VERSION.SDK_INT >= 31) pad?.vibratorManager?.defaultVibrator
-            else @Suppress("DEPRECATION") pad?.vibrator
-        return v?.takeIf { it.hasVibrator() }
-    }
-
-    private fun systemVibrator(): Vibrator? {
-        val sys = if (Build.VERSION.SDK_INT >= 31)
-            (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
-            else @Suppress("DEPRECATION") getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-        return sys.takeIf { it.hasVibrator() }
-    }
-
-    private fun vibratorFor(p: Int): Vibrator? {
-        // Controls › Rumble on (approved paks mockup 2026-11-08): Off shakes nothing; This device shakes the device for any controller.
-        when (controls.players.getOrNull(p)?.rumbleOn) {
-            com.joeysretro.joey64.controls.RumbleOn.Off -> return null
-            com.joeysretro.joey64.controls.RumbleOn.Device -> return systemVibrator()
-            else -> {}
-        }
-        // The pads playing as p, the one last used first; then a connected pad that is p's controller but hasn't been pressed yet.
-        val ids = playerOfDevice.filterValues { it == p }.keys.sortedByDescending { it == padDeviceId }
-        for (id in ids) padVibrator(InputDevice.getDevice(id))?.let { return it }
-        val choice = controls.players.getOrNull(p)?.device
-        if (choice is DeviceChoice.Pad) for (id in InputDevice.getDeviceIds()) {
-            val d = InputDevice.getDevice(id) ?: continue
-            if (PadDevices.isPad(d) && PadDevices.matches(choice, d)) padVibrator(d)?.let { return it }
-        }
-        val builtInPlayer = controls.players.indexOfFirst { it.device == DeviceChoice.BuiltIn }
-        if (p != builtInPlayer && !(p == 0 && builtInPlayer < 0)) return null
-        return systemVibrator()
+    // Routing is shared (RumbleRouter, item 5); Android supplies the motors.
+    private val rumbleRouter by lazy {
+        com.joeysretro.joey64.controls.RumbleRouter(com.joeysretro.joey64.controls.AndroidVibrators(this))
     }
 
     private fun setRumbling(mask: Int) {
-        for (p in 0..3) {
-            val on = (mask shr p) and 1 == 1
-            if (on == ((rumbling shr p) and 1 == 1)) continue
-            if (on) {
-                rumbleVibrators[p] = vibratorFor(p)
-                JLog.i(TAG, "rumble player ${p + 1} on: ${rumbleVibrators[p] ?: "no vibrator"}")
-                // Long one-shot, cancelled when the game switches the motor off. Rumble strength sets the amplitude on a
-                // motor that has amplitude control (the others shake at full: the row says "Full only").
-                val v = rumbleVibrators[p]
-                val pct = controls.players.getOrNull(p)?.rumbleStrength ?: 100
-                val amp = if (v != null && v.hasAmplitudeControl() && pct < 100) (255 * pct / 100).coerceIn(1, 255) else VibrationEffect.DEFAULT_AMPLITUDE
-                v?.vibrate(VibrationEffect.createOneShot(10_000, amp))
-            } else {
-                rumbleVibrators[p]?.cancel()
-                rumbleVibrators[p] = null
-            }
-        }
-        rumbling = mask
+        rumbleRouter.setRumbling(mask,
+            strength = { p -> controls.players.getOrNull(p)?.rumbleStrength ?: 100 },
+            motorFor = { p ->
+                val motor = rumbleRouter.motorFor(p, controls, playerOfDevice, padDeviceId,
+                    PadDevices.pads().map { it.toPadInfo() }, PadDevices.rules())
+                JLog.i(TAG, "rumble player ${p + 1} on: ${motor ?: "no vibrator"}")
+                motor
+            })
     }
 
     @Volatile private var resumed = false
@@ -2519,7 +2491,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     // game with no border at that moment, and a border borrowed from another slot would cut it.
                     trim = com.joeysretro.joey64.states.FramePicture.trimOf(it)
                         ?: if (slot != null && (states.savedAt(slot) ?: Long.MAX_VALUE) < BORDERS_SAVED_FROM) borrowedTrim(states, slot) else null
-                    com.joeysretro.joey64.states.GameStates.decodePicture(it)
+                    com.joeysretro.joey64.states.GameStates.decodePicture(it)?.asAndroidBitmap()
                 }
             } catch (e: Exception) { JLog.w(TAG, "held picture: can't read it: $e"); null }
             if (bmp != null) runOnUiThread {
@@ -3664,7 +3636,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 com.joeysretro.joey64.states.GameStates.decodePicture(it, 2)
             }
             com.joeysretro.joey64.launcher.ingame.SlotView(f.slot, slotName(f.slot), f.savedAt,
-                bmp?.asImageBitmap())
+                bmp)
         }
 
     private val pauseActions = object : com.joeysretro.joey64.launcher.ingame.PauseActions {
@@ -5205,7 +5177,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // The game's own save is written to Joey64's own files first (a picked data folder gets a copy).
         val tree = if (what == com.joeysretro.joey64.saves.NoSpace.What.GameSave) null
             else com.joeysretro.joey64.launcher.storage.DataFolders.current(this).treeUri
-        val place = com.joeysretro.joey64.saves.NoSpace.placeOf(this, tree)
+        val place = com.joeysretro.joey64.saves.NoSpace.placeOf(this, tree?.toUri())
         val free = devFree ?: place.free
         if (free == null || !com.joeysretro.joey64.saves.NoSpace.isFull(free, need)) return false
         JLog.e(TAG, "not enough space: ${what.name} needs $need bytes, ${place.kind} storage has $free free")

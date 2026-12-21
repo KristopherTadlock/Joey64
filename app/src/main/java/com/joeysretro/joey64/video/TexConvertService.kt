@@ -1,5 +1,9 @@
 package com.joeysretro.joey64.video
 
+import com.joeysretro.joey64.launcher.storage.openFd
+import com.joeysretro.joey64.launcher.storage.of
+import com.joeysretro.joey64.launcher.storage.treeUri
+import com.joeysretro.joey64.launcher.storage.current
 import com.joeysretro.joey64.launcher.text.strText
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.ResTable
@@ -85,7 +89,7 @@ class TexConvertService : Service() {
     // Its notification's words: English plurals and digits where there's no translation (AppLanguage, issue #10).
     override fun attachBaseContext(base: android.content.Context) {
         super.attachBaseContext(com.joeysretro.joey64.launcher.text.AppLanguage.wrap(base))
-        com.joeysretro.joey64.AndroidShell.install()
+        com.joeysretro.joey64.AndroidShell.install(base)
     }
 
     private var worker: Thread? = null

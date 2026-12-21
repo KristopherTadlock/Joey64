@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.PickerTick
+
 import com.joeysretro.joey64.platform.kv
 
 import com.joeysretro.joey64.StrId
@@ -232,7 +234,9 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     var drvBad by remember { mutableStateOf<String?>(null) }
     var drvAlready by remember { mutableStateOf<String?>(null) }
     var drvLand by remember { mutableStateOf<String?>(null) }
-    val drvPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+    val drvPicker = com.joeysretro.joey64.launcher.files.rememberFilePicker(
+        com.joeysretro.joey64.launcher.files.FileFilter(listOf("application/zip", "application/x-zip-compressed"), setOf("zip"))) { ref ->
+        val uri = ref?.value?.let { android.net.Uri.parse(it) }
         // Cancelled: back on Add a driver…, where the user came from (TV audit 2026-11-29).
         if (uri == null) drvLand = DRV_ADD_ROW
         if (uri != null) texScope.launch {
@@ -243,15 +247,20 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             }
         }
     }
-    fun pickDriver() = drvPicker.launch(arrayOf("application/zip", "application/x-zip-compressed"))
+    fun pickDriver() = drvPicker.launch()
     // Add packs from a folder / Add a pack file (queue 5ad): the pick is looked through, then card 2 asks before anything is copied.
-    val texPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { uri ->
+    val texPicker = com.joeysretro.joey64.launcher.files.rememberFolderPicker(needWrite = false) { ref ->
+        val uri = ref?.value?.let { android.net.Uri.parse(it) }
         if (uri != null) texLookAt(uri, false)
     }
     // Add a pack file (queue 5t): a .zip, .7z, .hts or .htc; the picker shows archives and plain binary files (it can't
     // filter by extension, and .rar's own types are left out), and anything else picked isn't added. Android's type for
     // .htc is text/x-component (the old HTML Component), so without it a .htc was greyed in the picker (RG477M 2026-11-29).
-    val texFilePicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+    val texFilePicker = com.joeysretro.joey64.launcher.files.rememberFilePicker(
+        com.joeysretro.joey64.launcher.files.FileFilter(
+            listOf("application/zip", "application/x-zip-compressed", "application/x-7z-compressed", "application/octet-stream", "text/x-component"),
+            setOf("zip", "7z", "hts", "htc"))) { ref ->
+        val uri = ref?.value?.let { android.net.Uri.parse(it) }
         if (uri != null) texLookAt(uri, true)
     }
     // PNG packs converting in the background (approved mockup texpacks4): their bars move while shown, and the first time
@@ -269,8 +278,8 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         if (texConverting.isNotEmpty() && withContext(Dispatchers.IO) { com.joeysretro.joey64.video.TexConvert.shouldAsk(context) }) texAsk = true
     }
     val notifyAsk = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
-    val texInfo = if (target == null) texAllPanel(words, tex, v[VideoKey.TexPack], { set(VideoKey.TexPack, it) }, { p, i -> texBack = i; texPackOpen = p }, { i -> texBack = i; texPicker.launch(null) },
-            { i -> texBack = i; texFilePicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/x-7z-compressed", "application/octet-stream", "text/x-component")) }, texBack)
+    val texInfo = if (target == null) texAllPanel(words, tex, v[VideoKey.TexPack], { set(VideoKey.TexPack, it) }, { p, i -> texBack = i; texPackOpen = p }, { i -> texBack = i; texPicker.launch() },
+            { i -> texBack = i; texFilePicker.launch() }, texBack)
         else texGamePanel(words, context, tex, v[VideoKey.TexPack], target) { set(VideoKey.TexPack, it) }
 
     val rowKeys: Map<String, List<VideoKey>> = mapOf(
@@ -593,9 +602,6 @@ private sealed class VPopup {
     object Look : VPopup()
     data class Picture(val page: PicPage) : VPopup()
 }
-
-internal fun sharpenValue(words: Words, v: VideoSettings) = if (v[VideoKey.Sharpen] == "off") words.get(Str.common_off)
-    else "${VideoChoices.label(words, VideoKey.Sharpen, v[VideoKey.Sharpen])} · ${v.int(VideoKey.SharpenStrength)}%"
 
 private fun describe(words: Words, row: String, v: VideoSettings): Pair<String, String> = when (row) {
     "res" -> Str.video_row_resolution to Str.video_help_resolution

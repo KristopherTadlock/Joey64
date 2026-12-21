@@ -13,6 +13,218 @@ import org.jetbrains.compose.resources.StringResource
 
 /** The JVM side of the shared typed ids: sorted id-hash keys, parallel resource lists. */
 internal object ResJvm {
+    val stringsKeys: IntArray =
+        ResJvmStringsChunk0.stringsKeys +
+        ResJvmStringsChunk1.stringsKeys +
+        ResJvmStringsChunk2.stringsKeys +
+        ResJvmStringsChunk3.stringsKeys +
+        ResJvmStringsChunk4.stringsKeys +
+        ResJvmStringsChunk5.stringsKeys +
+        ResJvmStringsChunk6.stringsKeys
+    val strings: List<StringResource> =
+        ResJvmStringsChunk0.strings +
+        ResJvmStringsChunk1.strings +
+        ResJvmStringsChunk2.strings +
+        ResJvmStringsChunk3.strings +
+        ResJvmStringsChunk4.strings +
+        ResJvmStringsChunk5.strings +
+        ResJvmStringsChunk6.strings
+    val pluralsKeys: IntArray = intArrayOf(
+        29303334, // firstrun_games
+        60883166, // games_for_changes
+        71889294, // hotkeys_rewind_every
+        140854226, // firstrun_use
+        159052437, // firstrun_n64_games
+        193780554, // texpack_add_title
+        201433469, // reset_changes_go
+        252686262, // library_ago_hours
+        300190230, // texpack_add_them
+        324272017, // library_tab_remove_leave
+        331175462, // raoverlay_match_count
+        381463897, // library_tab_added_games
+        391084342, // ra_seconds
+        394991578, // ra_pop_points
+        417629446, // tpak_folders_n
+        477078836, // onscreen_kinds
+        561326916, // saves_move_kept_aside_note
+        568049628, // fzimport_failed
+        586062329, // settings_search_count
+        593997341, // texpack_add_note_folder
+        625955134, // ach_lb_count
+        630929929, // texpack_add_note_folder_place
+        713262652, // saves_page_restore_help_no_save
+        723329240, // staterq_from
+        749758944, // library_ago_days
+        766077757, // ach_lb_entries
+        786322927, // library_tile_versions
+        792383472, // library_look_gone
+        800422735, // texpack_add_note_file_place
+        809955471, // fzimport_now_in
+        831962342, // import_which_of
+        924603267, // texpack_add_note_file
+        925492098, // game_options_copies
+        954610250, // cheats_folder_count
+        1001489746, // ach_line_all_more_sets
+        1050081134, // saves_restore_screenshots
+        1181293868, // about_checked_days_ago
+        1201241045, // controls_macros_count
+        1211133063, // saves_move_kept_aside
+        1227358441, // search_count
+        1236993566, // progress_hours_left
+        1255633849, // fzimport_names_more
+        1285534961, // import_count_saves
+        1414452138, // game_settings_changed
+        1437552175, // import_count_states
+        1448566770, // about_checked_hours_ago
+        1455310871, // firstrun_found_folders
+        1459310649, // saves_restore_saves
+        1468395372, // fzimport_kept_n
+        1486876371, // library_look_new
+        1503131305, // about_log_sessions
+        1517851251, // texpack_add_fit
+        1519594480, // about_checked_minutes_ago
+        1552286348, // game_options_screenshots
+        1583752371, // game_settings_rows
+        1609961346, // saves_page_restore_help
+        1634737620, // texpack_row_on
+        1676569591, // import_do_the_same
+        1733029188, // library_recovery_days
+        1735881848, // progress_minutes_left
+        1738647418, // library_recovery_hours
+        1757302514, // fzimport_line_states
+        1773649962, // fzimport_of_your_games
+        1775443561, // texpack_why_files_not_copied
+        1792348263, // saves_restore_states
+        1796231350, // about_version_taps_off
+        1798048994, // ra_unsent_text
+        1857113181, // game_options_save_states
+        1859675220, // import_failed_ra
+        1860134974, // ingame_hardcore_cheats_off
+        1860143928, // progress_seconds_left
+        1866028220, // ingame_turbo_press_normally
+        1880047357, // saves_page_empty_slots
+        1904275389, // ra_unsent_title
+        1909189068, // fzimport_more_games
+        1949344822, // macro_frames
+        1949770696, // library_recovery_minutes
+        1953396140, // library_ago_minutes
+        2053729400, // library_tab_games
+        2054666886, // library_tab_folders
+        2069760679, // ach_line_some_more_sets
+        2100015478, // import_what_states
+        2100898236, // about_version_taps_on
+        2135988526, // games_for_remove_note
+        2138494412, // touch_macros_count
+    )
+    val plurals: List<PluralStringResource> = listOf(
+        Res.plurals.firstrun_games,
+        Res.plurals.games_for_changes,
+        Res.plurals.hotkeys_rewind_every,
+        Res.plurals.firstrun_use,
+        Res.plurals.firstrun_n64_games,
+        Res.plurals.texpack_add_title,
+        Res.plurals.reset_changes_go,
+        Res.plurals.library_ago_hours,
+        Res.plurals.texpack_add_them,
+        Res.plurals.library_tab_remove_leave,
+        Res.plurals.raoverlay_match_count,
+        Res.plurals.library_tab_added_games,
+        Res.plurals.ra_seconds,
+        Res.plurals.ra_pop_points,
+        Res.plurals.tpak_folders_n,
+        Res.plurals.onscreen_kinds,
+        Res.plurals.saves_move_kept_aside_note,
+        Res.plurals.fzimport_failed,
+        Res.plurals.settings_search_count,
+        Res.plurals.texpack_add_note_folder,
+        Res.plurals.ach_lb_count,
+        Res.plurals.texpack_add_note_folder_place,
+        Res.plurals.saves_page_restore_help_no_save,
+        Res.plurals.staterq_from,
+        Res.plurals.library_ago_days,
+        Res.plurals.ach_lb_entries,
+        Res.plurals.library_tile_versions,
+        Res.plurals.library_look_gone,
+        Res.plurals.texpack_add_note_file_place,
+        Res.plurals.fzimport_now_in,
+        Res.plurals.import_which_of,
+        Res.plurals.texpack_add_note_file,
+        Res.plurals.game_options_copies,
+        Res.plurals.cheats_folder_count,
+        Res.plurals.ach_line_all_more_sets,
+        Res.plurals.saves_restore_screenshots,
+        Res.plurals.about_checked_days_ago,
+        Res.plurals.controls_macros_count,
+        Res.plurals.saves_move_kept_aside,
+        Res.plurals.search_count,
+        Res.plurals.progress_hours_left,
+        Res.plurals.fzimport_names_more,
+        Res.plurals.import_count_saves,
+        Res.plurals.game_settings_changed,
+        Res.plurals.import_count_states,
+        Res.plurals.about_checked_hours_ago,
+        Res.plurals.firstrun_found_folders,
+        Res.plurals.saves_restore_saves,
+        Res.plurals.fzimport_kept_n,
+        Res.plurals.library_look_new,
+        Res.plurals.about_log_sessions,
+        Res.plurals.texpack_add_fit,
+        Res.plurals.about_checked_minutes_ago,
+        Res.plurals.game_options_screenshots,
+        Res.plurals.game_settings_rows,
+        Res.plurals.saves_page_restore_help,
+        Res.plurals.texpack_row_on,
+        Res.plurals.import_do_the_same,
+        Res.plurals.library_recovery_days,
+        Res.plurals.progress_minutes_left,
+        Res.plurals.library_recovery_hours,
+        Res.plurals.fzimport_line_states,
+        Res.plurals.fzimport_of_your_games,
+        Res.plurals.texpack_why_files_not_copied,
+        Res.plurals.saves_restore_states,
+        Res.plurals.about_version_taps_off,
+        Res.plurals.ra_unsent_text,
+        Res.plurals.game_options_save_states,
+        Res.plurals.import_failed_ra,
+        Res.plurals.ingame_hardcore_cheats_off,
+        Res.plurals.progress_seconds_left,
+        Res.plurals.ingame_turbo_press_normally,
+        Res.plurals.saves_page_empty_slots,
+        Res.plurals.ra_unsent_title,
+        Res.plurals.fzimport_more_games,
+        Res.plurals.macro_frames,
+        Res.plurals.library_recovery_minutes,
+        Res.plurals.library_ago_minutes,
+        Res.plurals.library_tab_games,
+        Res.plurals.library_tab_folders,
+        Res.plurals.ach_line_some_more_sets,
+        Res.plurals.import_what_states,
+        Res.plurals.about_version_taps_on,
+        Res.plurals.games_for_remove_note,
+        Res.plurals.touch_macros_count,
+    )
+    fun string(id: StrId): StringResource {
+        val at = stringsKeys.binarySearch(id.value)
+        require(at >= 0) { "unknown shared resource id ${id.value}" }
+        return strings[at]
+    }
+
+    fun plural(id: PluralId): PluralStringResource {
+        val at = pluralsKeys.binarySearch(id.value)
+        require(at >= 0) { "unknown shared resource id ${id.value}" }
+        return plurals[at]
+    }
+
+    /** Float format specs (%1$.1f) by Str id hash: (argument index, precision) pairs. */
+    val stringFloatFormats: Map<Int, List<Pair<Int, Int>>> = mapOf(
+        332213928 to listOf(1 to 1),
+        382480955 to listOf(1 to 1),
+    )
+    /** Float format specs by Plurals id hash, as above. */
+    val pluralFloatFormats: Map<Int, List<Pair<Int, Int>>> = emptyMap()
+}
+
+private object ResJvmStringsChunk0 {
     val stringsKeys: IntArray = intArrayOf(
         289117, // video_choice_2x
         597900, // onscreen_choice_stats_custom
@@ -134,6 +346,7 @@ internal object ResJvm {
         79914637, // paks_sub
         80557928, // speech_model_title
         80930162, // settings_tab_ra_help
+        82090769, // osk_space
         82455424, // netplay_ended_file
         82460385, // ingame_texpack_folder_unreachable
         82712082, // firstrun_add_another
@@ -525,6 +738,525 @@ internal object ResJvm {
         325151082, // speech_lang_english_article
         325184158, // hotkeys_quit_to_desc
         325353408, // saves_page_play_from_here_detail
+    )
+    val strings: List<StringResource> = listOf(
+        Res.string.video_choice_2x,
+        Res.string.onscreen_choice_stats_custom,
+        Res.string.touch_help_full_speed,
+        Res.string.picture_retroarch_preset,
+        Res.string.game_options_saves,
+        Res.string.video_choice_parallel_detail,
+        Res.string.turbo_speed_help,
+        Res.string.games_for_global,
+        Res.string.ingame_nospace_state,
+        Res.string.saves_page_delete_save_title,
+        Res.string.emulation_save_note,
+        Res.string.paks_short_none,
+        Res.string.resnote_run_ahead,
+        Res.string.picture_replace,
+        Res.string.pause_resume,
+        Res.string.about_free_software_text,
+        Res.string.about_core_text,
+        Res.string.saves_page_recovery_help,
+        Res.string.ingame_restart_row_renderer,
+        Res.string.hotkeys_quit_to,
+        Res.string.game_details_hours_minutes,
+        Res.string.ra_not_approved_yet,
+        Res.string.video_choice_fsr_detail,
+        Res.string.controls_x_global,
+        Res.string.gputrial_none_title,
+        Res.string.slang_param_text,
+        Res.string.onscreen_choice_line_fps,
+        Res.string.speech_bar_of,
+        Res.string.settings_search_choice_sharp_pixels,
+        Res.string.gputrial_speed_title,
+        Res.string.emulation_ff_speed_help,
+        Res.string.driver_check_meta_unreadable,
+        Res.string.ingame_texpack_getting_ready,
+        Res.string.hotkeys_line_next_slot,
+        Res.string.hcstate_casual_detail,
+        Res.string.hotkeys_line_pause,
+        Res.string.picture_stack,
+        Res.string.controls_chip_game_title,
+        Res.string.about_version,
+        Res.string.audio_row_ff_sound,
+        Res.string.ingame_hardcore_off_label,
+        Res.string.about_gpl_value,
+        Res.string.netplay_room_count_private,
+        Res.string.stats_ram_side,
+        Res.string.hotkeys_line_game_shark,
+        Res.string.netplay_slow_line,
+        Res.string.tpak_games_in,
+        Res.string.controls_help_c,
+        Res.string.video_filter_aa_row,
+        Res.string.hotkeys_action_d_pad_swap,
+        Res.string.netplay_blocked_ff,
+        Res.string.controls_not_set,
+        Res.string.connecting_builtin_off_detail,
+        Res.string.settings_search_choice_normal,
+        Res.string.saves_pak_restored,
+        Res.string.saves_move_in_play,
+        Res.string.video_added_by_you,
+        Res.string.saves_line_last_import,
+        Res.string.ra_stay_signed_in,
+        Res.string.controls_n64_dpad_down,
+        Res.string.netplay_ping,
+        Res.string.macro_step_nothing,
+        Res.string.touch_value_edit,
+        Res.string.ingame_gpu_lost,
+        Res.string.controls_auto_map_position,
+        Res.string.fzimport_pick_hint,
+        Res.string.about_tagline,
+        Res.string.remote_key_back,
+        Res.string.saves_line_when,
+        Res.string.library_tile_name_copy,
+        Res.string.ingame_tpak_label,
+        Res.string.saves_choice_backup_settings_only,
+        Res.string.cheats_hint_choose,
+        Res.string.raoverlay_pick_another_text,
+        Res.string.import_inside_ra_states,
+        Res.string.video_row_driver,
+        Res.string.video_global,
+        Res.string.ingame_speed_times,
+        Res.string.video_help_bfi_needs,
+        Res.string.import_found,
+        Res.string.video_choice_landscape,
+        Res.string.saves_choice_backup_saves_only_detail,
+        Res.string.import_clash_slot_state,
+        Res.string.saves_restore_settings_only,
+        Res.string.emulation_row_thermal,
+        Res.string.driver_confirm_this_game,
+        Res.string.crop_how_crop,
+        Res.string.texpack_why_folder_unreadable,
+        Res.string.cheats_note_gs_with,
+        Res.string.reports_on_detail,
+        Res.string.netplay_waiting_for_you_all,
+        Res.string.settings_tab_appearance,
+        Res.string.speech_failed_unpack,
+        Res.string.hotkeys_rewind_off_detail,
+        Res.string.ra_stay_subtitle,
+        Res.string.tpak_for_game,
+        Res.string.pause_save_state,
+        Res.string.hotkeys_action_achievements,
+        Res.string.hint_top_scores,
+        Res.string.stickfeel_invert_left_right,
+        Res.string.crop_pct,
+        Res.string.video_y_puts_back,
+        Res.string.video_codes_project64,
+        Res.string.netplay_game_wifi_rooms,
+        Res.string.fzimport_for_games,
+        Res.string.saves_page_title,
+        Res.string.ra_choice_sound_ping,
+        Res.string.ingame_pad_not_playing,
+        Res.string.texpack_none_detail,
+        Res.string.ingame_state_loaded,
+        Res.string.netplay_page_no_wifi_rooms,
+        Res.string.ra_pop_mastered,
+        Res.string.ingame_texpack_cant_use,
+        Res.string.controls_tab_hotkeys,
+        Res.string.saves_nothing,
+        Res.string.texpack_added_from,
+        Res.string.driver_check_outside,
+        Res.string.paks_sub,
+        Res.string.speech_model_title,
+        Res.string.settings_tab_ra_help,
+        Res.string.osk_space,
+        Res.string.netplay_ended_file,
+        Res.string.ingame_texpack_folder_unreachable,
+        Res.string.firstrun_add_another,
+        Res.string.emulation_rewind_help,
+        Res.string.cheats_edit_code,
+        Res.string.fzimport_left_out,
+        Res.string.about_copy_text,
+        Res.string.ach_missable,
+        Res.string.controls_c_left_ask_move_detail,
+        Res.string.video_gamma,
+        Res.string.picture_choice_crt_heavy,
+        Res.string.ach_mastered,
+        Res.string.onscreen_row_startup,
+        Res.string.ingame_mic_allow,
+        Res.string.settings_tab_appearance_help,
+        Res.string.touch_hide_never,
+        Res.string.problem_why_unreadable,
+        Res.string.controls_touch_games_for_what,
+        Res.string.video_choice_weave,
+        Res.string.ingame_rewind_off,
+        Res.string.emulation_line_memory,
+        Res.string.macro_new_name,
+        Res.string.hcstate_fresh,
+        Res.string.pause_reset,
+        Res.string.saves_page_already_backed_up,
+        Res.string.controls_x_default,
+        Res.string.video_section_picture,
+        Res.string.saves_move_failed,
+        Res.string.video_help_look,
+        Res.string.touch_help_stick,
+        Res.string.staterq_whats_sent,
+        Res.string.settings_reset_note_saves,
+        Res.string.ra_pop_mode_hardcore,
+        Res.string.ingame_screenshot_not_saved,
+        Res.string.bios_needed_note,
+        Res.string.crop_pct_help,
+        Res.string.ra_sound_too_big,
+        Res.string.emulation_row_expansion_pak,
+        Res.string.ingame_gpu_checks,
+        Res.string.driver_pick_another_detail,
+        Res.string.netplay_room_line,
+        Res.string.touch_stick_fixed_detail,
+        Res.string.hotkeys_line_achievements,
+        Res.string.controls_hint_add,
+        Res.string.about_share_logs_text,
+        Res.string.onscreen_gpu_notes_help,
+        Res.string.about_renderer_text,
+        Res.string.macro_hint_any_button,
+        Res.string.controls_dpad_moves_stick,
+        Res.string.picture_sides_frame_text,
+        Res.string.picture_png_you_pick,
+        Res.string.bios_found,
+        Res.string.driver_check_unreadable,
+        Res.string.ingame_gpu_next_start,
+        Res.string.saves_page_state_when,
+        Res.string.about_logs_subject,
+        Res.string.emu_save_auto_id,
+        Res.string.picture_choice_crt_heavy_detail,
+        Res.string.controls_dir_down,
+        Res.string.touch_stick_left_half_detail,
+        Res.string.library_offline_title,
+        Res.string.hotkeys_desc_shader_toggle,
+        Res.string.onscreen_row_ach_progress,
+        Res.string.controls_key_dpad_left,
+        Res.string.stickfeel_row_gate,
+        Res.string.region_unknown,
+        Res.string.picture_choice_none_at_shape,
+        Res.string.gputrial_speed_text,
+        Res.string.texpack_bar_stops,
+        Res.string.picture_advanced_title,
+        Res.string.touch_editor_reset,
+        Res.string.onscreen_save_states_help,
+        Res.string.tpak_not_gb_game,
+        Res.string.ra_row_spectator,
+        Res.string.hint_pick,
+        Res.string.controls_device_not_connected,
+        Res.string.netplay_who_this_wifi,
+        Res.string.game_settings_touch_row,
+        Res.string.ra_row_rich_presence,
+        Res.string.library_tab_section_show,
+        Res.string.library_tab_look_for_help,
+        Res.string.touch_section_stick,
+        Res.string.saves_pak_before,
+        Res.string.settings_search_choice_full,
+        Res.string.texpack_notify_title_copy,
+        Res.string.speech_have_dated,
+        Res.string.about_controllers,
+        Res.string.game_details_yesterday,
+        Res.string.library_tab_remove_from_library,
+        Res.string.touch_help_opacity,
+        Res.string.video_bfi_needs,
+        Res.string.speech_lang_japanese_article,
+        Res.string.ingame_texpack_not_whole,
+        Res.string.controls_stays_not_set,
+        Res.string.netplay_your_room,
+        Res.string.stats_name_ram,
+        Res.string.macro_clash_hotkey,
+        Res.string.ingame_netplay_room_label,
+        Res.string.rail_netplay,
+        Res.string.saves_pak_detail,
+        Res.string.paks_title,
+        Res.string.audio_choice_ff_quieter,
+        Res.string.turbo_subtitle,
+        Res.string.texpack_the_folder,
+        Res.string.stickfeel_gate_off_detail,
+        Res.string.paks_auto_value,
+        Res.string.stickfeel_curve_quick,
+        Res.string.picture_add_shader,
+        Res.string.crop_how_zoom_detail,
+        Res.string.library_tab_add_no_games,
+        Res.string.controls_help_off,
+        Res.string.onscreen_cover_achievements_eg,
+        Res.string.onscreen_choice_bg_dimmed,
+        Res.string.touch_editor_grid,
+        Res.string.controls_row_tap,
+        Res.string.resnote_gpu8x_heavier,
+        Res.string.hotkeys_action_mute,
+        Res.string.pause_restart_later,
+        Res.string.resnote_gpu,
+        Res.string.ingame_pad_connected,
+        Res.string.saves_page_tab_saves,
+        Res.string.netplay_list_separator,
+        Res.string.macro_step_help,
+        Res.string.ra_help_unofficial,
+        Res.string.ra_pop_beaten,
+        Res.string.ingame_mute_stays_off,
+        Res.string.library_choice_region_europe,
+        Res.string.update_cancel,
+        Res.string.picture_cancel,
+        Res.string.library_choice_names_under_detail,
+        Res.string.tpak_row_save,
+        Res.string.controls_help_pak,
+        Res.string.hotkeys_rewind_note,
+        Res.string.touch_add_save_state_detail,
+        Res.string.video_help_fps,
+        Res.string.about_core,
+        Res.string.tpak_saves_in,
+        Res.string.saves_page_keep_it,
+        Res.string.import_copy,
+        Res.string.hotkeys_action_quit,
+        Res.string.touch_stick_left_half,
+        Res.string.gputrial_first_text,
+        Res.string.emulation_sentence,
+        Res.string.emulation_thermal_help,
+        Res.string.library_choice_names_no_art_detail,
+        Res.string.update_open_settings,
+        Res.string.crop_choice_thin,
+        Res.string.region_france,
+        Res.string.video_choice_driver_bundled,
+        Res.string.pause_cheats,
+        Res.string.picture_preset,
+        Res.string.emulation_overclock_help,
+        Res.string.ra_always_on_in_hardcore,
+        Res.string.stats_fps,
+        Res.string.ach_separator,
+        Res.string.picture_choice_curve_high,
+        Res.string.about_row_ask_states,
+        Res.string.netplay_page_on_wifi,
+        Res.string.controls_rumble_own_motor,
+        Res.string.emulation_row_ff_mode,
+        Res.string.game_box_art_choose,
+        Res.string.saves_page_cant_restore,
+        Res.string.hint_share_delete,
+        Res.string.appearance_row_theme,
+        Res.string.ingame_dpad_n64,
+        Res.string.driver_card_needs,
+        Res.string.region_scandinavia,
+        Res.string.ingame_gpu_pick_another,
+        Res.string.ingame_resolution_cant_change,
+        Res.string.controls_any_button_used_b,
+        Res.string.ra_choice_spot_bottom_middle,
+        Res.string.hint_letter,
+        Res.string.import_choose_another,
+        Res.string.ingame_state_empty,
+        Res.string.ingame_resolution_label,
+        Res.string.saves_choice_continue_ask_detail,
+        Res.string.video_driver_failed_cpu,
+        Res.string.stickfeel_row_trigger,
+        Res.string.touch_sheet_opacity,
+        Res.string.texpack_no_screenshot,
+        Res.string.controls_rumble_title,
+        Res.string.controls_player_nothing_text,
+        Res.string.hotkeys_desc_turbo,
+        Res.string.onscreen_cover_texture,
+        Res.string.pause_restart_later_line,
+        Res.string.paks_choice_sub,
+        Res.string.video_choice_res_native,
+        Res.string.fzimport_has_saves_for,
+        Res.string.crop_exact,
+        Res.string.ingame_gpu_faster_found,
+        Res.string.picture_found_in_image,
+        Res.string.ach_lb_count_running,
+        Res.string.ingame_resolution_highest,
+        Res.string.touch_draw_load,
+        Res.string.driver_check_needs_android,
+        Res.string.pause_restart_title,
+        Res.string.game_settings_controls_in_game,
+        Res.string.ingame_restart_row_save_type,
+        Res.string.library_choice_names_no_art,
+        Res.string.hotkeys_desc_mute,
+        Res.string.touch_add_title,
+        Res.string.video_choice_fsr,
+        Res.string.extras_stick_up,
+        Res.string.hotkeys_section_picture,
+        Res.string.touch_add_dpad_detail,
+        Res.string.onscreen_choice_graph_line,
+        Res.string.texpack_htc_in,
+        Res.string.firstrun_choose_another,
+        Res.string.netplay_left_title,
+        Res.string.video_choice_driver_panvk_detail,
+        Res.string.zoom_choice_more_detail,
+        Res.string.ingame_restart_row_driver,
+        Res.string.hotkeys_mode_hold_detail,
+        Res.string.paks_no_controller_tpak,
+        Res.string.texpack_why_removed,
+        Res.string.game_settings_nothing_to_reset,
+        Res.string.hint_load,
+        Res.string.import_pick_ra_for_states,
+        Res.string.driver_remove_detail,
+        Res.string.hotkeys_about_mb_for,
+        Res.string.video_choice_parallel,
+        Res.string.ingame_hardcore_off_frame_advance,
+        Res.string.settings_search_title,
+        Res.string.emulation_set_per_game,
+        Res.string.netplay_reach_ports_taken,
+        Res.string.picture_stack_order,
+        Res.string.video_no_widescreen_code,
+        Res.string.emu_choice_2x_detail,
+        Res.string.search_field,
+        Res.string.pause_hardcore_on_restart,
+        Res.string.pause_net_they,
+        Res.string.touch_sheet_same_size,
+        Res.string.emulation_overclock_hardcore_help,
+        Res.string.problem_why_folder,
+        Res.string.appearance_row_colours,
+        Res.string.hotkeys_action_stats,
+        Res.string.ach_sort_most_points,
+        Res.string.driver_check_lib_missing,
+        Res.string.hotkeys_mode_adaptive_detail,
+        Res.string.cheats_hint_turn_off,
+        Res.string.picture_place,
+        Res.string.controls_chip_auto_map,
+        Res.string.netplay_who_private,
+        Res.string.ra_help_challenge,
+        Res.string.voice_talk_pikachu,
+        Res.string.library_recovery_title,
+        Res.string.hint_add_remove,
+        Res.string.netplay_room_line_not_yours,
+        Res.string.driver_check_not_copied,
+        Res.string.game_settings_replace_also_one,
+        Res.string.bios_none_in_folder,
+        Res.string.speech_back,
+        Res.string.ach_set_summary,
+        Res.string.game_settings_nothing_to_copy,
+        Res.string.ra_hardcore_on_detail,
+        Res.string.touch_help_haptics,
+        Res.string.update_testing_text,
+        Res.string.extras_button_dpad_left,
+        Res.string.update_not_started,
+        Res.string.field_hide_password,
+        Res.string.import_continue,
+        Res.string.ingame_restart_row_cpu_core,
+        Res.string.library_tile_plays,
+        Res.string.stats_game_shader,
+        Res.string.licences_missing,
+        Res.string.speech_remove_detail,
+        Res.string.ra_help_popup_place,
+        Res.string.datafolder_use_app,
+        Res.string.picture_adjust_sub,
+        Res.string.ingame_nospace_screenshot,
+        Res.string.paks_detail_auto,
+        Res.string.ingame_hardcore_off_macros,
+        Res.string.settings_search_place,
+        Res.string.saves_choice_backups_on_start_detail,
+        Res.string.ingame_gpu_pick_prdp,
+        Res.string.connecting_reset_text,
+        Res.string.netplay_joining_cancel,
+        Res.string.bios_list_separator,
+        Res.string.touch_kind_dpad,
+        Res.string.onscreen_cover_hardcore_eg,
+        Res.string.netplay_separator,
+        Res.string.video_choice_pacing_lowest_detail,
+        Res.string.saves_choice_backup_everything_detail,
+        Res.string.stickfeel_gate_on_detail,
+        Res.string.texpack_the_kind,
+        Res.string.texpack_doesnt_fit,
+        Res.string.emu_save_auto_default,
+        Res.string.picture_choice_crt_light,
+        Res.string.paks_transfer,
+        Res.string.ingame_saved_at,
+        Res.string.hotkeys_action_prev_slot,
+        Res.string.touch_show_always,
+        Res.string.settings_tabs_active_challenge,
+        Res.string.slang_model_couldnt_load,
+        Res.string.stickfeel_invert_both,
+        Res.string.macro_step_wait,
+        Res.string.video_help_brightness,
+        Res.string.import_also_fz,
+        Res.string.netplay_waiting_for_you_many,
+        Res.string.saves_page_last_backup,
+        Res.string.about_device,
+        Res.string.library_choice_region_japan,
+        Res.string.library_choice_names_off_detail,
+        Res.string.saves_continue_from_help,
+        Res.string.settings_tab_ra,
+        Res.string.common_list_separator,
+        Res.string.netplay_join_code_join,
+        Res.string.zoom_choice_smaller_detail,
+        Res.string.netplay_page_host_line,
+        Res.string.gputrial_why_no_storage,
+        Res.string.library_tab_row_look_now,
+        Res.string.diagram_stick,
+        Res.string.video_help_sides,
+        Res.string.import_looking,
+        Res.string.ra_password,
+        Res.string.controls_where_player_game,
+        Res.string.slot_date_with_time,
+        Res.string.stickfeel_swap_on_detail,
+        Res.string.hint_move_up,
+        Res.string.diagram_start,
+        Res.string.crop_choice_normal,
+        Res.string.touch_help_tap,
+        Res.string.stats_game_when_behind,
+        Res.string.controls_row_macros,
+        Res.string.ra_sign_in,
+        Res.string.controls_n64_c_down,
+        Res.string.import_none_found,
+        Res.string.crop_trim_detail,
+        Res.string.texpack_notify_pngs,
+        Res.string.connecting_builtin_help,
+        Res.string.audio_choice_ff_mute_detail,
+        Res.string.controls_axis_r_left,
+        Res.string.touch_section_showing,
+        Res.string.stats_name_slowest,
+        Res.string.video_help_gamma,
+        Res.string.hint_edit_search,
+        Res.string.video_choice_pacing_steady,
+        Res.string.library_tab_bios_not_set,
+        Res.string.library_look_up_to_date,
+        Res.string.emulation_save_all_help,
+        Res.string.picture_none,
+        Res.string.game_versions_has_achievements,
+        Res.string.cheats_edit,
+        Res.string.video_filter_tr,
+        Res.string.controls_press_another,
+        Res.string.hotkeys_ff_speed_desc,
+        Res.string.picture_auto,
+        Res.string.stats_game_frame_skip,
+        Res.string.firstrun_found,
+        Res.string.saves_page_toast,
+        Res.string.tpak_not_gb_save,
+        Res.string.texpack_auto,
+        Res.string.touch_header_controls,
+        Res.string.emulation_row_cpu_core,
+        Res.string.netplay_who_can_join,
+        Res.string.ra_wrong_password,
+        Res.string.texpack_add_file,
+        Res.string.speech_bar_name,
+        Res.string.video_help_filter_div,
+        Res.string.texpack_bar_waiting,
+        Res.string.zoom_exact_help,
+        Res.string.zoom_choice_more,
+        Res.string.picture_shader_n,
+        Res.string.ingame_texpack_own_textures,
+        Res.string.cheats_code_label,
+        Res.string.controls_add_full,
+        Res.string.ingame_restart_row_tex_pack,
+        Res.string.onscreen_row_gpu_notes,
+        Res.string.slang_title,
+        Res.string.gamecodes_may_glitch,
+        Res.string.library_start_fresh_note,
+        Res.string.video_choice_look_original_detail,
+        Res.string.crop_n_help,
+        Res.string.game_details_size,
+        Res.string.stickfeel_changed_for_game,
+        Res.string.settings_games_for_video,
+        Res.string.texpack_your_packs,
+        Res.string.copy_region_japan_usa,
+        Res.string.ingame_log_details,
+        Res.string.controls_touch_keep_layouts,
+        Res.string.controls_axis_l_down,
+        Res.string.touch_row_full_speed,
+        Res.string.ra_pop_banner_casual,
+        Res.string.netplay_host_subtitle,
+        Res.string.video_colour_changed,
+        Res.string.touch_draw_start,
+        Res.string.hint_delete,
+        Res.string.settings_search_choice_short,
+        Res.string.speech_lang_english_article,
+        Res.string.hotkeys_quit_to_desc,
+        Res.string.saves_page_play_from_here_detail,
+    )
+}
+
+private object ResJvmStringsChunk1 {
+    val stringsKeys: IntArray = intArrayOf(
         325543836, // picture_shader_scale_text
         326633986, // licences_note_vosk
         327043079, // texpack_model_step_making_file
@@ -539,6 +1271,7 @@ internal object ResJvm {
         328805202, // newpad_row_when
         329021926, // video_section_look
         329415998, // texpack_made_for_this
+        329525083, // osk_shift
         329549964, // video_orient_use_library
         330507076, // game_settings_replace_also_more
         331118716, // games_for_cant_read
@@ -556,6 +1289,8 @@ internal object ResJvm {
         340739357, // library_note_back
         344518152, // picture_choice_param_bleed_detail
         344955171, // macro_keep_it
+        345763355, // browser_read_only
+        347463064, // browser_save_here
         347989060, // diagram_moves_stick
         348371187, // saves_move_moved
         348645530, // hotkeys_action_shader_toggle
@@ -729,6 +1464,7 @@ internal object ResJvm {
         450129192, // saves_backup_failed
         452012194, // row_game_own_setting
         452398899, // ingame_undo_load_none
+        454103704, // browser_read_only_note
         454795268, // game_settings_replace_and_copy
         455506548, // settings_tab_about_help
         456666756, // netplay_game_host_detail
@@ -1033,6 +1769,525 @@ internal object ResJvm {
         635452660, // hint_move
         636231992, // audio_apps_help
         636742147, // stickfeel_preview_n64
+    )
+    val strings: List<StringResource> = listOf(
+        Res.string.picture_shader_scale_text,
+        Res.string.licences_note_vosk,
+        Res.string.texpack_model_step_making_file,
+        Res.string.video_choice_4_3,
+        Res.string.hotkeys_action_slow_motion,
+        Res.string.settings_search_choice_wide,
+        Res.string.ra_key_note,
+        Res.string.fzagain_title,
+        Res.string.tpak_setup_sub,
+        Res.string.hint_select,
+        Res.string.reports_off_detail,
+        Res.string.newpad_row_when,
+        Res.string.video_section_look,
+        Res.string.texpack_made_for_this,
+        Res.string.osk_shift,
+        Res.string.video_orient_use_library,
+        Res.string.game_settings_replace_also_more,
+        Res.string.games_for_cant_read,
+        Res.string.onscreen_choice_line_driver,
+        Res.string.video_codes_from,
+        Res.string.game_details_size_mb_small,
+        Res.string.settings_reset_game_text,
+        Res.string.stickfeel_help_gate,
+        Res.string.hotkeys_desc_slow_motion,
+        Res.string.hint_reset_tab,
+        Res.string.game_settings_player_row,
+        Res.string.connecting_tab_help,
+        Res.string.appearance_choice_language_system,
+        Res.string.settings_search_choice_soft_ping,
+        Res.string.library_note_back,
+        Res.string.picture_choice_param_bleed_detail,
+        Res.string.macro_keep_it,
+        Res.string.browser_read_only,
+        Res.string.browser_save_here,
+        Res.string.diagram_moves_stick,
+        Res.string.saves_move_moved,
+        Res.string.hotkeys_action_shader_toggle,
+        Res.string.controls_touch_nothing_title,
+        Res.string.licences_note_7z,
+        Res.string.onscreen_cover_microphone_eg,
+        Res.string.connecting_card_takes_no_player,
+        Res.string.driver_use_it_detail,
+        Res.string.picture_own_no_librashader_text,
+        Res.string.hotkeys_press_with,
+        Res.string.remote_key_ok,
+        Res.string.library_filter_has_fps,
+        Res.string.library_note_save_state,
+        Res.string.saves_increment_off_help,
+        Res.string.controls_row_controller,
+        Res.string.ingame_ach_sign_in,
+        Res.string.ingame_undo_load_back,
+        Res.string.settings_tab_saves,
+        Res.string.reports_too_often,
+        Res.string.emulation_pak_needed_help,
+        Res.string.texpack_notify_title_convert,
+        Res.string.settings_search_choice_japan,
+        Res.string.video_choice_look_sharper,
+        Res.string.extras_stick_right,
+        Res.string.video_filter_gd,
+        Res.string.picture_overlay_off_text,
+        Res.string.raoverlay_uses_it_from,
+        Res.string.audio_latency_help,
+        Res.string.netplay_ended_cant_join,
+        Res.string.texpack_why_password,
+        Res.string.ingame_dpad_again_stick,
+        Res.string.about_source_text,
+        Res.string.progress_of,
+        Res.string.texpack_why_not_copied,
+        Res.string.controls_chip_profiles,
+        Res.string.letters_older,
+        Res.string.emu_choice_normal_detail,
+        Res.string.reports_make_new_id_line,
+        Res.string.gamecodes_16_9,
+        Res.string.video_row_shader,
+        Res.string.texpack_none_in_note,
+        Res.string.ingame_restart_row_pacing,
+        Res.string.ingame_mute_label,
+        Res.string.turbo_speed_detail,
+        Res.string.saves_keep_help,
+        Res.string.ra_signed_out_text,
+        Res.string.hotkeys_quit_button_held_desc,
+        Res.string.onscreen_always_shows,
+        Res.string.video_help_aspect,
+        Res.string.controls_adds_one,
+        Res.string.video_orient_value_library,
+        Res.string.texpack_why_cant_use,
+        Res.string.ingame_rewind_kept,
+        Res.string.ra_row_warning,
+        Res.string.saves_page_size_mb,
+        Res.string.texpack_panel_note,
+        Res.string.netplay_game_no_public,
+        Res.string.touch_global,
+        Res.string.controls_touch_reset_layouts_title,
+        Res.string.onscreen_startup_always,
+        Res.string.tpak_row_game,
+        Res.string.touch_sheet_show,
+        Res.string.ach_challenge_active,
+        Res.string.video_choice_bob_detail,
+        Res.string.ingame_undo_row_empty,
+        Res.string.saves_choice_continue_always,
+        Res.string.netplay_ended_cant_reach_named,
+        Res.string.hotkeys_line_pause_menu,
+        Res.string.settings_search_choice_crt_light,
+        Res.string.touch_section_buttons,
+        Res.string.texpack_cant_convert,
+        Res.string.library_search_chip,
+        Res.string.hotkeys_button_title,
+        Res.string.controls_help_chip_touch,
+        Res.string.library_tab_betas,
+        Res.string.saves_row_data_folder,
+        Res.string.controls_touch_reset_text,
+        Res.string.video_orient_lib_turns,
+        Res.string.ach_filter_locked,
+        Res.string.ra_hardcore_off_detail,
+        Res.string.netplay_play_with_host,
+        Res.string.saves_move_unchanged,
+        Res.string.library_view_hidden,
+        Res.string.region_usa,
+        Res.string.library_tab_dl_box_art_help,
+        Res.string.stats_ram,
+        Res.string.library_choice_betas_own_tile,
+        Res.string.bios_needed_title,
+        Res.string.ingame_gpu_lost_line,
+        Res.string.controls_one_press_note,
+        Res.string.onscreen_cover_paused,
+        Res.string.library_getting_box_art,
+        Res.string.controls_stick_title,
+        Res.string.saves_page_tab_screenshots,
+        Res.string.picture_name,
+        Res.string.hotkeys_mode_adaptive,
+        Res.string.emulation_value_more,
+        Res.string.datafolder_body,
+        Res.string.ingame_hardcore_off_load,
+        Res.string.ingame_ach_none,
+        Res.string.netplay_joining_named,
+        Res.string.picture_save,
+        Res.string.hint_use_global,
+        Res.string.netplay_game_host,
+        Res.string.touch_help_slide,
+        Res.string.netplay_ended_try_again,
+        Res.string.stats_name_fps,
+        Res.string.driver_check_not_zip,
+        Res.string.library_ago_a_minute,
+        Res.string.video_filter_di,
+        Res.string.import_use_ra_save,
+        Res.string.hint_always_do_this,
+        Res.string.emu_save_auto_list,
+        Res.string.ra_choice_sound_own,
+        Res.string.texpack_bar_copying_pngs,
+        Res.string.driver_add,
+        Res.string.hotkeys_about_mb_memory,
+        Res.string.hint_undo,
+        Res.string.saves_choice_from_auto,
+        Res.string.onscreen_ach_unlocks_help,
+        Res.string.settings_search_choice_ntsc,
+        Res.string.gputrial_try_title,
+        Res.string.emulation_row_overclock,
+        Res.string.ra_help_leaderboards_locked,
+        Res.string.hotkeys_line_volume_up,
+        Res.string.datafolder_goes_here,
+        Res.string.tpak_folders,
+        Res.string.library_tab_section_downloads,
+        Res.string.crop_choice_crop_pct,
+        Res.string.library_tab_add_folder_detail,
+        Res.string.controls_help_button_wide,
+        Res.string.onscreen_stats_help,
+        Res.string.paks_no_game,
+        Res.string.pause_restart_later_hardcore,
+        Res.string.saves_backing_up_files_busy,
+        Res.string.problem_why_what_happened,
+        Res.string.controls_c_right_detail,
+        Res.string.video_orient_which_game,
+        Res.string.audio_row_mono,
+        Res.string.hotkeys_slow_speed_desc,
+        Res.string.ra_help_achievements,
+        Res.string.onscreen_row_start_banner,
+        Res.string.ingame_rewind_label,
+        Res.string.hint_set,
+        Res.string.onscreen_cover_ff_eg,
+        Res.string.onscreen_cover_paused_eg,
+        Res.string.cheats_press_gs,
+        Res.string.library_tab_rom_folders_help,
+        Res.string.netplay_room_code_line,
+        Res.string.library_tab_across,
+        Res.string.onscreen_choice_corner_bottom_right,
+        Res.string.speech_not_downloaded_pikachu,
+        Res.string.hotkeys_action_upscale_up,
+        Res.string.staterq_yes_detail,
+        Res.string.ingame_sides_image_missing,
+        Res.string.hint_resume,
+        Res.string.picture_none_text,
+        Res.string.ingame_texpack_label,
+        Res.string.slang_no_settings,
+        Res.string.problem_start_title,
+        Res.string.speech_downloading,
+        Res.string.onscreen_cover_turbo,
+        Res.string.ra_pop_lb_sending,
+        Res.string.ingame_ra_off_line,
+        Res.string.video_row_50fps,
+        Res.string.hotkeys_desc_upscale_up,
+        Res.string.ingame_paused_resume,
+        Res.string.onscreen_startup_help,
+        Res.string.video_filter_ss,
+        Res.string.paks_detail_transfer,
+        Res.string.saves_backup_failed,
+        Res.string.row_game_own_setting,
+        Res.string.ingame_undo_load_none,
+        Res.string.browser_read_only_note,
+        Res.string.game_settings_replace_and_copy,
+        Res.string.settings_tab_about_help,
+        Res.string.netplay_game_host_detail,
+        Res.string.ingame_percent,
+        Res.string.video_row_crop,
+        Res.string.ingame_gpu_trying,
+        Res.string.turbo_tap_to_hold_value,
+        Res.string.onscreen_cover_netplay_eg,
+        Res.string.region_australia,
+        Res.string.datafolder_loading,
+        Res.string.controls_player_use_global_title,
+        Res.string.video_choice_driver_system,
+        Res.string.paks_none,
+        Res.string.ingame_hardcore_off_casual,
+        Res.string.video_tried_ms,
+        Res.string.ingame_restart_row_thermal,
+        Res.string.connecting_card_takes_moves,
+        Res.string.touch_kind_r,
+        Res.string.emulation_row_save_type,
+        Res.string.reports_already_sending,
+        Res.string.about_copied,
+        Res.string.controls_c_sub,
+        Res.string.saves_value_more,
+        Res.string.emu_choice_run_ahead_1_detail,
+        Res.string.ingame_rewind_cant_further,
+        Res.string.video_pacing_low_audio,
+        Res.string.picture_choice_ra_named,
+        Res.string.onscreen_cover_texture_eg,
+        Res.string.ra_help_leaderboards,
+        Res.string.tpak_none_games,
+        Res.string.saves_copies_to_keep,
+        Res.string.library_tab_remove_last_note,
+        Res.string.audio_choice_latency_safe,
+        Res.string.zoom_n_help,
+        Res.string.library_choice_name_style_full,
+        Res.string.hotkeys_slow_sub,
+        Res.string.stats_game_60fps,
+        Res.string.saves_restore_help,
+        Res.string.video_filter_aa,
+        Res.string.ra_choice_spot_bottom_left,
+        Res.string.appearance_theme_text,
+        Res.string.emu_choice_run_ahead_1,
+        Res.string.onscreen_row_background,
+        Res.string.saves_page_label_in_game,
+        Res.string.onscreen_value_more,
+        Res.string.picture_opacity,
+        Res.string.netplay_reach_shared_address,
+        Res.string.onscreen_cover_swap_dpad_eg,
+        Res.string.tpak_remove_title,
+        Res.string.hotkeys_line_screenshot,
+        Res.string.ra_row_popup_place,
+        Res.string.library_tab_box_art_quality_help,
+        Res.string.picture_choice_ntsc_detail,
+        Res.string.hotkeys_action_pause_menu,
+        Res.string.firstrun_not_added,
+        Res.string.settings_search_choice_europe,
+        Res.string.controls_row_stick_feel,
+        Res.string.saves_page_same_as_backup,
+        Res.string.reports_report_id,
+        Res.string.texpack_taken_out,
+        Res.string.cheats_none_yet,
+        Res.string.import_copies_only_ra,
+        Res.string.ra_sign_out_anyway,
+        Res.string.firstrun_remove,
+        Res.string.settings_reset_note,
+        Res.string.hint_quit_to_library,
+        Res.string.stats_battery,
+        Res.string.game_options_netplay,
+        Res.string.library_tab_row_dl_cheats,
+        Res.string.picture_choice_param_brightness,
+        Res.string.shots_keep_it,
+        Res.string.library_tab_look_now_help,
+        Res.string.stats_name_gpu,
+        Res.string.hint_search,
+        Res.string.gputrial_either_text,
+        Res.string.hint_reset_all,
+        Res.string.games_for_remove_title,
+        Res.string.staterq_never_detail,
+        Res.string.texpack_failed_line,
+        Res.string.cheats_add_code,
+        Res.string.video_help_renderer,
+        Res.string.touch_preset_land,
+        Res.string.search_no_match,
+        Res.string.emulation_expansion_pak_help,
+        Res.string.controls_touch_pick_game_sub,
+        Res.string.texpack_made_for,
+        Res.string.ra_help_rich_presence_hardcore,
+        Res.string.macro_once_detail,
+        Res.string.controls_axis_n,
+        Res.string.hint_change,
+        Res.string.touch_title,
+        Res.string.ach_lb_rule_highest_score,
+        Res.string.hotkeys_desc_quit,
+        Res.string.hint_sign_out,
+        Res.string.ingame_hardcore_cheats_casual,
+        Res.string.settings_search_choice_sound_none,
+        Res.string.emulation_rewind_back_help,
+        Res.string.about_section_licence,
+        Res.string.reports_turn_on_first,
+        Res.string.about_cheats,
+        Res.string.emu_choice_run_ahead_3,
+        Res.string.ra_section_sound,
+        Res.string.texpack_line,
+        Res.string.ingame_hardcore_label,
+        Res.string.settings_games_for_what_video,
+        Res.string.firstrun_title,
+        Res.string.netplay_spoken_separator,
+        Res.string.raoverlay_touch_text,
+        Res.string.hotkeys_quit_to_exit_row,
+        Res.string.about_check_asking,
+        Res.string.emulation_row_frame_skip,
+        Res.string.library_tile_own_widescreen,
+        Res.string.controls_group_dpad,
+        Res.string.cheats_hardcore,
+        Res.string.video_help_colour,
+        Res.string.settings_reset_keep_mine,
+        Res.string.connecting_card_title_new,
+        Res.string.crop_off_help,
+        Res.string.saves_page_delete_help_none,
+        Res.string.library_tab_one_version_detail,
+        Res.string.ra_help_encore,
+        Res.string.saves_choice_backup_everything,
+        Res.string.saves_pak_help,
+        Res.string.controls_touch_reset_layouts_text_all,
+        Res.string.onscreen_lines_help,
+        Res.string.library_tab_betas_needs_one,
+        Res.string.emu_choice_run_ahead_2,
+        Res.string.problem_why_size,
+        Res.string.touch_kind_screenshot,
+        Res.string.video_choice_stretch_detail,
+        Res.string.macro_list_subtitle,
+        Res.string.picture_keep_it,
+        Res.string.import_offer_ra_title,
+        Res.string.problem_lost_choose_again,
+        Res.string.update_not_now,
+        Res.string.saves_row_continue,
+        Res.string.hint_back_to_game,
+        Res.string.saves_page_restore_sub,
+        Res.string.reports_send_now,
+        Res.string.library_tab_section_games,
+        Res.string.firstrun_looking,
+        Res.string.settings_search_choice_small,
+        Res.string.saves_choice_from_manual,
+        Res.string.controls_help_c_hold_row,
+        Res.string.netplay_ended_mismatch_both,
+        Res.string.import_offer_any_title,
+        Res.string.onscreen_cover_faster_eg,
+        Res.string.connecting_card_builtin_moves,
+        Res.string.library_choice_look_for_start_detail,
+        Res.string.ingame_restart_row_apps,
+        Res.string.speech_failed_not_available,
+        Res.string.emulation_pak_all_help,
+        Res.string.ingame_playnote_auto,
+        Res.string.emulation_changed_for_game,
+        Res.string.prepgfx_count,
+        Res.string.ingame_playnote_label,
+        Res.string.emulation_row_slow_speed,
+        Res.string.hint_reset_to_default,
+        Res.string.library_tab_row_sort,
+        Res.string.licences_note_libcxx,
+        Res.string.problem_lost_try_again,
+        Res.string.game_box_art_title,
+        Res.string.crop_choice_off_detail,
+        Res.string.pause_load_state,
+        Res.string.netplay_room_not_yours,
+        Res.string.texpack_no_pack_for_game,
+        Res.string.emu_choice_interpreter_detail,
+        Res.string.emulation_slow_speed_help,
+        Res.string.zoom_choice_smaller,
+        Res.string.appearance_choice_popups_dark,
+        Res.string.texpack_taking_out,
+        Res.string.texpack_model_note_converting_pack,
+        Res.string.cheats_delete,
+        Res.string.macro_remove_text,
+        Res.string.library_sort_most_played,
+        Res.string.video_choice_look_auto_gives,
+        Res.string.hotkeys_press_button,
+        Res.string.ach_lb_top_10,
+        Res.string.netplay_ended_mismatch_yours,
+        Res.string.connecting_card_title_seen,
+        Res.string.video_driver_failed_os,
+        Res.string.game_settings_emulation_own,
+        Res.string.game_options_new_collection_note,
+        Res.string.ingame_texpack_hd_as_you_play,
+        Res.string.game_details_file,
+        Res.string.saves_page_still_there,
+        Res.string.emu_choice_save_eeprom4k,
+        Res.string.netplay_page_join_code_line,
+        Res.string.macro_time,
+        Res.string.emu_choice_run_ahead_4,
+        Res.string.stats_frame_line,
+        Res.string.onscreen_controller_help,
+        Res.string.picture_delete,
+        Res.string.controls_stick_dpad_detail,
+        Res.string.ingame_ach_signed_out,
+        Res.string.paks_short_auto,
+        Res.string.hotkeys_line_save,
+        Res.string.touch_header_sub,
+        Res.string.gputrial_why_stopped,
+        Res.string.picture_delete_title,
+        Res.string.library_choice_sort_name_detail,
+        Res.string.video_help_colour_blind_off,
+        Res.string.progress_of_mb,
+        Res.string.region_italy,
+        Res.string.hotkeys_action_load,
+        Res.string.saves_backing_up_busy,
+        Res.string.touch_macro_make,
+        Res.string.saves_page_auto_help,
+        Res.string.texpack_game_help,
+        Res.string.cheats_downloads_off,
+        Res.string.library_tab_add_folder,
+        Res.string.import_inside_ra_saves,
+        Res.string.texpack_mb,
+        Res.string.hotkeys_action_fast_forward,
+        Res.string.settings_reset_keep_its,
+        Res.string.licences_note_controllers,
+        Res.string.onscreen_row_position,
+        Res.string.ach_filter_mastered,
+        Res.string.texpack_gb,
+        Res.string.texpack_on_detail,
+        Res.string.texpack_notify_title_take_out,
+        Res.string.region_beta,
+        Res.string.texpack_global,
+        Res.string.pause_net_keep_playing,
+        Res.string.texpack_remove_copy_detail,
+        Res.string.driver_check_no_meta,
+        Res.string.newpad_by_position_subtitle,
+        Res.string.hotkeys_rewind_on_detail,
+        Res.string.netplay_player,
+        Res.string.picture_stack_row_text,
+        Res.string.ingame_shader_this_play,
+        Res.string.hotkeys_line_stats,
+        Res.string.netplay_player_you,
+        Res.string.saves_choice_from_auto_detail,
+        Res.string.texpack_bar_waits_turn,
+        Res.string.controls_what_presses,
+        Res.string.hotkeys_needs_off_detail,
+        Res.string.ach_empty_no_games,
+        Res.string.cheats_error_taken,
+        Res.string.video_help_orientation,
+        Res.string.picture_choice_param_mask,
+        Res.string.ra_signing_in,
+        Res.string.turbo_title,
+        Res.string.library_tile_widescreen,
+        Res.string.ra_setup_wrong_password,
+        Res.string.staterq_help_with,
+        Res.string.controls_touch_games_for_sub,
+        Res.string.import_offer_ra_body,
+        Res.string.library_tab_hidden_none_note,
+        Res.string.texpack_bar_room,
+        Res.string.touch_kind_z,
+        Res.string.saves_data_folder_help,
+        Res.string.extras_profile_load_title,
+        Res.string.reports_ask_text,
+        Res.string.hint_games,
+        Res.string.appearance_section_theme,
+        Res.string.controls_axis_r_up,
+        Res.string.library_tab_row_box_art_quality,
+        Res.string.pause_net_carry_on,
+        Res.string.bios_cart_needed_title,
+        Res.string.library_tab_tidy_help,
+        Res.string.stickfeel_preview_dpad,
+        Res.string.import_counts_and,
+        Res.string.ra_offline_not_running,
+        Res.string.paks_short_rumble,
+        Res.string.crop_choice_zoom_off,
+        Res.string.settings_games_for_audio,
+        Res.string.game_settings_global_is,
+        Res.string.texpack_why_pick_unreadable,
+        Res.string.touch_kind_load_state,
+        Res.string.onscreen_lines_popup_note,
+        Res.string.shots_pixels_size,
+        Res.string.pause_tag_hardcore,
+        Res.string.onscreen_cover_continue,
+        Res.string.collection_group_collections,
+        Res.string.about_checked_an_hour_ago,
+        Res.string.touch_panel_now,
+        Res.string.netplay_out_of_step_title,
+        Res.string.licences_note_librashader,
+        Res.string.slang_uses_it,
+        Res.string.datafolder_picked,
+        Res.string.hotkeys_line_next_shader,
+        Res.string.video_choice_gliden64,
+        Res.string.touch_hint_edit,
+        Res.string.touch_preset_classic,
+        Res.string.collection_new_row,
+        Res.string.ingame_mic_game,
+        Res.string.texpack_made_from_pngs,
+        Res.string.ingame_restart_row_expansion_pak,
+        Res.string.ingame_rewind_title,
+        Res.string.controls_touch_hide_sub,
+        Res.string.settings_reset_note_per_game,
+        Res.string.hint_later,
+        Res.string.netplay_waiting_host,
+        Res.string.saves_page_cant_delete_save,
+        Res.string.hcstate_casual,
+        Res.string.about_source_value,
+        Res.string.hotkeys_line_frame_advance,
+        Res.string.emu_choice_save_flash,
+        Res.string.settings_games_for_note,
+        Res.string.netplay_blocked_gameshark,
+        Res.string.hint_move,
+        Res.string.audio_apps_help,
+        Res.string.stickfeel_preview_n64,
+    )
+}
+
+private object ResJvmStringsChunk2 {
+    val stringsKeys: IntArray = intArrayOf(
         637591703, // audio_mute_help
         638895188, // saves_choice_backups_on_start
         639025752, // picture_advanced
@@ -1155,6 +2410,7 @@ internal object ResJvm {
         724624527, // crop_global
         725199962, // extras_keep_it
         725268396, // hotkeys_desc_volume_down
+        726113417, // browser_save_here_title
         726979362, // import_from_fz
         727502362, // tv_not_now
         727542392, // texpack_join
@@ -1208,6 +2464,7 @@ internal object ResJvm {
         754005614, // paks_auto
         754014786, // controls_chosen
         755027162, // ingame_volume_label
+        755106297, // browser_replace_title
         755394651, // extras_hint_edit
         755420656, // ingame_held_many
         755705853, // video_choice_res_native_detail
@@ -1300,6 +2557,7 @@ internal object ResJvm {
         806255559, // ra_offline_proxy
         809247435, // picture_choice_mask_slot
         809409014, // saves_page_back_up_help_none
+        809631504, // browser_use_folder
         811612473, // netplay_joining_text
         812397667, // update_permission_title
         813315075, // connecting_card_alongside
@@ -1542,6 +2800,525 @@ internal object ResJvm {
         978342794, // ingame_turbo_none
         978716552, // update_testing_tag
         978902622, // hint_adjust
+    )
+    val strings: List<StringResource> = listOf(
+        Res.string.audio_mute_help,
+        Res.string.saves_choice_backups_on_start,
+        Res.string.picture_advanced,
+        Res.string.picture_use_found,
+        Res.string.picture_choice_green_weak,
+        Res.string.controls_face_with_place,
+        Res.string.touch_editor_add,
+        Res.string.library_sort_recently_added,
+        Res.string.game_settings_video_in_game,
+        Res.string.ingame_restart_applies_many,
+        Res.string.paks_detail_rumble,
+        Res.string.hotkeys_line_upscale_down,
+        Res.string.picture_choice_ra_each_game,
+        Res.string.state_recovery,
+        Res.string.ingame_sides_no_overlay,
+        Res.string.picture_choice_sides_image_detail,
+        Res.string.video_filter_div,
+        Res.string.ingame_restart_tpak_row,
+        Res.string.touch_help_dead_zone,
+        Res.string.hotkeys_section_sound,
+        Res.string.controls_press_a,
+        Res.string.ingame_hardcore_overclock_off,
+        Res.string.picture_choice_param_curve_detail,
+        Res.string.library_choice_look_for_daily_detail,
+        Res.string.texpack_why_not_a_pack_file,
+        Res.string.saves_page_restore_count,
+        Res.string.library_tab_hidden_popup_note,
+        Res.string.hint_menu,
+        Res.string.video_res_slang_native,
+        Res.string.hint_leave,
+        Res.string.picture_add_shader_text,
+        Res.string.settings_reset_game_title,
+        Res.string.library_note_state_thanks,
+        Res.string.controls_touch_reset_layouts,
+        Res.string.problem_why_title,
+        Res.string.saves_page_backed_up,
+        Res.string.ra_popup_place_subtitle,
+        Res.string.driver_another_gpu,
+        Res.string.netplay_ended_router,
+        Res.string.hcstate_sub,
+        Res.string.common_off,
+        Res.string.controls_dir_left,
+        Res.string.saves_moving_busy,
+        Res.string.ingame_nospace_game_save,
+        Res.string.picture_choice_blue_weak,
+        Res.string.collection_new_title,
+        Res.string.picture_own_text,
+        Res.string.video_choice_pacing_lowest,
+        Res.string.controls_rumble_device_detail,
+        Res.string.video_choice_weave_detail,
+        Res.string.import_clash_auto_state,
+        Res.string.texpack_why_gone,
+        Res.string.ra_pop_lb_rank,
+        Res.string.ach_lb_no_entry_yours,
+        Res.string.ingame_load_state_label,
+        Res.string.update_whats_new,
+        Res.string.picture_preview,
+        Res.string.controls_c_hold_sub,
+        Res.string.connecting_ask_every,
+        Res.string.saves_restored,
+        Res.string.video_help_cutout,
+        Res.string.saves_page_size_bytes,
+        Res.string.driver_card_added,
+        Res.string.game_settings_replace_title,
+        Res.string.video_tried_here,
+        Res.string.turbo_speed_value,
+        Res.string.extras_profile_delete,
+        Res.string.hotkeys_mode_hold,
+        Res.string.video_auto_pick,
+        Res.string.crop_exact_detail,
+        Res.string.netplay_ended_cant_reach,
+        Res.string.saves_choice_backup_settings_only_detail,
+        Res.string.ra_row_start_summary,
+        Res.string.library_choice_look_for_daily,
+        Res.string.paks_no_rumble_here,
+        Res.string.video_codes_fz,
+        Res.string.pause_slot_undo_save_line,
+        Res.string.cheats_hint_turn_on,
+        Res.string.hint_on_off,
+        Res.string.ra_sound_cant_keep,
+        Res.string.hotkeys_line_reset,
+        Res.string.onscreen_row_save_states,
+        Res.string.netplay_who_wifi_only,
+        Res.string.touch_preset_compact,
+        Res.string.video_help_filter_gd,
+        Res.string.texpack_pictures_after,
+        Res.string.region_china,
+        Res.string.datafolder_failed_body,
+        Res.string.netplay_leave,
+        Res.string.connecting_card_builtin_off_alone,
+        Res.string.emulation_percent,
+        Res.string.game_settings_nothing_yet,
+        Res.string.region_brazil,
+        Res.string.ingame_slot_empty,
+        Res.string.picture_centre,
+        Res.string.cheats_name,
+        Res.string.driver_confirm_title_driver,
+        Res.string.settings_games_for_what_emulation,
+        Res.string.ingame_resolution_native,
+        Res.string.speech_have,
+        Res.string.texpack_model_note_getting_ready,
+        Res.string.picture_global,
+        Res.string.import_from_ra,
+        Res.string.hotkeys_action_reset,
+        Res.string.onscreen_graph_help,
+        Res.string.update_failed_title,
+        Res.string.problem_why_file,
+        Res.string.saves_backup_saved,
+        Res.string.onscreen_cover_achievements,
+        Res.string.reports_no_thanks,
+        Res.string.emu_choice_frame_skip_behind,
+        Res.string.texpack_your_packs_total,
+        Res.string.saves_page_delete,
+        Res.string.about_row_source,
+        Res.string.touch_kind_a,
+        Res.string.hint_search_settings,
+        Res.string.ach_tab_achievements,
+        Res.string.hint_use,
+        Res.string.ingame_screenshot_saved,
+        Res.string.crop_global,
+        Res.string.extras_keep_it,
+        Res.string.hotkeys_desc_volume_down,
+        Res.string.browser_save_here_title,
+        Res.string.import_from_fz,
+        Res.string.tv_not_now,
+        Res.string.texpack_join,
+        Res.string.settings_search_choice_thin,
+        Res.string.texpack_off_detail,
+        Res.string.touch_preset_large_info,
+        Res.string.game_details_play_time,
+        Res.string.import_clash_save,
+        Res.string.picture_choice_param_ghosting,
+        Res.string.controls_key_dpad_up,
+        Res.string.netplay_name_subtitle,
+        Res.string.ingame_ra_expired_label,
+        Res.string.region_europe,
+        Res.string.emu_choice_save_eeprom16k_detail,
+        Res.string.picture_choice_param_mask_detail,
+        Res.string.picture_sides_none_text,
+        Res.string.video_orient_game_note,
+        Res.string.netplay_ended_details,
+        Res.string.onscreen_choice_line_renderer,
+        Res.string.saves_page_cant_back_up,
+        Res.string.hotkeys_action_save,
+        Res.string.touch_kind_b,
+        Res.string.stats_gpu,
+        Res.string.hotkeys_mode,
+        Res.string.ra_section_account,
+        Res.string.texpack_percent_line,
+        Res.string.texpack_model_note_ready_text,
+        Res.string.onscreen_screenshots_help,
+        Res.string.rail_search,
+        Res.string.tpak_choose_saves_folder_detail,
+        Res.string.ingame_netplay_same_game,
+        Res.string.library_start_note,
+        Res.string.licences_note_rcheevos,
+        Res.string.saves_restore_popup_note,
+        Res.string.ingame_texpack_needs_free,
+        Res.string.video_fastest_of,
+        Res.string.controls_device_built_in,
+        Res.string.netplay_section_room,
+        Res.string.texpack_auto_pack,
+        Res.string.onscreen_cover_rewinding_eg,
+        Res.string.netplay_player_this_wifi,
+        Res.string.game_settings_copy_help,
+        Res.string.library_choice_betas_own_tile_detail,
+        Res.string.settings_reset_game_none_text,
+        Res.string.game_settings_replace_text,
+        Res.string.controls_section_dpad_c,
+        Res.string.saves_auto_state_off_help,
+        Res.string.touch_kind_c,
+        Res.string.hcstate_title,
+        Res.string.driver_check_mali_g,
+        Res.string.paks_auto,
+        Res.string.controls_chosen,
+        Res.string.ingame_volume_label,
+        Res.string.browser_replace_title,
+        Res.string.extras_hint_edit,
+        Res.string.ingame_held_many,
+        Res.string.video_choice_res_native_detail,
+        Res.string.driver_failed_load,
+        Res.string.staterq_never,
+        Res.string.game_settings_tab_video_help,
+        Res.string.ach_lb_you_when,
+        Res.string.region_japan,
+        Res.string.about_box_art_text,
+        Res.string.settings_tab_video_help,
+        Res.string.saves_section_advanced,
+        Res.string.about_checking,
+        Res.string.ra_help_rich_presence,
+        Res.string.video_driver_failed_prdp,
+        Res.string.game_options_speech_model,
+        Res.string.voice_play_without,
+        Res.string.picture_scale_slang_text,
+        Res.string.import_nothing_copied,
+        Res.string.texpack_inside,
+        Res.string.library_start_auto,
+        Res.string.touch_kind_l,
+        Res.string.video_preview,
+        Res.string.driver_card_from,
+        Res.string.hotkeys_mode_toggle_detail,
+        Res.string.gputrial_why_no_vulkan11,
+        Res.string.diagram_subtitle,
+        Res.string.video_orient_use,
+        Res.string.ingame_restart_row_resolution,
+        Res.string.video_choice_driver_malisx2_detail,
+        Res.string.settings_pick_game_note,
+        Res.string.emulation_slow_speed_steps,
+        Res.string.ra_pop_no_achievements,
+        Res.string.touch_section_layouts,
+        Res.string.pause_restart_now_line,
+        Res.string.rail_search_help,
+        Res.string.controls_n64_c_left,
+        Res.string.audio_choice_mute_on_detail,
+        Res.string.saves_import_ra_help,
+        Res.string.slot_date_today,
+        Res.string.onscreen_cover_swap_dpad,
+        Res.string.library_tab_reading,
+        Res.string.saves_choice_backups_daily_detail,
+        Res.string.audio_choice_mono_on_detail,
+        Res.string.library_tab_bios_set,
+        Res.string.library_tab_row_dl_box_art,
+        Res.string.touch_preset_compact_info,
+        Res.string.macro_section_steps,
+        Res.string.texpack_short_smaller,
+        Res.string.saves_picked_folder,
+        Res.string.crop_choice_normal_detail,
+        Res.string.crop_how_crop_help,
+        Res.string.ingame_restart_row_run_ahead,
+        Res.string.stats_game_resolution,
+        Res.string.onscreen_size_help,
+        Res.string.library_recovery_continue,
+        Res.string.settings_search_also_detail,
+        Res.string.library_regions_all,
+        Res.string.pause_paks,
+        Res.string.import_played_min,
+        Res.string.controls_help_controller,
+        Res.string.crop_how_zoom_help,
+        Res.string.texpack_notify_show_detail,
+        Res.string.library_choice_look_for_asked_detail,
+        Res.string.video_choice_pacing_steady_detail,
+        Res.string.connecting_card_lead,
+        Res.string.paks_one_game,
+        Res.string.import_date_newer,
+        Res.string.onscreen_cover_controller_eg,
+        Res.string.collection_group_filters,
+        Res.string.shots_delete_title,
+        Res.string.video_section_advanced,
+        Res.string.ingame_gpu_pick_cpu,
+        Res.string.pause_disc_text,
+        Res.string.settings_tab_onscreen_help,
+        Res.string.picture_param_scanlines,
+        Res.string.paks_short_transfer,
+        Res.string.netplay_host_title,
+        Res.string.controls_auto_map_known_shared,
+        Res.string.game_settings_rows_word,
+        Res.string.emu_choice_run_ahead_2_detail,
+        Res.string.onscreen_section_popups,
+        Res.string.game_options_paks,
+        Res.string.ingame_nospace_on_the,
+        Res.string.diagram_dpad_full_tilt,
+        Res.string.controls_n64_dpad_up,
+        Res.string.games_for_keep,
+        Res.string.ra_help_progress,
+        Res.string.reports_ask_title,
+        Res.string.update_failed_text,
+        Res.string.ra_offline_proxy,
+        Res.string.picture_choice_mask_slot,
+        Res.string.saves_page_back_up_help_none,
+        Res.string.browser_use_folder,
+        Res.string.netplay_joining_text,
+        Res.string.update_permission_title,
+        Res.string.connecting_card_alongside,
+        Res.string.game_details_hours,
+        Res.string.library_tab_add_unreadable,
+        Res.string.game_box_art_none,
+        Res.string.netplay_game_no_wifi_rooms,
+        Res.string.netplay_host_no_match,
+        Res.string.library_tab_row_hidden,
+        Res.string.driver_confirm_this_device,
+        Res.string.onscreen_choice_corner_top_left,
+        Res.string.controls_help_button,
+        Res.string.ra_help_hardcore_locked,
+        Res.string.driver_confirm_keep_parallel,
+        Res.string.touch_hint_add,
+        Res.string.netplay_join_code_delete,
+        Res.string.game_details_last_played,
+        Res.string.texpack_why_already_added,
+        Res.string.connecting_card_you_play,
+        Res.string.pause_slot_undo_load,
+        Res.string.appearance_choice_popups_light,
+        Res.string.ingame_undo_save_empty,
+        Res.string.texpack_copying,
+        Res.string.rail_controls_help,
+        Res.string.texpack_htc_pack,
+        Res.string.video_choice_look_sharp,
+        Res.string.saves_restore_warn,
+        Res.string.update_ready,
+        Res.string.macro_clash_hotkey_button,
+        Res.string.hotkeys_action_game_shark,
+        Res.string.video_row_renderer,
+        Res.string.emulation_line_button,
+        Res.string.netplay_joining,
+        Res.string.hint_cancel,
+        Res.string.hint_done,
+        Res.string.controls_pak_title,
+        Res.string.hotkeys_the_stick,
+        Res.string.texpack_notify_show,
+        Res.string.netplay_blocked_states,
+        Res.string.video_orient_use_both,
+        Res.string.ingame_nothing_to_undo,
+        Res.string.texpack_add_file_detail,
+        Res.string.hint_jump,
+        Res.string.appearance_section_during_play,
+        Res.string.library_filter_has_widescreen,
+        Res.string.extras_profile_replace_text,
+        Res.string.onscreen_cover_stats,
+        Res.string.settings_reset_use_global,
+        Res.string.library_choice_betas_with_game,
+        Res.string.game_settings_video_none,
+        Res.string.settings_tab_library,
+        Res.string.gputrial_the_driver,
+        Res.string.game_settings_value_more,
+        Res.string.picture_choice_param_ghosting_detail,
+        Res.string.saves_back_up_joey64_help,
+        Res.string.netplay_ended_md5,
+        Res.string.prepgfx_quit,
+        Res.string.emu_choice_vi_2200,
+        Res.string.texpack_why_no_pngs,
+        Res.string.controls_n64_c_up,
+        Res.string.collection_delete_note,
+        Res.string.library_recovery_delete,
+        Res.string.macro_repeats_while_held,
+        Res.string.game_options_achievements,
+        Res.string.emu_choice_save_sram_detail,
+        Res.string.video_look,
+        Res.string.controls_press_a_button_choice,
+        Res.string.touch_help_portrait,
+        Res.string.collection_rename_title,
+        Res.string.netplay_player_waiting,
+        Res.string.paks_no_rumble,
+        Res.string.ra_sound_cant_play,
+        Res.string.ach_empty_no_achievements,
+        Res.string.ingame_rewind_off_line,
+        Res.string.tpak_remove,
+        Res.string.pause_restart_now,
+        Res.string.hint_restore,
+        Res.string.texpack_title_one,
+        Res.string.controls_player_n,
+        Res.string.update_available,
+        Res.string.extras_global,
+        Res.string.connecting_ask_once,
+        Res.string.resnote_ram,
+        Res.string.rail_library_help,
+        Res.string.onscreen_choice_line_load,
+        Res.string.crop_panel_where,
+        Res.string.import_kept_own,
+        Res.string.tpak_remove_sub,
+        Res.string.ra_row_offline,
+        Res.string.library_tab_betas_detail,
+        Res.string.netplay_room_count,
+        Res.string.paks_detail_controller,
+        Res.string.extras_profile_saved,
+        Res.string.picture_librashader_failed,
+        Res.string.hotkeys_action_screenshot,
+        Res.string.ingame_playnote_fresh,
+        Res.string.game_options_details,
+        Res.string.staterq_why_other,
+        Res.string.controls_device_connected,
+        Res.string.library_tab_row_rom_folders,
+        Res.string.about_game_list_text,
+        Res.string.driver_check_mali,
+        Res.string.ach_lb_rule_highest_time,
+        Res.string.speech_keep_it,
+        Res.string.video_row_texture_packs,
+        Res.string.pause_hardcore_on_cancel,
+        Res.string.letters_played,
+        Res.string.video_colour_blind,
+        Res.string.ach_sort_ra_order,
+        Res.string.saves_recovery_every,
+        Res.string.saves_continue_help,
+        Res.string.licences_note_netplay,
+        Res.string.controls_help_chip_view,
+        Res.string.emu_choice_frame_skip_off_detail,
+        Res.string.saves_section_backups,
+        Res.string.video_off_in_hardcore,
+        Res.string.touch_kind_stick,
+        Res.string.hint_check,
+        Res.string.library_tab_looking,
+        Res.string.fzagain_not_now,
+        Res.string.audio_choice_ff_full,
+        Res.string.picture_didnt_load,
+        Res.string.onscreen_speed_help,
+        Res.string.onscreen_cover_turbo_eg,
+        Res.string.ingame_turbo_off,
+        Res.string.video_help_shader,
+        Res.string.saves_page_tab_screenshots_none,
+        Res.string.video_row_resolution,
+        Res.string.hotkeys_how_far_back_sub,
+        Res.string.tpak_choose_gb_folder,
+        Res.string.slot_date_today_with_time,
+        Res.string.audio_section_fast_forward,
+        Res.string.texpack_panel_where,
+        Res.string.touch_preset_help,
+        Res.string.game_settings_reset_text,
+        Res.string.controls_auto_map_ask,
+        Res.string.onscreen_cover_ff,
+        Res.string.ingame_nospace_title,
+        Res.string.picture_replace_title,
+        Res.string.ingame_texpack_pick_again,
+        Res.string.texpack_remove,
+        Res.string.netplay_game_up_to,
+        Res.string.library_tab_row_look_for,
+        Res.string.driver_check_too_big,
+        Res.string.video_row_integer,
+        Res.string.ra_now,
+        Res.string.onscreen_choice_size_xsmall,
+        Res.string.ingame_paused_pause_frame,
+        Res.string.ingame_restart_row_native_tex_lod,
+        Res.string.ach_lb_rule_lowest_time,
+        Res.string.prepgfx_title,
+        Res.string.library_tab_regions_help,
+        Res.string.rail_library,
+        Res.string.driver_pick_another,
+        Res.string.controls_help_dpad_stick,
+        Res.string.ra_row_sign_out,
+        Res.string.about_ask_states_text,
+        Res.string.audio_row_volume,
+        Res.string.game_box_art_downloaded,
+        Res.string.games_for_reading,
+        Res.string.ingame_ach_no_set,
+        Res.string.emu_choice_frame_skip_every_other,
+        Res.string.stickfeel_preview_key,
+        Res.string.ingame_gpu_back_to,
+        Res.string.ingame_shader_off,
+        Res.string.library_view_favourites,
+        Res.string.slang_looking,
+        Res.string.netplay_closed_title,
+        Res.string.gputrial_none_report,
+        Res.string.settings_tab_about,
+        Res.string.video_row_orientation,
+        Res.string.picture_choice_param_blur_detail,
+        Res.string.library_tile_fps,
+        Res.string.paks_detail_none,
+        Res.string.controls_presses_head,
+        Res.string.onscreen_cover_slow_eg,
+        Res.string.stickfeel_help_trigger,
+        Res.string.library_tab_ticked,
+        Res.string.texpack_left_out,
+        Res.string.cheats_error_no_name,
+        Res.string.video_orient_use_games_detail,
+        Res.string.ach_mode_hardcore,
+        Res.string.library_tab_sort_help,
+        Res.string.extras_tap_help,
+        Res.string.saves_import_fz_help,
+        Res.string.saves_page_labelled_size_when,
+        Res.string.emu_choice_interpreter,
+        Res.string.hotkeys_how_far_back,
+        Res.string.rail_achievements,
+        Res.string.netplay_ended_mismatch_title,
+        Res.string.emulation_section_speed,
+        Res.string.appearance_colours_text,
+        Res.string.hint_start,
+        Res.string.game_options_versions_note,
+        Res.string.onscreen_switch_covers,
+        Res.string.onscreen_cover_problems_eg,
+        Res.string.netplay_page_on_wifi_line,
+        Res.string.settings_tab_saves_help,
+        Res.string.reports_sent,
+        Res.string.pause_game_settings,
+        Res.string.driver_card_version,
+        Res.string.emu_save_auto_id_plain,
+        Res.string.video_choice_landscape_detail,
+        Res.string.audio_choice_ff_mute,
+        Res.string.driver_confirm_driver_p1,
+        Res.string.saves_folder_popup_note,
+        Res.string.picture_sides_none_here,
+        Res.string.netplay_page_host,
+        Res.string.staterq_why_widescreen,
+        Res.string.video_row_filters,
+        Res.string.gputrial_none_text,
+        Res.string.tpak_from,
+        Res.string.about_check_newest,
+        Res.string.emu_choice_vi_1500_detail,
+        Res.string.touch_row_global_or_game,
+        Res.string.video_help_filter_tr,
+        Res.string.region_korea,
+        Res.string.touch_preset_custom,
+        Res.string.touch_macros_none,
+        Res.string.netplay_ended_router_named,
+        Res.string.video_orient_use_library_detail,
+        Res.string.fzimport_use_fz_state,
+        Res.string.hotkeys_button_help,
+        Res.string.touch_row_reset_layouts,
+        Res.string.texpack_converting_step_lower,
+        Res.string.texpack_notify_htc,
+        Res.string.controls_hold_moves,
+        Res.string.controls_help_dead_zone,
+        Res.string.driver_confirm_driver_p2,
+        Res.string.ingame_hardcore_continue_fresh,
+        Res.string.netplay_name_save,
+        Res.string.ach_sort_recently_unlocked,
+        Res.string.import_already_in,
+        Res.string.netplay_name_use_device,
+        Res.string.touch_row_tap,
+        Res.string.netplay_ended_mismatch_not_in_library,
+        Res.string.crop_this_game,
+        Res.string.texpack_none_in,
+        Res.string.saves_move_switched,
+        Res.string.ingame_turbo_none,
+        Res.string.update_testing_tag,
+        Res.string.hint_adjust,
+    )
+}
+
+private object ResJvmStringsChunk3 {
+    val stringsKeys: IntArray = intArrayOf(
         979068788, // library_filter_never_played
         979482826, // picture_choice_sharp
         980506464, // library_tab_dl_cheats_help
@@ -1977,6 +3754,7 @@ internal object ResJvm {
         1259628081, // onscreen_choice_line_speed
         1260820981, // emulation_row_ff_speed
         1260918072, // game_options_played
+        1261061779, // browser_unreadable
         1261818353, // onscreen_custom_only
         1262450432, // driver_failed_cpu
         1262706783, // speech_lang_english
@@ -2053,2795 +3831,8 @@ internal object ResJvm {
         1318043329, // onscreen_choice_line_vps
         1318269349, // macro_list_title
         1318530113, // connecting_card_free
-        1318991188, // saves_restore_saves_only
-        1319165857, // library_filter_has_achievements
-        1319728742, // ingame_restart_item
-        1319919795, // saves_choice_continue_always_detail
-        1319920478, // saves_move_left_behind
-        1324219064, // hotkeys_speed
-        1324260915, // hotkeys_quit_to_exit
-        1324763101, // gputrial_why_not_in_build
-        1324813520, // picture_choice_param_scanlines_detail
-        1326320636, // hotkeys_desc_undo_load
-        1327962065, // video_added
-        1328218181, // update_later
-        1328348507, // game_box_art_in_use
-        1329044096, // pause_hardcore_load_locked
-        1330060602, // emu_choice_save_sram
-        1330637002, // hotkeys_slow_mode_desc
-        1330976611, // paks_summary_separator
-        1331825784, // controls_hold_unused
-        1331895183, // touch_show_no_controller
-        1334318638, // ach_filter_not_started
-        1335020546, // picture_up_to_four
-        1335158512, // fzimport_next
-        1335990612, // controls_stick_dpad
-        1336557586, // ingame_texpack_not_found
-        1338188759, // field_show_password
-        1338360715, // emu_choice_save_eeprom16k
-        1339847601, // game_settings_reset
-        1340083687, // extras_profile_replace
-        1340189927, // video_help_saturation
-        1340570837, // tpak_keep_it
-        1340643471, // ra_row_badge_place
-        1340809039, // texpack_card_read
-        1341454297, // ach_lb_running_tag
-        1341707417, // saves_restoring_busy
-        1342073140, // stickfeel_help_invert
-        1342498462, // library_tile_wip
-        1342879874, // settings_search_choice_deinterlace
-        1343720766, // library_choice_region_other
-        1344489069, // licences_note_mesa
-        1344834613, // library_filter_four_players
-        1344918556, // hint_show
-        1345003137, // ingame_tpak_gb_save
-        1345793312, // hint_by_ten
-        1346166740, // game_details_size_mb
-        1346430311, // pause_slot_undo_save
-        1346813771, // macro_step_title
-        1348436547, // hint_play
-        1348713483, // video_codes_libretro
-        1350033678, // speech_not_downloaded_game
-        1352041887, // texpack_hts_pack
-        1352099692, // tv_connect_text
-        1352248592, // stats_game_setting
-        1352561239, // emu_choice_2x
-        1354206605, // hotkeys_desc_volume_up
-        1354926993, // emu_choice_run_ahead_4_detail
-        1355087428, // import_kept_game
-        1355177422, // video_choice_bob
-        1355757793, // saves_increment_keep_help
-        1356437101, // stats_name_heat
-        1356511827, // extras_profile_delete_title
-        1357045139, // emu_choice_pak_off_detail
-        1357797523, // hotkeys_button_held_desc
-        1358024370, // about_row_check
-        1358530598, // picture_save_title
-        1359523778, // about_section_reports
-        1359783501, // update_try_again
-        1360812992, // video_choice_cas_detail
-        1361130249, // library_box_art_busy_short
-        1361602742, // touch_macro_none
-        1362214632, // netplay_leave_room
-        1363035790, // onscreen_cover_rewinding
-        1364509091, // touch_preset_create
-        1364880859, // game_details_ra_hash
-        1365314325, // ingame_paused_menu_frame
-        1365972362, // hotkeys_action_volume_up
-        1368171813, // game_options_speech_model_value
-        1368368561, // library_note_library
-        1368838654, // texpack_short_place
-        1369733025, // speech_download_again_detail
-        1369916976, // onscreen_cover_driver_found
-        1369950848, // library_tab_row_names
-        1371011669, // onscreen_cover_continue_eg
-        1372662993, // touch_row_macros
-        1373382084, // texpack_waits_room
-        1374750582, // emulation_row_slow_mode
-        1375129318, // controls_player_nothing_title
-        1375367994, // touch_help_macros
-        1376779005, // picture_this_game
-        1376815121, // ingame_reset_label
-        1376902045, // settings_search_choice_crt_heavy
-        1379599347, // controls_n64_c_right
-        1381172683, // bios_needed_note_dev
-        1381786027, // speech_failed_wrong
-        1381792054, // ra_help_badge_place
-        1383447483, // hotkeys_action_undo_load
-        1383659977, // hotkeys_line_mute
-        1385946873, // reports_sending
-        1385954140, // texpack_games_own
-        1386294312, // picture_choice_sides_frame
-        1386415507, // pause_restart_casual
-        1386640115, // stats_name_cpu
-        1387074059, // game_details_region
-        1387132344, // ra_help_unlocks
-        1387221230, // problem_why_refused
-        1389981128, // controls_section_pak
-        1390803667, // ra_setup_later
-        1390983751, // staterq_no
-        1391256733, // controls_axis_r_down
-        1391450401, // paks_summary_player
-        1391622053, // gamecodes_21_9
-        1391872688, // controls_reset_player_title
-        1392122968, // emulation_save_type_help
-        1393662247, // stickfeel_curve_precise_detail
-        1394285504, // licences_note_in_parallel_rsp
-        1395563963, // emu_choice_frame_skip_behind_detail
-        1395796468, // audio_choice_latency_safe_detail
-        1396017210, // emulation_section_advanced
-        1396039499, // ach_user_points
-        1396512656, // netplay_reach_router_no
-        1396764668, // video_row_colour
-        1396843021, // ra_help_volume
-        1397455778, // licences_note_mupen64plus
-        1397992410, // emulation_normal_in_hardcore
-        1398143157, // stickfeel_help_range
-        1398869156, // picture_pick_a_folder
-        1399303691, // audio_choice_percent
-        1401365742, // video_brightness
-        1402798790, // texpack_converted
-        1403966664, // pause_slot_made_on_quit
-        1404370480, // import_copying
-        1404482338, // picture_delete_note
-        1405043915, // ingame_mic_off_label
-        1405318665, // games_for_remove
-        1405546985, // hotkeys_ff_no_pressure
-        1405691300, // controls_touch_show_title
-        1405918429, // connecting_card_last_time
-        1406909617, // settings_reset_title
-        1407192069, // onscreen_row_screenshots
-        1407364805, // controls_rumble_off_detail
-        1408298358, // controls_games_for_sub
-        1408432897, // audio_mono_help
-        1410484134, // ra_choice_spot_bottom_right
-        1410564690, // picture_save_sub
-        1411113455, // hotkeys_ff_mode_desc
-        1413000927, // driver_check_the_file
-        1413069974, // emu_choice_auto
-        1413336881, // controls_controller_title
-        1413717939, // extras_stick_left
-        1414058070, // ingame_gpu_pick_os
-        1414740616, // tpak_new_save_detail
-        1415864099, // ra_help_badges
-        1415865181, // game_settings_pick_gets
-        1416383207, // saves_keep_popup_note
-        1419666019, // library_choice_look_for_asked
-        1419690327, // voice_ask_text
-        1420291524, // settings_search_choice_smooth
-        1420899386, // video_orient_lib_held
-        1421073741, // video_help_filter_di
-        1421308428, // onscreen_cover_volume_eg
-        1421970716, // paks_rumble
-        1422346222, // emulation_frame_skip_run_ahead_note
-        1422433398, // import_played_h_min
-        1422625726, // problem_why_md5
-        1422968271, // reports_id_line
-        1424251873, // netplay_blocked_rewind
-        1425441943, // video_fps_hardcore
-        1426482648, // texpack_model_note_room
-        1426854519, // speech_downloading_fresh
-        1426913333, // collection_delete
-        1427307979, // game_options_add_to_collection
-        1427425270, // raoverlay_looking
-        1428354543, // texpack_bar_copying_pack
-        1428799426, // controls_games_for_title
-        1428847844, // pause_slot_empty
-        1432692755, // raoverlay_games_without
-        1436311352, // video_choice_gliden64_detail
-        1436781214, // ach_main_set
-        1437387359, // video_help_pacing
-        1437502319, // ra_hardcore_text
-        1438236769, // ra_row_challenge
-        1438579159, // picture_stack_scale
-        1439335014, // crop_4_help
-        1441161618, // ra_pop_banner_hardcore
-        1442447985, // saves_page_delete_help
-        1442984426, // controls_axis_l_up
-        1443495950, // stickfeel_row_swap
-        1443618706, // controls_tab_connecting
-        1444193472, // texpack_model_note_progress
-        1444301781, // connecting_card_next_free
-        1444841446, // tpak_choose_gb_folder_detail
-        1445867518, // ach_kept_progress
-        1446960859, // texpack_why_crashed
-        1446976375, // emulation_rewind_memory
-        1446978564, // ach_tab_leaderboards
-        1447528079, // tpak_choose_saves_folder
-        1448397112, // saves_row_increment
-        1448434749, // controls_dir_up
-        1450894898, // picture_choice_scale_auto_detail
-        1451781460, // netplay_start_game
-        1452962392, // onscreen_hotkeys_always
-        1453398525, // ingame_texpack_doing_converting
-        1453714712, // library_start_older_auto
-        1454897497, // hint_join
-        1455842528, // emulation_row_run_ahead
-        1456928600, // video_global_is_trim
-        1457657468, // staterq_why_60fps
-        1458778728, // saves_restore_everything
-        1459077952, // cheats_title
-        1459855263, // picture_choice_scale_game
-        1461208091, // controls_x_clears
-        1461581401, // ingame_gpu_speed_gone
-        1461632439, // settings_tab_emulation_help
-        1462201297, // stickfeel_curve_quick_detail
-        1464067413, // saves_backups_popup_note
-        1464147652, // onscreen_choice_bg_black
-        1464321108, // tpak_games_n
-        1465111043, // speech_no_net
-        1465359318, // touch_stick_recentre_detail
-        1465783413, // ingame_hardcore_off_undo_load
-        1465958138, // controls_touch_use_global_title
-        1466665859, // video_off_with_preset
-        1467015403, // emulation_save_auto_value
-        1467061460, // update_permission_text
-        1467227356, // hotkeys_button_keeps
-        1467770772, // game_settings_stick_feel_row
-        1468011143, // saves_copies_popup_note
-        1468350542, // staterq_title
-        1468514345, // ingame_restart_row_frame_skip
-        1469617830, // texpack_why_no_room
-        1470018469, // ra_pop_lb_rank_best
-        1470438993, // ingame_slow_label
-        1470566009, // video_help_filter_bil
-        1470630588, // picture_choice_auto_on_screen
-        1471959331, // tpak_picked_folder
-        1472458493, // texpack_game_none_help
-        1472723281, // netplay_paused_text
-        1472823257, // import_pick_ra_for_saves
-        1472842426, // gputrial_why_no_vulkan11_features
-        1473267477, // ach_mode_casual
-        1476378801, // library_choice_sort_most_played_detail
-        1476580859, // video_wip
-        1476617505, // netplay_who_public_detail
-        1477041490, // emu_choice_normal
-        1477422753, // controls_face_bottom
-        1478956725, // row_more
-        1479718974, // saves_section_data
-        1480084576, // texpack_why_not_written
-        1481976522, // zoom_exact_detail
-        1483292517, // hint_month
-        1483487314, // touch_stick_fixed
-        1487659344, // touch_kind_macro
-        1489566798, // game_settings_video_own
-        1490281759, // hotkeys_rewind_sub
-        1491292043, // settings_reset_to_defaults
-        1491595288, // library_start_fresh_detail
-        1491708000, // controls_row_rumble_strength
-        1491790325, // touch_preset_auto_info
-        1492533339, // ach_rarity
-        1493444613, // hint_options
-        1494798377, // ach_show
-        1496635319, // import_date_today
-        1497429919, // macro_name
-        1499106648, // fzimport_choose
-        1499258307, // settings_tab_emulation
-        1500295386, // video_choice_look_custom
-        1500779871, // video_choice_driver_joey64_detail
-        1500838525, // texpack_model_step_copying_pngs
-        1500999343, // game_settings_audio_own
-        1502170400, // stickfeel_help_anti
-        1502480006, // picture_choice_ntsc
-        1503211866, // ach_filter_all_games
-        1503398323, // texpack_converted_after
-        1503438176, // picture_choice_smooth_detail
-        1505069737, // ingame_gpu_not_faster
-        1505306456, // controls_add_button
-        1506029349, // ingame_texpack_not_ready
-        1506620590, // ach_sort_rarest
-        1507250734, // licences_note_libretro_database
-        1509722242, // controls_help_controller_stickless_hold
-        1510499710, // appearance_choice_theme_dark
-        1511147772, // game_details_today
-        1511501726, // datafolder_preparing
-        1512161426, // controls_cancel
-        1512250456, // video_row_overlay
-        1512531347, // extras_button_c_left
-        1513228690, // onscreen_always_help
-        1515085770, // stickfeel_value_changed
-        1515341471, // datafolder_choose
-        1516726825, // ra_offline_note
-        1517063951, // tpak_your_folders
-        1517132220, // update_ready_size
-        1517346987, // library_tab_quality_high
-        1518081563, // extras_names_and
-        1518195345, // netplay_join_code_bad
-        1518821524, // connecting_card_builtin_off
-        1519019260, // stats_vps
-        1519241031, // ach_lb_no_entry
-        1519270530, // reports_whats_sent_title
-        1519411826, // emu_choice_vi_auto_detail
-        1520307529, // pause_disc_plays_on
-        1520464357, // controls_pick_game_sub
-        1520717363, // game_settings_copy_text
-        1521053437, // netplay_player_host
-        1521197056, // controls_c_left_ask_sub
-        1521285034, // speech_try_again
-        1521347481, // touch_row_opacity
-        1524081701, // touch_row_dead_zone
-        1525036389, // emu_choice_recompiler
-        1525343575, // hotkeys_needs_button
-        1525717413, // ra_row_unlocks
-        1526106465, // stickfeel_row_invert
-        1526320426, // library_no_games
-        1526554023, // controls_profile_loaded
-        1526805939, // cheats_save
-        1527738162, // about_controllers_text
-        1528155403, // cheats_note_boot
-        1528584766, // library_empty_view
-        1528722499, // picture_choice_mask_aperture
-        1529270557, // video_choice_pacing_timed_detail
-        1530213445, // saves_choice_continue_ask
-        1531004713, // controls_key_dpad_centre
-        1531754892, // ingame_shader_next
-        1532654037, // connecting_ask_help
-        1535131384, // onscreen_choice_stats_off_detail
-        1535725326, // cheats_getting
-        1535819974, // hint_no_thanks
-        1535981118, // import_which_save
-        1537059030, // ach_locked
-        1539483301, // video_saturation
-        1540155602, // speech_ready_game
-        1540515588, // driver_check_unpacks_too_big
-        1540615921, // ingame_turbo_on
-        1540919656, // licences_title
-        1541728159, // touch_row_edit_layout
-        1541797137, // collection_name
-        1541990487, // audio_same_for_every_game
-        1542781880, // region_gateway
-        1544651721, // video_help_resolution
-        1546239605, // stats_driver_system
-        1546285245, // collection_name_taken
-        1547057962, // pause_disc_title
-        1547266654, // picture_your_own
-        1549180435, // staterq_yes
-        1549638540, // library_start_fresh
-        1549989253, // ra_sound_note
-        1551415187, // netplay_page_join_code
-        1552763125, // hint_save_as_preset
-        1553012970, // slang_model_no_librashader
-        1554997262, // library_choice_cover_small
-        1555012062, // ingame_nosticks_title
-        1557436292, // ach_filter_almost_there
-        1559331956, // datafolder_moving
-        1559649521, // slang_reading
-        1560160543, // macro_key_with_hotkey
-        1560223020, // stats_this_game
-        1561735464, // picture_your_own_image
-        1562040889, // onscreen_lines_custom_only_help
-        1562312996, // shots_delete
-        1563339680, // onscreen_cover_faster
-        1563882576, // paks_transfer_value
-        1564931592, // hotkeys_desc_next_shader
-        1564983066, // emu_choice_run_ahead_3_detail
-        1565185099, // extras_button_c_up
-        1566291652, // problem_playing_title
-        1568068082, // picture_choice_red_weak
-        1568586452, // video_choice_cas
-        1569014298, // state_slot_auto_n
-        1569723682, // video_none_for_game
-        1569831541, // row_less
-        1570422457, // library_sort_name
-        1571028816, // controls_help_chip_auto
-        1571623757, // connecting_builtin_off
-        1571632774, // hint_go_there
-        1571736576, // about_oss_text
-        1571747365, // audio_choice_mono_off_detail
-        1574056673, // ingame_shader_toggle
-        1574661992, // hcstate_cancel
-        1575226334, // saves_pak_group
-        1576511700, // hotkeys_line_button
-        1576862572, // controls_n64_dpad_left
-        1577039834, // row_experimental
-        1577632447, // about_checked_a_minute_ago
-        1577681854, // extras_save
-        1577750019, // hotkeys_line_volume_down
-        1578970035, // netplay_closed_text
-        1580150879, // about_row_copy
-        1580851611, // video_filter_lod
-        1580893323, // ingame_netplay_label
-        1581071624, // onscreen_speed_always
-        1581126512, // import_keep_ours_state
-        1582202699, // game_options_cheats
-        1582630904, // video_row_aspect
-        1583376389, // library_ago_yesterday
-        1583690257, // emulation_section_console
-        1583731974, // crop_how_much
-        1584201284, // audio_section_advanced
-        1586588466, // problem_lost_not_now
-        1587586732, // video_choice_orient_portrait_detail
-        1587701479, // onscreen_cover_back_eg
-        1588447873, // texpack_playing_a_game
-        1588752042, // saves_row_keep
-        1589111703, // region_germany
-        1589232816, // controls_full_only
-        1589456429, // hint_type
-        1590252593, // video_help_driver
-        1590835054, // video_choice_look_original
-        1591321777, // speech_failed_broke_off
-        1592012030, // controls_tabs_help
-        1593537330, // hotkeys_line_shader_toggle
-        1595376645, // picture_auto_text
-        1596754398, // picture_off_with_preset
-        1597252445, // crop_choice_wide_detail
-        1598380387, // stickfeel_help_swap
-        1598655928, // touch_kind_start
-        1599360852, // netplay_name_use_ra
-        1599556413, // touch_add_subtitle
-        1599676281, // fzimport_done
-        1599783820, // saves_page_label_disk
-        1599867754, // texpack_bar_prefix
-        1600122567, // gputrial_step_starting
-        1601665325, // tpak_saves_n
-        1601793364, // texpack_add_folder_detail
-        1603171532, // saves_increment_keep_sub
-        1604081868, // controls_hold_unused_recommended
-        1604652883, // saves_continue_popup_note
-        1606093628, // problem_lost_your_roms_folder
-        1606183188, // crop_trim
-        1606403931, // macro_stays_not_set
-        1608531933, // video_choice_look_sharp_detail
-        1608592030, // import_skip
-        1609122716, // progress_with_eta
-        1609128427, // saves_row_continue_from
-        1609475094, // texpack_why_damaged
-        1609982182, // emulation_auto_gives
-        1610013501, // macro_remove_title
-        1611503540, // driver_not_a_driver
-        1613328880, // saves_section_states
-        1613670425, // ra_pop_lb_result
-        1614227766, // stats_percent
-        1614365178, // ingame_sound_off
-        1614423928, // video_help_widescreen
-        1615995070, // ingame_gpu_with
-        1616149067, // fzimport_use_fz_save
-        1616282339, // resnote_sharp_link
-        1616447046, // settings_search_choice_lcd_grid
-        1617039525, // controls_hold_key
-        1617360970, // ingame_sides_label
-        1617396211, // settings_games_for_emulation
-        1617525849, // settings_reset_where_on_this_tab
-        1618014404, // picture_choice_param_scanlines
-        1618889894, // onscreen_cover_back
-        1619325656, // hotkeys_line_now
-        1621167920, // controls_face_right
-        1621623984, // saves_restore_settings
-        1621652073, // emulation_button_not_set
-        1622052076, // stats_name_frame
-        1622474125, // onscreen_cover_driver_pack
-        1623166206, // onscreen_choice_size_large
-        1624068000, // controls_press_a_button
-        1624263347, // ingame_already_undone
-        1624739738, // ingame_paused_press_pause
-        1624802883, // hotkeys_desc_frame_advance
-        1625522091, // cheats_hint_press
-        1625649597, // staterq_not_this_game
-        1626204638, // speech_lang_japanese
-        1626701227, // problem_start_damaged
-        1627740611, // controls_device_built_in_detail
-        1628908636, // picture_choice_param_grid
-        1630327502, // connecting_row_ask
-        1630387537, // library_tab_section_covers
-        1630431228, // touch_hide_after
-        1631359262, // emulation_ff_speed_range
-        1633654478, // controls_c_split_detail
-        1634148059, // saves_choice_backups_daily
-        1634882646, // diagram_c_buttons
-        1635392736, // stats_slowest_part
-        1635900641, // audio_changed_for_game
-        1635935492, // library_tab_value_opens
-        1636283796, // storage_picked_folder
-        1636649046, // hotkeys_action_undo_save
-        1637490422, // about_game_list
-        1637791244, // hint_scroll
-        1637823545, // picture_sides_retroarch_text
-        1638061319, // controls_help_c_hold
-        1638605042, // raoverlay_pick_text
-        1638728390, // ingame_gpu_switching
-        1638871178, // pause_achievements
-        1638961052, // stats_name_battery
-        1639996310, // picture_sides_blur
-        1640048914, // slang_none_in_folder
-        1641626396, // hotkeys_desc_stats
-        1641845954, // audio_choice_apps_on_detail
-        1644376251, // controls_help_rumble_strength
-        1644562858, // emu_choice_run_ahead_off_detail
-        1645688590, // extras_button_dpad_down
-        1646658390, // library_choice_sort_recently_played_detail
-        1647166161, // tpak_cant_read
-        1647418010, // netplay_the_host_start
-        1647510436, // bios_cart_needed_note
-        1647788915, // ach_filtered
-        1648753372, // rail_controls
-        1649911691, // settings_search_choice_detail
-        1650718525, // macro_repeat_detail
-        1650938892, // about_checked_just_now
-        1651992046, // region_usa_japan
-        1653553124, // crop_choice_widest
-        1653664578, // controls_chip_view
-        1654388485, // library_start_slots
-        1655854431, // ingame_restart_row_widescreen
-        1655934665, // staterq_no_detail
-        1656929665, // game_settings_section_all_of_it
-        1657226312, // netplay_ended_no_answer
-        1657317501, // about_row_oss
-        1657328341, // firstrun_none
-        1658317566, // staterq_why_problem
-        1658437087, // stats_game_run_ahead
-        1658785047, // licences_note_fidelityfx
-        1658813625, // hint_change_box_art
-        1659536549, // controls_add_more
-        1660508592, // tpak_nothing_found
-        1661349521, // ra_taken_by_badges
-        1661568310, // hotkeys_rewind_on_desc
-        1662818053, // ra_username
-        1667149830, // library_offline_text
-        1668032034, // about_not_checked
-        1668701084, // picture_sides_blur_text
-        1670020342, // netplay_page_looking
-        1670142930, // touch_help_show
-        1670417790, // picture_advanced_text
-        1672120173, // saves_choice_backups_off_detail
-        1672391944, // ra_pop_unlocked
-        1672655527, // saves_app_storage
-        1673579970, // hotkeys_line_prev_slot
-        1674606874, // controls_help_button_narrow
-        1676338960, // driver_failed_os
-        1676340349, // saves_page_none_yet
-        1676692625, // ra_needs_hardcore
-        1678153307, // driver_confirm_gliden_p2
-        1678614741, // driver_confirm_change
-        1678743180, // raoverlay_didnt_load_why
-        1679906146, // ach_sort_name
-        1680318727, // picture_choice_param_glow_detail
-        1682126074, // emu_choice_auto_detail
-        1682357356, // onscreen_choice_graph_bars
-        1684485480, // extras_name
-        1684899196, // driver_failed_prdp
-        1685808962, // texpack_the_file
-        1687102238, // reports_make_new_id
-        1687306033, // raoverlay_other_text
-        1689061404, // game_details_none_yet
-        1689192493, // game_settings_nothing_to_copy_part
-        1689819083, // saves_page_delete_save
-        1690252260, // saves_page_cant_delete_state
-        1692736430, // ingame_texpack_cant_convert
-        1693531019, // settings_search_no_match
-        1693683075, // hotkeys_section_states
-        1694540558, // picture_choice_crt_light_detail
-        1694930926, // driver_confirm_gliden_p1
-        1695736183, // game_details_never
-        1695739462, // hotkeys_action_next_slot
-        1696958362, // fzimport_game_line
-        1697530250, // controls_stick_help
-        1697724887, // driver_confirm_title_gliden
-        1697859067, // region_spain
-        1697959216, // touch_macro_make_value
-        1698569226, // import_keep_ours_save
-        1700144662, // picture_stack_slang_text
-        1700669509, // library_tab_row_cover_size
-        1701186376, // picture_choice_param_grid_detail
-        1701232935, // raoverlay_uses_it
-        1701772780, // pause_hardcore
-        1702699928, // controls_rumble_device
-        1702733502, // emulation_auto_in_hardcore
-        1703078006, // audio_choice_latency_auto
-        1703988184, // reports_whats_sent_testing
-        1704047305, // library_tab_row_name_style
-        1705086700, // controls_c_title
-        1706720102, // video_choice_extras_off_detail
-        1707372338, // region_netherlands
-        1707584263, // settings_help_and_tab_row
-        1708685909, // ingame_restart_row_vi_refresh
-        1709111143, // netplay_waiting_title
-        1709125554, // game_settings_copied_to
-        1709313946, // ra_row_volume
-        1709547575, // video_colour_default
-        1709779806, // touch_hint_reset_page
-        1709935231, // controls_face_left
-        1710393874, // gputrial_start_glide
-        1711096818, // ra_pop_challenge_failed
-        1712691944, // emu_save_auto_header
-        1713240040, // library_ago_under_a_minute
-        1713381511, // saves_choice_from_manual_detail
-        1715151283, // touch_sheet_drag
-        1715237773, // ingame_restart_row_supersample
-        1716032409, // settings_search_choice_medium
-        1716598951, // speech_ready_pikachu
-        1716766382, // controls_list_and
-        1717051399, // ingame_hardcore_saves_load
-        1718229101, // hotkeys_desc_fast_forward
-        1718295635, // game_settings_controls_none
-        1720274336, // ingame_sound_on
-        1720460265, // about_couldnt_check
-        1721145783, // ingame_shader_n_of
-        1721160540, // netplay_left_text
-        1721773070, // touch_preset_large
-        1722730131, // saves_increment_unlimited
-        1723649685, // controls_reset_player_text
-        1724022809, // macro_while_held
-        1724742951, // saves_back_up_popup_note
-        1725091054, // library_filter_hacks
-        1725468032, // video_choice_orient_auto_detail
-        1726039972, // emulation_pak_needed
-        1726843127, // controls_any_button
-        1726976415, // controls_section_extras
-        1727264202, // reports_no_internet
-        1727669064, // onscreen_position_help
-        1730996367, // texpack_model_step_making_file_alone
-        1732281198, // settings_search_choice_own_sound
-        1732796406, // texpack_bar_taking_pack
-        1732886936, // ingame_reset_failed
-        1732905169, // touch_editor_done
-        1733002462, // texpack_file
-        1733087568, // connecting_ask_never_detail
-        1733180635, // hotkeys_section_game
-        1734581312, // ra_section_more
-        1734786602, // ra_taken_by_popups
-        1735230559, // datafolder_continue
-        1735606243, // audio_percent
-        1735723780, // driver_close
-        1736390702, // saves_page_delete_save_sub
-        1737018506, // pause_ach_back_to_menu
-        1737129272, // saves_pick_a_folder_detail
-        1738161567, // texpack_all_help
-        1738363875, // video_help_colour_blind
-        1738730508, // touch_row_stick
-        1739179752, // ingame_undo_save_none
-        1739573266, // game_details_revision
-        1740604891, // crop_choice_wide
-        1741137765, // game_options_version
-        1741870623, // ach_lb_your_entry
-        1743087957, // ach_just_now
-        1743139486, // library_tab_section_bios
-        1743536133, // ra_help_sign_out
-        1743820207, // ingame_texpack_doing_taking_out
-        1743886732, // ach_filter_beaten
-        1745164440, // hint_previous_next
-        1745680465, // ra_stay_note
-        1748451519, // game_settings_count_part
-        1749801634, // hint_skip
-        1750782574, // picture_choice_sides_blur
-        1751001902, // stats_name_vps
-        1751878124, // video_choice_auto
-        1751878146, // texpack_why_outside
-        1752258474, // pause_hardcore_on_cancel_line
-        1753636758, // picture_shader_scale
-        1754545438, // import_fz_again
-        1755680149, // ingame_gpu_below_full
-        1757483156, // collection_chosen
-        1759631967, // netplay_who_private_detail
-        1760259460, // hint_tick
-        1762459234, // touch_replace_title
-        1763428517, // picture_choice_param_brightness_detail
-        1764244670, // video_choice_extras_auto
-        1764537404, // hotkeys_line_turbo
-        1764996137, // hint_pick_a_folder
-        1765421528, // hint_view
-        1765522223, // controls_row_turbo
-        1765924601, // update_dropped
-        1766416002, // hint_back
-        1767437802, // onscreen_cover_held
-        1768908616, // controls_no_stick
-        1768932945, // ingame_dpad_no_stick
-        1769311213, // controls_add_detail
-        1769995285, // saves_row_back_up_saves
-        1770442635, // rail_settings_help
-        1771687128, // texpack_add_folder
-        1773719111, // texpack_remove_read_detail
-        1773996895, // tpak_looking
-        1774232768, // speech_remove
-        1774775642, // picture_overlay_image_text
-        1774905833, // touch_editor_title
-        1775009709, // controls_player_use_global_text
-        1775108291, // update_downloading
-        1777415276, // crop_how_zoom
-        1777897058, // settings_games_for_audio_note
-        1778618636, // ra_row_screenshot
-        1779296823, // emulation_mode_help
-        1779426609, // hotkeys_quit_to_library_row
-        1780141489, // texpack_converting
-        1782164538, // ra_help_stay
-        1783234927, // prepgfx_import
-        1783248840, // hint_next
-        1783662728, // ingame_gpu_pick_using
-        1784688655, // controls_no_sticks_suffix
-        1784805651, // datafolder_choose_another
-        1785300439, // ra_sound_own
-        1785701349, // picture_choice_lcd
-        1785866050, // shots_options_title
-        1786565770, // ingame_nospace_in_internal
-        1786670923, // hotkeys_action_rewind
-        1787114251, // letters_favourites
-        1787579221, // reports_day_limit
-        1788351710, // ach_filter_unlocked
-        1788364561, // ingame_hardcore_off_gameshark
-        1788757482, // about_check_testing_on
-        1789245407, // touch_kind_save_state
-        1790403812, // hint_show_password
-        1790499557, // extras_profile_load
-        1791427517, // game_settings_emulation_none
-        1791892420, // controls_c_left_ask_title
-        1792290591, // about_check_failed
-        1792581523, // storage_sd_card
-        1793847858, // touch_stick_recentre
-        1794428366, // texpack_notify_take_out
-        1795111867, // diagram_title
-        1795325321, // controls_rumble_help
-        1796261183, // saves_page_slots_separator
-        1797027736, // netplay_game_title
-        1797499973, // picture_param_ghosting
-        1800252700, // library_tab_favourites_first_detail
-        1801898059, // picture_param_brightness
-        1802061235, // games_for_pick_game
-        1802415187, // settings_search_choice_coin
-        1802640114, // about_version_testing
-        1803287764, // remote_key_hold_ok
-        1803989574, // import_is_ra_states
-        1806220903, // video_extras_counts
-        1807221356, // controls_help_no_stick
-        1807880471, // fzimport_none_in_library
-        1808091641, // macro_row_button
-        1808389578, // saves_increment_keep_note_all
-        1809629808, // touch_macro_subtitle
-        1809924978, // controls_row_c_hold
-        1812048250, // hotkeys_action_pause
-        1812252170, // touch_help_edit_layout
-        1814204730, // video_help_sharpening
-        1815835590, // paks_short_controller
-        1816087476, // texpack_pngs
-        1817061660, // ra_row_achievements
-        1817615148, // netplay_paused_title
-        1817699444, // picture_param_bleed
-        1819995840, // controls_auto_map_name
-        1820626904, // video_choice_driver_turnip_detail
-        1823502386, // ra_pop_mode_casual
-        1823858911, // netplay_who_public
-        1825810132, // texpack_png_folder
-        1826127775, // onscreen_cover_trying_eg
-        1826495496, // region_canada
-        1827461327, // library_tab_hidden_value
-        1827835794, // speech_cancel
-        1829071030, // onscreen_choice_line_graph
-        1829254029, // netplay_blocked_reset
-        1830041312, // rail_achievements_help
-        1830123821, // video_choice_aspect_auto_detail
-        1831076785, // hint_read_licence
-        1831322620, // netplay_page_all_games
-        1831580918, // prepgfx_starting
-        1831919479, // appearance_row_language
-        1832039963, // onscreen_row_speed
-        1832061458, // cheats_gs_help
-        1832229685, // ingame_undo_load_label
-        1832504100, // hotkeys_slow_speed_half
-        1834784677, // saves_value_opens
-        1834928097, // audio_choice_latency_low
-        1835743231, // emu_choice_vi_2200_detail
-        1835992732, // tpak_new_save
-        1836101032, // netplay_room_of
-        1836250590, // controls_help_controller_stickless
-        1836699832, // extras_name_taken
-        1837414774, // controls_games_for_what
-        1838774151, // bios_choose_folder
-        1839644460, // connecting_row_builtin
-        1840085340, // ingame_gpu_prdp_running
-        1840292502, // hotkeys_quit_to_library
-        1840638910, // onscreen_hotkeys_help
-        1840808493, // ra_place_note
-        1842310447, // region_pal
-        1842663969, // onscreen_cover_problems
-        1842761436, // library_choice_names_under
-        1843246200, // import_date_day_time
-        1843724955, // stickfeel_curve_linear_detail
-        1843833959, // game_settings_value_global
-        1843942722, // crop_8_help
-        1844033166, // saves_pak_result
-        1844722400, // speech_failed_title
-        1845389238, // video_percent
-        1845863531, // update_updating
-        1845996372, // gputrial_step_back
-        1846925759, // ingame_dpad_stick
-        1847316623, // picture_param_curve
-        1848055284, // picture_your_own_named
-        1850356815, // onscreen_choice_stats_simple_detail
-        1851161003, // newpad_known_subtitle
-        1851511978, // saves_move_old_unreadable_note
-        1851562630, // emu_choice_save_auto
-        1853073271, // touch_row_portrait
-        1853589643, // emu_choice_save_none
-        1854646109, // pause_disc_back_to_library
-        1854898321, // video_help_crop
-        1855057444, // onscreen_choice_corner_bottom_left
-        1856007985, // netplay_blocked
-        1856059302, // hotkeys_needs_on_detail
-        1856113112, // video_driver_your_own
-        1856585351, // library_tab_hidden_on
-        1856667717, // saves_line_copied
-        1857560900, // library_tile_unreachable
-        1860168552, // settings_tab_video
-        1860185604, // crop_choice_game_default
-        1860874720, // hotkeys_action_frame_advance
-        1861939252, // hotkeys_action_turbo
-        1861976993, // staterq_why_compat
-        1862175148, // hint_tab
-        1862703687, // ingame_gpu_from_now_on
-        1863479092, // saves_page_in_game_save
-        1865527929, // reports_nothing_to_send
-        1866010446, // extras_profile_rename_title
-        1866695100, // video_choice_stretch
-        1866970971, // bios_cart_none_in_folder
-        1868343944, // about_check_idle
-        1868894954, // settings_search_choice_widest
-        1871889970, // saves_increment_keep_n_help
-        1872236547, // hotkeys_line_undo_load
-        1873617936, // ra_row_badges
-        1874355162, // raoverlay_match
-        1874388190, // tpak_folders_sub
-        1875873185, // fzimport_title
-        1876787753, // ingame_shader_label
-        1876808928, // ra_row_encore
-        1876966110, // ingame_undo_row_before
-        1876979387, // licences_note_rmg
-        1877186006, // game_options_one_player_only
-        1877255628, // video_strength
-        1878725803, // touch_kind_menu
-        1879128246, // paks_sub_tpak
-        1880369044, // touch_show_always_detail
-        1880384342, // crop_trim_help
-        1881245621, // picture_folder_picker
-        1881408897, // gputrial_step_glide_later
-        1882171172, // texpack_bar_making_read
-        1883387606, // library_start_date_ago
-        1885810555, // voice_download_and_play
-        1886523757, // ra_pop_lb_started
-        1886597142, // game_settings_reset_row
-        1886826816, // ingame_sides_using
-        1887288868, // hint_copy
-        1888516199, // netplay_game_public
-        1888700226, // appearance_section_language
-        1889275299, // controls_profile_loaded_where
-        1889566199, // reports_rest_tomorrow
-        1890915223, // fzimport_copies_only
-        1890935819, // audio_row_latency
-        1891980701, // library_choice_region_usa_detail
-        1892533729, // connecting_section_controllers
-        1892659245, // reports_try_in_a_minute
-        1893294747, // onscreen_cover_resolution
-        1894516227, // onscreen_row_stats
-        1895085442, // import_use_this_folder
-        1896501984, // gamecodes_join
-        1897520061, // touch_sheet_hide
-        1898065631, // ach_lb_no_entries
-        1898122025, // video_filter_tr_row
-        1898634873, // controls_n64_dpad_right
-        1900175846, // onscreen_choice_line_ram
-        1900444678, // driver_add_line
-        1900898095, // hotkeys_line_upscale_up
-        1901146480, // datafolder_title
-        1904833881, // reports_title
-        1904839909, // picture_rename_title
-        1904932675, // library_choice_betas_hidden
-        1905703494, // library_tab_value_more
-        1905972950, // ingame_held_player
-        1907341741, // import_continue_from
-        1907865748, // onscreen_section_stats
-        1908025900, // touch_sheet_size
-        1909620109, // settings_tab_audio
-        1910639064, // video_choice_16_9
-        1911815758, // ra_choice_sound_coin
-        1912801645, // ingame_turbo_none_line
-        1913417482, // saves_page_save_as_it_was
-        1914165363, // ra_help_unlock_sound
-        1915680741, // crop_preview_game_desc
-        1917381334, // controls_rumble_controller
-        1917554601, // picture_recent
-        1917826194, // texpack_not_now
-        1918336275, // pause_disc_touch
-        1918456076, // region_line
-        1918526567, // cheats_gs_help_keys
-        1918654491, // problem_why_stopped
-        1919122555, // macro_repeat
-        1920439281, // speech_failed_server
-        1920610111, // emulation_run_ahead_help
-        1920644688, // update_update
-        1920730069, // ingame_texpack_doing_percent
-        1920873519, // problem_lost_text
-        1921349293, // driver_card_file
-        1922120157, // hotkeys_desc_pause
-        1923338228, // staterq_not_this_game_panel
-        1923833921, // touch_row_slide
-        1924304372, // collection_rename
-        1924362900, // tpak_none_detail
-        1924913341, // hotkeys_desc_undo_save
-        1925652538, // zoom_choice_off_detail
-        1926069298, // extras_player
-        1926240951, // problem_start_where
-        1926573088, // picture_sides_frame
-        1928380603, // picture_choice_sides_retroarch_detail
-        1928695563, // settings_tab_row_help
-        1929180546, // pause_hardcore_on_text
-        1929752467, // netplay_name_field
-        1931174090, // texpack_model_step_taking_out
-        1931996297, // video_row_sharpening
-        1932103006, // tv_bluetooth_settings_detail
-        1932360325, // netplay_close_room
-        1932881892, // video_orient_value_both
-        1933504055, // netplay_page_games_i_have
-        1933756223, // shots_title
-        1934667121, // controls_touch_hide_title
-        1934762618, // tv_bluetooth_settings
-        1935521455, // controls_row_pak
-        1935523561, // driver_use_it
-        1936010238, // ingame_resolution_lowest
-        1936521310, // onscreen_reset_help
-        1936908904, // raoverlay_match_text
-        1937399336, // library_tab_row_tidy
-        1939555064, // emulation_row_rewind_back
-        1939765853, // picture_choice_param_glow
-        1941007736, // controls_help_turbo
-        1941725482, // licences_group_data
-        1941783236, // onscreen_cover_resolution_eg
-        1942433827, // ingame_volume_global
-        1943181023, // macro_add
-        1944017519, // onscreen_row_reset
-        1944154152, // hint_save
-        1944918703, // settings_reset_game_none_title
-        1946147147, // video_choice_4x
-        1946490245, // staterq_sent_version
-        1947308922, // pause_tag_casual
-        1947679435, // hotkeys_action_next_shader
-        1948033689, // saves_page_restore_help_none
-        1948672062, // onscreen_choice_stats_full_detail
-        1950276959, // hint_back_to_the_list
-        1950633963, // hotkeys_action_volume_down
-        1950811468, // ingame_mic_pikachu
-        1950901197, // shots_chip
-        1951212772, // hotkeys_line_d_pad_swap
-        1951448880, // settings_tab_onscreen
-        1951887956, // picture_your_own_preset
-        1953191998, // driver_confirm_keep_auto
-        1953925108, // video_choice_look_sharper_detail
-        1954461434, // hotkeys_quit_to_library_detail
-        1954833252, // onscreen_choice_line_game
-        1954997687, // crop_choice_each_edge
-        1955872980, // audio_ff_sound_help
-        1955973166, // video_choice_res_2x_detail
-        1956483294, // settings_global
-        1957424539, // onscreen_row_lines
-        1959946066, // touch_macro_title
-        1961276982, // shots_tile_spoken
-        1961289730, // state_slot_n
-        1961290879, // connecting_card_builtin_moves_alone
-        1962585687, // picture_place_detail
-        1962608122, // picture_shader_scale_detail
-        1962619261, // macro_once
-        1962920281, // paks_controller
-        1965451399, // stats_game_widescreen
-        1965603046, // ingame_texpack_doing_after
-        1966594649, // import_what_save
-        1966694338, // video_driver_failed_load
-        1966803503, // macro_no_steps
-        1967049405, // onscreen_cover_driver_found_eg
-        1967506550, // ingame_restart_row_latency
-        1967735081, // speech_failed_bad_zip
-        1967900389, // licences_note_malisx2
-        1967916962, // game_options_versions
-        1968195493, // controls_touch_nothing_text
-        1968345184, // saves_page_restore
-        1968639533, // raoverlay_title
-        1968800637, // ra_offline_subtitle
-        1969166249, // speech_remove_text_game
-        1969571059, // ach_line_some
-        1970539147, // game_settings_audio_none
-        1970584360, // ra_pop_all
-        1970740784, // video_row_pacing
-        1971016891, // ra_help_warning_off
-        1971055957, // touch_replace_keep
-        1971285963, // connecting_card_not_now_seen
-        1972975027, // emu_choice_frame_skip_every_other_detail
-        1973904749, // appearance_choice_theme_match_system
-        1974055599, // ach_filter_missable
-        1974099720, // ach_summary
-        1974870598, // onscreen_cover_netplay
-        1975621029, // hint_read
-        1976577322, // picture_folder
-        1976776218, // import_use_ra_state
-        1978302144, // hint_more
-        1978704988, // picture_choice_curve_low
-        1978823074, // hint_sign_in
-        1978897906, // netplay_close_ask_title
-        1978964458, // audio_row_mute
-        1979300342, // gputrial_step_failed
-        1980678472, // netplay_room_not_yours_spoken
-        1981084292, // ra_setup_skip
-        1981620440, // ingame_gpu_pick_load
-        1982541163, // library_choice_name_style_short
-        1984353049, // bios_choose_again
-        1984747859, // hotkeys_mode_toggle
-        1988141913, // gputrial_why_no_picture
-        1988643062, // ach_unlocked_when
-        1988701741, // game_settings_reset_help
-        1989980555, // saves_row_import_fz
-        1990313878, // extras_held_many
-        1990627694, // shots_share
-        1991397932, // licences_note_ares
-        1991424386, // texpack_model_note_copying
-        1992243496, // ingame_dpad_again_n64
-        1993037122, // ingame_rewind_cant_further_back
-        1993804128, // controls_hold_none_detail
-        1994273887, // controls_c_left_ask_move
-        1994861787, // problem_start_couldnt
-        1996593219, // onscreen_ach_progress_help
-        1996862032, // video_row_sides
-        1997106766, // touch_help_reset_layouts
-        1998043397, // library_choice_betas_hidden_detail
-        1999397985, // ra_pop_beaten_line
-        1999539748, // video_choice_driver_adreno_only
-        2000994220, // ach_sort
-        2001402947, // about_whats_new
-        2001670579, // appearance_popups_text
-        2001750398, // netplay_game_join_code
-        2002243566, // saves_row_auto_state
-        2003162122, // stats_game_every_other
-        2003649062, // netplay_blocked_frame_advance
-        2003713902, // ra_offline_joey64
-        2004315912, // controls_row_c_buttons
-        2005841901, // extras_tap_subtitle
-        2006469482, // extras_profile_load_note
-        2006918863, // ra_help_screenshot
-        2007629954, // hint_clear
-        2007921878, // games_for_global_detail
-        2008140778, // controls_touch_games_for_title
-        2008636779, // about_check_newest_testing
-        2009508818, // controls_auto_map_known
-        2010009578, // saves_row_import_ra
-        2010047949, // ach_sort_recently_played
-        2011252047, // ingame_save_state_label
-        2011939673, // controls_c_left_detail
-        2012602936, // region_any
-        2013044105, // picture_choice_scale_screen
-        2013080095, // library_choice_look_for_start
-        2013239248, // controls_key_dpad_right
-        2013898721, // video_choice_driver_system_detail
-        2014485769, // import_played_h
-        2014691968, // controls_stick_left
-        2015428641, // speech_remove_title
-        2015837350, // texpack_model_note_converting
-        2016924327, // connecting_card_not_now_seen_library
-        2018675152, // tpak_none_fit_games
-        2019613397, // ra_pop_lb_failed
-        2020132520, // saves_row_increment_keep
-        2020228655, // touch_help_hide
-        2021039512, // ra_offline_running
-        2021425066, // texpack_none
-        2021951447, // netplay_section_players
-        2022163610, // driver_check_needs
-        2023200736, // video_codes_rmg
-        2023925655, // video_contrast
-        2024034482, // library_tab_row_bios_64dd
-        2024880442, // video_changed_for_game
-        2025162994, // tpak_choose_file
-        2026897870, // saves_choice_continue_never
-        2027298704, // netplay_close_ask_subtitle
-        2028699465, // texpack_hts_in
-        2028705426, // ra_points
-        2031641317, // touch_show_never
-        2032940067, // onscreen_cover_sides
-        2033106653, // hint_remove
-        2033315241, // ach_lb_best
-        2034075116, // hotkeys_steps
-        2034578161, // netplay_host_search_field
-        2035911666, // ach_empty_no_set
-        2036407701, // pause_disc_not_connected
-        2037973900, // newpad_row_built_in
-        2038618324, // stickfeel_row_curve
-        2038831618, // datafolder_note
-        2039684598, // collection_show_title
-        2039804979, // cheats_hardcore_line
-        2040145851, // appearance_choice_popups_match_theme
-        2040789484, // controls_stick_left_dpad
-        2040912436, // picture_choice_smooth
-        2041671176, // touch_preset_auto
-        2042462667, // ingame_resolution_this_play
-        2043371025, // game_settings_audio_in_game
-        2044715112, // texpack_converting_step
-        2044736546, // ingame_nosticks_line
-        2045031004, // library_view_all
-        2045562424, // controls_section_controller
-        2045629197, // stats_cpu
-        2046959956, // video_choice_3x
-        2047171848, // emu_choice_save_eeprom4k_detail
-        2047299080, // speech_download
-        2047491090, // controls_hold_takes
-        2047562203, // ingame_tpak_empty
-        2049352366, // texpack_model_note_ready
-        2049750559, // reports_whats_sent_1
-        2051061417, // hint_open
-        2051340549, // audio_section_sound
-        2051731393, // picture_panel_title
-        2052450449, // controls_help_stick_feel
-        2052727182, // datafolder_failed_title
-        2053182309, // controls_controller_none_detail
-        2053463378, // picture_choice_sides_blur_detail
-        2053858431, // prepgfx_left
-        2054539420, // collection_add_title
-        2055384630, // ra_row_unofficial
-        2056423344, // about_row_send_reports
-        2056849257, // saves_app_storage_detail
-        2056885652, // ra_help_spectator
-        2056900566, // about_box_art
-        2057337829, // game_settings_section_this_game
-        2059723490, // library_regions_separator
-        2060034352, // ingame_state_nothing_loaded
-        2061610373, // picture_stack_row
-        2062134223, // touch_row_sensitivity
-        2062388228, // picture_param_grid
-        2062693212, // texpack_left_out_item
-        2065149724, // extras_button_c_right
-        2066528178, // reports_whats_sent_2
-        2066582659, // hotkeys_desc_upscale_down
-        2066945130, // netplay_reach_anywhere
-        2067127918, // stickfeel_preview_try
-        2067140666, // controls_rumble_controller_detail
-        2069006520, // appearance_language_text
-        2069427141, // extras_profile_save_subtitle
-        2070008271, // slang_model_missing
-        2070300695, // macro_press_with_hotkey
-        2070721315, // ingame_resolution_gliden64
-        2070817002, // turbo_button_help
-        2071686462, // ach_set_filtered
-        2072284600, // ingame_texpack_removed
-        2072864072, // reports_nothing_sent_yet
-        2073114048, // library_tab_one_version
-        2073289507, // picture_preset_detail
-        2074698534, // firstrun_choose
-        2076061195, // touch_add_fast_forward_detail
-        2077411707, // tv_connect_title
-        2077618130, // library_choice_region_europe_detail
-        2078561718, // library_tab_rom_folder
-        2078918316, // touch_row_hide
-        2079295464, // saves_choice_backup_saves_only
-        2079374711, // picture_place_match_text
-        2079676551, // video_choice_8x
-        2079906237, // saves_recovery_popup_note
-        2080153850, // ach_line_all
-        2080613752, // staterq_bullet
-        2080889167, // emu_choice_recompiler_detail
-        2081529848, // onscreen_row_controller
-        2082510894, // pause_disc_sits_out
-        2083117010, // controls_adds_many
-        2084990950, // saves_page_delete_state_sub
-        2085333705, // slang_adjust_sub_count
-        2087144878, // saves_pak_count
-        2088024652, // library_tab_remove_title
-        2089155605, // picture_choice_place
-        2089258481, // library_tab_bios_have
-        2089533632, // hotkeys_rewind_seconds
-        2089572784, // saves_keep_one_detail
-        2089759081, // netplay_the_host
-        2090174352, // texpack_card_stored
-        2090245355, // controls_press_c_hold
-        2090330160, // video_choice_sgsr_detail
-        2090532285, // reports_new_id_made
-        2091228456, // library_tab_style_short_eg
-        2092223996, // audio_choice_apps_off_detail
-        2092767129, // ra_row_stay
-        2092917924, // library_tab_keep_it
-        2093008726, // appearance_row_popups
-        2093362051, // saves_increment_keep_note_n
-        2094264980, // pause_disc_not_connected_line
-        2094541404, // touch_row_haptics
-        2094779909, // connecting_card_built_in
-        2095992263, // import_fz_again_later
-        2096157081, // prepgfx_text
-        2097123809, // saves_recovery_help
-        2097183989, // video_help_filter_lod
-        2098283671, // emu_choice_pak_on_detail
-        2098416042, // onscreen_cover_driver_pack_eg
-        2099139259, // macro_press
-        2099763736, // netplay_join_code_title
-        2100284375, // game_settings_controls_own
-        2101193207, // ra_setup_body
-        2102087581, // crop_preview_screen
-        2102445068, // game_details_under_a_minute
-        2103378602, // storage_internal
-        2106970225, // ingame_hardcore_off_restart
-        2108854953, // reports_subtitle
-        2108972994, // ingame_state_saved
-        2109500763, // stats_driver_system_named
-        2111599884, // stats_driver_yours
-        2112025769, // emulation_frame_skip_help
-        2112711577, // gputrial_why_no_load
-        2112984533, // hotkeys_quit_to_exit_detail
-        2113469729, // ingame_netplay_codes_off
-        2113690094, // crop_how
-        2114121193, // video_codes_joey64
-        2114354037, // texpack_none_for_game
-        2115423308, // picture_rename
-        2116223534, // problem_lost_title
-        2117745214, // ingame_paused_label
-        2118383964, // hotkeys_line_load
-        2118935208, // ra_row_unlock_sound
-        2119471541, // controls_stick_right
-        2119881271, // onscreen_choice_line_battery
-        2120270363, // settings_reset_note_onscreen
-        2120284768, // picture_own_pick_text
-        2120735646, // game_settings_section_changed
-        2120822643, // crop_preview_game
-        2122235450, // texpack_no_game
-        2123087320, // import_choose_ra
-        2123741313, // library_box_art_offline_short
-        2123995549, // video_help_contrast
-        2124854089, // import_copied
-        2125066938, // controls_none
-        2125441192, // ach_lb_running_value
-        2125546244, // touch_help_landscape
-        2125612065, // about_row_share_logs
-        2125665071, // about_renderer_none
-        2126557720, // saves_page_back_up_now
-        2128287485, // saves_page_size_kb
-        2128508846, // ingame_screenshot_folder
-        2128533531, // ingame_gpu_faster_reports
-        2129052145, // emulation_auto_gives_device
-        2130423425, // controls_help_macros
-        2131696745, // game_options_show_again
-        2131776300, // touch_preset_port
-        2131815810, // library_choice_region_other_detail
-        2131837748, // picture_param_mask
-        2131950865, // picture_choice_sides_retroarch
-        2132306636, // extras_button_dpad_right
-        2132358404, // touch_kind_fast_forward
-        2133221480, // ingame_texpack_waits_room
-        2133874232, // video_filter_upscale_only
-        2134411586, // onscreen_choice_size_small
-        2134485964, // game_details_rev
-        2136723700, // onscreen_cover_slow
-        2137814927, // hint_ok
-        2138608024, // hint_share
-        2138688366, // extras_profile_replace_title
-        2138844002, // diagram_dpad
-        2140011461, // controls_help_chip_profiles
-        2141906107, // copy_bad_dump
-        2142313292, // slang_pick_text
-        2142620039, // cheats_count_on
-        2143101771, // controls_row_stick
-        2143444156, // ingame_rewind_seconds
-        2143473146, // controls_players
-        2144472485, // ach_lb_rule_lowest_score
-        2145662314, // controls_touch_reset_layouts_text_game
-        2146292222, // hotkeys_line_undo_save
-        2146644259, // stickfeel_value_default
     )
     val strings: List<StringResource> = listOf(
-        Res.string.video_choice_2x,
-        Res.string.onscreen_choice_stats_custom,
-        Res.string.touch_help_full_speed,
-        Res.string.picture_retroarch_preset,
-        Res.string.game_options_saves,
-        Res.string.video_choice_parallel_detail,
-        Res.string.turbo_speed_help,
-        Res.string.games_for_global,
-        Res.string.ingame_nospace_state,
-        Res.string.saves_page_delete_save_title,
-        Res.string.emulation_save_note,
-        Res.string.paks_short_none,
-        Res.string.resnote_run_ahead,
-        Res.string.picture_replace,
-        Res.string.pause_resume,
-        Res.string.about_free_software_text,
-        Res.string.about_core_text,
-        Res.string.saves_page_recovery_help,
-        Res.string.ingame_restart_row_renderer,
-        Res.string.hotkeys_quit_to,
-        Res.string.game_details_hours_minutes,
-        Res.string.ra_not_approved_yet,
-        Res.string.video_choice_fsr_detail,
-        Res.string.controls_x_global,
-        Res.string.gputrial_none_title,
-        Res.string.slang_param_text,
-        Res.string.onscreen_choice_line_fps,
-        Res.string.speech_bar_of,
-        Res.string.settings_search_choice_sharp_pixels,
-        Res.string.gputrial_speed_title,
-        Res.string.emulation_ff_speed_help,
-        Res.string.driver_check_meta_unreadable,
-        Res.string.ingame_texpack_getting_ready,
-        Res.string.hotkeys_line_next_slot,
-        Res.string.hcstate_casual_detail,
-        Res.string.hotkeys_line_pause,
-        Res.string.picture_stack,
-        Res.string.controls_chip_game_title,
-        Res.string.about_version,
-        Res.string.audio_row_ff_sound,
-        Res.string.ingame_hardcore_off_label,
-        Res.string.about_gpl_value,
-        Res.string.netplay_room_count_private,
-        Res.string.stats_ram_side,
-        Res.string.hotkeys_line_game_shark,
-        Res.string.netplay_slow_line,
-        Res.string.tpak_games_in,
-        Res.string.controls_help_c,
-        Res.string.video_filter_aa_row,
-        Res.string.hotkeys_action_d_pad_swap,
-        Res.string.netplay_blocked_ff,
-        Res.string.controls_not_set,
-        Res.string.connecting_builtin_off_detail,
-        Res.string.settings_search_choice_normal,
-        Res.string.saves_pak_restored,
-        Res.string.saves_move_in_play,
-        Res.string.video_added_by_you,
-        Res.string.saves_line_last_import,
-        Res.string.ra_stay_signed_in,
-        Res.string.controls_n64_dpad_down,
-        Res.string.netplay_ping,
-        Res.string.macro_step_nothing,
-        Res.string.touch_value_edit,
-        Res.string.ingame_gpu_lost,
-        Res.string.controls_auto_map_position,
-        Res.string.fzimport_pick_hint,
-        Res.string.about_tagline,
-        Res.string.remote_key_back,
-        Res.string.saves_line_when,
-        Res.string.library_tile_name_copy,
-        Res.string.ingame_tpak_label,
-        Res.string.saves_choice_backup_settings_only,
-        Res.string.cheats_hint_choose,
-        Res.string.raoverlay_pick_another_text,
-        Res.string.import_inside_ra_states,
-        Res.string.video_row_driver,
-        Res.string.video_global,
-        Res.string.ingame_speed_times,
-        Res.string.video_help_bfi_needs,
-        Res.string.import_found,
-        Res.string.video_choice_landscape,
-        Res.string.saves_choice_backup_saves_only_detail,
-        Res.string.import_clash_slot_state,
-        Res.string.saves_restore_settings_only,
-        Res.string.emulation_row_thermal,
-        Res.string.driver_confirm_this_game,
-        Res.string.crop_how_crop,
-        Res.string.texpack_why_folder_unreadable,
-        Res.string.cheats_note_gs_with,
-        Res.string.reports_on_detail,
-        Res.string.netplay_waiting_for_you_all,
-        Res.string.settings_tab_appearance,
-        Res.string.speech_failed_unpack,
-        Res.string.hotkeys_rewind_off_detail,
-        Res.string.ra_stay_subtitle,
-        Res.string.tpak_for_game,
-        Res.string.pause_save_state,
-        Res.string.hotkeys_action_achievements,
-        Res.string.hint_top_scores,
-        Res.string.stickfeel_invert_left_right,
-        Res.string.crop_pct,
-        Res.string.video_y_puts_back,
-        Res.string.video_codes_project64,
-        Res.string.netplay_game_wifi_rooms,
-        Res.string.fzimport_for_games,
-        Res.string.saves_page_title,
-        Res.string.ra_choice_sound_ping,
-        Res.string.ingame_pad_not_playing,
-        Res.string.texpack_none_detail,
-        Res.string.ingame_state_loaded,
-        Res.string.netplay_page_no_wifi_rooms,
-        Res.string.ra_pop_mastered,
-        Res.string.ingame_texpack_cant_use,
-        Res.string.controls_tab_hotkeys,
-        Res.string.saves_nothing,
-        Res.string.texpack_added_from,
-        Res.string.driver_check_outside,
-        Res.string.paks_sub,
-        Res.string.speech_model_title,
-        Res.string.settings_tab_ra_help,
-        Res.string.netplay_ended_file,
-        Res.string.ingame_texpack_folder_unreachable,
-        Res.string.firstrun_add_another,
-        Res.string.emulation_rewind_help,
-        Res.string.cheats_edit_code,
-        Res.string.fzimport_left_out,
-        Res.string.about_copy_text,
-        Res.string.ach_missable,
-        Res.string.controls_c_left_ask_move_detail,
-        Res.string.video_gamma,
-        Res.string.picture_choice_crt_heavy,
-        Res.string.ach_mastered,
-        Res.string.onscreen_row_startup,
-        Res.string.ingame_mic_allow,
-        Res.string.settings_tab_appearance_help,
-        Res.string.touch_hide_never,
-        Res.string.problem_why_unreadable,
-        Res.string.controls_touch_games_for_what,
-        Res.string.video_choice_weave,
-        Res.string.ingame_rewind_off,
-        Res.string.emulation_line_memory,
-        Res.string.macro_new_name,
-        Res.string.hcstate_fresh,
-        Res.string.pause_reset,
-        Res.string.saves_page_already_backed_up,
-        Res.string.controls_x_default,
-        Res.string.video_section_picture,
-        Res.string.saves_move_failed,
-        Res.string.video_help_look,
-        Res.string.touch_help_stick,
-        Res.string.staterq_whats_sent,
-        Res.string.settings_reset_note_saves,
-        Res.string.ra_pop_mode_hardcore,
-        Res.string.ingame_screenshot_not_saved,
-        Res.string.bios_needed_note,
-        Res.string.crop_pct_help,
-        Res.string.ra_sound_too_big,
-        Res.string.emulation_row_expansion_pak,
-        Res.string.ingame_gpu_checks,
-        Res.string.driver_pick_another_detail,
-        Res.string.netplay_room_line,
-        Res.string.touch_stick_fixed_detail,
-        Res.string.hotkeys_line_achievements,
-        Res.string.controls_hint_add,
-        Res.string.about_share_logs_text,
-        Res.string.onscreen_gpu_notes_help,
-        Res.string.about_renderer_text,
-        Res.string.macro_hint_any_button,
-        Res.string.controls_dpad_moves_stick,
-        Res.string.picture_sides_frame_text,
-        Res.string.picture_png_you_pick,
-        Res.string.bios_found,
-        Res.string.driver_check_unreadable,
-        Res.string.ingame_gpu_next_start,
-        Res.string.saves_page_state_when,
-        Res.string.about_logs_subject,
-        Res.string.emu_save_auto_id,
-        Res.string.picture_choice_crt_heavy_detail,
-        Res.string.controls_dir_down,
-        Res.string.touch_stick_left_half_detail,
-        Res.string.library_offline_title,
-        Res.string.hotkeys_desc_shader_toggle,
-        Res.string.onscreen_row_ach_progress,
-        Res.string.controls_key_dpad_left,
-        Res.string.stickfeel_row_gate,
-        Res.string.region_unknown,
-        Res.string.picture_choice_none_at_shape,
-        Res.string.gputrial_speed_text,
-        Res.string.texpack_bar_stops,
-        Res.string.picture_advanced_title,
-        Res.string.touch_editor_reset,
-        Res.string.onscreen_save_states_help,
-        Res.string.tpak_not_gb_game,
-        Res.string.ra_row_spectator,
-        Res.string.hint_pick,
-        Res.string.controls_device_not_connected,
-        Res.string.netplay_who_this_wifi,
-        Res.string.game_settings_touch_row,
-        Res.string.ra_row_rich_presence,
-        Res.string.library_tab_section_show,
-        Res.string.library_tab_look_for_help,
-        Res.string.touch_section_stick,
-        Res.string.saves_pak_before,
-        Res.string.settings_search_choice_full,
-        Res.string.texpack_notify_title_copy,
-        Res.string.speech_have_dated,
-        Res.string.about_controllers,
-        Res.string.game_details_yesterday,
-        Res.string.library_tab_remove_from_library,
-        Res.string.touch_help_opacity,
-        Res.string.video_bfi_needs,
-        Res.string.speech_lang_japanese_article,
-        Res.string.ingame_texpack_not_whole,
-        Res.string.controls_stays_not_set,
-        Res.string.netplay_your_room,
-        Res.string.stats_name_ram,
-        Res.string.macro_clash_hotkey,
-        Res.string.ingame_netplay_room_label,
-        Res.string.rail_netplay,
-        Res.string.saves_pak_detail,
-        Res.string.paks_title,
-        Res.string.audio_choice_ff_quieter,
-        Res.string.turbo_subtitle,
-        Res.string.texpack_the_folder,
-        Res.string.stickfeel_gate_off_detail,
-        Res.string.paks_auto_value,
-        Res.string.stickfeel_curve_quick,
-        Res.string.picture_add_shader,
-        Res.string.crop_how_zoom_detail,
-        Res.string.library_tab_add_no_games,
-        Res.string.controls_help_off,
-        Res.string.onscreen_cover_achievements_eg,
-        Res.string.onscreen_choice_bg_dimmed,
-        Res.string.touch_editor_grid,
-        Res.string.controls_row_tap,
-        Res.string.resnote_gpu8x_heavier,
-        Res.string.hotkeys_action_mute,
-        Res.string.pause_restart_later,
-        Res.string.resnote_gpu,
-        Res.string.ingame_pad_connected,
-        Res.string.saves_page_tab_saves,
-        Res.string.netplay_list_separator,
-        Res.string.macro_step_help,
-        Res.string.ra_help_unofficial,
-        Res.string.ra_pop_beaten,
-        Res.string.ingame_mute_stays_off,
-        Res.string.library_choice_region_europe,
-        Res.string.update_cancel,
-        Res.string.picture_cancel,
-        Res.string.library_choice_names_under_detail,
-        Res.string.tpak_row_save,
-        Res.string.controls_help_pak,
-        Res.string.hotkeys_rewind_note,
-        Res.string.touch_add_save_state_detail,
-        Res.string.video_help_fps,
-        Res.string.about_core,
-        Res.string.tpak_saves_in,
-        Res.string.saves_page_keep_it,
-        Res.string.import_copy,
-        Res.string.hotkeys_action_quit,
-        Res.string.touch_stick_left_half,
-        Res.string.gputrial_first_text,
-        Res.string.emulation_sentence,
-        Res.string.emulation_thermal_help,
-        Res.string.library_choice_names_no_art_detail,
-        Res.string.update_open_settings,
-        Res.string.crop_choice_thin,
-        Res.string.region_france,
-        Res.string.video_choice_driver_bundled,
-        Res.string.pause_cheats,
-        Res.string.picture_preset,
-        Res.string.emulation_overclock_help,
-        Res.string.ra_always_on_in_hardcore,
-        Res.string.stats_fps,
-        Res.string.ach_separator,
-        Res.string.picture_choice_curve_high,
-        Res.string.about_row_ask_states,
-        Res.string.netplay_page_on_wifi,
-        Res.string.controls_rumble_own_motor,
-        Res.string.emulation_row_ff_mode,
-        Res.string.game_box_art_choose,
-        Res.string.saves_page_cant_restore,
-        Res.string.hint_share_delete,
-        Res.string.appearance_row_theme,
-        Res.string.ingame_dpad_n64,
-        Res.string.driver_card_needs,
-        Res.string.region_scandinavia,
-        Res.string.ingame_gpu_pick_another,
-        Res.string.ingame_resolution_cant_change,
-        Res.string.controls_any_button_used_b,
-        Res.string.ra_choice_spot_bottom_middle,
-        Res.string.hint_letter,
-        Res.string.import_choose_another,
-        Res.string.ingame_state_empty,
-        Res.string.ingame_resolution_label,
-        Res.string.saves_choice_continue_ask_detail,
-        Res.string.video_driver_failed_cpu,
-        Res.string.stickfeel_row_trigger,
-        Res.string.touch_sheet_opacity,
-        Res.string.texpack_no_screenshot,
-        Res.string.controls_rumble_title,
-        Res.string.controls_player_nothing_text,
-        Res.string.hotkeys_desc_turbo,
-        Res.string.onscreen_cover_texture,
-        Res.string.pause_restart_later_line,
-        Res.string.paks_choice_sub,
-        Res.string.video_choice_res_native,
-        Res.string.fzimport_has_saves_for,
-        Res.string.crop_exact,
-        Res.string.ingame_gpu_faster_found,
-        Res.string.picture_found_in_image,
-        Res.string.ach_lb_count_running,
-        Res.string.ingame_resolution_highest,
-        Res.string.touch_draw_load,
-        Res.string.driver_check_needs_android,
-        Res.string.pause_restart_title,
-        Res.string.game_settings_controls_in_game,
-        Res.string.ingame_restart_row_save_type,
-        Res.string.library_choice_names_no_art,
-        Res.string.hotkeys_desc_mute,
-        Res.string.touch_add_title,
-        Res.string.video_choice_fsr,
-        Res.string.extras_stick_up,
-        Res.string.hotkeys_section_picture,
-        Res.string.touch_add_dpad_detail,
-        Res.string.onscreen_choice_graph_line,
-        Res.string.texpack_htc_in,
-        Res.string.firstrun_choose_another,
-        Res.string.netplay_left_title,
-        Res.string.video_choice_driver_panvk_detail,
-        Res.string.zoom_choice_more_detail,
-        Res.string.ingame_restart_row_driver,
-        Res.string.hotkeys_mode_hold_detail,
-        Res.string.paks_no_controller_tpak,
-        Res.string.texpack_why_removed,
-        Res.string.game_settings_nothing_to_reset,
-        Res.string.hint_load,
-        Res.string.import_pick_ra_for_states,
-        Res.string.driver_remove_detail,
-        Res.string.hotkeys_about_mb_for,
-        Res.string.video_choice_parallel,
-        Res.string.ingame_hardcore_off_frame_advance,
-        Res.string.settings_search_title,
-        Res.string.emulation_set_per_game,
-        Res.string.netplay_reach_ports_taken,
-        Res.string.picture_stack_order,
-        Res.string.video_no_widescreen_code,
-        Res.string.emu_choice_2x_detail,
-        Res.string.search_field,
-        Res.string.pause_hardcore_on_restart,
-        Res.string.pause_net_they,
-        Res.string.touch_sheet_same_size,
-        Res.string.emulation_overclock_hardcore_help,
-        Res.string.problem_why_folder,
-        Res.string.appearance_row_colours,
-        Res.string.hotkeys_action_stats,
-        Res.string.ach_sort_most_points,
-        Res.string.driver_check_lib_missing,
-        Res.string.hotkeys_mode_adaptive_detail,
-        Res.string.cheats_hint_turn_off,
-        Res.string.picture_place,
-        Res.string.controls_chip_auto_map,
-        Res.string.netplay_who_private,
-        Res.string.ra_help_challenge,
-        Res.string.voice_talk_pikachu,
-        Res.string.library_recovery_title,
-        Res.string.hint_add_remove,
-        Res.string.netplay_room_line_not_yours,
-        Res.string.driver_check_not_copied,
-        Res.string.game_settings_replace_also_one,
-        Res.string.bios_none_in_folder,
-        Res.string.speech_back,
-        Res.string.ach_set_summary,
-        Res.string.game_settings_nothing_to_copy,
-        Res.string.ra_hardcore_on_detail,
-        Res.string.touch_help_haptics,
-        Res.string.update_testing_text,
-        Res.string.extras_button_dpad_left,
-        Res.string.update_not_started,
-        Res.string.field_hide_password,
-        Res.string.import_continue,
-        Res.string.ingame_restart_row_cpu_core,
-        Res.string.library_tile_plays,
-        Res.string.stats_game_shader,
-        Res.string.licences_missing,
-        Res.string.speech_remove_detail,
-        Res.string.ra_help_popup_place,
-        Res.string.datafolder_use_app,
-        Res.string.picture_adjust_sub,
-        Res.string.ingame_nospace_screenshot,
-        Res.string.paks_detail_auto,
-        Res.string.ingame_hardcore_off_macros,
-        Res.string.settings_search_place,
-        Res.string.saves_choice_backups_on_start_detail,
-        Res.string.ingame_gpu_pick_prdp,
-        Res.string.connecting_reset_text,
-        Res.string.netplay_joining_cancel,
-        Res.string.bios_list_separator,
-        Res.string.touch_kind_dpad,
-        Res.string.onscreen_cover_hardcore_eg,
-        Res.string.netplay_separator,
-        Res.string.video_choice_pacing_lowest_detail,
-        Res.string.saves_choice_backup_everything_detail,
-        Res.string.stickfeel_gate_on_detail,
-        Res.string.texpack_the_kind,
-        Res.string.texpack_doesnt_fit,
-        Res.string.emu_save_auto_default,
-        Res.string.picture_choice_crt_light,
-        Res.string.paks_transfer,
-        Res.string.ingame_saved_at,
-        Res.string.hotkeys_action_prev_slot,
-        Res.string.touch_show_always,
-        Res.string.settings_tabs_active_challenge,
-        Res.string.slang_model_couldnt_load,
-        Res.string.stickfeel_invert_both,
-        Res.string.macro_step_wait,
-        Res.string.video_help_brightness,
-        Res.string.import_also_fz,
-        Res.string.netplay_waiting_for_you_many,
-        Res.string.saves_page_last_backup,
-        Res.string.about_device,
-        Res.string.library_choice_region_japan,
-        Res.string.library_choice_names_off_detail,
-        Res.string.saves_continue_from_help,
-        Res.string.settings_tab_ra,
-        Res.string.common_list_separator,
-        Res.string.netplay_join_code_join,
-        Res.string.zoom_choice_smaller_detail,
-        Res.string.netplay_page_host_line,
-        Res.string.gputrial_why_no_storage,
-        Res.string.library_tab_row_look_now,
-        Res.string.diagram_stick,
-        Res.string.video_help_sides,
-        Res.string.import_looking,
-        Res.string.ra_password,
-        Res.string.controls_where_player_game,
-        Res.string.slot_date_with_time,
-        Res.string.stickfeel_swap_on_detail,
-        Res.string.hint_move_up,
-        Res.string.diagram_start,
-        Res.string.crop_choice_normal,
-        Res.string.touch_help_tap,
-        Res.string.stats_game_when_behind,
-        Res.string.controls_row_macros,
-        Res.string.ra_sign_in,
-        Res.string.controls_n64_c_down,
-        Res.string.import_none_found,
-        Res.string.crop_trim_detail,
-        Res.string.texpack_notify_pngs,
-        Res.string.connecting_builtin_help,
-        Res.string.audio_choice_ff_mute_detail,
-        Res.string.controls_axis_r_left,
-        Res.string.touch_section_showing,
-        Res.string.stats_name_slowest,
-        Res.string.video_help_gamma,
-        Res.string.hint_edit_search,
-        Res.string.video_choice_pacing_steady,
-        Res.string.library_tab_bios_not_set,
-        Res.string.library_look_up_to_date,
-        Res.string.emulation_save_all_help,
-        Res.string.picture_none,
-        Res.string.game_versions_has_achievements,
-        Res.string.cheats_edit,
-        Res.string.video_filter_tr,
-        Res.string.controls_press_another,
-        Res.string.hotkeys_ff_speed_desc,
-        Res.string.picture_auto,
-        Res.string.stats_game_frame_skip,
-        Res.string.firstrun_found,
-        Res.string.saves_page_toast,
-        Res.string.tpak_not_gb_save,
-        Res.string.texpack_auto,
-        Res.string.touch_header_controls,
-        Res.string.emulation_row_cpu_core,
-        Res.string.netplay_who_can_join,
-        Res.string.ra_wrong_password,
-        Res.string.texpack_add_file,
-        Res.string.speech_bar_name,
-        Res.string.video_help_filter_div,
-        Res.string.texpack_bar_waiting,
-        Res.string.zoom_exact_help,
-        Res.string.zoom_choice_more,
-        Res.string.picture_shader_n,
-        Res.string.ingame_texpack_own_textures,
-        Res.string.cheats_code_label,
-        Res.string.controls_add_full,
-        Res.string.ingame_restart_row_tex_pack,
-        Res.string.onscreen_row_gpu_notes,
-        Res.string.slang_title,
-        Res.string.gamecodes_may_glitch,
-        Res.string.library_start_fresh_note,
-        Res.string.video_choice_look_original_detail,
-        Res.string.crop_n_help,
-        Res.string.game_details_size,
-        Res.string.stickfeel_changed_for_game,
-        Res.string.settings_games_for_video,
-        Res.string.texpack_your_packs,
-        Res.string.copy_region_japan_usa,
-        Res.string.ingame_log_details,
-        Res.string.controls_touch_keep_layouts,
-        Res.string.controls_axis_l_down,
-        Res.string.touch_row_full_speed,
-        Res.string.ra_pop_banner_casual,
-        Res.string.netplay_host_subtitle,
-        Res.string.video_colour_changed,
-        Res.string.touch_draw_start,
-        Res.string.hint_delete,
-        Res.string.settings_search_choice_short,
-        Res.string.speech_lang_english_article,
-        Res.string.hotkeys_quit_to_desc,
-        Res.string.saves_page_play_from_here_detail,
-        Res.string.picture_shader_scale_text,
-        Res.string.licences_note_vosk,
-        Res.string.texpack_model_step_making_file,
-        Res.string.video_choice_4_3,
-        Res.string.hotkeys_action_slow_motion,
-        Res.string.settings_search_choice_wide,
-        Res.string.ra_key_note,
-        Res.string.fzagain_title,
-        Res.string.tpak_setup_sub,
-        Res.string.hint_select,
-        Res.string.reports_off_detail,
-        Res.string.newpad_row_when,
-        Res.string.video_section_look,
-        Res.string.texpack_made_for_this,
-        Res.string.video_orient_use_library,
-        Res.string.game_settings_replace_also_more,
-        Res.string.games_for_cant_read,
-        Res.string.onscreen_choice_line_driver,
-        Res.string.video_codes_from,
-        Res.string.game_details_size_mb_small,
-        Res.string.settings_reset_game_text,
-        Res.string.stickfeel_help_gate,
-        Res.string.hotkeys_desc_slow_motion,
-        Res.string.hint_reset_tab,
-        Res.string.game_settings_player_row,
-        Res.string.connecting_tab_help,
-        Res.string.appearance_choice_language_system,
-        Res.string.settings_search_choice_soft_ping,
-        Res.string.library_note_back,
-        Res.string.picture_choice_param_bleed_detail,
-        Res.string.macro_keep_it,
-        Res.string.diagram_moves_stick,
-        Res.string.saves_move_moved,
-        Res.string.hotkeys_action_shader_toggle,
-        Res.string.controls_touch_nothing_title,
-        Res.string.licences_note_7z,
-        Res.string.onscreen_cover_microphone_eg,
-        Res.string.connecting_card_takes_no_player,
-        Res.string.driver_use_it_detail,
-        Res.string.picture_own_no_librashader_text,
-        Res.string.hotkeys_press_with,
-        Res.string.remote_key_ok,
-        Res.string.library_filter_has_fps,
-        Res.string.library_note_save_state,
-        Res.string.saves_increment_off_help,
-        Res.string.controls_row_controller,
-        Res.string.ingame_ach_sign_in,
-        Res.string.ingame_undo_load_back,
-        Res.string.settings_tab_saves,
-        Res.string.reports_too_often,
-        Res.string.emulation_pak_needed_help,
-        Res.string.texpack_notify_title_convert,
-        Res.string.settings_search_choice_japan,
-        Res.string.video_choice_look_sharper,
-        Res.string.extras_stick_right,
-        Res.string.video_filter_gd,
-        Res.string.picture_overlay_off_text,
-        Res.string.raoverlay_uses_it_from,
-        Res.string.audio_latency_help,
-        Res.string.netplay_ended_cant_join,
-        Res.string.texpack_why_password,
-        Res.string.ingame_dpad_again_stick,
-        Res.string.about_source_text,
-        Res.string.progress_of,
-        Res.string.texpack_why_not_copied,
-        Res.string.controls_chip_profiles,
-        Res.string.letters_older,
-        Res.string.emu_choice_normal_detail,
-        Res.string.reports_make_new_id_line,
-        Res.string.gamecodes_16_9,
-        Res.string.video_row_shader,
-        Res.string.texpack_none_in_note,
-        Res.string.ingame_restart_row_pacing,
-        Res.string.ingame_mute_label,
-        Res.string.turbo_speed_detail,
-        Res.string.saves_keep_help,
-        Res.string.ra_signed_out_text,
-        Res.string.hotkeys_quit_button_held_desc,
-        Res.string.onscreen_always_shows,
-        Res.string.video_help_aspect,
-        Res.string.controls_adds_one,
-        Res.string.video_orient_value_library,
-        Res.string.texpack_why_cant_use,
-        Res.string.ingame_rewind_kept,
-        Res.string.ra_row_warning,
-        Res.string.saves_page_size_mb,
-        Res.string.texpack_panel_note,
-        Res.string.netplay_game_no_public,
-        Res.string.touch_global,
-        Res.string.controls_touch_reset_layouts_title,
-        Res.string.onscreen_startup_always,
-        Res.string.tpak_row_game,
-        Res.string.touch_sheet_show,
-        Res.string.ach_challenge_active,
-        Res.string.video_choice_bob_detail,
-        Res.string.ingame_undo_row_empty,
-        Res.string.saves_choice_continue_always,
-        Res.string.netplay_ended_cant_reach_named,
-        Res.string.hotkeys_line_pause_menu,
-        Res.string.settings_search_choice_crt_light,
-        Res.string.touch_section_buttons,
-        Res.string.texpack_cant_convert,
-        Res.string.library_search_chip,
-        Res.string.hotkeys_button_title,
-        Res.string.controls_help_chip_touch,
-        Res.string.library_tab_betas,
-        Res.string.saves_row_data_folder,
-        Res.string.controls_touch_reset_text,
-        Res.string.video_orient_lib_turns,
-        Res.string.ach_filter_locked,
-        Res.string.ra_hardcore_off_detail,
-        Res.string.netplay_play_with_host,
-        Res.string.saves_move_unchanged,
-        Res.string.library_view_hidden,
-        Res.string.region_usa,
-        Res.string.library_tab_dl_box_art_help,
-        Res.string.stats_ram,
-        Res.string.library_choice_betas_own_tile,
-        Res.string.bios_needed_title,
-        Res.string.ingame_gpu_lost_line,
-        Res.string.controls_one_press_note,
-        Res.string.onscreen_cover_paused,
-        Res.string.library_getting_box_art,
-        Res.string.controls_stick_title,
-        Res.string.saves_page_tab_screenshots,
-        Res.string.picture_name,
-        Res.string.hotkeys_mode_adaptive,
-        Res.string.emulation_value_more,
-        Res.string.datafolder_body,
-        Res.string.ingame_hardcore_off_load,
-        Res.string.ingame_ach_none,
-        Res.string.netplay_joining_named,
-        Res.string.picture_save,
-        Res.string.hint_use_global,
-        Res.string.netplay_game_host,
-        Res.string.touch_help_slide,
-        Res.string.netplay_ended_try_again,
-        Res.string.stats_name_fps,
-        Res.string.driver_check_not_zip,
-        Res.string.library_ago_a_minute,
-        Res.string.video_filter_di,
-        Res.string.import_use_ra_save,
-        Res.string.hint_always_do_this,
-        Res.string.emu_save_auto_list,
-        Res.string.ra_choice_sound_own,
-        Res.string.texpack_bar_copying_pngs,
-        Res.string.driver_add,
-        Res.string.hotkeys_about_mb_memory,
-        Res.string.hint_undo,
-        Res.string.saves_choice_from_auto,
-        Res.string.onscreen_ach_unlocks_help,
-        Res.string.settings_search_choice_ntsc,
-        Res.string.gputrial_try_title,
-        Res.string.emulation_row_overclock,
-        Res.string.ra_help_leaderboards_locked,
-        Res.string.hotkeys_line_volume_up,
-        Res.string.datafolder_goes_here,
-        Res.string.tpak_folders,
-        Res.string.library_tab_section_downloads,
-        Res.string.crop_choice_crop_pct,
-        Res.string.library_tab_add_folder_detail,
-        Res.string.controls_help_button_wide,
-        Res.string.onscreen_stats_help,
-        Res.string.paks_no_game,
-        Res.string.pause_restart_later_hardcore,
-        Res.string.saves_backing_up_files_busy,
-        Res.string.problem_why_what_happened,
-        Res.string.controls_c_right_detail,
-        Res.string.video_orient_which_game,
-        Res.string.audio_row_mono,
-        Res.string.hotkeys_slow_speed_desc,
-        Res.string.ra_help_achievements,
-        Res.string.onscreen_row_start_banner,
-        Res.string.ingame_rewind_label,
-        Res.string.hint_set,
-        Res.string.onscreen_cover_ff_eg,
-        Res.string.onscreen_cover_paused_eg,
-        Res.string.cheats_press_gs,
-        Res.string.library_tab_rom_folders_help,
-        Res.string.netplay_room_code_line,
-        Res.string.library_tab_across,
-        Res.string.onscreen_choice_corner_bottom_right,
-        Res.string.speech_not_downloaded_pikachu,
-        Res.string.hotkeys_action_upscale_up,
-        Res.string.staterq_yes_detail,
-        Res.string.ingame_sides_image_missing,
-        Res.string.hint_resume,
-        Res.string.picture_none_text,
-        Res.string.ingame_texpack_label,
-        Res.string.slang_no_settings,
-        Res.string.problem_start_title,
-        Res.string.speech_downloading,
-        Res.string.onscreen_cover_turbo,
-        Res.string.ra_pop_lb_sending,
-        Res.string.ingame_ra_off_line,
-        Res.string.video_row_50fps,
-        Res.string.hotkeys_desc_upscale_up,
-        Res.string.ingame_paused_resume,
-        Res.string.onscreen_startup_help,
-        Res.string.video_filter_ss,
-        Res.string.paks_detail_transfer,
-        Res.string.saves_backup_failed,
-        Res.string.row_game_own_setting,
-        Res.string.ingame_undo_load_none,
-        Res.string.game_settings_replace_and_copy,
-        Res.string.settings_tab_about_help,
-        Res.string.netplay_game_host_detail,
-        Res.string.ingame_percent,
-        Res.string.video_row_crop,
-        Res.string.ingame_gpu_trying,
-        Res.string.turbo_tap_to_hold_value,
-        Res.string.onscreen_cover_netplay_eg,
-        Res.string.region_australia,
-        Res.string.datafolder_loading,
-        Res.string.controls_player_use_global_title,
-        Res.string.video_choice_driver_system,
-        Res.string.paks_none,
-        Res.string.ingame_hardcore_off_casual,
-        Res.string.video_tried_ms,
-        Res.string.ingame_restart_row_thermal,
-        Res.string.connecting_card_takes_moves,
-        Res.string.touch_kind_r,
-        Res.string.emulation_row_save_type,
-        Res.string.reports_already_sending,
-        Res.string.about_copied,
-        Res.string.controls_c_sub,
-        Res.string.saves_value_more,
-        Res.string.emu_choice_run_ahead_1_detail,
-        Res.string.ingame_rewind_cant_further,
-        Res.string.video_pacing_low_audio,
-        Res.string.picture_choice_ra_named,
-        Res.string.onscreen_cover_texture_eg,
-        Res.string.ra_help_leaderboards,
-        Res.string.tpak_none_games,
-        Res.string.saves_copies_to_keep,
-        Res.string.library_tab_remove_last_note,
-        Res.string.audio_choice_latency_safe,
-        Res.string.zoom_n_help,
-        Res.string.library_choice_name_style_full,
-        Res.string.hotkeys_slow_sub,
-        Res.string.stats_game_60fps,
-        Res.string.saves_restore_help,
-        Res.string.video_filter_aa,
-        Res.string.ra_choice_spot_bottom_left,
-        Res.string.appearance_theme_text,
-        Res.string.emu_choice_run_ahead_1,
-        Res.string.onscreen_row_background,
-        Res.string.saves_page_label_in_game,
-        Res.string.onscreen_value_more,
-        Res.string.picture_opacity,
-        Res.string.netplay_reach_shared_address,
-        Res.string.onscreen_cover_swap_dpad_eg,
-        Res.string.tpak_remove_title,
-        Res.string.hotkeys_line_screenshot,
-        Res.string.ra_row_popup_place,
-        Res.string.library_tab_box_art_quality_help,
-        Res.string.picture_choice_ntsc_detail,
-        Res.string.hotkeys_action_pause_menu,
-        Res.string.firstrun_not_added,
-        Res.string.settings_search_choice_europe,
-        Res.string.controls_row_stick_feel,
-        Res.string.saves_page_same_as_backup,
-        Res.string.reports_report_id,
-        Res.string.texpack_taken_out,
-        Res.string.cheats_none_yet,
-        Res.string.import_copies_only_ra,
-        Res.string.ra_sign_out_anyway,
-        Res.string.firstrun_remove,
-        Res.string.settings_reset_note,
-        Res.string.hint_quit_to_library,
-        Res.string.stats_battery,
-        Res.string.game_options_netplay,
-        Res.string.library_tab_row_dl_cheats,
-        Res.string.picture_choice_param_brightness,
-        Res.string.shots_keep_it,
-        Res.string.library_tab_look_now_help,
-        Res.string.stats_name_gpu,
-        Res.string.hint_search,
-        Res.string.gputrial_either_text,
-        Res.string.hint_reset_all,
-        Res.string.games_for_remove_title,
-        Res.string.staterq_never_detail,
-        Res.string.texpack_failed_line,
-        Res.string.cheats_add_code,
-        Res.string.video_help_renderer,
-        Res.string.touch_preset_land,
-        Res.string.search_no_match,
-        Res.string.emulation_expansion_pak_help,
-        Res.string.controls_touch_pick_game_sub,
-        Res.string.texpack_made_for,
-        Res.string.ra_help_rich_presence_hardcore,
-        Res.string.macro_once_detail,
-        Res.string.controls_axis_n,
-        Res.string.hint_change,
-        Res.string.touch_title,
-        Res.string.ach_lb_rule_highest_score,
-        Res.string.hotkeys_desc_quit,
-        Res.string.hint_sign_out,
-        Res.string.ingame_hardcore_cheats_casual,
-        Res.string.settings_search_choice_sound_none,
-        Res.string.emulation_rewind_back_help,
-        Res.string.about_section_licence,
-        Res.string.reports_turn_on_first,
-        Res.string.about_cheats,
-        Res.string.emu_choice_run_ahead_3,
-        Res.string.ra_section_sound,
-        Res.string.texpack_line,
-        Res.string.ingame_hardcore_label,
-        Res.string.settings_games_for_what_video,
-        Res.string.firstrun_title,
-        Res.string.netplay_spoken_separator,
-        Res.string.raoverlay_touch_text,
-        Res.string.hotkeys_quit_to_exit_row,
-        Res.string.about_check_asking,
-        Res.string.emulation_row_frame_skip,
-        Res.string.library_tile_own_widescreen,
-        Res.string.controls_group_dpad,
-        Res.string.cheats_hardcore,
-        Res.string.video_help_colour,
-        Res.string.settings_reset_keep_mine,
-        Res.string.connecting_card_title_new,
-        Res.string.crop_off_help,
-        Res.string.saves_page_delete_help_none,
-        Res.string.library_tab_one_version_detail,
-        Res.string.ra_help_encore,
-        Res.string.saves_choice_backup_everything,
-        Res.string.saves_pak_help,
-        Res.string.controls_touch_reset_layouts_text_all,
-        Res.string.onscreen_lines_help,
-        Res.string.library_tab_betas_needs_one,
-        Res.string.emu_choice_run_ahead_2,
-        Res.string.problem_why_size,
-        Res.string.touch_kind_screenshot,
-        Res.string.video_choice_stretch_detail,
-        Res.string.macro_list_subtitle,
-        Res.string.picture_keep_it,
-        Res.string.import_offer_ra_title,
-        Res.string.problem_lost_choose_again,
-        Res.string.update_not_now,
-        Res.string.saves_row_continue,
-        Res.string.hint_back_to_game,
-        Res.string.saves_page_restore_sub,
-        Res.string.reports_send_now,
-        Res.string.library_tab_section_games,
-        Res.string.firstrun_looking,
-        Res.string.settings_search_choice_small,
-        Res.string.saves_choice_from_manual,
-        Res.string.controls_help_c_hold_row,
-        Res.string.netplay_ended_mismatch_both,
-        Res.string.import_offer_any_title,
-        Res.string.onscreen_cover_faster_eg,
-        Res.string.connecting_card_builtin_moves,
-        Res.string.library_choice_look_for_start_detail,
-        Res.string.ingame_restart_row_apps,
-        Res.string.speech_failed_not_available,
-        Res.string.emulation_pak_all_help,
-        Res.string.ingame_playnote_auto,
-        Res.string.emulation_changed_for_game,
-        Res.string.prepgfx_count,
-        Res.string.ingame_playnote_label,
-        Res.string.emulation_row_slow_speed,
-        Res.string.hint_reset_to_default,
-        Res.string.library_tab_row_sort,
-        Res.string.licences_note_libcxx,
-        Res.string.problem_lost_try_again,
-        Res.string.game_box_art_title,
-        Res.string.crop_choice_off_detail,
-        Res.string.pause_load_state,
-        Res.string.netplay_room_not_yours,
-        Res.string.texpack_no_pack_for_game,
-        Res.string.emu_choice_interpreter_detail,
-        Res.string.emulation_slow_speed_help,
-        Res.string.zoom_choice_smaller,
-        Res.string.appearance_choice_popups_dark,
-        Res.string.texpack_taking_out,
-        Res.string.texpack_model_note_converting_pack,
-        Res.string.cheats_delete,
-        Res.string.macro_remove_text,
-        Res.string.library_sort_most_played,
-        Res.string.video_choice_look_auto_gives,
-        Res.string.hotkeys_press_button,
-        Res.string.ach_lb_top_10,
-        Res.string.netplay_ended_mismatch_yours,
-        Res.string.connecting_card_title_seen,
-        Res.string.video_driver_failed_os,
-        Res.string.game_settings_emulation_own,
-        Res.string.game_options_new_collection_note,
-        Res.string.ingame_texpack_hd_as_you_play,
-        Res.string.game_details_file,
-        Res.string.saves_page_still_there,
-        Res.string.emu_choice_save_eeprom4k,
-        Res.string.netplay_page_join_code_line,
-        Res.string.macro_time,
-        Res.string.emu_choice_run_ahead_4,
-        Res.string.stats_frame_line,
-        Res.string.onscreen_controller_help,
-        Res.string.picture_delete,
-        Res.string.controls_stick_dpad_detail,
-        Res.string.ingame_ach_signed_out,
-        Res.string.paks_short_auto,
-        Res.string.hotkeys_line_save,
-        Res.string.touch_header_sub,
-        Res.string.gputrial_why_stopped,
-        Res.string.picture_delete_title,
-        Res.string.library_choice_sort_name_detail,
-        Res.string.video_help_colour_blind_off,
-        Res.string.progress_of_mb,
-        Res.string.region_italy,
-        Res.string.hotkeys_action_load,
-        Res.string.saves_backing_up_busy,
-        Res.string.touch_macro_make,
-        Res.string.saves_page_auto_help,
-        Res.string.texpack_game_help,
-        Res.string.cheats_downloads_off,
-        Res.string.library_tab_add_folder,
-        Res.string.import_inside_ra_saves,
-        Res.string.texpack_mb,
-        Res.string.hotkeys_action_fast_forward,
-        Res.string.settings_reset_keep_its,
-        Res.string.licences_note_controllers,
-        Res.string.onscreen_row_position,
-        Res.string.ach_filter_mastered,
-        Res.string.texpack_gb,
-        Res.string.texpack_on_detail,
-        Res.string.texpack_notify_title_take_out,
-        Res.string.region_beta,
-        Res.string.texpack_global,
-        Res.string.pause_net_keep_playing,
-        Res.string.texpack_remove_copy_detail,
-        Res.string.driver_check_no_meta,
-        Res.string.newpad_by_position_subtitle,
-        Res.string.hotkeys_rewind_on_detail,
-        Res.string.netplay_player,
-        Res.string.picture_stack_row_text,
-        Res.string.ingame_shader_this_play,
-        Res.string.hotkeys_line_stats,
-        Res.string.netplay_player_you,
-        Res.string.saves_choice_from_auto_detail,
-        Res.string.texpack_bar_waits_turn,
-        Res.string.controls_what_presses,
-        Res.string.hotkeys_needs_off_detail,
-        Res.string.ach_empty_no_games,
-        Res.string.cheats_error_taken,
-        Res.string.video_help_orientation,
-        Res.string.picture_choice_param_mask,
-        Res.string.ra_signing_in,
-        Res.string.turbo_title,
-        Res.string.library_tile_widescreen,
-        Res.string.ra_setup_wrong_password,
-        Res.string.staterq_help_with,
-        Res.string.controls_touch_games_for_sub,
-        Res.string.import_offer_ra_body,
-        Res.string.library_tab_hidden_none_note,
-        Res.string.texpack_bar_room,
-        Res.string.touch_kind_z,
-        Res.string.saves_data_folder_help,
-        Res.string.extras_profile_load_title,
-        Res.string.reports_ask_text,
-        Res.string.hint_games,
-        Res.string.appearance_section_theme,
-        Res.string.controls_axis_r_up,
-        Res.string.library_tab_row_box_art_quality,
-        Res.string.pause_net_carry_on,
-        Res.string.bios_cart_needed_title,
-        Res.string.library_tab_tidy_help,
-        Res.string.stickfeel_preview_dpad,
-        Res.string.import_counts_and,
-        Res.string.ra_offline_not_running,
-        Res.string.paks_short_rumble,
-        Res.string.crop_choice_zoom_off,
-        Res.string.settings_games_for_audio,
-        Res.string.game_settings_global_is,
-        Res.string.texpack_why_pick_unreadable,
-        Res.string.touch_kind_load_state,
-        Res.string.onscreen_lines_popup_note,
-        Res.string.shots_pixels_size,
-        Res.string.pause_tag_hardcore,
-        Res.string.onscreen_cover_continue,
-        Res.string.collection_group_collections,
-        Res.string.about_checked_an_hour_ago,
-        Res.string.touch_panel_now,
-        Res.string.netplay_out_of_step_title,
-        Res.string.licences_note_librashader,
-        Res.string.slang_uses_it,
-        Res.string.datafolder_picked,
-        Res.string.hotkeys_line_next_shader,
-        Res.string.video_choice_gliden64,
-        Res.string.touch_hint_edit,
-        Res.string.touch_preset_classic,
-        Res.string.collection_new_row,
-        Res.string.ingame_mic_game,
-        Res.string.texpack_made_from_pngs,
-        Res.string.ingame_restart_row_expansion_pak,
-        Res.string.ingame_rewind_title,
-        Res.string.controls_touch_hide_sub,
-        Res.string.settings_reset_note_per_game,
-        Res.string.hint_later,
-        Res.string.netplay_waiting_host,
-        Res.string.saves_page_cant_delete_save,
-        Res.string.hcstate_casual,
-        Res.string.about_source_value,
-        Res.string.hotkeys_line_frame_advance,
-        Res.string.emu_choice_save_flash,
-        Res.string.settings_games_for_note,
-        Res.string.netplay_blocked_gameshark,
-        Res.string.hint_move,
-        Res.string.audio_apps_help,
-        Res.string.stickfeel_preview_n64,
-        Res.string.audio_mute_help,
-        Res.string.saves_choice_backups_on_start,
-        Res.string.picture_advanced,
-        Res.string.picture_use_found,
-        Res.string.picture_choice_green_weak,
-        Res.string.controls_face_with_place,
-        Res.string.touch_editor_add,
-        Res.string.library_sort_recently_added,
-        Res.string.game_settings_video_in_game,
-        Res.string.ingame_restart_applies_many,
-        Res.string.paks_detail_rumble,
-        Res.string.hotkeys_line_upscale_down,
-        Res.string.picture_choice_ra_each_game,
-        Res.string.state_recovery,
-        Res.string.ingame_sides_no_overlay,
-        Res.string.picture_choice_sides_image_detail,
-        Res.string.video_filter_div,
-        Res.string.ingame_restart_tpak_row,
-        Res.string.touch_help_dead_zone,
-        Res.string.hotkeys_section_sound,
-        Res.string.controls_press_a,
-        Res.string.ingame_hardcore_overclock_off,
-        Res.string.picture_choice_param_curve_detail,
-        Res.string.library_choice_look_for_daily_detail,
-        Res.string.texpack_why_not_a_pack_file,
-        Res.string.saves_page_restore_count,
-        Res.string.library_tab_hidden_popup_note,
-        Res.string.hint_menu,
-        Res.string.video_res_slang_native,
-        Res.string.hint_leave,
-        Res.string.picture_add_shader_text,
-        Res.string.settings_reset_game_title,
-        Res.string.library_note_state_thanks,
-        Res.string.controls_touch_reset_layouts,
-        Res.string.problem_why_title,
-        Res.string.saves_page_backed_up,
-        Res.string.ra_popup_place_subtitle,
-        Res.string.driver_another_gpu,
-        Res.string.netplay_ended_router,
-        Res.string.hcstate_sub,
-        Res.string.common_off,
-        Res.string.controls_dir_left,
-        Res.string.saves_moving_busy,
-        Res.string.ingame_nospace_game_save,
-        Res.string.picture_choice_blue_weak,
-        Res.string.collection_new_title,
-        Res.string.picture_own_text,
-        Res.string.video_choice_pacing_lowest,
-        Res.string.controls_rumble_device_detail,
-        Res.string.video_choice_weave_detail,
-        Res.string.import_clash_auto_state,
-        Res.string.texpack_why_gone,
-        Res.string.ra_pop_lb_rank,
-        Res.string.ach_lb_no_entry_yours,
-        Res.string.ingame_load_state_label,
-        Res.string.update_whats_new,
-        Res.string.picture_preview,
-        Res.string.controls_c_hold_sub,
-        Res.string.connecting_ask_every,
-        Res.string.saves_restored,
-        Res.string.video_help_cutout,
-        Res.string.saves_page_size_bytes,
-        Res.string.driver_card_added,
-        Res.string.game_settings_replace_title,
-        Res.string.video_tried_here,
-        Res.string.turbo_speed_value,
-        Res.string.extras_profile_delete,
-        Res.string.hotkeys_mode_hold,
-        Res.string.video_auto_pick,
-        Res.string.crop_exact_detail,
-        Res.string.netplay_ended_cant_reach,
-        Res.string.saves_choice_backup_settings_only_detail,
-        Res.string.ra_row_start_summary,
-        Res.string.library_choice_look_for_daily,
-        Res.string.paks_no_rumble_here,
-        Res.string.video_codes_fz,
-        Res.string.pause_slot_undo_save_line,
-        Res.string.cheats_hint_turn_on,
-        Res.string.hint_on_off,
-        Res.string.ra_sound_cant_keep,
-        Res.string.hotkeys_line_reset,
-        Res.string.onscreen_row_save_states,
-        Res.string.netplay_who_wifi_only,
-        Res.string.touch_preset_compact,
-        Res.string.video_help_filter_gd,
-        Res.string.texpack_pictures_after,
-        Res.string.region_china,
-        Res.string.datafolder_failed_body,
-        Res.string.netplay_leave,
-        Res.string.connecting_card_builtin_off_alone,
-        Res.string.emulation_percent,
-        Res.string.game_settings_nothing_yet,
-        Res.string.region_brazil,
-        Res.string.ingame_slot_empty,
-        Res.string.picture_centre,
-        Res.string.cheats_name,
-        Res.string.driver_confirm_title_driver,
-        Res.string.settings_games_for_what_emulation,
-        Res.string.ingame_resolution_native,
-        Res.string.speech_have,
-        Res.string.texpack_model_note_getting_ready,
-        Res.string.picture_global,
-        Res.string.import_from_ra,
-        Res.string.hotkeys_action_reset,
-        Res.string.onscreen_graph_help,
-        Res.string.update_failed_title,
-        Res.string.problem_why_file,
-        Res.string.saves_backup_saved,
-        Res.string.onscreen_cover_achievements,
-        Res.string.reports_no_thanks,
-        Res.string.emu_choice_frame_skip_behind,
-        Res.string.texpack_your_packs_total,
-        Res.string.saves_page_delete,
-        Res.string.about_row_source,
-        Res.string.touch_kind_a,
-        Res.string.hint_search_settings,
-        Res.string.ach_tab_achievements,
-        Res.string.hint_use,
-        Res.string.ingame_screenshot_saved,
-        Res.string.crop_global,
-        Res.string.extras_keep_it,
-        Res.string.hotkeys_desc_volume_down,
-        Res.string.import_from_fz,
-        Res.string.tv_not_now,
-        Res.string.texpack_join,
-        Res.string.settings_search_choice_thin,
-        Res.string.texpack_off_detail,
-        Res.string.touch_preset_large_info,
-        Res.string.game_details_play_time,
-        Res.string.import_clash_save,
-        Res.string.picture_choice_param_ghosting,
-        Res.string.controls_key_dpad_up,
-        Res.string.netplay_name_subtitle,
-        Res.string.ingame_ra_expired_label,
-        Res.string.region_europe,
-        Res.string.emu_choice_save_eeprom16k_detail,
-        Res.string.picture_choice_param_mask_detail,
-        Res.string.picture_sides_none_text,
-        Res.string.video_orient_game_note,
-        Res.string.netplay_ended_details,
-        Res.string.onscreen_choice_line_renderer,
-        Res.string.saves_page_cant_back_up,
-        Res.string.hotkeys_action_save,
-        Res.string.touch_kind_b,
-        Res.string.stats_gpu,
-        Res.string.hotkeys_mode,
-        Res.string.ra_section_account,
-        Res.string.texpack_percent_line,
-        Res.string.texpack_model_note_ready_text,
-        Res.string.onscreen_screenshots_help,
-        Res.string.rail_search,
-        Res.string.tpak_choose_saves_folder_detail,
-        Res.string.ingame_netplay_same_game,
-        Res.string.library_start_note,
-        Res.string.licences_note_rcheevos,
-        Res.string.saves_restore_popup_note,
-        Res.string.ingame_texpack_needs_free,
-        Res.string.video_fastest_of,
-        Res.string.controls_device_built_in,
-        Res.string.netplay_section_room,
-        Res.string.texpack_auto_pack,
-        Res.string.onscreen_cover_rewinding_eg,
-        Res.string.netplay_player_this_wifi,
-        Res.string.game_settings_copy_help,
-        Res.string.library_choice_betas_own_tile_detail,
-        Res.string.settings_reset_game_none_text,
-        Res.string.game_settings_replace_text,
-        Res.string.controls_section_dpad_c,
-        Res.string.saves_auto_state_off_help,
-        Res.string.touch_kind_c,
-        Res.string.hcstate_title,
-        Res.string.driver_check_mali_g,
-        Res.string.paks_auto,
-        Res.string.controls_chosen,
-        Res.string.ingame_volume_label,
-        Res.string.extras_hint_edit,
-        Res.string.ingame_held_many,
-        Res.string.video_choice_res_native_detail,
-        Res.string.driver_failed_load,
-        Res.string.staterq_never,
-        Res.string.game_settings_tab_video_help,
-        Res.string.ach_lb_you_when,
-        Res.string.region_japan,
-        Res.string.about_box_art_text,
-        Res.string.settings_tab_video_help,
-        Res.string.saves_section_advanced,
-        Res.string.about_checking,
-        Res.string.ra_help_rich_presence,
-        Res.string.video_driver_failed_prdp,
-        Res.string.game_options_speech_model,
-        Res.string.voice_play_without,
-        Res.string.picture_scale_slang_text,
-        Res.string.import_nothing_copied,
-        Res.string.texpack_inside,
-        Res.string.library_start_auto,
-        Res.string.touch_kind_l,
-        Res.string.video_preview,
-        Res.string.driver_card_from,
-        Res.string.hotkeys_mode_toggle_detail,
-        Res.string.gputrial_why_no_vulkan11,
-        Res.string.diagram_subtitle,
-        Res.string.video_orient_use,
-        Res.string.ingame_restart_row_resolution,
-        Res.string.video_choice_driver_malisx2_detail,
-        Res.string.settings_pick_game_note,
-        Res.string.emulation_slow_speed_steps,
-        Res.string.ra_pop_no_achievements,
-        Res.string.touch_section_layouts,
-        Res.string.pause_restart_now_line,
-        Res.string.rail_search_help,
-        Res.string.controls_n64_c_left,
-        Res.string.audio_choice_mute_on_detail,
-        Res.string.saves_import_ra_help,
-        Res.string.slot_date_today,
-        Res.string.onscreen_cover_swap_dpad,
-        Res.string.library_tab_reading,
-        Res.string.saves_choice_backups_daily_detail,
-        Res.string.audio_choice_mono_on_detail,
-        Res.string.library_tab_bios_set,
-        Res.string.library_tab_row_dl_box_art,
-        Res.string.touch_preset_compact_info,
-        Res.string.macro_section_steps,
-        Res.string.texpack_short_smaller,
-        Res.string.saves_picked_folder,
-        Res.string.crop_choice_normal_detail,
-        Res.string.crop_how_crop_help,
-        Res.string.ingame_restart_row_run_ahead,
-        Res.string.stats_game_resolution,
-        Res.string.onscreen_size_help,
-        Res.string.library_recovery_continue,
-        Res.string.settings_search_also_detail,
-        Res.string.library_regions_all,
-        Res.string.pause_paks,
-        Res.string.import_played_min,
-        Res.string.controls_help_controller,
-        Res.string.crop_how_zoom_help,
-        Res.string.texpack_notify_show_detail,
-        Res.string.library_choice_look_for_asked_detail,
-        Res.string.video_choice_pacing_steady_detail,
-        Res.string.connecting_card_lead,
-        Res.string.paks_one_game,
-        Res.string.import_date_newer,
-        Res.string.onscreen_cover_controller_eg,
-        Res.string.collection_group_filters,
-        Res.string.shots_delete_title,
-        Res.string.video_section_advanced,
-        Res.string.ingame_gpu_pick_cpu,
-        Res.string.pause_disc_text,
-        Res.string.settings_tab_onscreen_help,
-        Res.string.picture_param_scanlines,
-        Res.string.paks_short_transfer,
-        Res.string.netplay_host_title,
-        Res.string.controls_auto_map_known_shared,
-        Res.string.game_settings_rows_word,
-        Res.string.emu_choice_run_ahead_2_detail,
-        Res.string.onscreen_section_popups,
-        Res.string.game_options_paks,
-        Res.string.ingame_nospace_on_the,
-        Res.string.diagram_dpad_full_tilt,
-        Res.string.controls_n64_dpad_up,
-        Res.string.games_for_keep,
-        Res.string.ra_help_progress,
-        Res.string.reports_ask_title,
-        Res.string.update_failed_text,
-        Res.string.ra_offline_proxy,
-        Res.string.picture_choice_mask_slot,
-        Res.string.saves_page_back_up_help_none,
-        Res.string.netplay_joining_text,
-        Res.string.update_permission_title,
-        Res.string.connecting_card_alongside,
-        Res.string.game_details_hours,
-        Res.string.library_tab_add_unreadable,
-        Res.string.game_box_art_none,
-        Res.string.netplay_game_no_wifi_rooms,
-        Res.string.netplay_host_no_match,
-        Res.string.library_tab_row_hidden,
-        Res.string.driver_confirm_this_device,
-        Res.string.onscreen_choice_corner_top_left,
-        Res.string.controls_help_button,
-        Res.string.ra_help_hardcore_locked,
-        Res.string.driver_confirm_keep_parallel,
-        Res.string.touch_hint_add,
-        Res.string.netplay_join_code_delete,
-        Res.string.game_details_last_played,
-        Res.string.texpack_why_already_added,
-        Res.string.connecting_card_you_play,
-        Res.string.pause_slot_undo_load,
-        Res.string.appearance_choice_popups_light,
-        Res.string.ingame_undo_save_empty,
-        Res.string.texpack_copying,
-        Res.string.rail_controls_help,
-        Res.string.texpack_htc_pack,
-        Res.string.video_choice_look_sharp,
-        Res.string.saves_restore_warn,
-        Res.string.update_ready,
-        Res.string.macro_clash_hotkey_button,
-        Res.string.hotkeys_action_game_shark,
-        Res.string.video_row_renderer,
-        Res.string.emulation_line_button,
-        Res.string.netplay_joining,
-        Res.string.hint_cancel,
-        Res.string.hint_done,
-        Res.string.controls_pak_title,
-        Res.string.hotkeys_the_stick,
-        Res.string.texpack_notify_show,
-        Res.string.netplay_blocked_states,
-        Res.string.video_orient_use_both,
-        Res.string.ingame_nothing_to_undo,
-        Res.string.texpack_add_file_detail,
-        Res.string.hint_jump,
-        Res.string.appearance_section_during_play,
-        Res.string.library_filter_has_widescreen,
-        Res.string.extras_profile_replace_text,
-        Res.string.onscreen_cover_stats,
-        Res.string.settings_reset_use_global,
-        Res.string.library_choice_betas_with_game,
-        Res.string.game_settings_video_none,
-        Res.string.settings_tab_library,
-        Res.string.gputrial_the_driver,
-        Res.string.game_settings_value_more,
-        Res.string.picture_choice_param_ghosting_detail,
-        Res.string.saves_back_up_joey64_help,
-        Res.string.netplay_ended_md5,
-        Res.string.prepgfx_quit,
-        Res.string.emu_choice_vi_2200,
-        Res.string.texpack_why_no_pngs,
-        Res.string.controls_n64_c_up,
-        Res.string.collection_delete_note,
-        Res.string.library_recovery_delete,
-        Res.string.macro_repeats_while_held,
-        Res.string.game_options_achievements,
-        Res.string.emu_choice_save_sram_detail,
-        Res.string.video_look,
-        Res.string.controls_press_a_button_choice,
-        Res.string.touch_help_portrait,
-        Res.string.collection_rename_title,
-        Res.string.netplay_player_waiting,
-        Res.string.paks_no_rumble,
-        Res.string.ra_sound_cant_play,
-        Res.string.ach_empty_no_achievements,
-        Res.string.ingame_rewind_off_line,
-        Res.string.tpak_remove,
-        Res.string.pause_restart_now,
-        Res.string.hint_restore,
-        Res.string.texpack_title_one,
-        Res.string.controls_player_n,
-        Res.string.update_available,
-        Res.string.extras_global,
-        Res.string.connecting_ask_once,
-        Res.string.resnote_ram,
-        Res.string.rail_library_help,
-        Res.string.onscreen_choice_line_load,
-        Res.string.crop_panel_where,
-        Res.string.import_kept_own,
-        Res.string.tpak_remove_sub,
-        Res.string.ra_row_offline,
-        Res.string.library_tab_betas_detail,
-        Res.string.netplay_room_count,
-        Res.string.paks_detail_controller,
-        Res.string.extras_profile_saved,
-        Res.string.picture_librashader_failed,
-        Res.string.hotkeys_action_screenshot,
-        Res.string.ingame_playnote_fresh,
-        Res.string.game_options_details,
-        Res.string.staterq_why_other,
-        Res.string.controls_device_connected,
-        Res.string.library_tab_row_rom_folders,
-        Res.string.about_game_list_text,
-        Res.string.driver_check_mali,
-        Res.string.ach_lb_rule_highest_time,
-        Res.string.speech_keep_it,
-        Res.string.video_row_texture_packs,
-        Res.string.pause_hardcore_on_cancel,
-        Res.string.letters_played,
-        Res.string.video_colour_blind,
-        Res.string.ach_sort_ra_order,
-        Res.string.saves_recovery_every,
-        Res.string.saves_continue_help,
-        Res.string.licences_note_netplay,
-        Res.string.controls_help_chip_view,
-        Res.string.emu_choice_frame_skip_off_detail,
-        Res.string.saves_section_backups,
-        Res.string.video_off_in_hardcore,
-        Res.string.touch_kind_stick,
-        Res.string.hint_check,
-        Res.string.library_tab_looking,
-        Res.string.fzagain_not_now,
-        Res.string.audio_choice_ff_full,
-        Res.string.picture_didnt_load,
-        Res.string.onscreen_speed_help,
-        Res.string.onscreen_cover_turbo_eg,
-        Res.string.ingame_turbo_off,
-        Res.string.video_help_shader,
-        Res.string.saves_page_tab_screenshots_none,
-        Res.string.video_row_resolution,
-        Res.string.hotkeys_how_far_back_sub,
-        Res.string.tpak_choose_gb_folder,
-        Res.string.slot_date_today_with_time,
-        Res.string.audio_section_fast_forward,
-        Res.string.texpack_panel_where,
-        Res.string.touch_preset_help,
-        Res.string.game_settings_reset_text,
-        Res.string.controls_auto_map_ask,
-        Res.string.onscreen_cover_ff,
-        Res.string.ingame_nospace_title,
-        Res.string.picture_replace_title,
-        Res.string.ingame_texpack_pick_again,
-        Res.string.texpack_remove,
-        Res.string.netplay_game_up_to,
-        Res.string.library_tab_row_look_for,
-        Res.string.driver_check_too_big,
-        Res.string.video_row_integer,
-        Res.string.ra_now,
-        Res.string.onscreen_choice_size_xsmall,
-        Res.string.ingame_paused_pause_frame,
-        Res.string.ingame_restart_row_native_tex_lod,
-        Res.string.ach_lb_rule_lowest_time,
-        Res.string.prepgfx_title,
-        Res.string.library_tab_regions_help,
-        Res.string.rail_library,
-        Res.string.driver_pick_another,
-        Res.string.controls_help_dpad_stick,
-        Res.string.ra_row_sign_out,
-        Res.string.about_ask_states_text,
-        Res.string.audio_row_volume,
-        Res.string.game_box_art_downloaded,
-        Res.string.games_for_reading,
-        Res.string.ingame_ach_no_set,
-        Res.string.emu_choice_frame_skip_every_other,
-        Res.string.stickfeel_preview_key,
-        Res.string.ingame_gpu_back_to,
-        Res.string.ingame_shader_off,
-        Res.string.library_view_favourites,
-        Res.string.slang_looking,
-        Res.string.netplay_closed_title,
-        Res.string.gputrial_none_report,
-        Res.string.settings_tab_about,
-        Res.string.video_row_orientation,
-        Res.string.picture_choice_param_blur_detail,
-        Res.string.library_tile_fps,
-        Res.string.paks_detail_none,
-        Res.string.controls_presses_head,
-        Res.string.onscreen_cover_slow_eg,
-        Res.string.stickfeel_help_trigger,
-        Res.string.library_tab_ticked,
-        Res.string.texpack_left_out,
-        Res.string.cheats_error_no_name,
-        Res.string.video_orient_use_games_detail,
-        Res.string.ach_mode_hardcore,
-        Res.string.library_tab_sort_help,
-        Res.string.extras_tap_help,
-        Res.string.saves_import_fz_help,
-        Res.string.saves_page_labelled_size_when,
-        Res.string.emu_choice_interpreter,
-        Res.string.hotkeys_how_far_back,
-        Res.string.rail_achievements,
-        Res.string.netplay_ended_mismatch_title,
-        Res.string.emulation_section_speed,
-        Res.string.appearance_colours_text,
-        Res.string.hint_start,
-        Res.string.game_options_versions_note,
-        Res.string.onscreen_switch_covers,
-        Res.string.onscreen_cover_problems_eg,
-        Res.string.netplay_page_on_wifi_line,
-        Res.string.settings_tab_saves_help,
-        Res.string.reports_sent,
-        Res.string.pause_game_settings,
-        Res.string.driver_card_version,
-        Res.string.emu_save_auto_id_plain,
-        Res.string.video_choice_landscape_detail,
-        Res.string.audio_choice_ff_mute,
-        Res.string.driver_confirm_driver_p1,
-        Res.string.saves_folder_popup_note,
-        Res.string.picture_sides_none_here,
-        Res.string.netplay_page_host,
-        Res.string.staterq_why_widescreen,
-        Res.string.video_row_filters,
-        Res.string.gputrial_none_text,
-        Res.string.tpak_from,
-        Res.string.about_check_newest,
-        Res.string.emu_choice_vi_1500_detail,
-        Res.string.touch_row_global_or_game,
-        Res.string.video_help_filter_tr,
-        Res.string.region_korea,
-        Res.string.touch_preset_custom,
-        Res.string.touch_macros_none,
-        Res.string.netplay_ended_router_named,
-        Res.string.video_orient_use_library_detail,
-        Res.string.fzimport_use_fz_state,
-        Res.string.hotkeys_button_help,
-        Res.string.touch_row_reset_layouts,
-        Res.string.texpack_converting_step_lower,
-        Res.string.texpack_notify_htc,
-        Res.string.controls_hold_moves,
-        Res.string.controls_help_dead_zone,
-        Res.string.driver_confirm_driver_p2,
-        Res.string.ingame_hardcore_continue_fresh,
-        Res.string.netplay_name_save,
-        Res.string.ach_sort_recently_unlocked,
-        Res.string.import_already_in,
-        Res.string.netplay_name_use_device,
-        Res.string.touch_row_tap,
-        Res.string.netplay_ended_mismatch_not_in_library,
-        Res.string.crop_this_game,
-        Res.string.texpack_none_in,
-        Res.string.saves_move_switched,
-        Res.string.ingame_turbo_none,
-        Res.string.update_testing_tag,
-        Res.string.hint_adjust,
         Res.string.library_filter_never_played,
         Res.string.picture_choice_sharp,
         Res.string.library_tab_dl_cheats_help,
@@ -5277,6 +4268,7 @@ internal object ResJvm {
         Res.string.onscreen_choice_line_speed,
         Res.string.emulation_row_ff_speed,
         Res.string.game_options_played,
+        Res.string.browser_unreadable,
         Res.string.onscreen_custom_only,
         Res.string.driver_failed_cpu,
         Res.string.speech_lang_english,
@@ -5353,6 +4345,525 @@ internal object ResJvm {
         Res.string.onscreen_choice_line_vps,
         Res.string.macro_list_title,
         Res.string.connecting_card_free,
+    )
+}
+
+private object ResJvmStringsChunk4 {
+    val stringsKeys: IntArray = intArrayOf(
+        1318991188, // saves_restore_saves_only
+        1319165857, // library_filter_has_achievements
+        1319728742, // ingame_restart_item
+        1319919795, // saves_choice_continue_always_detail
+        1319920478, // saves_move_left_behind
+        1324219064, // hotkeys_speed
+        1324260915, // hotkeys_quit_to_exit
+        1324763101, // gputrial_why_not_in_build
+        1324813520, // picture_choice_param_scanlines_detail
+        1326320636, // hotkeys_desc_undo_load
+        1327962065, // video_added
+        1328218181, // update_later
+        1328348507, // game_box_art_in_use
+        1329044096, // pause_hardcore_load_locked
+        1330060602, // emu_choice_save_sram
+        1330637002, // hotkeys_slow_mode_desc
+        1330976611, // paks_summary_separator
+        1331825784, // controls_hold_unused
+        1331895183, // touch_show_no_controller
+        1334318638, // ach_filter_not_started
+        1335020546, // picture_up_to_four
+        1335158512, // fzimport_next
+        1335990612, // controls_stick_dpad
+        1336557586, // ingame_texpack_not_found
+        1338188759, // field_show_password
+        1338360715, // emu_choice_save_eeprom16k
+        1339847601, // game_settings_reset
+        1340083687, // extras_profile_replace
+        1340189927, // video_help_saturation
+        1340570837, // tpak_keep_it
+        1340643471, // ra_row_badge_place
+        1340809039, // texpack_card_read
+        1341454297, // ach_lb_running_tag
+        1341707417, // saves_restoring_busy
+        1342073140, // stickfeel_help_invert
+        1342498462, // library_tile_wip
+        1342879874, // settings_search_choice_deinterlace
+        1343720766, // library_choice_region_other
+        1344489069, // licences_note_mesa
+        1344834613, // library_filter_four_players
+        1344918556, // hint_show
+        1345003137, // ingame_tpak_gb_save
+        1345793312, // hint_by_ten
+        1346166740, // game_details_size_mb
+        1346430311, // pause_slot_undo_save
+        1346813771, // macro_step_title
+        1348436547, // hint_play
+        1348713483, // video_codes_libretro
+        1350033678, // speech_not_downloaded_game
+        1352041887, // texpack_hts_pack
+        1352099692, // tv_connect_text
+        1352248592, // stats_game_setting
+        1352561239, // emu_choice_2x
+        1354206605, // hotkeys_desc_volume_up
+        1354926993, // emu_choice_run_ahead_4_detail
+        1355087428, // import_kept_game
+        1355177422, // video_choice_bob
+        1355757793, // saves_increment_keep_help
+        1356437101, // stats_name_heat
+        1356511827, // extras_profile_delete_title
+        1357045139, // emu_choice_pak_off_detail
+        1357797523, // hotkeys_button_held_desc
+        1358024370, // about_row_check
+        1358530598, // picture_save_title
+        1359523778, // about_section_reports
+        1359783501, // update_try_again
+        1360812992, // video_choice_cas_detail
+        1361130249, // library_box_art_busy_short
+        1361602742, // touch_macro_none
+        1362214632, // netplay_leave_room
+        1363035790, // onscreen_cover_rewinding
+        1364509091, // touch_preset_create
+        1364880859, // game_details_ra_hash
+        1365314325, // ingame_paused_menu_frame
+        1365972362, // hotkeys_action_volume_up
+        1368171813, // game_options_speech_model_value
+        1368368561, // library_note_library
+        1368838654, // texpack_short_place
+        1369733025, // speech_download_again_detail
+        1369916976, // onscreen_cover_driver_found
+        1369950848, // library_tab_row_names
+        1371011669, // onscreen_cover_continue_eg
+        1372662993, // touch_row_macros
+        1373382084, // texpack_waits_room
+        1374750582, // emulation_row_slow_mode
+        1375129318, // controls_player_nothing_title
+        1375367994, // touch_help_macros
+        1376779005, // picture_this_game
+        1376815121, // ingame_reset_label
+        1376902045, // settings_search_choice_crt_heavy
+        1379599347, // controls_n64_c_right
+        1381172683, // bios_needed_note_dev
+        1381786027, // speech_failed_wrong
+        1381792054, // ra_help_badge_place
+        1383447483, // hotkeys_action_undo_load
+        1383659977, // hotkeys_line_mute
+        1385946873, // reports_sending
+        1385954140, // texpack_games_own
+        1386294312, // picture_choice_sides_frame
+        1386415507, // pause_restart_casual
+        1386640115, // stats_name_cpu
+        1387074059, // game_details_region
+        1387132344, // ra_help_unlocks
+        1387221230, // problem_why_refused
+        1389981128, // controls_section_pak
+        1390803667, // ra_setup_later
+        1390983751, // staterq_no
+        1391256733, // controls_axis_r_down
+        1391450401, // paks_summary_player
+        1391622053, // gamecodes_21_9
+        1391872688, // controls_reset_player_title
+        1392122968, // emulation_save_type_help
+        1393662247, // stickfeel_curve_precise_detail
+        1394285504, // licences_note_in_parallel_rsp
+        1395563963, // emu_choice_frame_skip_behind_detail
+        1395796468, // audio_choice_latency_safe_detail
+        1396017210, // emulation_section_advanced
+        1396039499, // ach_user_points
+        1396512656, // netplay_reach_router_no
+        1396764668, // video_row_colour
+        1396843021, // ra_help_volume
+        1397455778, // licences_note_mupen64plus
+        1397992410, // emulation_normal_in_hardcore
+        1398143157, // stickfeel_help_range
+        1398869156, // picture_pick_a_folder
+        1399303691, // audio_choice_percent
+        1401365742, // video_brightness
+        1402798790, // texpack_converted
+        1403966664, // pause_slot_made_on_quit
+        1404370480, // import_copying
+        1404482338, // picture_delete_note
+        1405043915, // ingame_mic_off_label
+        1405318665, // games_for_remove
+        1405546985, // hotkeys_ff_no_pressure
+        1405691300, // controls_touch_show_title
+        1405918429, // connecting_card_last_time
+        1406909617, // settings_reset_title
+        1407192069, // onscreen_row_screenshots
+        1407364805, // controls_rumble_off_detail
+        1408298358, // controls_games_for_sub
+        1408432897, // audio_mono_help
+        1410484134, // ra_choice_spot_bottom_right
+        1410564690, // picture_save_sub
+        1411113455, // hotkeys_ff_mode_desc
+        1413000927, // driver_check_the_file
+        1413069974, // emu_choice_auto
+        1413336881, // controls_controller_title
+        1413717939, // extras_stick_left
+        1414058070, // ingame_gpu_pick_os
+        1414740616, // tpak_new_save_detail
+        1415864099, // ra_help_badges
+        1415865181, // game_settings_pick_gets
+        1416383207, // saves_keep_popup_note
+        1419666019, // library_choice_look_for_asked
+        1419690327, // voice_ask_text
+        1420291524, // settings_search_choice_smooth
+        1420899386, // video_orient_lib_held
+        1421073741, // video_help_filter_di
+        1421308428, // onscreen_cover_volume_eg
+        1421970716, // paks_rumble
+        1422346222, // emulation_frame_skip_run_ahead_note
+        1422433398, // import_played_h_min
+        1422625726, // problem_why_md5
+        1422968271, // reports_id_line
+        1424251873, // netplay_blocked_rewind
+        1425441943, // video_fps_hardcore
+        1426482648, // texpack_model_note_room
+        1426854519, // speech_downloading_fresh
+        1426913333, // collection_delete
+        1427307979, // game_options_add_to_collection
+        1427425270, // raoverlay_looking
+        1428354543, // texpack_bar_copying_pack
+        1428799426, // controls_games_for_title
+        1428847844, // pause_slot_empty
+        1432692755, // raoverlay_games_without
+        1436311352, // video_choice_gliden64_detail
+        1436781214, // ach_main_set
+        1437387359, // video_help_pacing
+        1437502319, // ra_hardcore_text
+        1438236769, // ra_row_challenge
+        1438579159, // picture_stack_scale
+        1439335014, // crop_4_help
+        1441161618, // ra_pop_banner_hardcore
+        1442447985, // saves_page_delete_help
+        1442984426, // controls_axis_l_up
+        1443495950, // stickfeel_row_swap
+        1443618706, // controls_tab_connecting
+        1444193472, // texpack_model_note_progress
+        1444301781, // connecting_card_next_free
+        1444841446, // tpak_choose_gb_folder_detail
+        1445867518, // ach_kept_progress
+        1446960859, // texpack_why_crashed
+        1446976375, // emulation_rewind_memory
+        1446978564, // ach_tab_leaderboards
+        1447528079, // tpak_choose_saves_folder
+        1448397112, // saves_row_increment
+        1448434749, // controls_dir_up
+        1450894898, // picture_choice_scale_auto_detail
+        1451781460, // netplay_start_game
+        1452962392, // onscreen_hotkeys_always
+        1453398525, // ingame_texpack_doing_converting
+        1453714712, // library_start_older_auto
+        1454897497, // hint_join
+        1455842528, // emulation_row_run_ahead
+        1456928600, // video_global_is_trim
+        1457657468, // staterq_why_60fps
+        1458778728, // saves_restore_everything
+        1459077952, // cheats_title
+        1459855263, // picture_choice_scale_game
+        1461208091, // controls_x_clears
+        1461581401, // ingame_gpu_speed_gone
+        1461632439, // settings_tab_emulation_help
+        1462201297, // stickfeel_curve_quick_detail
+        1464067413, // saves_backups_popup_note
+        1464147652, // onscreen_choice_bg_black
+        1464321108, // tpak_games_n
+        1465111043, // speech_no_net
+        1465359318, // touch_stick_recentre_detail
+        1465783413, // ingame_hardcore_off_undo_load
+        1465958138, // controls_touch_use_global_title
+        1466665859, // video_off_with_preset
+        1467015403, // emulation_save_auto_value
+        1467061460, // update_permission_text
+        1467227356, // hotkeys_button_keeps
+        1467770772, // game_settings_stick_feel_row
+        1468011143, // saves_copies_popup_note
+        1468350542, // staterq_title
+        1468514345, // ingame_restart_row_frame_skip
+        1469617830, // texpack_why_no_room
+        1470018469, // ra_pop_lb_rank_best
+        1470438993, // ingame_slow_label
+        1470566009, // video_help_filter_bil
+        1470630588, // picture_choice_auto_on_screen
+        1471959331, // tpak_picked_folder
+        1472458493, // texpack_game_none_help
+        1472723281, // netplay_paused_text
+        1472823257, // import_pick_ra_for_saves
+        1472842426, // gputrial_why_no_vulkan11_features
+        1473267477, // ach_mode_casual
+        1476378801, // library_choice_sort_most_played_detail
+        1476580859, // video_wip
+        1476617505, // netplay_who_public_detail
+        1477041490, // emu_choice_normal
+        1477422753, // controls_face_bottom
+        1478956725, // row_more
+        1479718974, // saves_section_data
+        1480084576, // texpack_why_not_written
+        1481976522, // zoom_exact_detail
+        1483292517, // hint_month
+        1483487314, // touch_stick_fixed
+        1487659344, // touch_kind_macro
+        1489566798, // game_settings_video_own
+        1490281759, // hotkeys_rewind_sub
+        1491292043, // settings_reset_to_defaults
+        1491595288, // library_start_fresh_detail
+        1491708000, // controls_row_rumble_strength
+        1491790325, // touch_preset_auto_info
+        1492533339, // ach_rarity
+        1493444613, // hint_options
+        1494798377, // ach_show
+        1496635319, // import_date_today
+        1497429919, // macro_name
+        1499106648, // fzimport_choose
+        1499258307, // settings_tab_emulation
+        1500295386, // video_choice_look_custom
+        1500779871, // video_choice_driver_joey64_detail
+        1500838525, // texpack_model_step_copying_pngs
+        1500999343, // game_settings_audio_own
+        1502170400, // stickfeel_help_anti
+        1502480006, // picture_choice_ntsc
+        1503211866, // ach_filter_all_games
+        1503398323, // texpack_converted_after
+        1503438176, // picture_choice_smooth_detail
+        1505069737, // ingame_gpu_not_faster
+        1505306456, // controls_add_button
+        1506029349, // ingame_texpack_not_ready
+        1506620590, // ach_sort_rarest
+        1507250734, // licences_note_libretro_database
+        1509722242, // controls_help_controller_stickless_hold
+        1510499710, // appearance_choice_theme_dark
+        1511147772, // game_details_today
+        1511501726, // datafolder_preparing
+        1512161426, // controls_cancel
+        1512250456, // video_row_overlay
+        1512531347, // extras_button_c_left
+        1513228690, // onscreen_always_help
+        1515085770, // stickfeel_value_changed
+        1515341471, // datafolder_choose
+        1516726825, // ra_offline_note
+        1517063951, // tpak_your_folders
+        1517132220, // update_ready_size
+        1517346987, // library_tab_quality_high
+        1518081563, // extras_names_and
+        1518195345, // netplay_join_code_bad
+        1518821524, // connecting_card_builtin_off
+        1519019260, // stats_vps
+        1519241031, // ach_lb_no_entry
+        1519270530, // reports_whats_sent_title
+        1519411826, // emu_choice_vi_auto_detail
+        1520307529, // pause_disc_plays_on
+        1520464357, // controls_pick_game_sub
+        1520717363, // game_settings_copy_text
+        1521053437, // netplay_player_host
+        1521197056, // controls_c_left_ask_sub
+        1521285034, // speech_try_again
+        1521347481, // touch_row_opacity
+        1524081701, // touch_row_dead_zone
+        1525036389, // emu_choice_recompiler
+        1525343575, // hotkeys_needs_button
+        1525717413, // ra_row_unlocks
+        1526106465, // stickfeel_row_invert
+        1526320426, // library_no_games
+        1526554023, // controls_profile_loaded
+        1526805939, // cheats_save
+        1527738162, // about_controllers_text
+        1528155403, // cheats_note_boot
+        1528584766, // library_empty_view
+        1528722499, // picture_choice_mask_aperture
+        1529270557, // video_choice_pacing_timed_detail
+        1530213445, // saves_choice_continue_ask
+        1531004713, // controls_key_dpad_centre
+        1531754892, // ingame_shader_next
+        1532654037, // connecting_ask_help
+        1535131384, // onscreen_choice_stats_off_detail
+        1535725326, // cheats_getting
+        1535819974, // hint_no_thanks
+        1535981118, // import_which_save
+        1537059030, // ach_locked
+        1539483301, // video_saturation
+        1540155602, // speech_ready_game
+        1540515588, // driver_check_unpacks_too_big
+        1540615921, // ingame_turbo_on
+        1540919656, // licences_title
+        1541728159, // touch_row_edit_layout
+        1541797137, // collection_name
+        1541990487, // audio_same_for_every_game
+        1542781880, // region_gateway
+        1544651721, // video_help_resolution
+        1546239605, // stats_driver_system
+        1546285245, // collection_name_taken
+        1547057962, // pause_disc_title
+        1547266654, // picture_your_own
+        1549180435, // staterq_yes
+        1549638540, // library_start_fresh
+        1549989253, // ra_sound_note
+        1551415187, // netplay_page_join_code
+        1552763125, // hint_save_as_preset
+        1553012970, // slang_model_no_librashader
+        1554997262, // library_choice_cover_small
+        1555012062, // ingame_nosticks_title
+        1557436292, // ach_filter_almost_there
+        1559331956, // datafolder_moving
+        1559649521, // slang_reading
+        1560160543, // macro_key_with_hotkey
+        1560223020, // stats_this_game
+        1561735464, // picture_your_own_image
+        1562040889, // onscreen_lines_custom_only_help
+        1562312996, // shots_delete
+        1563339680, // onscreen_cover_faster
+        1563882576, // paks_transfer_value
+        1564931592, // hotkeys_desc_next_shader
+        1564983066, // emu_choice_run_ahead_3_detail
+        1565185099, // extras_button_c_up
+        1566291652, // problem_playing_title
+        1568068082, // picture_choice_red_weak
+        1568586452, // video_choice_cas
+        1569014298, // state_slot_auto_n
+        1569723682, // video_none_for_game
+        1569831541, // row_less
+        1570422457, // library_sort_name
+        1571028816, // controls_help_chip_auto
+        1571623757, // connecting_builtin_off
+        1571632774, // hint_go_there
+        1571736576, // about_oss_text
+        1571747365, // audio_choice_mono_off_detail
+        1574056673, // ingame_shader_toggle
+        1574661992, // hcstate_cancel
+        1575226334, // saves_pak_group
+        1576511700, // hotkeys_line_button
+        1576862572, // controls_n64_dpad_left
+        1577039834, // row_experimental
+        1577632447, // about_checked_a_minute_ago
+        1577681854, // extras_save
+        1577750019, // hotkeys_line_volume_down
+        1578970035, // netplay_closed_text
+        1580007893, // browser_save_name
+        1580150879, // about_row_copy
+        1580851611, // video_filter_lod
+        1580893323, // ingame_netplay_label
+        1581071624, // onscreen_speed_always
+        1581126512, // import_keep_ours_state
+        1582202699, // game_options_cheats
+        1582630904, // video_row_aspect
+        1583376389, // library_ago_yesterday
+        1583690257, // emulation_section_console
+        1583731974, // crop_how_much
+        1584201284, // audio_section_advanced
+        1586588466, // problem_lost_not_now
+        1587586732, // video_choice_orient_portrait_detail
+        1587701479, // onscreen_cover_back_eg
+        1588447873, // texpack_playing_a_game
+        1588752042, // saves_row_keep
+        1589111703, // region_germany
+        1589232816, // controls_full_only
+        1589456429, // hint_type
+        1590252593, // video_help_driver
+        1590835054, // video_choice_look_original
+        1591321777, // speech_failed_broke_off
+        1592012030, // controls_tabs_help
+        1593537330, // hotkeys_line_shader_toggle
+        1595376645, // picture_auto_text
+        1596754398, // picture_off_with_preset
+        1597252445, // crop_choice_wide_detail
+        1598380387, // stickfeel_help_swap
+        1598655928, // touch_kind_start
+        1599360852, // netplay_name_use_ra
+        1599556413, // touch_add_subtitle
+        1599676281, // fzimport_done
+        1599783820, // saves_page_label_disk
+        1599867754, // texpack_bar_prefix
+        1600122567, // gputrial_step_starting
+        1601665325, // tpak_saves_n
+        1601793364, // texpack_add_folder_detail
+        1603171532, // saves_increment_keep_sub
+        1604081868, // controls_hold_unused_recommended
+        1604652883, // saves_continue_popup_note
+        1606093628, // problem_lost_your_roms_folder
+        1606183188, // crop_trim
+        1606403931, // macro_stays_not_set
+        1608531933, // video_choice_look_sharp_detail
+        1608592030, // import_skip
+        1609122716, // progress_with_eta
+        1609128427, // saves_row_continue_from
+        1609475094, // texpack_why_damaged
+        1609982182, // emulation_auto_gives
+        1610013501, // macro_remove_title
+        1611503540, // driver_not_a_driver
+        1613328880, // saves_section_states
+        1613670425, // ra_pop_lb_result
+        1614227766, // stats_percent
+        1614365178, // ingame_sound_off
+        1614423928, // video_help_widescreen
+        1615995070, // ingame_gpu_with
+        1616149067, // fzimport_use_fz_save
+        1616282339, // resnote_sharp_link
+        1616447046, // settings_search_choice_lcd_grid
+        1617039525, // controls_hold_key
+        1617360970, // ingame_sides_label
+        1617396211, // settings_games_for_emulation
+        1617525849, // settings_reset_where_on_this_tab
+        1618014404, // picture_choice_param_scanlines
+        1618889894, // onscreen_cover_back
+        1619325656, // hotkeys_line_now
+        1621167920, // controls_face_right
+        1621623984, // saves_restore_settings
+        1621652073, // emulation_button_not_set
+        1622052076, // stats_name_frame
+        1622474125, // onscreen_cover_driver_pack
+        1623166206, // onscreen_choice_size_large
+        1624068000, // controls_press_a_button
+        1624263347, // ingame_already_undone
+        1624739738, // ingame_paused_press_pause
+        1624802883, // hotkeys_desc_frame_advance
+        1625522091, // cheats_hint_press
+        1625649597, // staterq_not_this_game
+        1626204638, // speech_lang_japanese
+        1626701227, // problem_start_damaged
+        1627740611, // controls_device_built_in_detail
+        1628908636, // picture_choice_param_grid
+        1630327502, // connecting_row_ask
+        1630387537, // library_tab_section_covers
+        1630431228, // touch_hide_after
+        1631359262, // emulation_ff_speed_range
+        1633654478, // controls_c_split_detail
+        1634148059, // saves_choice_backups_daily
+        1634882646, // diagram_c_buttons
+        1635392736, // stats_slowest_part
+        1635900641, // audio_changed_for_game
+        1635935492, // library_tab_value_opens
+        1636283796, // storage_picked_folder
+        1636649046, // hotkeys_action_undo_save
+        1637490422, // about_game_list
+        1637791244, // hint_scroll
+        1637823545, // picture_sides_retroarch_text
+        1638061319, // controls_help_c_hold
+        1638605042, // raoverlay_pick_text
+        1638728390, // ingame_gpu_switching
+        1638871178, // pause_achievements
+        1638961052, // stats_name_battery
+        1639996310, // picture_sides_blur
+        1640048914, // slang_none_in_folder
+        1641626396, // hotkeys_desc_stats
+        1641845954, // audio_choice_apps_on_detail
+        1644376251, // controls_help_rumble_strength
+        1644562858, // emu_choice_run_ahead_off_detail
+        1645688590, // extras_button_dpad_down
+        1646658390, // library_choice_sort_recently_played_detail
+        1647166161, // tpak_cant_read
+        1647418010, // netplay_the_host_start
+        1647510436, // bios_cart_needed_note
+        1647788915, // ach_filtered
+        1648753372, // rail_controls
+        1649911691, // settings_search_choice_detail
+        1650718525, // macro_repeat_detail
+        1650938892, // about_checked_just_now
+        1651992046, // region_usa_japan
+        1653553124, // crop_choice_widest
+        1653664578, // controls_chip_view
+        1654388485, // library_start_slots
+        1655854431, // ingame_restart_row_widescreen
+        1655934665, // staterq_no_detail
+        1656929665, // game_settings_section_all_of_it
+    )
+    val strings: List<StringResource> = listOf(
         Res.string.saves_restore_saves_only,
         Res.string.library_filter_has_achievements,
         Res.string.ingame_restart_item,
@@ -5738,6 +5249,7 @@ internal object ResJvm {
         Res.string.extras_save,
         Res.string.hotkeys_line_volume_down,
         Res.string.netplay_closed_text,
+        Res.string.browser_save_name,
         Res.string.about_row_copy,
         Res.string.video_filter_lod,
         Res.string.ingame_netplay_label,
@@ -5864,6 +5376,525 @@ internal object ResJvm {
         Res.string.ingame_restart_row_widescreen,
         Res.string.staterq_no_detail,
         Res.string.game_settings_section_all_of_it,
+    )
+}
+
+private object ResJvmStringsChunk5 {
+    val stringsKeys: IntArray = intArrayOf(
+        1657226312, // netplay_ended_no_answer
+        1657317501, // about_row_oss
+        1657328341, // firstrun_none
+        1658317566, // staterq_why_problem
+        1658437087, // stats_game_run_ahead
+        1658785047, // licences_note_fidelityfx
+        1658813625, // hint_change_box_art
+        1659536549, // controls_add_more
+        1660508592, // tpak_nothing_found
+        1661349521, // ra_taken_by_badges
+        1661568310, // hotkeys_rewind_on_desc
+        1662818053, // ra_username
+        1667149830, // library_offline_text
+        1668032034, // about_not_checked
+        1668701084, // picture_sides_blur_text
+        1670020342, // netplay_page_looking
+        1670142930, // touch_help_show
+        1670417790, // picture_advanced_text
+        1672120173, // saves_choice_backups_off_detail
+        1672391944, // ra_pop_unlocked
+        1672655527, // saves_app_storage
+        1673579970, // hotkeys_line_prev_slot
+        1674606874, // controls_help_button_narrow
+        1676338960, // driver_failed_os
+        1676340349, // saves_page_none_yet
+        1676692625, // ra_needs_hardcore
+        1678153307, // driver_confirm_gliden_p2
+        1678614741, // driver_confirm_change
+        1678743180, // raoverlay_didnt_load_why
+        1679906146, // ach_sort_name
+        1680318727, // picture_choice_param_glow_detail
+        1682126074, // emu_choice_auto_detail
+        1682357356, // onscreen_choice_graph_bars
+        1684485480, // extras_name
+        1684899196, // driver_failed_prdp
+        1685808962, // texpack_the_file
+        1687102238, // reports_make_new_id
+        1687306033, // raoverlay_other_text
+        1689061404, // game_details_none_yet
+        1689192493, // game_settings_nothing_to_copy_part
+        1689819083, // saves_page_delete_save
+        1690252260, // saves_page_cant_delete_state
+        1692736430, // ingame_texpack_cant_convert
+        1693531019, // settings_search_no_match
+        1693683075, // hotkeys_section_states
+        1694540558, // picture_choice_crt_light_detail
+        1694930926, // driver_confirm_gliden_p1
+        1695736183, // game_details_never
+        1695739462, // hotkeys_action_next_slot
+        1696958362, // fzimport_game_line
+        1697530250, // controls_stick_help
+        1697724887, // driver_confirm_title_gliden
+        1697859067, // region_spain
+        1697959216, // touch_macro_make_value
+        1698569226, // import_keep_ours_save
+        1700144662, // picture_stack_slang_text
+        1700669509, // library_tab_row_cover_size
+        1701186376, // picture_choice_param_grid_detail
+        1701232935, // raoverlay_uses_it
+        1701772780, // pause_hardcore
+        1702699928, // controls_rumble_device
+        1702733502, // emulation_auto_in_hardcore
+        1703078006, // audio_choice_latency_auto
+        1703988184, // reports_whats_sent_testing
+        1704047305, // library_tab_row_name_style
+        1705086700, // controls_c_title
+        1706720102, // video_choice_extras_off_detail
+        1707372338, // region_netherlands
+        1707584263, // settings_help_and_tab_row
+        1708685909, // ingame_restart_row_vi_refresh
+        1709111143, // netplay_waiting_title
+        1709125554, // game_settings_copied_to
+        1709313946, // ra_row_volume
+        1709547575, // video_colour_default
+        1709779806, // touch_hint_reset_page
+        1709935231, // controls_face_left
+        1710393874, // gputrial_start_glide
+        1711096818, // ra_pop_challenge_failed
+        1712691944, // emu_save_auto_header
+        1713240040, // library_ago_under_a_minute
+        1713381511, // saves_choice_from_manual_detail
+        1715151283, // touch_sheet_drag
+        1715237773, // ingame_restart_row_supersample
+        1716032409, // settings_search_choice_medium
+        1716598951, // speech_ready_pikachu
+        1716766382, // controls_list_and
+        1717051399, // ingame_hardcore_saves_load
+        1718229101, // hotkeys_desc_fast_forward
+        1718295635, // game_settings_controls_none
+        1720274336, // ingame_sound_on
+        1720460265, // about_couldnt_check
+        1721145783, // ingame_shader_n_of
+        1721160540, // netplay_left_text
+        1721773070, // touch_preset_large
+        1722730131, // saves_increment_unlimited
+        1723649685, // controls_reset_player_text
+        1724022809, // macro_while_held
+        1724742951, // saves_back_up_popup_note
+        1725091054, // library_filter_hacks
+        1725468032, // video_choice_orient_auto_detail
+        1726039972, // emulation_pak_needed
+        1726843127, // controls_any_button
+        1726976415, // controls_section_extras
+        1727264202, // reports_no_internet
+        1727669064, // onscreen_position_help
+        1730996367, // texpack_model_step_making_file_alone
+        1732281198, // settings_search_choice_own_sound
+        1732796406, // texpack_bar_taking_pack
+        1732886936, // ingame_reset_failed
+        1732905169, // touch_editor_done
+        1733002462, // texpack_file
+        1733087568, // connecting_ask_never_detail
+        1733180635, // hotkeys_section_game
+        1734581312, // ra_section_more
+        1734786602, // ra_taken_by_popups
+        1735230559, // datafolder_continue
+        1735606243, // audio_percent
+        1735723780, // driver_close
+        1736390702, // saves_page_delete_save_sub
+        1737018506, // pause_ach_back_to_menu
+        1737129272, // saves_pick_a_folder_detail
+        1738161567, // texpack_all_help
+        1738363875, // video_help_colour_blind
+        1738730508, // touch_row_stick
+        1739179752, // ingame_undo_save_none
+        1739573266, // game_details_revision
+        1740604891, // crop_choice_wide
+        1741137765, // game_options_version
+        1741870623, // ach_lb_your_entry
+        1743087957, // ach_just_now
+        1743139486, // library_tab_section_bios
+        1743536133, // ra_help_sign_out
+        1743820207, // ingame_texpack_doing_taking_out
+        1743886732, // ach_filter_beaten
+        1745164440, // hint_previous_next
+        1745680465, // ra_stay_note
+        1748451519, // game_settings_count_part
+        1749801634, // hint_skip
+        1750782574, // picture_choice_sides_blur
+        1751001902, // stats_name_vps
+        1751878124, // video_choice_auto
+        1751878146, // texpack_why_outside
+        1752258474, // pause_hardcore_on_cancel_line
+        1753636758, // picture_shader_scale
+        1754545438, // import_fz_again
+        1755680149, // ingame_gpu_below_full
+        1757483156, // collection_chosen
+        1759631967, // netplay_who_private_detail
+        1760259460, // hint_tick
+        1762459234, // touch_replace_title
+        1763428517, // picture_choice_param_brightness_detail
+        1764244670, // video_choice_extras_auto
+        1764537404, // hotkeys_line_turbo
+        1764996137, // hint_pick_a_folder
+        1765421528, // hint_view
+        1765522223, // controls_row_turbo
+        1765924601, // update_dropped
+        1766416002, // hint_back
+        1767437802, // onscreen_cover_held
+        1768908616, // controls_no_stick
+        1768932945, // ingame_dpad_no_stick
+        1769311213, // controls_add_detail
+        1769995285, // saves_row_back_up_saves
+        1770442635, // rail_settings_help
+        1771687128, // texpack_add_folder
+        1773719111, // texpack_remove_read_detail
+        1773996895, // tpak_looking
+        1774232768, // speech_remove
+        1774775642, // picture_overlay_image_text
+        1774905833, // touch_editor_title
+        1775009709, // controls_player_use_global_text
+        1775108291, // update_downloading
+        1777415276, // crop_how_zoom
+        1777897058, // settings_games_for_audio_note
+        1778618636, // ra_row_screenshot
+        1779296823, // emulation_mode_help
+        1779426609, // hotkeys_quit_to_library_row
+        1780141489, // texpack_converting
+        1782164538, // ra_help_stay
+        1783234927, // prepgfx_import
+        1783248840, // hint_next
+        1783662728, // ingame_gpu_pick_using
+        1784688655, // controls_no_sticks_suffix
+        1784805651, // datafolder_choose_another
+        1785300439, // ra_sound_own
+        1785701349, // picture_choice_lcd
+        1785866050, // shots_options_title
+        1786565770, // ingame_nospace_in_internal
+        1786670923, // hotkeys_action_rewind
+        1787114251, // letters_favourites
+        1787579221, // reports_day_limit
+        1788351710, // ach_filter_unlocked
+        1788364561, // ingame_hardcore_off_gameshark
+        1788757482, // about_check_testing_on
+        1789245407, // touch_kind_save_state
+        1790403812, // hint_show_password
+        1790499557, // extras_profile_load
+        1791427517, // game_settings_emulation_none
+        1791892420, // controls_c_left_ask_title
+        1792290591, // about_check_failed
+        1792581523, // storage_sd_card
+        1793847858, // touch_stick_recentre
+        1794428366, // texpack_notify_take_out
+        1795111867, // diagram_title
+        1795325321, // controls_rumble_help
+        1796261183, // saves_page_slots_separator
+        1797027736, // netplay_game_title
+        1797499973, // picture_param_ghosting
+        1800252700, // library_tab_favourites_first_detail
+        1801898059, // picture_param_brightness
+        1802061235, // games_for_pick_game
+        1802415187, // settings_search_choice_coin
+        1802640114, // about_version_testing
+        1803287764, // remote_key_hold_ok
+        1803989574, // import_is_ra_states
+        1806220903, // video_extras_counts
+        1807221356, // controls_help_no_stick
+        1807880471, // fzimport_none_in_library
+        1808091641, // macro_row_button
+        1808389578, // saves_increment_keep_note_all
+        1809629808, // touch_macro_subtitle
+        1809924978, // controls_row_c_hold
+        1812048250, // hotkeys_action_pause
+        1812252170, // touch_help_edit_layout
+        1814204730, // video_help_sharpening
+        1815835590, // paks_short_controller
+        1816087476, // texpack_pngs
+        1817061660, // ra_row_achievements
+        1817615148, // netplay_paused_title
+        1817699444, // picture_param_bleed
+        1819995840, // controls_auto_map_name
+        1820626904, // video_choice_driver_turnip_detail
+        1823502386, // ra_pop_mode_casual
+        1823858911, // netplay_who_public
+        1825810132, // texpack_png_folder
+        1826127775, // onscreen_cover_trying_eg
+        1826495496, // region_canada
+        1827461327, // library_tab_hidden_value
+        1827835794, // speech_cancel
+        1829071030, // onscreen_choice_line_graph
+        1829254029, // netplay_blocked_reset
+        1830041312, // rail_achievements_help
+        1830123821, // video_choice_aspect_auto_detail
+        1831076785, // hint_read_licence
+        1831322620, // netplay_page_all_games
+        1831580918, // prepgfx_starting
+        1831919479, // appearance_row_language
+        1832039963, // onscreen_row_speed
+        1832061458, // cheats_gs_help
+        1832229685, // ingame_undo_load_label
+        1832504100, // hotkeys_slow_speed_half
+        1834784677, // saves_value_opens
+        1834928097, // audio_choice_latency_low
+        1835743231, // emu_choice_vi_2200_detail
+        1835992732, // tpak_new_save
+        1836101032, // netplay_room_of
+        1836250590, // controls_help_controller_stickless
+        1836699832, // extras_name_taken
+        1837414774, // controls_games_for_what
+        1838774151, // bios_choose_folder
+        1839644460, // connecting_row_builtin
+        1840085340, // ingame_gpu_prdp_running
+        1840292502, // hotkeys_quit_to_library
+        1840638910, // onscreen_hotkeys_help
+        1840808493, // ra_place_note
+        1842310447, // region_pal
+        1842663969, // onscreen_cover_problems
+        1842761436, // library_choice_names_under
+        1843246200, // import_date_day_time
+        1843724955, // stickfeel_curve_linear_detail
+        1843833959, // game_settings_value_global
+        1843942722, // crop_8_help
+        1844033166, // saves_pak_result
+        1844722400, // speech_failed_title
+        1845389238, // video_percent
+        1845863531, // update_updating
+        1845996372, // gputrial_step_back
+        1846925759, // ingame_dpad_stick
+        1847316623, // picture_param_curve
+        1848055284, // picture_your_own_named
+        1850356815, // onscreen_choice_stats_simple_detail
+        1851161003, // newpad_known_subtitle
+        1851511978, // saves_move_old_unreadable_note
+        1851562630, // emu_choice_save_auto
+        1853073271, // touch_row_portrait
+        1853589643, // emu_choice_save_none
+        1854646109, // pause_disc_back_to_library
+        1854898321, // video_help_crop
+        1855057444, // onscreen_choice_corner_bottom_left
+        1856007985, // netplay_blocked
+        1856059302, // hotkeys_needs_on_detail
+        1856113112, // video_driver_your_own
+        1856585351, // library_tab_hidden_on
+        1856667717, // saves_line_copied
+        1857560900, // library_tile_unreachable
+        1860168552, // settings_tab_video
+        1860185604, // crop_choice_game_default
+        1860874720, // hotkeys_action_frame_advance
+        1861939252, // hotkeys_action_turbo
+        1861976993, // staterq_why_compat
+        1862175148, // hint_tab
+        1862703687, // ingame_gpu_from_now_on
+        1863479092, // saves_page_in_game_save
+        1865527929, // reports_nothing_to_send
+        1866010446, // extras_profile_rename_title
+        1866695100, // video_choice_stretch
+        1866970971, // bios_cart_none_in_folder
+        1868343944, // about_check_idle
+        1868361196, // osk_new_line
+        1868894954, // settings_search_choice_widest
+        1871889970, // saves_increment_keep_n_help
+        1872236547, // hotkeys_line_undo_load
+        1873617936, // ra_row_badges
+        1874355162, // raoverlay_match
+        1874388190, // tpak_folders_sub
+        1875873185, // fzimport_title
+        1876787753, // ingame_shader_label
+        1876808928, // ra_row_encore
+        1876966110, // ingame_undo_row_before
+        1876979387, // licences_note_rmg
+        1877186006, // game_options_one_player_only
+        1877255628, // video_strength
+        1878725803, // touch_kind_menu
+        1879128246, // paks_sub_tpak
+        1880369044, // touch_show_always_detail
+        1880384342, // crop_trim_help
+        1881245621, // picture_folder_picker
+        1881408897, // gputrial_step_glide_later
+        1882171172, // texpack_bar_making_read
+        1883387606, // library_start_date_ago
+        1885810555, // voice_download_and_play
+        1886523757, // ra_pop_lb_started
+        1886597142, // game_settings_reset_row
+        1886826816, // ingame_sides_using
+        1887288868, // hint_copy
+        1888516199, // netplay_game_public
+        1888700226, // appearance_section_language
+        1889275299, // controls_profile_loaded_where
+        1889566199, // reports_rest_tomorrow
+        1890915223, // fzimport_copies_only
+        1890935819, // audio_row_latency
+        1891980701, // library_choice_region_usa_detail
+        1892533729, // connecting_section_controllers
+        1892659245, // reports_try_in_a_minute
+        1893294747, // onscreen_cover_resolution
+        1894516227, // onscreen_row_stats
+        1895085442, // import_use_this_folder
+        1896501984, // gamecodes_join
+        1897520061, // touch_sheet_hide
+        1898065631, // ach_lb_no_entries
+        1898122025, // video_filter_tr_row
+        1898634873, // controls_n64_dpad_right
+        1900175846, // onscreen_choice_line_ram
+        1900444678, // driver_add_line
+        1900898095, // hotkeys_line_upscale_up
+        1901146480, // datafolder_title
+        1904833881, // reports_title
+        1904839909, // picture_rename_title
+        1904932675, // library_choice_betas_hidden
+        1905703494, // library_tab_value_more
+        1905972950, // ingame_held_player
+        1907341741, // import_continue_from
+        1907865748, // onscreen_section_stats
+        1908025900, // touch_sheet_size
+        1909620109, // settings_tab_audio
+        1910639064, // video_choice_16_9
+        1911815758, // ra_choice_sound_coin
+        1912801645, // ingame_turbo_none_line
+        1913417482, // saves_page_save_as_it_was
+        1914165363, // ra_help_unlock_sound
+        1915680741, // crop_preview_game_desc
+        1917381334, // controls_rumble_controller
+        1917554601, // picture_recent
+        1917826194, // texpack_not_now
+        1918336275, // pause_disc_touch
+        1918456076, // region_line
+        1918526567, // cheats_gs_help_keys
+        1918654491, // problem_why_stopped
+        1919122555, // macro_repeat
+        1920439281, // speech_failed_server
+        1920610111, // emulation_run_ahead_help
+        1920644688, // update_update
+        1920730069, // ingame_texpack_doing_percent
+        1920873519, // problem_lost_text
+        1921349293, // driver_card_file
+        1922120157, // hotkeys_desc_pause
+        1923338228, // staterq_not_this_game_panel
+        1923833921, // touch_row_slide
+        1924304372, // collection_rename
+        1924362900, // tpak_none_detail
+        1924913341, // hotkeys_desc_undo_save
+        1925652538, // zoom_choice_off_detail
+        1926069298, // extras_player
+        1926240951, // problem_start_where
+        1926573088, // picture_sides_frame
+        1928380603, // picture_choice_sides_retroarch_detail
+        1928695563, // settings_tab_row_help
+        1929180546, // pause_hardcore_on_text
+        1929752467, // netplay_name_field
+        1931174090, // texpack_model_step_taking_out
+        1931996297, // video_row_sharpening
+        1932103006, // tv_bluetooth_settings_detail
+        1932360325, // netplay_close_room
+        1932881892, // video_orient_value_both
+        1933504055, // netplay_page_games_i_have
+        1933756223, // shots_title
+        1934667121, // controls_touch_hide_title
+        1934762618, // tv_bluetooth_settings
+        1935521455, // controls_row_pak
+        1935523561, // driver_use_it
+        1936010238, // ingame_resolution_lowest
+        1936521310, // onscreen_reset_help
+        1936908904, // raoverlay_match_text
+        1937399336, // library_tab_row_tidy
+        1939555064, // emulation_row_rewind_back
+        1939765853, // picture_choice_param_glow
+        1941007736, // controls_help_turbo
+        1941725482, // licences_group_data
+        1941783236, // onscreen_cover_resolution_eg
+        1942433827, // ingame_volume_global
+        1943181023, // macro_add
+        1944017519, // onscreen_row_reset
+        1944154152, // hint_save
+        1944918703, // settings_reset_game_none_title
+        1946147147, // video_choice_4x
+        1946490245, // staterq_sent_version
+        1947308922, // pause_tag_casual
+        1947679435, // hotkeys_action_next_shader
+        1948033689, // saves_page_restore_help_none
+        1948672062, // onscreen_choice_stats_full_detail
+        1950276959, // hint_back_to_the_list
+        1950633963, // hotkeys_action_volume_down
+        1950811468, // ingame_mic_pikachu
+        1950901197, // shots_chip
+        1951212772, // hotkeys_line_d_pad_swap
+        1951448880, // settings_tab_onscreen
+        1951887956, // picture_your_own_preset
+        1953191998, // driver_confirm_keep_auto
+        1953925108, // video_choice_look_sharper_detail
+        1954461434, // hotkeys_quit_to_library_detail
+        1954833252, // onscreen_choice_line_game
+        1954997687, // crop_choice_each_edge
+        1955872980, // audio_ff_sound_help
+        1955973166, // video_choice_res_2x_detail
+        1956483294, // settings_global
+        1957424539, // onscreen_row_lines
+        1959946066, // touch_macro_title
+        1961276982, // shots_tile_spoken
+        1961289730, // state_slot_n
+        1961290879, // connecting_card_builtin_moves_alone
+        1962585687, // picture_place_detail
+        1962608122, // picture_shader_scale_detail
+        1962619261, // macro_once
+        1962920281, // paks_controller
+        1965451399, // stats_game_widescreen
+        1965603046, // ingame_texpack_doing_after
+        1966594649, // import_what_save
+        1966694338, // video_driver_failed_load
+        1966803503, // macro_no_steps
+        1967049405, // onscreen_cover_driver_found_eg
+        1967506550, // ingame_restart_row_latency
+        1967735081, // speech_failed_bad_zip
+        1967900389, // licences_note_malisx2
+        1967916962, // game_options_versions
+        1968195493, // controls_touch_nothing_text
+        1968345184, // saves_page_restore
+        1968639533, // raoverlay_title
+        1968800637, // ra_offline_subtitle
+        1969166249, // speech_remove_text_game
+        1969571059, // ach_line_some
+        1970539147, // game_settings_audio_none
+        1970584360, // ra_pop_all
+        1970740784, // video_row_pacing
+        1971016891, // ra_help_warning_off
+        1971055957, // touch_replace_keep
+        1971285963, // connecting_card_not_now_seen
+        1972975027, // emu_choice_frame_skip_every_other_detail
+        1973904749, // appearance_choice_theme_match_system
+        1974055599, // ach_filter_missable
+        1974099720, // ach_summary
+        1974870598, // onscreen_cover_netplay
+        1975621029, // hint_read
+        1976577322, // picture_folder
+        1976776218, // import_use_ra_state
+        1978302144, // hint_more
+        1978704988, // picture_choice_curve_low
+        1978823074, // hint_sign_in
+        1978897906, // netplay_close_ask_title
+        1978964458, // audio_row_mute
+        1979300342, // gputrial_step_failed
+        1980678472, // netplay_room_not_yours_spoken
+        1981084292, // ra_setup_skip
+        1981620440, // ingame_gpu_pick_load
+        1982541163, // library_choice_name_style_short
+        1984353049, // bios_choose_again
+        1984747859, // hotkeys_mode_toggle
+        1988141913, // gputrial_why_no_picture
+        1988643062, // ach_unlocked_when
+        1988701741, // game_settings_reset_help
+        1989980555, // saves_row_import_fz
+        1990313878, // extras_held_many
+        1990627694, // shots_share
+        1991397932, // licences_note_ares
+        1991424386, // texpack_model_note_copying
+        1992243496, // ingame_dpad_again_n64
+        1993037122, // ingame_rewind_cant_further_back
+        1993804128, // controls_hold_none_detail
+        1994273887, // controls_c_left_ask_move
+        1994861787, // problem_start_couldnt
+        1996593219, // onscreen_ach_progress_help
+        1996862032, // video_row_sides
+        1997106766, // touch_help_reset_layouts
+    )
+    val strings: List<StringResource> = listOf(
         Res.string.netplay_ended_no_answer,
         Res.string.about_row_oss,
         Res.string.firstrun_none,
@@ -6172,6 +6203,7 @@ internal object ResJvm {
         Res.string.video_choice_stretch,
         Res.string.bios_cart_none_in_folder,
         Res.string.about_check_idle,
+        Res.string.osk_new_line,
         Res.string.settings_search_choice_widest,
         Res.string.saves_increment_keep_n_help,
         Res.string.hotkeys_line_undo_load,
@@ -6375,6 +6407,252 @@ internal object ResJvm {
         Res.string.onscreen_ach_progress_help,
         Res.string.video_row_sides,
         Res.string.touch_help_reset_layouts,
+    )
+}
+
+private object ResJvmStringsChunk6 {
+    val stringsKeys: IntArray = intArrayOf(
+        1998043397, // library_choice_betas_hidden_detail
+        1999397985, // ra_pop_beaten_line
+        1999539748, // video_choice_driver_adreno_only
+        2000994220, // ach_sort
+        2001402947, // about_whats_new
+        2001670579, // appearance_popups_text
+        2001750398, // netplay_game_join_code
+        2002243566, // saves_row_auto_state
+        2003162122, // stats_game_every_other
+        2003649062, // netplay_blocked_frame_advance
+        2003713902, // ra_offline_joey64
+        2004315912, // controls_row_c_buttons
+        2005841901, // extras_tap_subtitle
+        2006469482, // extras_profile_load_note
+        2006918863, // ra_help_screenshot
+        2007629954, // hint_clear
+        2007921878, // games_for_global_detail
+        2008140778, // controls_touch_games_for_title
+        2008636779, // about_check_newest_testing
+        2009508818, // controls_auto_map_known
+        2010009578, // saves_row_import_ra
+        2010047949, // ach_sort_recently_played
+        2011252047, // ingame_save_state_label
+        2011939673, // controls_c_left_detail
+        2012602936, // region_any
+        2013044105, // picture_choice_scale_screen
+        2013080095, // library_choice_look_for_start
+        2013239248, // controls_key_dpad_right
+        2013898721, // video_choice_driver_system_detail
+        2014485769, // import_played_h
+        2014691968, // controls_stick_left
+        2015428641, // speech_remove_title
+        2015837350, // texpack_model_note_converting
+        2016924327, // connecting_card_not_now_seen_library
+        2018675152, // tpak_none_fit_games
+        2019613397, // ra_pop_lb_failed
+        2020132520, // saves_row_increment_keep
+        2020228655, // touch_help_hide
+        2021039512, // ra_offline_running
+        2021425066, // texpack_none
+        2021951447, // netplay_section_players
+        2022163610, // driver_check_needs
+        2023200736, // video_codes_rmg
+        2023925655, // video_contrast
+        2024034482, // library_tab_row_bios_64dd
+        2024880442, // video_changed_for_game
+        2025162994, // tpak_choose_file
+        2026897870, // saves_choice_continue_never
+        2027298704, // netplay_close_ask_subtitle
+        2028699465, // texpack_hts_in
+        2028705426, // ra_points
+        2031641317, // touch_show_never
+        2032940067, // onscreen_cover_sides
+        2033106653, // hint_remove
+        2033315241, // ach_lb_best
+        2034075116, // hotkeys_steps
+        2034578161, // netplay_host_search_field
+        2035911666, // ach_empty_no_set
+        2036407701, // pause_disc_not_connected
+        2037973900, // newpad_row_built_in
+        2038618324, // stickfeel_row_curve
+        2038831618, // datafolder_note
+        2039684598, // collection_show_title
+        2039804979, // cheats_hardcore_line
+        2040145851, // appearance_choice_popups_match_theme
+        2040789484, // controls_stick_left_dpad
+        2040912436, // picture_choice_smooth
+        2041671176, // touch_preset_auto
+        2042462667, // ingame_resolution_this_play
+        2043371025, // game_settings_audio_in_game
+        2044715112, // texpack_converting_step
+        2044736546, // ingame_nosticks_line
+        2045031004, // library_view_all
+        2045562424, // controls_section_controller
+        2045629197, // stats_cpu
+        2046959956, // video_choice_3x
+        2047171848, // emu_choice_save_eeprom4k_detail
+        2047299080, // speech_download
+        2047491090, // controls_hold_takes
+        2047562203, // ingame_tpak_empty
+        2049352366, // texpack_model_note_ready
+        2049750559, // reports_whats_sent_1
+        2051061417, // hint_open
+        2051340549, // audio_section_sound
+        2051731393, // picture_panel_title
+        2052407306, // browser_choose_folder
+        2052450449, // controls_help_stick_feel
+        2052727182, // datafolder_failed_title
+        2053182309, // controls_controller_none_detail
+        2053463378, // picture_choice_sides_blur_detail
+        2053858431, // prepgfx_left
+        2054539420, // collection_add_title
+        2055384630, // ra_row_unofficial
+        2056423344, // about_row_send_reports
+        2056849257, // saves_app_storage_detail
+        2056885652, // ra_help_spectator
+        2056900566, // about_box_art
+        2057337829, // game_settings_section_this_game
+        2059723490, // library_regions_separator
+        2060034352, // ingame_state_nothing_loaded
+        2061610373, // picture_stack_row
+        2062134223, // touch_row_sensitivity
+        2062388228, // picture_param_grid
+        2062693212, // texpack_left_out_item
+        2065149724, // extras_button_c_right
+        2066528178, // reports_whats_sent_2
+        2066582659, // hotkeys_desc_upscale_down
+        2066945130, // netplay_reach_anywhere
+        2067127918, // stickfeel_preview_try
+        2067140666, // controls_rumble_controller_detail
+        2069006520, // appearance_language_text
+        2069427141, // extras_profile_save_subtitle
+        2070008271, // slang_model_missing
+        2070300695, // macro_press_with_hotkey
+        2070721315, // ingame_resolution_gliden64
+        2070817002, // turbo_button_help
+        2071686462, // ach_set_filtered
+        2072284600, // ingame_texpack_removed
+        2072864072, // reports_nothing_sent_yet
+        2073114048, // library_tab_one_version
+        2073289507, // picture_preset_detail
+        2074698534, // firstrun_choose
+        2076061195, // touch_add_fast_forward_detail
+        2077411707, // tv_connect_title
+        2077618130, // library_choice_region_europe_detail
+        2078561718, // library_tab_rom_folder
+        2078918316, // touch_row_hide
+        2079295464, // saves_choice_backup_saves_only
+        2079374711, // picture_place_match_text
+        2079676551, // video_choice_8x
+        2079906237, // saves_recovery_popup_note
+        2080153850, // ach_line_all
+        2080613752, // staterq_bullet
+        2080889167, // emu_choice_recompiler_detail
+        2081529848, // onscreen_row_controller
+        2082510894, // pause_disc_sits_out
+        2083117010, // controls_adds_many
+        2084990950, // saves_page_delete_state_sub
+        2085333705, // slang_adjust_sub_count
+        2087144878, // saves_pak_count
+        2088024652, // library_tab_remove_title
+        2089155605, // picture_choice_place
+        2089258481, // library_tab_bios_have
+        2089533632, // hotkeys_rewind_seconds
+        2089572784, // saves_keep_one_detail
+        2089759081, // netplay_the_host
+        2090174352, // texpack_card_stored
+        2090245355, // controls_press_c_hold
+        2090330160, // video_choice_sgsr_detail
+        2090532285, // reports_new_id_made
+        2091228456, // library_tab_style_short_eg
+        2092223996, // audio_choice_apps_off_detail
+        2092767129, // ra_row_stay
+        2092917924, // library_tab_keep_it
+        2093008726, // appearance_row_popups
+        2093362051, // saves_increment_keep_note_n
+        2094264980, // pause_disc_not_connected_line
+        2094541404, // touch_row_haptics
+        2094779909, // connecting_card_built_in
+        2095992263, // import_fz_again_later
+        2096157081, // prepgfx_text
+        2097123809, // saves_recovery_help
+        2097183989, // video_help_filter_lod
+        2098283671, // emu_choice_pak_on_detail
+        2098416042, // onscreen_cover_driver_pack_eg
+        2099139259, // macro_press
+        2099763736, // netplay_join_code_title
+        2099856004, // browser_choose_file
+        2100284375, // game_settings_controls_own
+        2101193207, // ra_setup_body
+        2102087581, // crop_preview_screen
+        2102445068, // game_details_under_a_minute
+        2103378602, // storage_internal
+        2106970225, // ingame_hardcore_off_restart
+        2108854953, // reports_subtitle
+        2108972994, // ingame_state_saved
+        2109500763, // stats_driver_system_named
+        2111599884, // stats_driver_yours
+        2112025769, // emulation_frame_skip_help
+        2112711577, // gputrial_why_no_load
+        2112984533, // hotkeys_quit_to_exit_detail
+        2113469729, // ingame_netplay_codes_off
+        2113690094, // crop_how
+        2114121193, // video_codes_joey64
+        2114354037, // texpack_none_for_game
+        2115423308, // picture_rename
+        2116223534, // problem_lost_title
+        2117745214, // ingame_paused_label
+        2118383964, // hotkeys_line_load
+        2118935208, // ra_row_unlock_sound
+        2119471541, // controls_stick_right
+        2119881271, // onscreen_choice_line_battery
+        2120270363, // settings_reset_note_onscreen
+        2120284768, // picture_own_pick_text
+        2120735646, // game_settings_section_changed
+        2120822643, // crop_preview_game
+        2122235450, // texpack_no_game
+        2123087320, // import_choose_ra
+        2123741313, // library_box_art_offline_short
+        2123995549, // video_help_contrast
+        2124854089, // import_copied
+        2125066938, // controls_none
+        2125441192, // ach_lb_running_value
+        2125546244, // touch_help_landscape
+        2125612065, // about_row_share_logs
+        2125665071, // about_renderer_none
+        2126557720, // saves_page_back_up_now
+        2128287485, // saves_page_size_kb
+        2128508846, // ingame_screenshot_folder
+        2128533531, // ingame_gpu_faster_reports
+        2129052145, // emulation_auto_gives_device
+        2130423425, // controls_help_macros
+        2131696745, // game_options_show_again
+        2131776300, // touch_preset_port
+        2131815810, // library_choice_region_other_detail
+        2131837748, // picture_param_mask
+        2131950865, // picture_choice_sides_retroarch
+        2132306636, // extras_button_dpad_right
+        2132358404, // touch_kind_fast_forward
+        2133221480, // ingame_texpack_waits_room
+        2133874232, // video_filter_upscale_only
+        2134411586, // onscreen_choice_size_small
+        2134485964, // game_details_rev
+        2136723700, // onscreen_cover_slow
+        2137814927, // hint_ok
+        2138608024, // hint_share
+        2138688366, // extras_profile_replace_title
+        2138844002, // diagram_dpad
+        2140011461, // controls_help_chip_profiles
+        2141906107, // copy_bad_dump
+        2142313292, // slang_pick_text
+        2142620039, // cheats_count_on
+        2143101771, // controls_row_stick
+        2143444156, // ingame_rewind_seconds
+        2143473146, // controls_players
+        2144472485, // ach_lb_rule_lowest_score
+        2145662314, // controls_touch_reset_layouts_text_game
+        2146292222, // hotkeys_line_undo_save
+        2146644259, // stickfeel_value_default
+    )
+    val strings: List<StringResource> = listOf(
         Res.string.library_choice_betas_hidden_detail,
         Res.string.ra_pop_beaten_line,
         Res.string.video_choice_driver_adreno_only,
@@ -6460,6 +6738,7 @@ internal object ResJvm {
         Res.string.hint_open,
         Res.string.audio_section_sound,
         Res.string.picture_panel_title,
+        Res.string.browser_choose_folder,
         Res.string.controls_help_stick_feel,
         Res.string.datafolder_failed_title,
         Res.string.controls_controller_none_detail,
@@ -6541,6 +6820,7 @@ internal object ResJvm {
         Res.string.onscreen_cover_driver_pack_eg,
         Res.string.macro_press,
         Res.string.netplay_join_code_title,
+        Res.string.browser_choose_file,
         Res.string.game_settings_controls_own,
         Res.string.ra_setup_body,
         Res.string.crop_preview_screen,
@@ -6613,198 +6893,6 @@ internal object ResJvm {
         Res.string.hotkeys_line_undo_save,
         Res.string.stickfeel_value_default,
     )
-    val pluralsKeys: IntArray = intArrayOf(
-        29303334, // firstrun_games
-        60883166, // games_for_changes
-        71889294, // hotkeys_rewind_every
-        140854226, // firstrun_use
-        159052437, // firstrun_n64_games
-        193780554, // texpack_add_title
-        201433469, // reset_changes_go
-        252686262, // library_ago_hours
-        300190230, // texpack_add_them
-        324272017, // library_tab_remove_leave
-        331175462, // raoverlay_match_count
-        381463897, // library_tab_added_games
-        391084342, // ra_seconds
-        394991578, // ra_pop_points
-        417629446, // tpak_folders_n
-        477078836, // onscreen_kinds
-        561326916, // saves_move_kept_aside_note
-        568049628, // fzimport_failed
-        586062329, // settings_search_count
-        593997341, // texpack_add_note_folder
-        625955134, // ach_lb_count
-        630929929, // texpack_add_note_folder_place
-        713262652, // saves_page_restore_help_no_save
-        723329240, // staterq_from
-        749758944, // library_ago_days
-        766077757, // ach_lb_entries
-        786322927, // library_tile_versions
-        792383472, // library_look_gone
-        800422735, // texpack_add_note_file_place
-        809955471, // fzimport_now_in
-        831962342, // import_which_of
-        924603267, // texpack_add_note_file
-        925492098, // game_options_copies
-        954610250, // cheats_folder_count
-        1001489746, // ach_line_all_more_sets
-        1050081134, // saves_restore_screenshots
-        1181293868, // about_checked_days_ago
-        1201241045, // controls_macros_count
-        1211133063, // saves_move_kept_aside
-        1227358441, // search_count
-        1236993566, // progress_hours_left
-        1255633849, // fzimport_names_more
-        1285534961, // import_count_saves
-        1414452138, // game_settings_changed
-        1437552175, // import_count_states
-        1448566770, // about_checked_hours_ago
-        1455310871, // firstrun_found_folders
-        1459310649, // saves_restore_saves
-        1468395372, // fzimport_kept_n
-        1486876371, // library_look_new
-        1503131305, // about_log_sessions
-        1517851251, // texpack_add_fit
-        1519594480, // about_checked_minutes_ago
-        1552286348, // game_options_screenshots
-        1583752371, // game_settings_rows
-        1609961346, // saves_page_restore_help
-        1634737620, // texpack_row_on
-        1676569591, // import_do_the_same
-        1733029188, // library_recovery_days
-        1735881848, // progress_minutes_left
-        1738647418, // library_recovery_hours
-        1757302514, // fzimport_line_states
-        1773649962, // fzimport_of_your_games
-        1775443561, // texpack_why_files_not_copied
-        1792348263, // saves_restore_states
-        1796231350, // about_version_taps_off
-        1798048994, // ra_unsent_text
-        1857113181, // game_options_save_states
-        1859675220, // import_failed_ra
-        1860134974, // ingame_hardcore_cheats_off
-        1860143928, // progress_seconds_left
-        1866028220, // ingame_turbo_press_normally
-        1880047357, // saves_page_empty_slots
-        1904275389, // ra_unsent_title
-        1909189068, // fzimport_more_games
-        1949344822, // macro_frames
-        1949770696, // library_recovery_minutes
-        1953396140, // library_ago_minutes
-        2053729400, // library_tab_games
-        2054666886, // library_tab_folders
-        2069760679, // ach_line_some_more_sets
-        2100015478, // import_what_states
-        2100898236, // about_version_taps_on
-        2135988526, // games_for_remove_note
-        2138494412, // touch_macros_count
-    )
-    val plurals: List<PluralStringResource> = listOf(
-        Res.plurals.firstrun_games,
-        Res.plurals.games_for_changes,
-        Res.plurals.hotkeys_rewind_every,
-        Res.plurals.firstrun_use,
-        Res.plurals.firstrun_n64_games,
-        Res.plurals.texpack_add_title,
-        Res.plurals.reset_changes_go,
-        Res.plurals.library_ago_hours,
-        Res.plurals.texpack_add_them,
-        Res.plurals.library_tab_remove_leave,
-        Res.plurals.raoverlay_match_count,
-        Res.plurals.library_tab_added_games,
-        Res.plurals.ra_seconds,
-        Res.plurals.ra_pop_points,
-        Res.plurals.tpak_folders_n,
-        Res.plurals.onscreen_kinds,
-        Res.plurals.saves_move_kept_aside_note,
-        Res.plurals.fzimport_failed,
-        Res.plurals.settings_search_count,
-        Res.plurals.texpack_add_note_folder,
-        Res.plurals.ach_lb_count,
-        Res.plurals.texpack_add_note_folder_place,
-        Res.plurals.saves_page_restore_help_no_save,
-        Res.plurals.staterq_from,
-        Res.plurals.library_ago_days,
-        Res.plurals.ach_lb_entries,
-        Res.plurals.library_tile_versions,
-        Res.plurals.library_look_gone,
-        Res.plurals.texpack_add_note_file_place,
-        Res.plurals.fzimport_now_in,
-        Res.plurals.import_which_of,
-        Res.plurals.texpack_add_note_file,
-        Res.plurals.game_options_copies,
-        Res.plurals.cheats_folder_count,
-        Res.plurals.ach_line_all_more_sets,
-        Res.plurals.saves_restore_screenshots,
-        Res.plurals.about_checked_days_ago,
-        Res.plurals.controls_macros_count,
-        Res.plurals.saves_move_kept_aside,
-        Res.plurals.search_count,
-        Res.plurals.progress_hours_left,
-        Res.plurals.fzimport_names_more,
-        Res.plurals.import_count_saves,
-        Res.plurals.game_settings_changed,
-        Res.plurals.import_count_states,
-        Res.plurals.about_checked_hours_ago,
-        Res.plurals.firstrun_found_folders,
-        Res.plurals.saves_restore_saves,
-        Res.plurals.fzimport_kept_n,
-        Res.plurals.library_look_new,
-        Res.plurals.about_log_sessions,
-        Res.plurals.texpack_add_fit,
-        Res.plurals.about_checked_minutes_ago,
-        Res.plurals.game_options_screenshots,
-        Res.plurals.game_settings_rows,
-        Res.plurals.saves_page_restore_help,
-        Res.plurals.texpack_row_on,
-        Res.plurals.import_do_the_same,
-        Res.plurals.library_recovery_days,
-        Res.plurals.progress_minutes_left,
-        Res.plurals.library_recovery_hours,
-        Res.plurals.fzimport_line_states,
-        Res.plurals.fzimport_of_your_games,
-        Res.plurals.texpack_why_files_not_copied,
-        Res.plurals.saves_restore_states,
-        Res.plurals.about_version_taps_off,
-        Res.plurals.ra_unsent_text,
-        Res.plurals.game_options_save_states,
-        Res.plurals.import_failed_ra,
-        Res.plurals.ingame_hardcore_cheats_off,
-        Res.plurals.progress_seconds_left,
-        Res.plurals.ingame_turbo_press_normally,
-        Res.plurals.saves_page_empty_slots,
-        Res.plurals.ra_unsent_title,
-        Res.plurals.fzimport_more_games,
-        Res.plurals.macro_frames,
-        Res.plurals.library_recovery_minutes,
-        Res.plurals.library_ago_minutes,
-        Res.plurals.library_tab_games,
-        Res.plurals.library_tab_folders,
-        Res.plurals.ach_line_some_more_sets,
-        Res.plurals.import_what_states,
-        Res.plurals.about_version_taps_on,
-        Res.plurals.games_for_remove_note,
-        Res.plurals.touch_macros_count,
-    )
-    fun string(id: StrId): StringResource {
-        val at = stringsKeys.binarySearch(id.value)
-        require(at >= 0) { "unknown shared resource id ${id.value}" }
-        return strings[at]
-    }
-
-    fun plural(id: PluralId): PluralStringResource {
-        val at = pluralsKeys.binarySearch(id.value)
-        require(at >= 0) { "unknown shared resource id ${id.value}" }
-        return plurals[at]
-    }
-
-    /** Float format specs (%1$.1f) by Str id hash: (argument index, precision) pairs. */
-    val stringFloatFormats: Map<Int, List<Pair<Int, Int>>> = mapOf(
-        332213928 to listOf(1 to 1),
-        382480955 to listOf(1 to 1),
-    )
-    /** Float format specs by Plurals id hash, as above. */
-    val pluralFloatFormats: Map<Int, List<Pair<Int, Int>>> = emptyMap()
 }
+
 

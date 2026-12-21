@@ -32,14 +32,27 @@ class AndroidUrlOpener(private val context: Context) : UrlOpener {
 
 /** Needs an Activity context, as AndroidUrlOpener does. */
 class AndroidShareService(private val context: Context) : ShareService {
-    override fun shareFile(file: java.io.File, mime: String, title: String?) {
+    /** Item 7 section 8: a picked folder's document as it is; own storage through the FileProvider. */
+    override fun shareDocument(ref: String, mime: String, subject: String?) {
+        if (ref.startsWith("content://")) {
+            runCatching {
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType(mime)
+                    .putExtra(android.content.Intent.EXTRA_STREAM, android.net.Uri.parse(ref))
+                    .apply { if (subject != null) putExtra(android.content.Intent.EXTRA_SUBJECT, subject) }
+                    .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                context.startActivity(android.content.Intent.createChooser(send, null)
+                    .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            }
+        } else shareFile(java.io.File(ref), mime, subject)
+    }
+    override fun shareFile(file: java.io.File, mime: String, subject: String?) {
         // getUriForFile throws for a file outside the provider paths; the
         // hand-rolled share this replaces caught that too.
         runCatching {
             val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".launch", file)
             val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType(mime)
                 .putExtra(android.content.Intent.EXTRA_STREAM, uri)
-                .apply { if (title != null) putExtra(android.content.Intent.EXTRA_SUBJECT, title) }
+                .apply { if (subject != null) putExtra(android.content.Intent.EXTRA_SUBJECT, subject) }
                 .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
             context.startActivity(android.content.Intent.createChooser(send, null)
                 .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION))
