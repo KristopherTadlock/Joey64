@@ -85,7 +85,7 @@ Nearly all shared.
 - The popup host `JoeyDialog`, back and lifecycle seams, the in-app keyboard and the folder and file browser: item 6.
 - The library, per-game pages (`GameSettingsScreen`), first run and imports, `LibraryModel`, `GameLauncher`, the
   data-folder move and backups' logic, and `SettingsStore`/`LauncherSettings`: item 7. Item 8 calls them.
-- Pad events, pad identity, rumble output, capture of a pressed button, hotplug: item 5. Item 8 uses item 5's pad seam.
+- Pad events, pad identity, rumble output, capture of a pressed button, hotplug: item 5. Item 8 uses item 5's pad seam. How a player's controller choice is saved (controller binding): separate controller binding work, platform-local, not in this design (05 §5).
 - The touch controls editor (`TouchEditor`, `TouchScreens.kt:241` on) and the in-game popups' drawing: item 10.
 - What Video rows do on Linux (renderer Auto, shaders, texture-pack conversion, previews, rotation, BFI rates): item 11.
 - RetroAchievements client, updater, reports, logs and state requests' logic: item 12.
@@ -219,7 +219,7 @@ Controls rows:
 | Header | All games / game chip, Player 1-4, Hotkeys, Connecting tabs | Same | |
 | Player chips | Auto map, View controller, Profiles | Same | Layouts and face buttons from item 5's pad seam |
 | Player chips | Touch controls (Player 1) | Linux way | Shown when `touchscreen`, as `ControlsScreen.kt:539` does with `Tv.hasTouch`: the ARC-D shows it, the ARC-S does not |
-| Player › Controller | Controller | Linux way | Device list from item 5 (SDL GUID and name); bindings per platform (D10) |
+| Player › Controller | Controller | Linux way | The controller list comes from item 5's device facts (identity, name, built in or external, connect and disconnect); how the choice is saved is the separate controller binding work's, platform-local and off the SD card (Kristopher, 2026-12-21; 05 §5) |
 | Player › Buttons, D-pad and C, Stick | every binding row, C buttons, Hold for C, Stick, Dead zone, Stick feel | Same | Key codes are Android's numbers on both (`PadKeys.kt`) |
 | Player › Pak | Pak, Transfer Pak setup, Bio Sensor | Same | Game Boy folders from item 6's browser |
 | Player › Extras | Rumble on | Same | "This device" shown when `deviceMotor` (today `ControlsScreen.kt:564-570`, :791-797) |

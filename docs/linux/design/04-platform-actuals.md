@@ -73,7 +73,7 @@ Shared-core share: by section 1's file list and the changes below, an estimate o
 
 - The folder and file browser that picks folders: item 6. This item defines what a pick returns.
 - `PlatformBackHandler` and the window token (`PlatformUiJvm.kt:20, 29`): item 6. `rememberKeySender` and `rememberLeaveTouchMode` (`:23, 26`): item 5, which owns the input path they feed.
-- Pad identity (seam 5) and the `device` entries of the controls files: item 5. This item supplies the per-platform mechanism item 5 uses.
+- Pad identity (seam 5): item 5. Controller bindings (each player's `device` in the controls files, `controls/seen.txt`, `shared_prefs/sticks.xml` and the like): not in this design; Kristopher decided on 2026-12-21 that they are platform-local and off the SD card, and separate controller binding work designs them (05 §5).
 - Moving `DataFolder`, `DataFolders`, `RomFolders`, the scan, `SettingsStore`, `AppBackup` and `SettingsMirror` into shared code and onto these seams: item 7 (library, data folder, backups) and item 8 (settings). This item makes only the changes in §13.
 - Switching each `BitmapFactory` call site to the codec: the item that moves the file (7 for box art and covers, 9 for states, 10 for screenshots and the held picture, 11 for previews and overlays).
 - Texture packs' descriptor hand-off (`NativeFdSpace.kt:18-35`, used only by `TexturePacks.kt:728`): item 11.
@@ -140,7 +140,7 @@ The data folder: Joey64's own storage is `<root>/files` exactly as Android's `Da
 
 Types map 1:1 to the interface's getters; `<null name=".."/>` is read as absent. Text is XML-escaped (`&amp; &lt; &gt; &quot; &apos;` and numeric references for control characters); floats use `Float.toString`. The reader is a small purpose-built pull parser for this format (no JAXP, so item 14's trimmed JRE needs no `java.xml` module), with a size cap and a strict element set; anything else makes the file damaged.
 
-Why this format and not another. The alternatives were JSON per store, Java `Properties`, or one SQLite table. The XML wins on the one thing that matters for D7: a `shared_prefs` file copied from an Android install to a Linux one, or back, reads the same on both. That is not hypothetical: firmware copiers move `shared_prefs` between installs (`NanoEmuSync.cpp:51`), and the settings that live there (stick calibration per pad, `device` flags, `ra_settings`, `states`) are exactly what such a copy carries. JSON or Properties would make every such copy silently empty on the other platform and need a converter in each copier. The cost of XML is about 250 lines and a golden test; the file is not byte-identical to Android's (Android writes in its own map order), only format-identical, which is what readers need.
+Why this format and not another. The alternatives were JSON per store, Java `Properties`, or one SQLite table. The XML wins on the one thing that matters for D7: a `shared_prefs` file copied from an Android install to a Linux one, or back, reads the same on both. That is not hypothetical: firmware copiers move `shared_prefs` between installs (`NanoEmuSync.cpp:51`), and the settings that live there (`device` flags, `ra_settings`, `states`; controller bindings such as `sticks.xml` are platform-local and not this design's, 05 §5) are exactly what such a copy carries. JSON or Properties would make every such copy silently empty on the other platform and need a converter in each copier. The cost of XML is about 250 lines and a golden test; the file is not byte-identical to Android's (Android writes in its own map order), only format-identical, which is what readers need.
 
 Semantics follow the interface contract (`KeyValueStore.kt:3-12`) and Android's implementation:
 
@@ -194,7 +194,7 @@ The Android actual wraps today's functions unchanged (`RomFolders.kt:53-93`, `Da
 
 ### 7. Per-platform values (port design §7.5)
 
-A value that names something on one platform (a folder, a file, a pad) is written only by that platform and kept intact by the other. One naming rule for every file:
+A value that names something on one platform (a folder or a file) is written only by that platform and kept intact by the other. One naming rule for every file:
 
 - **Flat stores** (DataStore, SharedPreferences): Linux uses the Android key plus `_linux`. Android's keys do not change.
 - **JSON objects**: Linux puts its values in a `"linux"` object inside the object that holds Android's. Android's keys stay where they are.
@@ -210,9 +210,10 @@ Every platform value Joey64 writes today:
 | `video/slang/folder.json`, `video/overlays/folder.json` | `uri`, `name` | `linux: {uri, name}` | backups, settings copy |
 | `video/slang/index.json`, `video/overlays/index.json` | `uri` (cache key) | same key, own value | a cache: a mismatch rescans, as today (`Slang.kt:47`) |
 | `controls/all.json`, `controls/games/*.json` player | `gbGame`, `gbSave` (`ControlsModel.kt:232-233`) | `linux: {gbGame, gbSave}` | backups, settings copy |
-| same, player `device`, `controls/seen.txt`, `shared_prefs/sticks.xml` | descriptors | item 5 | backups, settings copy |
 | `launcher.json` in a backup or the settings copy | `gb_folders` | `linux: {gb_folders}` | backups, settings copy |
 | `video/texpacks/folders.json` | `uri` | own value, same key | never (`AppBackup.kt:99`) |
+
+Controller bindings (which pad each player uses, and what is kept about pads for that) are not in this table and not under this rule: Kristopher decided on 2026-12-21 that they are platform-local system settings, kept in each platform's own app storage, not in the data folder and not shared between Linux and Android. Separate controller binding work owns which files and keys count as bindings and keeping them off the card; this design adds no per-platform values for them (05 §5).
 
 `launcher.json` is built fresh from the store on each backup (`AppBackup.kt:200-213`), so keeping the other platform's part needs a local home: on restore or bring-in, the other platform's part of `launcher.json` is saved in `shared_prefs/settings_mirror.xml` key `foreign_launcher` (a JSON string, capped at 64 KB), and on write it is put back. `GameBoyFolders.write/read` (`GameBoyFolders.kt:19-27`) keep validating Android's list; a Linux list is validated as absolute paths without `..` segments, under the same 512 cap. The settings copy's removal rule (`SettingsMirror.kt:122-124`) is unchanged: whole files are mirrored, and the per-platform values inside them survive because every writer merges.
 
