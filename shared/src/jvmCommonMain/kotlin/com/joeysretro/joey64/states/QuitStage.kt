@@ -41,7 +41,7 @@ object QuitStage {
 
     /** The save names with a quit save staged (the newest, or only older ones). */
     fun waiting(dirs: AppDirs): List<String> = waitingIn(rootOf(dirs), File(dirs.files, OLDER))
-    internal fun waitingIn(root: File, olderRoot: File? = null): List<String> =
+    fun waitingIn(root: File, olderRoot: File? = null): List<String> =
         ((root.listFiles() ?: emptyArray()).filter { read(it) != null }.map { it.name } +
             (olderRoot?.listFiles() ?: emptyArray()).filter { olderIn(it).isNotEmpty() }.map { it.name }).distinct().sorted()
 

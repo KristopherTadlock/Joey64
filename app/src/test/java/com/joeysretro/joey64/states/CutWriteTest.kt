@@ -53,7 +53,7 @@ class CutWriteTest {
             val dir = File(root, "states").apply { mkdirs() }
             val old = File(dir, "Mario.state.old").apply { writeText("previous") }
             val space = object : FileSpace by DirSpace(root) {
-                override fun rename(path: List<String>, newName: String): Boolean {
+                override fun recoverOld(dir: List<String>, name: String): Boolean {
                     if (throws) throw SecurityException("access revoked")
                     return false
                 }

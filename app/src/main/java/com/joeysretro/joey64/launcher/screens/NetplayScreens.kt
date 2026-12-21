@@ -620,10 +620,10 @@ private fun KeyCap(label: String, modifier: Modifier, word: Boolean = false, onC
  */
 @Composable
 fun NetplayRoomPopups(model: LibraryModel) {
-    val context = LocalContext.current
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     val state = PlayTogether.state.collectAsStateWithLifecycle().value
     val go = PlayTogether.go.collectAsStateWithLifecycle().value
-    LaunchedEffect(go) { go?.let { model.netplayGo(com.joeysretro.joey64.launcher.ports.Netplay.Go(it.md5, it.join, it.name, it.key)) { s -> com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).games.start(s) } } }
+    LaunchedEffect(go) { go?.let { model.netplayGo(com.joeysretro.joey64.launcher.ports.Netplay.Go(it.md5, it.join, it.name, it.key)) { s -> platform.games.start(s) } } }
     when (state) {
         is PlayTogether.Hosting -> YourRoom(model, state)
         is PlayTogether.InRoom -> TheirRoom(state, model.netPlaces(state.game.md5))
@@ -681,7 +681,7 @@ private fun PlayerRow(n: Int, p: PlayTogether.Player?, line: String?, modifier: 
 
 @Composable
 private fun YourRoom(model: LibraryModel, s: PlayTogether.Hosting) {
-    val context = LocalContext.current
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     val c = JoeyTheme.colors
     val words = rememberWords()
     // Focus follows the player X moved (2026-11-10), so X again moves the same player on.
@@ -751,7 +751,7 @@ private fun YourRoom(model: LibraryModel, s: PlayTogether.Hosting) {
             }, right = {
                 com.joeysretro.joey64.launcher.components.SectionLabel(resString(Str.netplay_section_room))
                 JoeyRow(resString(Str.netplay_start_game), land("start"), detail = resString(Str.netplay_start_game_detail), sideways = true, onFocused = seen("start")) {
-                    model.netplayStartHosted { com.joeysretro.joey64.platform.AndroidJoeyPlatform(context).games.start(it) }
+                    model.netplayStartHosted { platform.games.start(it) }
                 }
                 val canList = s.reach == PlayTogether.Reach.Anywhere
                 val who = resString(Str.netplay_who_can_join)

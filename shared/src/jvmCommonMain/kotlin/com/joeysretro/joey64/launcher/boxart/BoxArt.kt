@@ -194,7 +194,7 @@ class BoxArt(private val platform: JoeyPlatform, private val db: LibraryDb, priv
         return run.done()
     }
 
-    internal class CoverRun(private val ours: Int, private val total: Int) {
+    class CoverRun(private val ours: Int, private val total: Int) {
         var downloaded = 0
         var none = 0
         var failed = 0

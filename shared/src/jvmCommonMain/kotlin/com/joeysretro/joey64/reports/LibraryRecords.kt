@@ -74,7 +74,7 @@ object LibraryRecords {
         return safeScanError(c.javaClass.simpleName + ": " + c.message.orEmpty())
     }
 
-    internal fun safeScanError(raw: String): String {
+    fun safeScanError(raw: String): String {
         val type = raw.substringBefore(':')
         if (type !in SCAN_ERRORS) return "ScanError"
         val detail = raw.substringAfter(": ", "")
@@ -117,12 +117,12 @@ object LibraryRecords {
      * What's left out, without names (2026-12-01, release audit: the names weren't on What's
      * sent): each file as its kind only, ".rar" or "[zip, 25.3 MB] .z64", counted ("x3"); subfolders not at all.
      */
-    internal fun nameless(otherFiles: List<String>, notRoms: List<String>, failed: List<String>) = JSONObject().apply {
+    fun nameless(otherFiles: List<String>, notRoms: List<String>, failed: List<String>) = JSONObject().apply {
         put("other", kinds(otherFiles, tags = false)); put("dirs", JSONArray()); put("notRom", kinds(notRoms)); put("failed", kinds(failed))
     }
 
     /** "Zelda.rar" -> ".rar"; "[zip, 25.3 MB] Ocarina.z64" -> "[zip, 25.3 MB] .z64"; no extension -> "(none)". */
-    internal fun kindOnly(s: String, tags: Boolean = true): String {
+    fun kindOnly(s: String, tags: Boolean = true): String {
         val tag = TAG_RE.find(s)
         val name = if (tag != null) s.substring(tag.value.length) else s
         val dot = name.lastIndexOf('.')
@@ -179,7 +179,7 @@ object LibraryRecords {
     private val COUNT_RE = Regex(" x(\\d{1,7})$")
 
     /** A kept record's names made nameless (records kept by 0.2.10.x testers had file and folder names). */
-    internal fun nameless(names: JSONObject, record: JSONObject? = null): JSONObject {
+    fun nameless(names: JSONObject, record: JSONObject? = null): JSONObject {
         fun list(k: String) = names.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
         // Old records may lack totals. Preserve small grouped samples, never arbitrary numbers.
         fun limit(key: String) = record?.optInt(key, MAX_NAMES)?.coerceIn(0, 1_000_000) ?: MAX_NAMES
@@ -219,7 +219,7 @@ object LibraryRecords {
     // A progress update may have been replaced by a failure while the POST was in flight.
     // Compare the stored bytes as text under the same lock as keep, without re-encoding JSON.
     @Synchronized
-    internal fun finish(pending: File, sent: File, snapshot: Pending, code: Int) {
+    fun finish(pending: File, sent: File, snapshot: Pending, code: Int) {
         if (code != 204 && code != 400 && code != 413) return
         if (!pending.isFile || pending.readText() != snapshot.raw) return
         if (code == 204) ReportFiles.write(sent, snapshot.raw)

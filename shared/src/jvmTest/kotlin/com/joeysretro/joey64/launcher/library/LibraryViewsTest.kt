@@ -74,7 +74,7 @@ class LibraryViewsTest {
     }
 
     @Test fun playerTableParsesTheShippedAsset() {
-        val table = LibraryViews.parsePlayers(File("src/main/assets/n64-players.tsv").readText())
+        val table = LibraryViews.parsePlayers(File("../app/src/main/assets/n64-players.tsv").readText())
         // Mario Kart 64 (USA) and GoldenEye 007 (USA) take four, Super Mario 64 (USA) one (CRCs as the Thor's library has them).
         assertEquals(4, table["434389C1"])
         assertEquals(4, table["B6330846"])
