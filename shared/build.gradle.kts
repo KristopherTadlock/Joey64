@@ -1,4 +1,19 @@
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.tasks.OutputDirectory
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+/**
+ * The Compose-resources generator as a task with a declared output
+ * directory, so `generateComposeResources.flatMap { it.outputDirectory }`
+ * is a provider that carries the task dependency to every consumer.
+ * (A plain Exec task's outputs, reached through flatMap over a bare
+ * layout directory, carry no dependency: from a clean build the CMP
+ * resource tasks ran NO-SOURCE before the generator ever ran.)
+ */
+abstract class GenerateComposeResources : Exec() {
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+}
 
 // The shared module (docs/linux-port-design.md sections 4.2 and 4.7): the UI and
 // feature logic both platforms run, in jvmCommonMain (both targets are JVM
@@ -22,12 +37,12 @@ plugins {
 // Compose resources are generated from the Android res/values* files, the one
 // source of truth translators edit, into the JVM target only: Android keeps
 // reading its own resources and no generated copy is packaged in the APK.
-val generateComposeResources by tasks.registering(Exec::class) {
+val generateComposeResources by tasks.registering(GenerateComposeResources::class) {
     val resDir = layout.projectDirectory.dir("../app/src/main/res")
     val outDir = layout.buildDirectory.dir("generated/joeyComposeResources")
+    outputDirectory.set(outDir)
     inputs.dir(resDir)
     inputs.file(layout.projectDirectory.file("../devtools/gen-compose-resources.py"))
-    outputs.dir(outDir)
     // Python 3 generates the JVM Compose resources (and only those: the
     // task wiring below keeps it out of Android builds entirely). On
     // Windows the py launcher comes first and the Microsoft Store stub
@@ -65,7 +80,13 @@ compose.resources {
     publicResClass = false
     packageOfResClass = "com.joeysretro.joey64.shared.generated.resources"
     generateResClass = always
-    customDirectory("jvmMain", layout.buildDirectory.dir("generated/joeyComposeResources"))
+    // The generator task's own output provider, not a bare directory:
+    // every consumer CMP wires (convertXmlValueResourcesForJvmMain,
+    // copyNonXmlValueResourcesForJvmMain, the accessors, processResources)
+    // then depends on the generator through the provider. A bare
+    // layout.buildDirectory.dir(...) carries no task dependency, and a
+    // hand-maintained dependsOn list missed copyNonXmlValueResources.
+    customDirectory("jvmMain", generateComposeResources.flatMap { it.outputDirectory })
 }
 
 
@@ -109,6 +130,7 @@ kotlin {
                     exclude(group = "org.jetbrains.compose.ui", module = "ui-backhandler")
                 }
                 implementation(libs.commons.compress)
+                implementation(libs.datastore.preferences.core)
                 implementation(libs.xz)
                 compileOnly(libs.org.json)
             }
@@ -126,6 +148,7 @@ kotlin {
             dependsOn(jvmCommonMain)
             dependencies {
                 implementation(libs.org.json)
+                implementation(libs.sqlite.jdbc)
                 // Only the JVM target carries generated Compose resources in
                 // PR 1; Android reads its own res/values and must not gain
                 // the resources runtime in the APK.
@@ -164,27 +187,23 @@ android {
     lint { disable += "MissingTranslation" }
 }
 
-// Only the JVM target consumes the generated resources, so only its tasks
-// depend on the generator: Android builds (assembleDebug/Release, bundlePlay)
-// never run Python. The earlier contains() matching also caught the
-// Android/Common resource tasks and made every Android build need it.
-tasks.matching {
-    it.name in setOf(
-        "convertXmlValueResourcesForJvmMain",
-        "generateResourceAccessorsForJvmMain",
-        "compileKotlinJvm",
-        "jvmProcessResources",
-    )
-}.configureEach { dependsOn(generateComposeResources) }
+// Only the JVM target consumes the generated resources, and the
+// customDirectory provider above is what makes its tasks depend on the
+// generator: Android builds (assembleDebug/Release, bundlePlay) never
+// run Python.
 
-// Compile and test against the coroutines that ships: CMP/lifecycle
-// transitives request 1.8.0, :app pins the APK to 1.7.3, and without the
-// same pin here shared code would compile/test on 1.8.0 and could use an
-// API that is absent on device.
-configurations.configureEach {
+// Compile and test against the coroutines that ships (1.8.0, pinned
+// strictly in :app too): CMP/lifecycle request 1.8.0, DataStore 1.7.3.
+// The KMP source-set DSL has no constraints block, so this is a force --
+// but scoped to compile/runtime classpaths only, not every configuration:
+// tool classpaths (Kotlin compiler plugins and the like) resolve their
+// own coroutines untouched.
+configurations.matching {
+    it.name.endsWith("CompileClasspath") || it.name.endsWith("RuntimeClasspath")
+}.configureEach {
     resolutionStrategy {
-        force("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3")
-        force("org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.7.3")
-        force("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
+        force("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.0")
+        force("org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.8.0")
+        force("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.0")
     }
 }

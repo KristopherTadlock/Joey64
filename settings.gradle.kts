@@ -5,4 +5,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "joey64"
-include(":shared", ":app")
+include(":shared", ":app", ":linuxApp")

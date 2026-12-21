@@ -1,0 +1,618 @@
+/* libjoey64shell.so: the narrow SDL2/EGL/DRM shim for Sdl.kt
+ * (docs/linux/design/01-shell-proof.md section 2). Called only from the
+ * shell thread, except wake(). */
+#define _GNU_SOURCE
+#include <jni.h>
+#include <SDL.h>
+#include <SDL_syswm.h>
+#include <dlfcn.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+#include <time.h>
+
+/* GLES entry points are resolved through SDL_GL_GetProcAddress so this
+ * file needs no GLES headers and links no GL library: on the handheld
+ * image there is EGL/GLES only, no libGL. */
+typedef unsigned int GLenum;
+typedef unsigned int GLuint;
+typedef int GLint;
+typedef int GLsizei;
+typedef float GLfloat;
+typedef unsigned char GLboolean;
+typedef char GLchar;
+
+#define GL_TEXTURE_2D 0x0DE1
+#define GL_RGBA 0x1908
+#define GL_UNSIGNED_BYTE 0x1401
+#define GL_FRAMEBUFFER 0x8D40
+#define GL_COLOR_ATTACHMENT0 0x8CE0
+#define GL_DEPTH_STENCIL_ATTACHMENT 0x821A
+#define GL_DEPTH24_STENCIL8 0x88F0
+#define GL_RENDERBUFFER 0x8D41
+#define GL_TEXTURE_MIN_FILTER 0x2801
+#define GL_TEXTURE_MAG_FILTER 0x2800
+#define GL_TEXTURE_WRAP_S 0x2802
+#define GL_TEXTURE_WRAP_T 0x2803
+#define GL_LINEAR 0x2601
+#define GL_CLAMP_TO_EDGE 0x812F
+#define GL_TRIANGLE_STRIP 0x0005
+#define GL_ARRAY_BUFFER 0x8892
+#define GL_STATIC_DRAW 0x88E4
+#define GL_FLOAT 0x1406
+#define GL_FALSE 0
+#define GL_TRUE 1
+#define GL_COLOR_BUFFER_BIT 0x00004000
+#define GL_BLEND 0x0BE2
+#define GL_DEPTH_TEST 0x0B71
+#define GL_STENCIL_TEST 0x0B90
+#define GL_SCISSOR_TEST 0x0C11
+#define GL_VIEWPORT 0x0BA2
+
+static void *gl_proc(const char *name) { return SDL_GL_GetProcAddress(name); }
+#define GLFN(ret, name, args) typedef ret (*name##_fn) args; static name##_fn p_##name
+GLFN(void, glGenTextures, (GLsizei, GLuint *));
+GLFN(void, glBindTexture, (GLenum, GLuint));
+GLFN(void, glTexParameteri, (GLenum, GLenum, GLint));
+GLFN(void, glTexImage2D, (GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void *));
+GLFN(void, glTexSubImage2D, (GLenum, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, const void *));
+GLFN(void, glDeleteTextures, (GLsizei, const GLuint *));
+GLFN(void, glGenFramebuffers, (GLsizei, GLuint *));
+GLFN(void, glBindFramebuffer, (GLenum, GLuint));
+GLFN(void, glFramebufferTexture2D, (GLenum, GLenum, GLenum, GLuint, GLint));
+GLFN(void, glDeleteFramebuffers, (GLsizei, const GLuint *));
+GLFN(void, glGenRenderbuffers, (GLsizei, GLuint *));
+GLFN(void, glBindRenderbuffer, (GLenum, GLuint));
+GLFN(void, glRenderbufferStorage, (GLenum, GLenum, GLsizei, GLsizei));
+GLFN(void, glFramebufferRenderbuffer, (GLenum, GLenum, GLenum, GLuint));
+GLFN(void, glDeleteRenderbuffers, (GLsizei, const GLuint *));
+GLFN(GLuint, glCreateShader, (GLenum));
+GLFN(void, glShaderSource, (GLuint, GLsizei, const GLchar *const *, const GLint *));
+GLFN(void, glCompileShader, (GLuint));
+GLFN(GLuint, glCreateProgram, (void));
+GLFN(void, glAttachShader, (GLuint, GLuint));
+GLFN(void, glLinkProgram, (GLuint));
+GLFN(void, glUseProgram, (GLuint));
+GLFN(GLint, glGetAttribLocation, (GLuint, const GLchar *));
+GLFN(GLint, glGetUniformLocation, (GLuint, const GLchar *));
+GLFN(void, glUniform1i, (GLint, GLint));
+GLFN(void, glUniformMatrix4fv, (GLint, GLsizei, GLboolean, const GLfloat *));
+GLFN(void, glEnableVertexAttribArray, (GLuint));
+GLFN(void, glDisableVertexAttribArray, (GLuint));
+GLFN(void, glVertexAttribPointer, (GLuint, GLint, GLenum, GLboolean, GLsizei, const void *));
+GLFN(void, glDrawArrays, (GLenum, GLint, GLsizei));
+GLFN(void, glViewport, (GLint, GLint, GLsizei, GLsizei));
+GLFN(void, glClearColor, (GLfloat, GLfloat, GLfloat, GLfloat));
+GLFN(void, glClear, (unsigned int));
+GLFN(void, glDisable, (GLenum));
+GLFN(void, glGetIntegerv, (GLenum, GLint *));
+GLFN(const unsigned char *, glGetString, (GLenum));
+GLFN(void, glReadPixels, (GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void *));
+#undef GLFN
+
+static int load_gl(void) {
+#define LOAD(name) p_##name = (name##_fn)gl_proc(#name); if (!p_##name) return 0
+    LOAD(glGenTextures); LOAD(glBindTexture); LOAD(glTexParameteri);
+    LOAD(glTexImage2D); LOAD(glTexSubImage2D); LOAD(glDeleteTextures);
+    LOAD(glGenFramebuffers); LOAD(glBindFramebuffer);
+    LOAD(glFramebufferTexture2D); LOAD(glDeleteFramebuffers);
+    LOAD(glGenRenderbuffers); LOAD(glBindRenderbuffer);
+    LOAD(glRenderbufferStorage); LOAD(glFramebufferRenderbuffer);
+    LOAD(glDeleteRenderbuffers);
+    LOAD(glCreateShader); LOAD(glShaderSource); LOAD(glCompileShader);
+    LOAD(glCreateProgram); LOAD(glAttachShader); LOAD(glLinkProgram);
+    LOAD(glUseProgram); LOAD(glGetAttribLocation);
+    LOAD(glGetUniformLocation); LOAD(glUniform1i);
+    LOAD(glUniformMatrix4fv); LOAD(glEnableVertexAttribArray);
+    LOAD(glDisableVertexAttribArray); LOAD(glVertexAttribPointer);
+    LOAD(glDrawArrays); LOAD(glViewport); LOAD(glClearColor);
+    LOAD(glClear); LOAD(glDisable); LOAD(glGetIntegerv); LOAD(glGetString);
+    LOAD(glReadPixels);
+#undef LOAD
+    return 1;
+}
+
+static SDL_Window *g_window;
+static SDL_GLContext g_context;
+static Uint32 g_wake_event;
+static GLuint g_quad_program;
+static GLuint g_raster_texture;
+static int g_raster_w, g_raster_h;
+
+static void throw(JNIEnv *env, const char *message) {
+    jclass cls = (*env)->FindClass(env, "java/lang/IllegalStateException");
+    if (cls) (*env)->ThrowNew(env, cls, message);
+}
+
+static long long now_us(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec * 1000000LL + ts.tv_nsec / 1000;
+}
+
+/* --- the GLX shim (design section 3 fallback) ---
+ * Skiko 0.9.4.2 has no assembled-interface entry point; Skia assembles
+ * its GL interface through glXGetProcAddress. These exports forward to
+ * eglGetProcAddress so the interface is built from the EGL/GLES context
+ * SDL created. The supervisor LD_PRELOADs this library so the symbols
+ * win over any libGL; on a KMS image there is no libGL to win over. */
+typedef void *(*egl_get_proc_fn)(const char *);
+static egl_get_proc_fn resolve_egl_get_proc(void) {
+    static egl_get_proc_fn fn;
+    if (!fn) {
+        fn = (egl_get_proc_fn)dlsym(RTLD_DEFAULT, "eglGetProcAddress");
+        if (!fn) {
+            void *egl = dlopen("libEGL.so.1", RTLD_NOW | RTLD_GLOBAL);
+            if (egl) fn = (egl_get_proc_fn)dlsym(egl, "eglGetProcAddress");
+        }
+    }
+    return fn;
+}
+void *glXGetProcAddress(const unsigned char *name) {
+    egl_get_proc_fn fn = resolve_egl_get_proc();
+    void *result = fn ? fn((const char *)name) : NULL;
+    if (getenv("JOEY64_GL_DEBUG"))
+        fprintf(stderr, "joey64: glXGetProcAddress(%s) -> %p\n", name, result);
+    return result;
+}
+void *glXGetProcAddressARB(const unsigned char *name) {
+    return glXGetProcAddress(name);
+}
+/* Skia checks a GLX context is current before assembling its interface;
+ * the current context is SDL's EGL one, so answer with a dummy. The
+ * other glX entry points Skiko references report failure: no X11
+ * context is ever created. */
+void *glXGetCurrentContext(void) { return (void *)1; }
+void *glXChooseFBConfig(void) { return NULL; }
+void *glXChooseVisual(void) { return NULL; }
+void *glXCreateContext(void) { return NULL; }
+long glXCreatePbuffer(void) { return 0; }
+void glXDestroyContext(void) {}
+void glXDestroyPbuffer(void) {}
+void *glXGetVisualFromFBConfig(void) { return NULL; }
+long glXMakeCurrent(void) { return 0; }
+void glXSwapBuffers(void) {}
+
+#define JNI_FN(name) Java_com_joeysretro_joey64_linux_shell_Sdl_##name
+
+/* Launcher window (game=0) and game window (game=1, design 03 section 3).
+ * The game window carries the OpenGL or Vulkan flag and no shell GL context:
+ * the host creates its context on its own thread through the ops seam
+ * (sdl_window_linux.cpp). Game mode also inits audio and haptics. GL
+ * attributes are the shared egl_config.h table (RGBA8, depth 24 for the
+ * game, stencil 8, ES 3.x; the host tries the minor versions). */
+static jlong open_window(JNIEnv *env, jint flags, jint width, jint height,
+                         int game, int vulkan) {
+    Uint32 subsystems = SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS;
+    if (game) subsystems |= SDL_INIT_AUDIO | SDL_INIT_HAPTIC;
+    if (SDL_Init(subsystems) != 0) {
+        char msg[512];
+        snprintf(msg, sizeof msg, "SDL_Init failed: %s", SDL_GetError());
+        throw(env, msg);
+        return -1;
+    }
+    const char *driver = SDL_GetCurrentVideoDriver();
+    /* Fail with a message, not a black screen, when the driver is not
+     * kmsdrm and no override is set (design section 2). */
+    if ((!driver || strcmp(driver, "kmsdrm") != 0) && !(flags & 1)) {
+        char msg[512];
+        snprintf(msg, sizeof msg,
+                 "SDL video driver is '%s', not kmsdrm; set JOEY64_ALLOW_DESKTOP=1 for host testing",
+                 driver ? driver : "(none)");
+        throw(env, msg);
+        SDL_Quit();
+        return -1;
+    }
+    if (!vulkan) {
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+        SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
+        SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
+        SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
+        SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 8);
+        SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8); /* Skia / host need it */
+        SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, game ? 24 : 0);
+        SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+    }
+
+    Uint32 window_flags = vulkan ? SDL_WINDOW_VULKAN : SDL_WINDOW_OPENGL;
+    int w = width, h = height;
+    if (w <= 0 || h <= 0) {
+        window_flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
+        SDL_DisplayMode mode;
+        if (SDL_GetCurrentDisplayMode(0, &mode) == 0) { w = mode.w; h = mode.h; }
+        else { w = 640; h = 480; }
+    }
+    if (flags & 2) window_flags |= SDL_WINDOW_HIDDEN;
+    g_window = SDL_CreateWindow("Joey64", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED,
+                                w, h, window_flags);
+    if (!g_window) {
+        char msg[512];
+        snprintf(msg, sizeof msg, "SDL_CreateWindow failed: %s", SDL_GetError());
+        throw(env, msg);
+        SDL_Quit();
+        return -1;
+    }
+    if (!game) {
+        g_context = SDL_GL_CreateContext(g_window);
+        if (!g_context) {
+            char msg[512];
+            snprintf(msg, sizeof msg, "SDL_GL_CreateContext failed: %s", SDL_GetError());
+            throw(env, msg);
+            SDL_DestroyWindow(g_window);
+            g_window = NULL;
+            SDL_Quit();
+            return -1;
+        }
+        if (!load_gl()) {
+            throw(env, "could not resolve GLES entry points through SDL_GL_GetProcAddress");
+            return -1;
+        }
+    }
+    /* Open every pad already attached; hotplug opens the rest. */
+    for (int i = 0; i < SDL_NumJoysticks(); i++)
+        if (SDL_IsGameController(i)) SDL_GameControllerOpen(i);
+    g_wake_event = SDL_RegisterEvents(1);
+    return (jlong)(intptr_t)g_window;
+}
+
+JNIEXPORT jlong JNICALL JNI_FN(open)(JNIEnv *env, jobject thiz, jint flags, jint width, jint height) {
+    (void)thiz;
+    return open_window(env, flags, width, height, 0, 0);
+}
+
+/* Game-mode window: returns the SDL_Window pointer for GameWindow.create. */
+JNIEXPORT jlong JNICALL JNI_FN(openGame)(JNIEnv *env, jobject thiz, jint flags, jint width,
+                                         jint height, jboolean vulkan) {
+    (void)thiz;
+    return open_window(env, flags, width, height, 1, vulkan == JNI_TRUE);
+}
+
+JNIEXPORT jlong JNICALL JNI_FN(windowPtr)(JNIEnv *env, jobject thiz) {
+    (void)env; (void)thiz;
+    return (jlong)(intptr_t)g_window;
+}
+
+JNIEXPORT jstring JNICALL JNI_FN(driverName)(JNIEnv *env, jobject thiz) {
+    (void)thiz;
+    const char *driver = SDL_GetCurrentVideoDriver();
+    return (*env)->NewStringUTF(env, driver ? driver : "");
+}
+
+JNIEXPORT jstring JNICALL JNI_FN(glVersion)(JNIEnv *env, jobject thiz) {
+    (void)thiz;
+    const unsigned char *v = p_glGetString ? p_glGetString(0x1F02) : NULL; /* GL_VERSION */
+    return (*env)->NewStringUTF(env, v ? (const char *)v : "");
+}
+
+JNIEXPORT jstring JNICALL JNI_FN(glRenderer)(JNIEnv *env, jobject thiz) {
+    (void)thiz;
+    const unsigned char *v = p_glGetString ? p_glGetString(0x1F01) : NULL; /* GL_RENDERER */
+    return (*env)->NewStringUTF(env, v ? (const char *)v : "");
+}
+
+JNIEXPORT jlong JNICALL JNI_FN(glProcAddress)(JNIEnv *env, jobject thiz) {
+    (void)env; (void)thiz;
+    return (jlong)(intptr_t)resolve_egl_get_proc();
+}
+
+JNIEXPORT jintArray JNICALL JNI_FN(drawableSize)(JNIEnv *env, jobject thiz) {
+    (void)thiz;
+    int w = 0, h = 0;
+    if (g_window) {
+        SDL_GL_GetDrawableSize(g_window, &w, &h);
+        if (w <= 0 || h <= 0) SDL_GetWindowSize(g_window, &w, &h); /* Vulkan window */
+    }
+    jintArray out = (*env)->NewIntArray(env, 2);
+    jint values[2] = {w, h};
+    (*env)->SetIntArrayRegion(env, out, 0, 2, values);
+    return out;
+}
+
+JNIEXPORT jint JNICALL JNI_FN(refreshHz)(JNIEnv *env, jobject thiz) {
+    (void)env; (void)thiz;
+    SDL_DisplayMode mode;
+    if (SDL_GetCurrentDisplayMode(0, &mode) == 0 && mode.refresh_rate > 0)
+        return mode.refresh_rate;
+    return 0;
+}
+
+/* Panel orientation from the DRM connector property (design section 5).
+ * SDL's KMSDRM window info carries the DRM fd; libdrm is dlopen'd so the
+ * shim still loads on images where it is named differently. Returns
+ * 0/90/180/270, or -1 when unknown (desktop drivers, no property). */
+JNIEXPORT jint JNICALL JNI_FN(panelRotation)(JNIEnv *env, jobject thiz) {
+    (void)env; (void)thiz;
+#if defined(SDL_VIDEO_DRIVER_KMSDRM)
+    if (!g_window) return -1;
+    SDL_SysWMinfo info;
+    SDL_VERSION(&info.version);
+    if (!SDL_GetWindowWMInfo(g_window, &info)) return -1;
+    if (info.subsystem != SDL_SYSWM_KMSDRM) return -1;
+    int fd = info.info.kmsdrm.drm_fd;
+    if (fd < 0) return -1;
+
+    void *drm = dlopen("libdrm.so.2", RTLD_NOW);
+    if (!drm) return -1;
+    typedef struct { uint32_t count_connectors; uint32_t *connectors; } res_t;
+    typedef struct { uint32_t count_props; uint32_t *props; uint64_t *prop_values; } props_t;
+    typedef struct { char name[32]; } prop_t;
+    res_t *(*get_resources)(int) = dlsym(drm, "drmModeGetResources");
+    props_t *(*get_props)(int, uint32_t, uint32_t) = dlsym(drm, "drmModeObjectGetProperties");
+    prop_t *(*get_prop)(int, uint32_t) = dlsym(drm, "drmModeGetProperty");
+    void (*free_resources)(res_t *) = dlsym(drm, "drmModeFreeResources");
+    void (*free_props)(props_t *) = dlsym(drm, "drmModeFreeObjectProperties");
+    void (*free_prop)(prop_t *) = dlsym(drm, "drmModeFreeProperty");
+    if (!get_resources || !get_props || !get_prop) { dlclose(drm); return -1; }
+
+    jint rotation = -1;
+    res_t *res = get_resources(fd);
+    if (res) {
+        for (uint32_t c = 0; c < res->count_connectors && rotation < 0; c++) {
+            props_t *props = get_props(fd, res->connectors[c], 0xc0c0c0c0 /* DRM_MODE_OBJECT_CONNECTOR */);
+            if (!props) continue;
+            for (uint32_t i = 0; i < props->count_props; i++) {
+                prop_t *prop = get_prop(fd, props->props[i]);
+                if (prop && strcmp(prop->name, "panel orientation") == 0) {
+                    /* Enum values: Normal, Upside Down, Left Side Up, Right Side Up. */
+                    switch (props->prop_values[i]) {
+                        case 0: rotation = 0; break;
+                        case 1: rotation = 180; break;
+                        case 2: rotation = 90; break;
+                        case 3: rotation = 270; break;
+                        default: break;
+                    }
+                }
+                if (prop && free_prop) free_prop(prop);
+                if (rotation >= 0) break;
+            }
+            if (free_props) free_props(props);
+        }
+        if (free_resources) free_resources(res);
+    }
+    dlclose(drm);
+    return rotation;
+#else
+    (void)env; (void)thiz;
+    return -1;
+#endif
+}
+
+/* Event kinds; must match EventKind in Sdl.kt. */
+enum { EV_BUTTON_DOWN = 1, EV_BUTTON_UP = 2, EV_AXIS = 3, EV_QUIT = 4,
+       EV_WAKE = 5, EV_KEY_DOWN = 6, EV_KEY_UP = 7,
+       EV_AUDIO_REMOVED = 8, EV_AUDIO_ADDED = 9 };
+
+JNIEXPORT jint JNICALL JNI_FN(waitEvents)(JNIEnv *env, jobject thiz, jint timeout_ms, jobject out) {
+    (void)thiz;
+    int32_t *records = (int32_t *)(*env)->GetDirectBufferAddress(env, out);
+    jlong capacity = (*env)->GetDirectBufferCapacity(env, out);
+    if (!records || capacity < 16) return 0;
+    int max_records = (int)(capacity / 16);
+    int count = 0;
+
+    SDL_Event event;
+    int have = (timeout_ms < 0) ? SDL_WaitEvent(&event)
+                                : SDL_WaitEventTimeout(&event, timeout_ms);
+    while (have) {
+        int32_t kind = 0, code = 0, value = 0, pad = 0;
+        switch (event.type) {
+            case SDL_QUIT: kind = EV_QUIT; break;
+            case SDL_CONTROLLERBUTTONDOWN:
+                kind = EV_BUTTON_DOWN; code = event.cbutton.button; pad = event.cbutton.which; break;
+            case SDL_CONTROLLERBUTTONUP:
+                kind = EV_BUTTON_UP; code = event.cbutton.button; pad = event.cbutton.which; break;
+            case SDL_CONTROLLERAXISMOTION:
+                kind = EV_AXIS; code = event.caxis.axis; value = event.caxis.value;
+                pad = event.caxis.which; break;
+            case SDL_CONTROLLERDEVICEADDED:
+                if (SDL_IsGameController(event.cdevice.which))
+                    SDL_GameControllerOpen(event.cdevice.which);
+                break;
+            case SDL_KEYDOWN:
+                if (!event.key.repeat) { kind = EV_KEY_DOWN; code = event.key.keysym.scancode; }
+                break;
+            case SDL_KEYUP:
+                kind = EV_KEY_UP; code = event.key.keysym.scancode; break;
+            case SDL_AUDIODEVICEREMOVED:
+                kind = EV_AUDIO_REMOVED; code = (int)event.adevice.which;
+                value = event.adevice.iscapture; break;
+            case SDL_AUDIODEVICEADDED:
+                kind = EV_AUDIO_ADDED; code = (int)event.adevice.which;
+                value = event.adevice.iscapture; break;
+            default:
+                if (event.type == g_wake_event) kind = EV_WAKE;
+                break;
+        }
+        if (kind != 0 && count < max_records) {
+            records[count * 4 + 0] = kind;
+            records[count * 4 + 1] = code;
+            records[count * 4 + 2] = value;
+            records[count * 4 + 3] = pad;
+            count++;
+        }
+        if (count >= max_records) break;
+        have = SDL_PollEvent(&event);
+    }
+    return count;
+}
+
+JNIEXPORT void JNICALL JNI_FN(wake)(JNIEnv *env, jobject thiz) {
+    (void)env; (void)thiz;
+    SDL_Event event;
+    SDL_memset(&event, 0, sizeof event);
+    event.type = g_wake_event;
+    SDL_PushEvent(&event);
+}
+
+JNIEXPORT jlong JNICALL JNI_FN(swap)(JNIEnv *env, jobject thiz) {
+    (void)env; (void)thiz;
+    long long start = now_us();
+    if (g_window) SDL_GL_SwapWindow(g_window);
+    return (jlong)(now_us() - start);
+}
+
+JNIEXPORT void JNICALL JNI_FN(setSwapInterval)(JNIEnv *env, jobject thiz, jint n) {
+    (void)env; (void)thiz;
+    SDL_GL_SetSwapInterval(n);
+}
+
+/* One textured quad, for the raster upload and the rotation pass. The
+ * matrix rotates the logical image into the panel: rotation is how far
+ * the panel is turned from landscape, so the image turns the other way. */
+static int ensure_quad_program(void) {
+    if (g_quad_program) return 1;
+    const char *vs_src =
+        "attribute vec2 pos; attribute vec2 uv; varying vec2 v_uv;"
+        "uniform mat4 m;"
+        "void main() { v_uv = uv; gl_Position = m * vec4(pos, 0.0, 1.0); }";
+    const char *fs_src =
+        "precision mediump float; varying vec2 v_uv; uniform sampler2D tex;"
+        "void main() { gl_FragColor = texture2D(tex, v_uv); }";
+    GLuint vs = p_glCreateShader(0x8B31); /* GL_VERTEX_SHADER */
+    GLuint fs = p_glCreateShader(0x8B30); /* GL_FRAGMENT_SHADER */
+    p_glShaderSource(vs, 1, &vs_src, NULL);
+    p_glCompileShader(vs);
+    p_glShaderSource(fs, 1, &fs_src, NULL);
+    p_glCompileShader(fs);
+    g_quad_program = p_glCreateProgram();
+    p_glAttachShader(g_quad_program, vs);
+    p_glAttachShader(g_quad_program, fs);
+    p_glLinkProgram(g_quad_program);
+    return g_quad_program != 0;
+}
+
+static void draw_quad(GLuint texture, int rotation, int flip_y) {
+    if (!ensure_quad_program()) return;
+    int w = 0, h = 0;
+    SDL_GL_GetDrawableSize(g_window, &w, &h);
+    p_glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    p_glViewport(0, 0, w, h);
+    p_glDisable(GL_BLEND);
+    p_glDisable(GL_DEPTH_TEST);
+    p_glDisable(GL_STENCIL_TEST);
+    p_glDisable(GL_SCISSOR_TEST);
+    p_glClearColor(0.f, 0.f, 0.f, 1.f);
+    p_glClear(GL_COLOR_BUFFER_BIT);
+    p_glUseProgram(g_quad_program);
+    p_glBindTexture(GL_TEXTURE_2D, texture);
+    p_glUniform1i(p_glGetUniformLocation(g_quad_program, "tex"), 0);
+
+    /* Column-major rotation about z. */
+    GLfloat m[16] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+    switch (rotation) {
+        case 90:  m[0] = 0; m[1] = 1; m[4] = -1; m[5] = 0; break;
+        case 180: m[0] = -1; m[5] = -1; break;
+        case 270: m[0] = 0; m[1] = -1; m[4] = 1; m[5] = 0; break;
+        default: break;
+    }
+    p_glUniformMatrix4fv(p_glGetUniformLocation(g_quad_program, "m"), 1, GL_FALSE, m);
+
+    float v0 = flip_y ? 1.f : 0.f, v1 = flip_y ? 0.f : 1.f;
+    /* pos.xy, uv.xy per vertex, triangle strip. */
+    GLfloat verts[] = {
+        -1.f, -1.f, 0.f, v0,
+         1.f, -1.f, 1.f, v0,
+        -1.f,  1.f, 0.f, v1,
+         1.f,  1.f, 1.f, v1,
+    };
+    GLint pos = p_glGetAttribLocation(g_quad_program, "pos");
+    GLint uv = p_glGetAttribLocation(g_quad_program, "uv");
+    p_glEnableVertexAttribArray((GLuint)pos);
+    p_glEnableVertexAttribArray((GLuint)uv);
+    p_glVertexAttribPointer((GLuint)pos, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(GLfloat), verts);
+    p_glVertexAttribPointer((GLuint)uv, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(GLfloat), verts + 2);
+    p_glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    p_glDisableVertexAttribArray((GLuint)pos);
+    p_glDisableVertexAttribArray((GLuint)uv);
+}
+
+JNIEXPORT void JNICALL JNI_FN(blitRgba)(JNIEnv *env, jobject thiz, jobject buffer,
+                                        jint width, jint height, jint rotation) {
+    (void)thiz;
+    void *pixels = (*env)->GetDirectBufferAddress(env, buffer);
+    if (!pixels) return;
+    if (!g_raster_texture) {
+        p_glGenTextures(1, &g_raster_texture);
+        p_glBindTexture(GL_TEXTURE_2D, g_raster_texture);
+        p_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        p_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        p_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        p_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        g_raster_w = 0; g_raster_h = 0;
+    }
+    p_glBindTexture(GL_TEXTURE_2D, g_raster_texture);
+    if (g_raster_w != width || g_raster_h != height) {
+        p_glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0,
+                       GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+        g_raster_w = width; g_raster_h = height;
+    } else {
+        p_glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height,
+                          GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    }
+    /* CPU rows are top-down; GL uv origin is bottom-left. */
+    draw_quad(g_raster_texture, rotation, 1);
+}
+
+JNIEXPORT jintArray JNICALL JNI_FN(createFbo)(JNIEnv *env, jobject thiz, jint width, jint height) {
+    (void)thiz;
+    GLuint texture = 0, fbo = 0, depth_stencil = 0;
+    p_glGenTextures(1, &texture);
+    p_glBindTexture(GL_TEXTURE_2D, texture);
+    p_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    p_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    p_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    p_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    p_glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0,
+                   GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    p_glGenFramebuffers(1, &fbo);
+    p_glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    p_glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    /* Skia needs stencil 8 on its render target. */
+    p_glGenRenderbuffers(1, &depth_stencil);
+    p_glBindRenderbuffer(GL_RENDERBUFFER, depth_stencil);
+    p_glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, width, height);
+    p_glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT,
+                                GL_RENDERBUFFER, depth_stencil);
+    p_glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    jintArray out = (*env)->NewIntArray(env, 3);
+    jint values[3] = {(jint)texture, (jint)fbo, (jint)depth_stencil};
+    (*env)->SetIntArrayRegion(env, out, 0, 3, values);
+    return out;
+}
+
+JNIEXPORT void JNICALL JNI_FN(deleteFbo)(JNIEnv *env, jobject thiz, jint texture, jint fbo,
+                                         jint depth_stencil) {
+    (void)env; (void)thiz;
+    GLuint t = (GLuint)texture, f = (GLuint)fbo, d = (GLuint)depth_stencil;
+    if (f) p_glDeleteFramebuffers(1, &f);
+    if (d) p_glDeleteRenderbuffers(1, &d);
+    if (t) p_glDeleteTextures(1, &t);
+}
+
+JNIEXPORT void JNICALL JNI_FN(drawTexture)(JNIEnv *env, jobject thiz, jint texture, jint rotation) {
+    (void)env; (void)thiz;
+    /* Skia rendered with a bottom-left origin into the FBO. */
+    draw_quad((GLuint)texture, rotation, 0);
+}
+
+JNIEXPORT void JNICALL JNI_FN(readPixels)(JNIEnv *env, jobject thiz, jobject buffer,
+                                          jint width, jint height, jint fbo) {
+    (void)thiz;
+    void *pixels = (*env)->GetDirectBufferAddress(env, buffer);
+    if (!pixels || !p_glReadPixels) return;
+    p_glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)fbo);
+    p_glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+}
+
+JNIEXPORT void JNICALL JNI_FN(close)(JNIEnv *env, jobject thiz) {
+    (void)env; (void)thiz;
+    /* Teardown order (design section 9): context, window (SDL restores
+     * the CRTC and drops DRM master), SDL_Quit. Skia is already closed. */
+    if (g_raster_texture) { p_glDeleteTextures(1, &g_raster_texture); g_raster_texture = 0; }
+    if (g_context) { SDL_GL_DeleteContext(g_context); g_context = NULL; }
+    if (g_window) { SDL_DestroyWindow(g_window); g_window = NULL; }
+    SDL_Quit();
+}
