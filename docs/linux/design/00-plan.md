@@ -340,10 +340,11 @@ each with a default that matches Android and a recommendation). Three of
 them change an earlier decision or reach outside the fork, so they are
 named here:
 
-- Item 5, question 1: pad events read from the kernel with Android's key
-  layout tables, instead of SDL2 GameController as the port design says
-  (§7.4). Recommended because it keeps the Auto map tables and face-button
-  profiles shared with Android unchanged.
+- Item 5, question 1: decided by Kristopher on 2026-12-21: pad events are
+  read from the kernel with Android's key layout tables, not through SDL2's
+  GameController as the port design says (§7.4). This amends the port
+  design for input, and keeps the Auto map tables and face-button profiles
+  shared with Android unchanged.
 - Item 12, question 1: whether Linux builds send reports, logs, state
   uploads and public room listings to upstream's servers. Recommended: send
   nothing to them until Kristopher decides, since D8 gates upstream contact.
