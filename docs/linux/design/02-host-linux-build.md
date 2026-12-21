@@ -76,7 +76,7 @@ Shared-core share: by section 1's file list and the moves in section 8, an estim
 - RetroAchievements' HTTP transport on the JVM and the Linux `RaBridge`: item 12. Netplay rooms and LAN discovery: item 12 (this item only builds `netplay_server.cpp` and `upnp.cpp`).
 - The texture-pack helper process and its `TexBuild` declaration: item 11. librashader's presets and previews working on Panfrost GLES, renderer Auto, the GPU driver rows hidden on Linux (D6): item 11.
 - Library scanning behaviour around the native 7z reader: item 7.
-- The tarball layout, `java.library.path`, the launch script's environment, licences for librashader and libvosk, the stock core build (D2): item 14. thimsy-os's package: item 15.
+- The tarball layout, `java.library.path`, the launch script's environment, licences for librashader and libvosk, building and recording the bundled core (joey64-core, plan open question 4, which amends D2; the stock core as the fallback build): item 14. thimsy-os's package: item 15.
 
 ## Proposed design
 
