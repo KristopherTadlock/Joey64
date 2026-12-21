@@ -20,7 +20,7 @@ Everything Joey64 does over the network is Kotlin in `:app` that reaches Android
 
 ## Goal
 
-On a Linux handheld every online feature Joey64 has on Android works the same way, from the same shared code, against the same servers (subject to Open question 1): RetroAchievements with offline unlocks, Hardcore gating, leaderboards, badges and unlock sounds; netplay rooms, LAN discovery and router port opening wherever the core supports rooms; box art, covers, cheat lists and data feeds; opt-in reports, whole logs, share logs and state requests; and an update check that tells the user a newer build exists. Rows with no Linux backend (RAOfflineProxy, installing an update) are hidden. What Linux sends is listed endpoint by endpoint below.
+On a Linux handheld every online feature Joey64 has on Android works the same way, from the same shared code, against the same servers (Open question 1, decided: Joey64's own report, log, state and room servers included): RetroAchievements with offline unlocks, Hardcore gating, leaderboards, badges and unlock sounds; netplay rooms, LAN discovery and router port opening wherever the core supports rooms; box art, covers, cheat lists and data feeds; opt-in reports, whole logs, share logs and state requests; and an update check that tells the user a newer build exists, inside a firmware image too, read from the fork's releases that carry the Linux tarballs (Open questions 2 and 3, decided). Rows with no Linux backend (RAOfflineProxy, installing an update) are hidden. What Linux sends is listed endpoint by endpoint below.
 
 ## Shared core and platform layers
 
@@ -41,7 +41,7 @@ Almost all of this item is a move: the RetroAchievements client, netplay rooms a
 | Crash evidence | `jvmCommonMain` `CrashEvidence` over `ExitHistory` | `getHistoricalProcessExitReasons`, tombstones | item 3's `exits.json` and crash marker | where the OS records how a process ended |
 | Share logs | `jvmCommonMain` `LogFiles.zip`, `ShareService` seam | share sheet | save to a chosen folder (item 4, item 6) | OS share APIs |
 | State requests | `jvmCommonMain` `staterequest/*` and the `FileWatch` implementation over `java.nio.file.WatchService` | none | none | nothing platform-specific (section 1) |
-| Update check | `jvmCommonMain` check part of `AppUpdates`, `Releases`, `UpdatePopups.kt`, over `UpdateTarget` | `UpdateTarget` with the APK pattern; download, `PackageInstaller`, `UpdateStatusActivity` | `UpdateTarget` with the tarball pattern, `canInstall` false | installing a package is OS-specific (D6) |
+| Update check | `jvmCommonMain` check part of `AppUpdates`, `Releases`, `UpdatePopups.kt`, over `UpdateTarget` | `UpdateTarget` with the APK pattern; download, `PackageInstaller`, `UpdateStatusActivity` | `UpdateTarget` with the tarball pattern and the fork's release feed, `canInstall` false | installing a package is OS-specific (D6) |
 | Popups of this item | `jvmCommonMain` `UpdatePopups.kt`, `ReportsPopups.kt`, `StateRequestPopup.kt` on item 6's popup host | none | none | nothing platform-specific |
 | TLS check | none | none | `linuxApp` `TlsReachTest.kt` | only the trimmed JRE needs checking |
 
@@ -131,7 +131,7 @@ interface FileWatch {                        // StateRequests.awaitQuit; one sha
 ### 5. Reports, whole logs, crash evidence
 
 - **Move.** `Reports`, `ReportSender`, `SessionLogs`, `CrashEvidence`, `DeviceModes`, `ImportRecords`, `LibraryRecords`, `StartFailRecords`, `SteadyPlay` go to shared code. The consent, the daily limit, the event format and `Tombstone` (already shared) are unchanged.
-- **Device block.** `ReportSender` fills `ReportJson.Device` from `DeviceInfo` and the display seam (item 3): on Linux `maker`, `model`, `soc`, `board` as section 1, `hardware` absent, `android` absent (the field is only written for 21-99, `Reports.kt:360`), `screenW`/`screenH` from the panel mode, `dpi` from the DRM connector's size when known, `gpu`/`driver` from the last game's `probeVulkan` result in the `device` prefs (`report_gpu`, `report_driver`), and `gl`/`glVersion` from item 11's `probeGl` when there is no Vulkan. One new field, `os` (`"linux"`), goes in the device block only if the reports server accepts it (Open question 1).
+- **Device block.** `ReportSender` fills `ReportJson.Device` from `DeviceInfo` and the display seam (item 3): on Linux `maker`, `model`, `soc`, `board` as section 1, `hardware` absent, `android` absent (the field is only written for 21-99, `Reports.kt:360`), `screenW`/`screenH` from the panel mode, `dpi` from the DRM connector's size when known, `gpu`/`driver` from the last game's `probeVulkan` result in the `device` prefs (`report_gpu`, `report_driver`), and `gl`/`glVersion` from item 11's `probeGl` when there is no Vulkan. No new field is added: the reports server keeps only the device fields it names and drops any other (`server/reports/src/validate.js:302-327`), so an `os` field would never be stored. A Linux report is the one with board and SoC from the device tree and no `android` value, which the server takes as missing (`validate.js:40-41`, `:316`).
 - **Path cleaning.** `cleanText`'s root list (`ReportSender.kt:530`) gains `media|run|root|userdata|roms|opt`, and the data folder's and ROM folders' own paths are replaced first, whatever they are. On Android this masks more and changes no other text.
 - **Crash evidence.** No `ApplicationExitInfo` or tombstones on Linux. `CrashEvidence` takes a list of `Exit` from a `ExitHistory` seam: Android reads `getHistoricalProcessExitReasons` as now; Linux reads item 3's exit record (the wrapper that sees a game-mode process end writes `files/logs/exits.json`: pid, log name, time, exit code or signal) and, when item 3's crash guard wrote one, the crash marker `files/logs/<log name>-crash.txt` (signal, fault address, backtrace), which fills `summary` and `frames` the way `Tombstone.summary` does. Categories map: a signal is `native crash`; exit code 137 or `SIGKILL` with the kernel's OOM line in the marker is `low memory`; a planned restart exit code (item 14's table) is `planned`.
 - **Whole logs** (`SessionLogs.uploadReady`, `POST /v1/log`) are unchanged.
@@ -151,16 +151,16 @@ interface FileWatch {                        // StateRequests.awaitQuit; one sha
 ```kotlin
 interface UpdateTarget {
     val installed: String                  // build info's version
-    val assetPattern: Regex                // Android: Joey64-<v>.apk; Linux: Joey64-<v>-linux-aarch64.tar.gz (item 14's name)
+    val feed: String                       // build info's release feed: Android today's FEED; Linux the fork's (section 8)
+    val assetPattern: Regex                // Android: Joey64-<v>.apk; Linux: joey64-<v>-linux-aarch64.tar.zst or .tar.gz (item 14's names), ignoring case as today
     val canInstall: Boolean                // Android true (not Play); Linux false
-    val managed: Boolean                   // Linux: the firmware-managed marker (Open question 3)
 }
 ```
 
   `Releases.parse` takes the pattern instead of its fixed `ASSET` (`Releases.kt:15`); Android passes today's, so it is unchanged.
 - **Linux behaviour.** The check runs on the same schedule (fresh start, then every 15 minutes in the library, the same back-off). A newer release with a Linux asset shows the update pop-up with its version and release notes and one action, "OK", plus a line saying how this install is updated: "Download it from the release page on a computer" (new string). No download, no install, no `UpdateStatusActivity`. Skip this version and Testing builds work as on Android. `justUpdated` still shows the "Updated to ..." toast after the user installs a new tarball.
-- **Feed.** The repository the check reads is a build-info value (Open question 2).
-- **Firmware-managed installs.** When `UpdateTarget.managed` is true, no check runs and the update rows are hidden (item 8); About says "Updates come with your firmware" (new string).
+- **Feed.** The repository the check reads is a build-info value (Open question 2, decided). Android's builds keep today's `https://api.github.com/repos/JoeysRetroHandhelds/joey64` (`AppUpdates.kt:38`), so Android is unchanged. Linux tarball builds set it to the fork's releases, `https://api.github.com/repos/KristopherTadlock/joey64`, which carry a Linux tarball for every tagged version from the first release on (item 14, its open question 1, decided). The debug override `files/dev_update_feed` (`AppUpdates.kt:110-114`) works on both.
+- **Firmware images.** There is no marker file and no launch flag that turns the check off (Open question 3, decided). A Joey64 installed by a firmware package, thimsy-os's included (item 15), checks the same feed and shows the same notify-only pop-up and About rows as a tarball a user unpacked; the firmware still decides which version its image carries.
 
 ### 9. Endpoints and what Linux sends
 
@@ -177,11 +177,11 @@ interface UpdateTarget {
 | `.../release/drivers/switches.json` | `GpuSwitches.kt:91` | GET, ETag | none |
 | `.../release/drivers/order.json` | `GpuOrder.kt:92` | GET, ETag | never fetched (D6) |
 | `.../release/vru/...` | `SpeechModels.kt:53` | model downloads | item 13 |
-| `https://joey64-reports.joeysretrohandhelds.workers.dev/v1/report` | `ReportSender.kt:32`, `:297` | JSON: install id, app, core, device block, events | device block per section 5; subject to Open question 1 |
-| same, `/v1/log?id=<id>` | `SessionLogs.kt:118` | gzipped cleaned log | Linux log text; subject to Open question 1 |
-| same, `/v1/state` | `StateUpload.kt:135` | multipart: md5, kind, app, state, save | none; subject to Open question 1 |
-| `https://joey64-rooms.joeysretrohandhelds.workers.dev/rooms` GET, POST, `DELETE /rooms/<id>` | `RoomList.kt:68`, `:117`, `:110`; secret header `:128` | room id, secret, name, device, game, md5, players, code | `device` is `DeviceInfo.model`; only with `CoreFeatures.netplay`; subject to Open question 1 |
-| `https://api.github.com/repos/<feed>/releases/latest` (or `?per_page=20`) | `AppUpdates.kt:38`, `:133` | GET | feed per Open question 2; no asset download |
+| `https://joey64-reports.joeysretrohandhelds.workers.dev/v1/report` | `ReportSender.kt:32`, `:297` | JSON: install id, app, core, device block, events | device block per section 5 |
+| same, `/v1/log?id=<id>` | `SessionLogs.kt:118` | gzipped cleaned log | Linux log text |
+| same, `/v1/state` | `StateUpload.kt:135` | multipart: md5, kind, app, state, save | none |
+| `https://joey64-rooms.joeysretrohandhelds.workers.dev/rooms` GET, POST, `DELETE /rooms/<id>` | `RoomList.kt:68`, `:117`, `:110`; secret header `:128` | room id, secret, name, device, game, md5, players, code | `device` is `DeviceInfo.model`; only with `CoreFeatures.netplay` |
+| `https://api.github.com/repos/<feed>/releases/latest` (or `?per_page=20`) | `AppUpdates.kt:38`, `:133` | GET | feed is the fork's, `KristopherTadlock/joey64` (section 8); no asset download |
 | LAN: UDP broadcast to port 45000; room ports 45000-45007 | `PlayTogether.kt:38`, `:228-242` | beacon (port, host name, device, game, md5, players, code) | `device` from `DeviceInfo` |
 | Router: UPnP (SSDP multicast) and NAT-PMP to the gateway | `cpp/upnp.cpp`; `RouterAddress.kt` | port mapping | gateway from `/proc/net/route` |
 
@@ -198,11 +198,11 @@ Every endpoint above is HTTPS through `HttpURLConnection`. Item 14's trimmed JRE
 - Item 6: popup host, folder browser in save mode. Item 7: the library and game page entry points. Item 8: the RA, About and update rows. Item 9: RA and netplay in game.
 - Item 11: `CoreFeatures`, `probeGl`.
 - Plan open question 4: joey64-core as the bundled core, built from its public repository (item 14). Rooms stay hidden only on the stock-core fallback build.
-- Item 13: Speech models, Wi-Fi state. Item 14: the JRE modules, `core-version-linux.txt` for joey64-core (or the stock-core fallback build), the tarball asset name and exit-code table.
+- Item 13: Speech models, Wi-Fi state. Item 14: the JRE modules, `core-version-linux.txt` for joey64-core (or the stock-core fallback build), the tarball asset names, the exit-code table, and the fork's releases that carry a Linux tarball for every tagged version (the update feed of section 8).
 
 ## Risks
 
-- **Upstream's servers.** Linux builds would add a new kind of client to upstream's reports, rooms and state servers. The server's validation may reject or miscount Linux reports (no `android` field). Open question 1.
+- **Linux clients on Joey64's servers.** Linux builds add a new kind of client to Joey64's reports, rooms and state servers, as Kristopher decided (Open question 1). The reports server accepts a device block with no `android` value (`server/reports/src/validate.js:40-41`, `:316`), so nothing is refused; tools that group reports by Android version will show Linux reports with none (inferred; device check 10 records what the server stores).
 - **RetroAchievements' view of a new OS.** RA's emulator recognition goes by the client name; a Linux User-Agent is assumed to be accepted as Joey64 (inferred). Device check 3 confirms no unknown-emulator warning appears in Casual.
 - **No Wi-Fi low-latency lock.** Handheld Wi-Fi power saving can add tens of milliseconds to netplay; Linux has no unprivileged equivalent of `WIFI_MODE_FULL_LOW_LATENCY`. The net chip's ping shows it; item 13 may expose power save through the firmware.
 - **Crash evidence depends on item 3.** Without a crash marker, Linux reports say "native crash" with a signal and no frames.
@@ -220,7 +220,7 @@ Every endpoint above is HTTPS through `HttpURLConnection`. Item 14's trimmed JRE
 - `ReportDeviceTest.kt`: a Linux `DeviceInfo` gives a device block with no `android`, `hardware` absent, `gl` only without Vulkan; `cleanText` masks `/media/...`, `/userdata/...` and the data folder path.
 - `CrashEvidenceLinuxTest.kt`: exit records and crash markers to `Exit` (signal, OOM kill, planned restart, no marker).
 - `ReleasesAssetTest.kt`: the Android pattern unchanged; the Linux pattern picks `Joey64-0.3.0-linux-aarch64.tar.gz`; a release with only an APK is not newer on Linux.
-- `UpdateTargetTest.kt`: `managed` stops the check; `canInstall` false gives the notify-only pop-up model.
+- `UpdateTargetTest.kt`: the Linux target's feed is the build-info value (the fork's releases) and Android's is today's `FEED`; `canInstall` false gives the notify-only pop-up model; no setting or file stops the check.
 - `NetplayGateTest.kt`: with `CoreFeatures.netplay` false the room entry points are off and no netplay env is set.
 - `FileWatchTest.kt` (shared, in `shared/src/jvmTest`): a rename into place ends the wait; a timeout returns false; a rename between the first read and the watch is not missed.
 - `TlsReachTest.kt` as section 10.
@@ -239,11 +239,11 @@ Linux, RG ARC-D and ARC-S with thimsy-os, on Wi-Fi:
 7. Box art for a fresh library (ScreenScraper and Joey64 covers); Wi-Fi off during a scan, then on: the retry starts by itself.
 8. Cheat list download for a game.
 9. With joey64-core (the core item 14 bundles): an ARC-D hosts a public room, an Android device joins by the list and by code, LAN discovery shows the room on a second Linux device, the router mapping is logged, and an ARC-D joins a room an Android device hosts. With the stock-core fallback build: no Play together entries anywhere.
-10. Reports on: a session report reaches the server (when Open question 1 allows) and the whole log follows; the device block as section 5.
+10. Reports on: a session report reaches the server and the whole log follows; the device block as section 5, stored with no Android version.
 11. Kill game mode with `SIGSEGV` and `SIGKILL`: the next report's diagnostics say native crash and killed.
 12. Share logs saves a zip into a chosen folder; it opens on a computer.
 13. A wanted game played three minutes in 3D: the state request asks after quit; Yes uploads.
-14. With a newer release carrying a Linux asset in the configured feed: the pop-up shows with notes and no download; Skip hides it; with the managed marker present: no check in the log, rows hidden.
+14. With a newer release carrying a Linux tarball on the fork's releases: the pop-up shows with notes and no download; Skip hides it. The same on the thimsy-os image's packaged Joey64 (item 15): the check runs and the rows show.
 
 Android (Odin 2 Portal or Thor):
 
@@ -261,16 +261,16 @@ Android (Odin 2 Portal or Thor):
 - [ ] Hardcore on Linux needs `APPROVED` or a debug build's `--dev hardcore`; no file or broadcast switch exists on Linux.
 - [ ] Every endpoint in section 9 is called only from shared code, and the table matches the code.
 - [ ] The trimmed JRE passes `TlsReachTest`.
-- [ ] Host tests pass; Linux device checks 1 to 14 pass on both ARC models (9 and 10 as far as the core and Open question 1 allow); CI passes; Android checks 1 to 5 are recorded when run (plan open question 5: CI is the merge bar).
+- [ ] Host tests pass; Linux device checks 1 to 14 pass on both ARC models (9 as far as the core allows); CI passes; Android checks 1 to 5 are recorded when run (plan open question 5: CI is the merge bar).
 
 ## Success criteria
 
 - A player on an ARC signs in once, earns achievements online and offline, and sees them on retroachievements.org as from any Joey64.
-- Box art, cheat lists and feeds arrive on Linux as on Android, and a Linux report (if sent) can be told from an Android one and read by the same tools.
+- Box art, cheat lists and feeds arrive on Linux as on Android, and a Linux report can be told from an Android one and read by the same tools.
 - No Linux row offers something Linux cannot do: no proxy, no installer, no rooms without a core that has them.
 
 ## Open questions
 
-1. **Upstream's write endpoints from Linux builds.** Reports, whole logs, state uploads and public room listings go to upstream's Cloudflare workers. Options: (a) same as Android: Linux builds send to them, with the device block of section 5; (b) Linux builds read joey64-data, RetroAchievements and ScreenScraper as Android does but send nothing to upstream's workers until Kristopher says so (D8), with the Send reports and state-request rows hidden and public rooms LAN-or-code only; (c) the workers' base address is a build-info value and Linux builds point at workers Kristopher runs. Default: (a), as Android. Recommendation: (b) for the first release, since a new client on upstream's servers is the kind of upstream contact D8 holds back, and (c) later if Kristopher wants Linux reports.
-2. **Which release feed a Linux build checks.** Options: (a) the same feed as Android (`JoeysRetroHandhelds/joey64`), which has no Linux asset, so the check never offers anything; (b) the feed is a build-info value and the Linux tarball build sets it to the repository that publishes the tarballs (this fork's releases, item 14); (c) no update check on Linux. Default: (a), as Android. Recommendation: (b), since (a) is a row that does nothing and (b) keeps the check and the notes working where Linux builds are published.
-3. **A marker that a firmware package manages updates.** Options: (a) none: every install checks and notifies; (b) item 14 defines a marker file next to the installed binary (for example `share/joey64/updates-managed`) that a firmware package installs, and Joey64 then skips the check and hides the rows; (c) a launch flag `--updates-managed` instead of a file. Default: (a), as Android has no such case. Recommendation: (b): a file survives frontend changes, and thimsy-os (item 15) ships Joey64 as an image package that a tarball notice would only confuse.
+1. **Joey64's write endpoints from Linux builds.** Reports, whole logs, state uploads and public room listings go to Joey64's Cloudflare workers. Decided by Kristopher on 2026-12-21 ("Same as Android"): (a), Linux builds send to them exactly as Android does, with the device block of section 5, so Settings' Send reports and Ask for save states rows, the state-request ask and public rooms are on Linux as on Android. The plan's D8 still means that the design sends no code or pull requests upstream; using Joey64's servers is the exception Kristopher made (00-plan, decisions carried forward). The options not taken were (b), sending nothing to the workers with those rows hidden and rooms LAN-or-code only, and (c), workers Kristopher runs, named by a build-info address.
+2. **Which release feed a Linux build checks.** Decided on 2026-12-21 by consequence of Kristopher's decisions on Open question 3 and item 14's open question 1: (b), the feed is a build-info value and Linux tarball builds point it at the fork's releases (`KristopherTadlock/joey64`), which carry the Linux tarballs. Kristopher chose to keep the check on Linux and to publish tarballs from the start, so the feed must be the fork's releases. The options not taken were (a), Android's feed (`JoeysRetroHandhelds/joey64`), which has no Linux asset, so the check would never offer anything, and (c), no update check on Linux.
+3. **A marker that a firmware package manages updates.** Decided by Kristopher on 2026-12-21 ("Keep update check"): (a), no marker file and no launch flag; every Linux install of Joey64 checks and notifies, the thimsy-os image's package included (item 15). The options not taken were (b), a marker file a firmware package installs, after which Joey64 skips the check and hides the rows, and (c), a launch flag `--updates-managed` doing the same.
