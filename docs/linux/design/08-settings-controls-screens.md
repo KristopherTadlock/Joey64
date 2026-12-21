@@ -199,7 +199,7 @@ values stay in the files untouched (D7), so a card moved back to Android keeps t
 | Library › 64DD BIOS | 64DD IPL | Linux way | File from item 6's browser |
 | Library › Downloads | Download box art, Box art quality, Download cheats | Same | Item 12 |
 | RetroAchievements › Account | Sign-in page, Achievements, Sign out | Same | Text through item 6's keyboard; Y shows the password as on Android (`RaTab.kt:195`) |
-| RetroAchievements › Account | Offline unlocks | Linux way | `raOfflineProxy` false: no RAOfflineProxy (D6); an information row with Joey64's queue (`OfflineRoute.rowValue`, `shared/achievements/OfflineUnlocks.kt:38-41`), no choice (open question 1) |
+| RetroAchievements › Account | Offline unlocks | Linux way | `raOfflineProxy` false: no RAOfflineProxy (D6); an information row with Joey64's queue (`OfflineRoute.rowValue`, `shared/achievements/OfflineUnlocks.kt:38-41`), no choice (open question 1, decided) |
 | RetroAchievements › Play, More, Pop-ups | Hardcore, Encore, Spectator, Unofficial, Screenshot, Badges, Rich presence, Unlocks, Progress, Challenges, Leaderboards, Start summary, Warning, Pop-up place, Badge place, Stay | Same | Item 12 |
 | RetroAchievements › Sound | Unlock sound, Volume | Same | "Your own sound" picks the file in item 6's browser (`RaTab.kt:665-666`) |
 | About | Check for updates | Linux way | Notify-only (D6, item 12); `updateCheck` |
@@ -246,8 +246,9 @@ fun RowGate.shown(c: PlatformCaps): Boolean = when (this) {
 - `SearchRow` (`SettingsSearch.kt:26-45`) gains `gate: RowGate = RowGate.Always`; `rows(words)` becomes
   `rows(words, caps)` and drops rows whose gate is not shown. The rows that get a gate: Screen orientation, Fill the camera
   cutout, GPU driver, GPU driver notes, Thermal fallback, Play alongside other apps, Check for updates.
-- Under open question 3's default (b), Android passes search a copy of its caps with `screenTurn` and `displayCutout` set
-  true, so Android TV's search stays as it is today; answer (a) removes that copy.
+- Search uses the same caps as the tabs on both platforms (open question 3, decided by Kristopher on 2026-12-21: (a)), so
+  Android TV's search no longer finds Screen orientation and Fill the camera cutout, which its Video tab does not show.
+  There is no Android-only copy of the caps for search.
 - Each tab writes `if (RowGate.X.shown(caps))` around the same rows. `SettingsSearchTest` gains a check that every row
   with a gate in `SettingsSearch` has that gate's name next to the row's string in the tab's source, as it already checks
   the string resources.
@@ -320,6 +321,20 @@ Unchanged from Android: stores are read and written on the caller's coroutine as
 `OnScreenStore.save` write `.part` then rename); `DataFolderMove` and backups run on `Dispatchers.IO` (item 4 bounds the
 pool). The `PlatformCaps` flow is collected on the shell's main dispatcher (port design §4.4).
 
+### 7. Delivery
+
+The item lands as two stacked PRs (open question 2, decided by Kristopher on 2026-12-21), each merged once CI passes
+(plan open question 5). The split is for easier review and for placing a regression in a smaller change, not for separate
+Android device passes:
+
+- **8a, Settings:** `PlatformCaps` and its two actuals, `SettingsRows`, the Settings host and its nine tabs with their
+  popups, search, reset, the game pickers and licences, and the stores (`OnScreenStore`, `TouchStore`, `InGamePopup`).
+  Linux device checks 1 to 4, 7 and 8 and Android checks 1 to 4 and 7 to 9 cover it.
+- **8b, Controls:** the Controls pages and their popups, the controller diagram, the new-controller popup and the touch
+  controls' settings page from `TouchScreens.kt`. Linux device checks 5 and 6 and Android checks 5 and 6 cover it.
+
+Each PR's Android checks are run when a device is at hand.
+
 ## Dependencies
 
 - PR 1: `SettingsTab`, the settings models, typed resource ids, `KeyValueStore`, `BundledAssets`, `Clipboard`,
@@ -335,7 +350,7 @@ pool). The `PlatformCaps` flow is collected on the shell's main dispatcher (port
 ## Risks
 
 - **Android regressions.** About 12,000 lines of focus, popup and key behaviour move at once. Mitigation: moves only (no
-  rewrites) file by file, CI on every step, the Android device check list below when a device is at hand, and open question 2.
+  rewrites) file by file, CI on every step, the Android device check list below when a device is at hand, and the split into 8a and 8b (§7).
 - **A gate drifts between tab and search.** Guarded by the `SettingsSearchTest` gate check.
 - **Hidden rows and data.** A tab that rebuilt a store map from shown rows only would drop the Android-only keys. Guarded by
   the round-trip tests below.
@@ -351,7 +366,8 @@ pool). The `PlatformCaps` flow is collected on the shell's main dispatcher (port
   chip; no motor drops This device).
 - `SettingsSearchTest.kt` (moved to `shared/src/jvmTest`): every row's strings still used in its tab; every gated row's gate
   named beside it; with phone caps the row list equals today's list (golden file from `73097018`); with Linux caps (`screenTurn`
-  false) the seven gated rows are absent and nothing else is.
+  false) the seven gated rows are absent and nothing else is; with Android TV caps Screen orientation and Fill the camera
+  cutout are absent from search as from the tab (open question 3).
 - `SettingsRowsTest.kt`: each `RowGate` against each caps field.
 - `HiddenKeysRoundTripTest.kt`: an `audio/all.json` with `apps: on`, an `emulation/all.json` with `thermal: on`, a
   `video/all.json` with `driver: turnip-25`, the RetroAchievements prefs with `offlineBy` = `Proxy` (`app/achievements/RaSettings.kt:113,158`); change a shown row through the
@@ -386,8 +402,7 @@ Android (every check on a handheld with touch, and 9 also on a TV or with the de
 6. Touch controls page from the chip; the editor still opens (item 10's code, unmoved).
 7. About: Check for updates (not in the Play build), Copy device info, Share logs through the share sheet.
 8. On screen stats and pop-up switches apply in game.
-9. TV: no Screen orientation or cutout rows on Video; search lists them as today, or, if open question 3 is answered (a),
-   does not find them.
+9. TV: no Screen orientation or cutout rows on Video, and search does not find them either (open question 3, decided).
 
 ## Acceptance criteria
 
@@ -398,26 +413,30 @@ Android (every check on a handheld with touch, and 9 also on a TV or with the de
 - [ ] `PlatformCaps` has an Android actual giving today's rows and a Linux actual with the values in §1.
 - [ ] The host tests above pass in the shared JVM test task and in the fork's CI job.
 - [ ] Linux device checks 1 to 8 pass on the ARC-D, and 1 to 5 and 8 on the ARC-S.
-- [ ] CI passes on the PR; Android checks 1 to 9 are recorded in the PR when they have been run (plan open question 5: CI is the merge bar).
+- [ ] The item lands as 8a and 8b with the files §7 gives each; CI passes on each; Android checks 1 to 9 are recorded in
+      the PR §7 assigns them to when they have been run (plan open question 5: CI is the merge bar).
+- [ ] Search drops gated rows by the same caps as the tabs on Android too; no Android-only caps copy exists.
 
 ## Success criteria
 
 - A Linux user changes every setting and control that does something on their device with the pad alone, and sees no row
   that does nothing.
-- An Android user sees no difference (apart from TV search, if open question 3 is answered (a)).
+- An Android user sees no difference, apart from TV search, which no longer finds the two rows the TV's Video tab does
+  not show.
 - Settings and controls files move between the two platforms without losing a value.
 
 ## Open questions
 
-1. **Offline unlocks on Linux.** The RAOfflineProxy choice does not exist (D6). Options: (a) keep the row as an
-   information row showing Joey64's queue ("Joey64 · 2 waiting"), with no choice; (b) hide the row. Default: (a), the
-   nearest to Android's visible row and count. Recommendation: (a), since it is the one place outside Sign out that shows
-   unlocks still waiting.
-2. **One PR or two.** About 12,000 lines move (the 32 files of the Problem table). Options: (a) one PR as the plan
-   lists; (b) 8a Settings tabs, search and stores, then 8b Controls and the touch page, each with its own Android checks.
-   Default: (a). Recommendation: (b), since each half is still a full device check and a regression is easier to place.
+1. **Offline unlocks on Linux.** The RAOfflineProxy choice does not exist (D6). Decided by Kristopher on 2026-12-21: (a),
+   keep the row as an information row showing Joey64's queue ("Joey64 · 2 waiting"), with no choice, the nearest to
+   Android's visible row and count, since it is the one place outside Sign out that shows unlocks still waiting. The
+   option not taken was (b), hiding the row.
+2. **One PR or two.** About 12,000 lines move (the 32 files of the Problem table). Decided by Kristopher on 2026-12-21:
+   (b), 8a Settings tabs, search and stores, then 8b Controls and the touch page (§7). With CI as the merge bar (plan open
+   question 5), the reason is easier review and placing a regression in a smaller change, not separate Android device
+   passes. The option not taken was (a), one PR as the plan listed.
 3. **TV search change on Android.** Gating search by the same rule hides Screen orientation and the cutout row from search
-   on Android TV, which today lists them though the tab does not. Options: (a) gate search on both platforms; (b) keep
-   Android's search as it is. Default: (b), Android unchanged. Recommendation: (a), since finding a row that is not on the
-   tab is a bug, the fix is one line in the check list, and (a) drops the Android-only caps copy so both platforms run
-   the same gate (Kristopher's rule of 2026-12-21: keep reusable code in a shared core).
+   on Android TV, which today lists them though the tab does not. Decided by Kristopher on 2026-12-21: (a), gate search
+   on both platforms, since finding a row that is not on the tab is a bug, the fix is one line in the check list, and
+   both platforms then run the same gate with no Android-only caps copy (Kristopher's rule of 2026-12-21: keep reusable
+   code in a shared core). The option not taken was (b), keeping Android's search as it is.

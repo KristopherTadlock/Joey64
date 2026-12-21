@@ -66,7 +66,7 @@ Shared-core share: by section 1's file list and the moves in section 8, an estim
 - Per-file portability: logging shim, surface-handle type and platform hooks (the type only; KMS surfaces are item 3), `AudioBackend` seam with an SDL2 backend, microphone seam with SDL capture, the small changes in `libretro_host.cpp`, `vk_context.cpp`, `libra.cpp`, `sevenz_jni.c`.
 - JNI loading on the JVM: the naming decision, `NativeBridge` and the decoding half of `NativeSevenZ` moved to `shared/src/jvmCommonMain` under their names, the Linux surface entry, the Linux 7z opener, a JNI symbol check.
 - Third-party libraries for Linux: vendored sources, librashader cross-built for `aarch64-unknown-linux-gnu`, libvosk from vosk-api's Linux aarch64 release, SDL2, Mesa EGL/GLES and zlib from the sysroot.
-- Host tests in CTest, a fake libretro core for headless tests (reused by items 3 and 9), an ELF check, and a fork-only CI job (open question 1).
+- Host tests in CTest, a fake libretro core for headless tests (reused by items 3 and 9), an ELF check, and fork-only jobs in item 1's CI workflow (open question 1, decided).
 
 ## Not in scope
 
@@ -100,7 +100,7 @@ The rule that keeps Android byte-identical in its build inputs: no new file goes
 - **Compiler.** The code builds warning-clean (host files; third party keeps `-w`) with GCC 12 or newer and clang 15 or newer. The reference cross build uses GCC (`aarch64-linux-gnu-g++`), the compiler thimsy-os builds packages with (GCC 14, thimsy-os `linux/configs/fragments/common.fragment:23-32`); the native test build uses clang, the compiler family the NDK uses, so both see the code.
 - **Toolchain file.** `devtools/linux/aarch64-linux-gnu.cmake`: `CMAKE_SYSTEM_NAME Linux`, `CMAKE_SYSTEM_PROCESSOR aarch64`, `CMAKE_SYSROOT $ENV{JOEY64_SYSROOT}`, find-root modes set to the sysroot.
 - **Sysroot.** `devtools/linux/make-sysroot.sh` unpacks pinned arm64 packages from a dated Debian snapshot (glibc, `libsdl2-dev`, `libegl-dev`, `libgles-dev`, `zlib1g-dev`, Khronos Vulkan headers) into `build/sysroot-aarch64/`, each with its sha256. The sysroot's glibc is the baseline: the binaries run on that glibc or newer.
-- **Baseline.** Pinned to the oldest glibc among the images item 14 names as targets (open question 3). The host needs at least 2.30 (`gettid`, used in `joeylog.cpp:107`, `libretro_host.cpp:1373` and elsewhere). Until item 14 names the range, the working baseline is glibc 2.31.
+- **Baseline.** Pinned to the oldest glibc among the images item 14 names as targets (open question 3). The host needs at least 2.30 (`gettid`, used in `joeylog.cpp:107`, `libretro_host.cpp:1373` and elsewhere). Until item 14 names the range, the working baseline is glibc 2.31 (open question 3, decided).
 - **Scripts.** `devtools/linux/build-host.sh native|aarch64` configures and builds into `build/linux-<arch>/host/` (`libjoey64host.so`, `libjoey64sevenz.so`); `native` adds `JOEY64_HOST_TESTS=ON` and runs CTest.
 
 ### 3. Logging shim
@@ -244,14 +244,14 @@ The fake core (`devtools/hosttest/fakecore/fake_core.c`, built as `libjoey64_fak
 
 `JOEY64_HOST_TEST_HOOKS` adds one Linux-only entry, `Java_com_joeysretro_joey64_linux_HostTestHooks_offscreenSurface(JNIEnv*, jclass, jint, jint)`, returning `hostWindowOffscreen` as a `jlong`, so a JVM test can attach a window without item 3.
 
-### 11. Fork-only CI job
+### 11. Fork-only CI jobs
 
-`.github/workflows/linux-host.yml` (open question 1), on pushes and pull requests to `linux/**` branches of this fork only (`if: github.repository == 'KristopherTadlock/joey64'`):
+Two jobs added to the fork's `.github/workflows/ci.yml`, the workflow item 1 adds and the merge bar for every PR in this stack (plan open question 5, decided: CI is enough), so the Linux host build runs on the same pushes and pull requests as the `:app` and `:linuxApp` builds (open question 1, decided: a fork-only workflow). Both jobs carry `if: github.repository == 'KristopherTadlock/joey64'`:
 
 - `test` on `ubuntu-24.04`: clang, CMake, Ninja, SDL2, Mesa (llvmpipe), JDK as item 1 pins; `build-host.sh native`; CTest with `SDL_AUDIODRIVER=disk` and `EGL_PLATFORM=surfaceless`; `:linuxApp` host test.
 - `cross`: `gcc-aarch64-linux-gnu`, the sysroot from `make-sysroot.sh` (cached by its pin), `build-host.sh aarch64`, then `jni_symbols_test.py` and `check-elf.py` on the aarch64 libraries. librashader's Rust build runs only when its pin changes (cached artifact).
 
-The workflow is not part of what goes upstream: the upstream variant of this stack drops it (port design §9: "These PRs should not smuggle in a CI system"). `devtools/linux/check.sh` runs the same steps locally.
+The jobs are not part of what goes upstream: the upstream variant of this stack drops them (port design §9: "These PRs should not smuggle in a CI system"). `devtools/linux/check.sh` runs the same steps locally.
 
 ### 12. Keeping Android unchanged
 
@@ -327,9 +327,9 @@ Android (code in Android-compiled files changes), on one Adreno and one Mali dev
 - [ ] No file under `app/src/main/cpp` includes `android/*`, `aaudio/*` or `sys/system_properties.h` outside `#if defined(__ANDROID__)`.
 - [ ] `AudioOut`'s ring, resampler, rate control, `waitForRoom`, watchdog and stats code is one copy used by both backends.
 - [ ] `NativeBridge` and `NativeSevenZ` (all but the two `ParcelFileDescriptor` readers) are in `shared/src/jvmCommonMain` under their current package and names; there is no Linux copy of either declaration list, and `:app` builds with no call-site change.
-- [ ] `compare-android-so.sh` shows identical exports and NEEDED; the Android device checks 1 to 8 pass.
+- [ ] `compare-android-so.sh` shows identical exports and NEEDED; the Android device checks 1 to 8 are recorded when run (plan open question 5: CI is the merge bar).
 - [ ] Linux device checks 1 to 8 pass on both ARC models, with check 4's numbers recorded in the PR.
-- [ ] The workflow, if kept (open question 1), runs only on this fork and is absent from the upstream variant.
+- [ ] `test` and `cross` run in `.github/workflows/ci.yml` on the PR and pass, run only on this fork, and are absent from the upstream variant.
 
 ## Success criteria
 
@@ -339,6 +339,6 @@ Android (code in Android-compiled files changes), on one Adreno and one Mali dev
 
 ## Open questions
 
-1. **CI for the Linux build.** Upstream has no build CI and the port design says these PRs should not add one (§9). Options: (a) a fork-only workflow (`linux-host.yml`, guarded to this repository), dropped from the upstream variant of the stack; (b) no workflow, `devtools/linux/check.sh` run by hand; (c) propose a workflow to upstream. Default: (a). Recommendation: (a), because a cross build that nobody runs breaks silently, and the guard and the upstream variant keep upstream untouched.
-2. **Where `NativeBridge`'s declarations live.** Options: (a) move `NativeBridge.kt` unchanged in name and package to `:shared` `jvmCommonMain` now, with `setSurface(surface: Any?)` and `setSurfaceHandle`, and item 9 builds `GameHost` and `HostLibrary` on it; (b) a Linux copy in `:linuxApp`, checked against Android's by `jni_symbols_test.py`, and the move left to item 9. The design now takes (a) (section 8), together with the same move for `NativeSevenZ`'s decoding half, because item 9 moves `NativeBridge` to `jvmCommonMain` under the same JNI names anyway (`09-game-session.md` §2), so (b) would only add a copy that lives until item 9. Default: (a). Recommendation: (a), since the JNI names do not change, there is one list instead of two from the start, and Android's callers compile unchanged (Kristopher's rule of 2026-12-21: keep reusable code in a shared core).
-3. **The glibc baseline.** The binaries run on the sysroot's glibc and newer. Options: (a) the oldest glibc among the images item 14 names as targets, 2.31 until that list exists; (b) thimsy-os's Buildroot glibc only. Default: (a). Recommendation: (a), because D9 and D12 ask for one package across the handheld range, and the host needs nothing newer than 2.30.
+1. **CI for the Linux build.** Upstream has no build CI and the port design says these PRs should not add one (§9). Decided by Kristopher on 2026-12-21: (a), a fork-only workflow guarded to this repository and dropped from the upstream variant of the stack, because a cross build that nobody runs breaks silently. Since Kristopher also decided that CI is the merge bar (plan open question 5), the Linux host jobs join item 1's `.github/workflows/ci.yml` rather than a separate `linux-host.yml` (section 11). The options not taken were (b), no workflow with `devtools/linux/check.sh` run by hand, and (c), proposing a workflow to upstream.
+2. **Where `NativeBridge`'s declarations live.** Options: (a) move `NativeBridge.kt` unchanged in name and package to `:shared` `jvmCommonMain` now, with `setSurface(surface: Any?)` and `setSurfaceHandle`, and item 9 builds `GameHost` and `HostLibrary` on it; (b) a Linux copy in `:linuxApp`, checked against Android's by `jni_symbols_test.py`, and the move left to item 9. The design now takes (a) (section 8), together with the same move for `NativeSevenZ`'s decoding half, because item 9 moves `NativeBridge` to `jvmCommonMain` under the same JNI names anyway (`09-game-session.md` §2), so (b) would only add a copy that lives until item 9. Default: (a). Recommendation: (a), since the JNI names do not change, there is one list instead of two from the start, and Android's callers compile unchanged (Kristopher's rule of 2026-12-21: keep reusable code in a shared core). This question is still open; until Kristopher answers it, the design follows its default, which is also its recommendation, (a).
+3. **The glibc baseline.** The binaries run on the sysroot's glibc and newer. Decided by Kristopher on 2026-12-21: (a), the oldest glibc among the images item 14 names as targets, 2.31 until that list exists, because D9 and D12 ask for one package across the handheld range and the host needs nothing newer than 2.30. The option not taken was (b), thimsy-os's Buildroot glibc only.
