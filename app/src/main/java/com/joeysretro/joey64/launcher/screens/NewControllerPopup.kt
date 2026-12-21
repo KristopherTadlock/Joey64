@@ -92,7 +92,7 @@ private fun CycleRow(label: String, detail: String?, value: String, onStep: (Int
 internal fun NewControllerHost(enabled: Boolean) {
     val context = LocalContext.current
     val store = remember { ControlsStore(java.io.File(context.filesDir, "controls")) }
-    val cardsOpen = com.joeysretro.joey64.launcher.components.LocalPopupHost.current?.entries?.size ?: 0
+    val cardsOpen = com.joeysretro.joey64.launcher.components.LocalPopupHost.current?.openCount ?: 0
     // Device ids waiting, with whether each connected while the launcher was up.
     var queue by remember { mutableStateOf(listOf<Pair<Int, Boolean>>()) }
     var shown by remember { mutableStateOf<Pair<Int, NewPadCard>?>(null) }

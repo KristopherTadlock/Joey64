@@ -506,3 +506,12 @@ fun RowTag(text: String, color: androidx.compose.ui.graphics.Color, background: 
         Text(text, style = JoeyTheme.type.tag, color = color)
     }
 }
+
+/** The tick on a picker's chosen row (moved from GamePickers with ListPanel, item 6). */
+@Composable
+fun PickerTick() {
+    androidx.compose.material3.Icon(
+        com.joeysretro.joey64.launcher.text.resPainter(com.joeysretro.joey64.Drawables.ic_tick),
+        contentDescription = com.joeysretro.joey64.launcher.text.resString(com.joeysretro.joey64.Str.collection_chosen),
+        tint = JoeyTheme.colors.gold, modifier = Modifier.size(18.dp))
+}

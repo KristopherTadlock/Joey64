@@ -1,6 +1,6 @@
 package com.joeysretro.joey64.launcher.components
 
-import android.os.SystemClock
+import com.joeysretro.joey64.platform.elapsedRealtimeMs
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -43,9 +43,9 @@ import kotlinx.coroutines.delay
 fun ProgressLine(progress: Progress, modifier: Modifier = Modifier, width: Dp = 420.dp, centred: Boolean = true, label: String? = null,
                  fit: Boolean = false) {
     val c = JoeyTheme.colors
-    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    var now by remember { mutableLongStateOf(elapsedRealtimeMs()) }
     LaunchedEffect(Unit) {
-        while (true) { delay(1000); now = SystemClock.elapsedRealtime() }
+        while (true) { delay(1000); now = elapsedRealtimeMs() }
     }
     val shown by animateFloatAsState(progress.fraction, label = "progress")
     val words = com.joeysretro.joey64.launcher.text.rememberWords()

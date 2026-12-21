@@ -3,10 +3,14 @@ package com.joeysretro.joey64.launcher.components
 import com.joeysretro.joey64.DrawableId
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Str
-import androidx.compose.foundation.layout.isImeVisible
-import android.os.Build
-import android.view.KeyEvent
-import android.view.WindowManager
+import com.joeysretro.joey64.launcher.host.LocalUiTraits
+import com.joeysretro.joey64.launcher.keyboard.LocalTextEntry
+import com.joeysretro.joey64.launcher.layout.RemoteKeys
+import com.joeysretro.joey64.launcher.layout.TV_SAFE_ENDS
+import com.joeysretro.joey64.launcher.layout.TV_SAFE_SIDES
+import com.joeysretro.joey64.platform.PadKey
+import com.joeysretro.joey64.platform.PopupKeyTrace
+import com.joeysretro.joey64.platform.padEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -57,18 +61,9 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
 /**
@@ -167,17 +162,7 @@ fun JoeyDialog(
     // it share one window above it, so one taking another's place there keeps it too. A card in its own window (no
     // host where it was called) keeps the old way: what it opens opens its own window.
     val inner = if (fullScreen || sidePanel || bare) remember { PopupHost() } else null
-    Dialog(
-        onDismissRequest = { entry.requestClose() },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            dismissOnBackPress = true,
-            // The window fills the screen, so "outside" is our own dim: handled below.
-            dismissOnClickOutside = false,
-        ),
-    ) {
-        PopupWindowSetup(blur = !sidePanel && !bare)
+    PopupWindow(onDismissRequest = { entry.requestClose() }, blur = !sidePanel && !bare) {
         CompositionLocalProvider(LocalPopupHost provides inner) {
             PopupFrame(listOf(entry))
             if (inner != null) PopupHostWindow(inner)
@@ -189,6 +174,9 @@ fun JoeyDialog(
 @Stable
 class PopupHost {
     internal val entries = androidx.compose.runtime.mutableStateListOf<PopupEntry>()
+
+    /** How many card popups are open (screens ask to keep their place under them). */
+    val openCount: Int get() = entries.size
 }
 
 /** Where a card popup draws: the launcher's (or the game screen's) one popup window; null (inside a popup's own window): its own. */
@@ -232,72 +220,11 @@ internal class PopupEntry(initial: PopupSpec) {
 @Composable
 fun PopupHostWindow(host: PopupHost) {
     if (host.entries.isEmpty()) return
-    Dialog(
-        onDismissRequest = { host.entries.lastOrNull()?.requestClose() },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            dismissOnBackPress = true,
-            dismissOnClickOutside = false,
-        ),
-    ) {
-        PopupWindowSetup(blur = true)
+    PopupWindow(onDismissRequest = { host.entries.lastOrNull()?.requestClose() }, blur = true) {
         CompositionLocalProvider(LocalPopupHost provides host) {
             PopupFrame(host.entries.toList())
         }
     }
-}
-
-/**
- * A popup window's own setup. A dialog is its own window with its own bar state. Set while the popup is first
- * composed, before its window draws, so it is never born showing the navigation bar for a frame (found in JoeyOS
- * and Chameleon: read as the screen flashing). remember runs it during that first composition, once per window,
- * and keeps the window it set up.
- */
-@Composable
-private fun PopupWindowSetup(blur: Boolean) {
-    val view = LocalView.current
-    val blurPx = with(LocalDensity.current) { JoeyTheme.spacing.popupBlur.roundToPx() }
-    remember(view) {
-        (view.parent as? DialogWindowProvider)?.window?.also { window ->
-            // The shared input stages in popups and the pause menu too (item 5): analog-only
-            // triggers press L2 / R2, repeats and stick navigation are shared, lid touch first.
-            if (window.callback !is com.joeysretro.joey64.launcher.controls.AndroidUiInputCallback)
-                window.callback = com.joeysretro.joey64.launcher.controls.AndroidUiInputCallback(
-                    com.joeysretro.joey64.launcher.controls.LidTouchCallback(window.callback), view.context)
-            WindowCompat.setDecorFitsSystemWindows(window, false)
-            window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
-            window.setDimAmount(0f)
-            window.setWindowAnimations(com.joeysretro.joey64.R.style.JoeyPopupWindow)
-            if (blur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && window.windowManager.isCrossWindowBlurEnabled) {
-                window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                window.attributes = window.attributes.apply { blurBehindRadius = blurPx }
-            }
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility = (
-                android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
-                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
-                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
-                    android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                    android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or
-                    android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                )
-            WindowInsetsControllerCompat(window, view).apply {
-                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                hide(WindowInsetsCompat.Type.systemBars())
-            }
-        }
-    }
-    // A new dialog window starts in touch mode, where Compose won't focus a clickable, so
-    // nothing looked selected until a second press (found on device in JoeyOS and Chameleon).
-    // Launched ahead of the content's effects, so it's in place before an item asks for focus.
-    val inputMode = LocalInputModeManager.current
-    // Counted before the keyboard-mode request, so the windows under it keep their pressed element ([PressedFocus]).
-    androidx.compose.runtime.DisposableEffect(Unit) {
-        PressedFocus.popupWindows++
-        onDispose { PressedFocus.popupWindows-- }
-    }
-    LaunchedEffect(Unit) { inputMode.requestInputMode(InputMode.Keyboard) }
 }
 
 /**
@@ -309,19 +236,17 @@ private fun PopupFrame(entries: List<PopupEntry>) {
     val top = entries.lastOrNull() ?: return
     val ts = top.spec
     CompositionLocalProvider(LocalJoeyColors provides ts.colors, LocalJoeyType provides ts.type, LocalJoeySpacing provides ts.spacing) {
-        val view = LocalView.current
         val c = JoeyTheme.colors
         // Its own window: laid out at the launcher's debug size too, and measured for its own
         // ScreenLayout (in a game, the game's window provides none: its pages were always two columns).
-        val isTv = remember { com.joeysretro.joey64.launcher.layout.Tv.isTv(view.context) }
+        val isTv = LocalUiTraits.current.isTv
         val sidePanel = ts.sidePanel
         val bare = ts.bare
         val latestTop by rememberUpdatedState(top)
         com.joeysretro.joey64.launcher.layout.DevFrame {
         // On a TV the popup and its hint row stay inside the safe area; the dim still covers the edges (TV mockup screens 5-6).
         Box(Modifier.fillMaxSize().then(if (isTv && !sidePanel && !bare) Modifier.background(c.scrim) else Modifier)
-            .then(if (isTv) Modifier.padding(horizontal = com.joeysretro.joey64.launcher.layout.Tv.SAFE_SIDES,
-                vertical = com.joeysretro.joey64.launcher.layout.Tv.SAFE_ENDS) else Modifier)) {
+            .then(if (isTv) Modifier.padding(horizontal = TV_SAFE_SIDES, vertical = TV_SAFE_ENDS) else Modifier)) {
         com.joeysretro.joey64.launcher.layout.ProvideScreenLayout(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             // The dim: everything above the hint row, once however many popups are open. A tap on it is "outside".
@@ -353,12 +278,19 @@ private fun PopupFrame(entries: List<PopupEntry>) {
 @Composable
 private fun PopupCard(entry: PopupEntry, active: Boolean) {
     val sp = entry.spec
-    val view = LocalView.current
+    val view = rememberWindowToken()
     val focusManager = LocalFocusManager.current
-    val keyboard = LocalSoftwareKeyboardController.current
+    val sendKey = rememberKeySender()
+    val textEntry = LocalTextEntry.current
+    // Bind in this window/layer too: the keyboard opens over the popup, not the activity.
+    if (textEntry != null) com.joeysretro.joey64.launcher.host.BindTextEntry(textEntry)
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     SideEffect {
-        entry.ime.isUp = { ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true }
-        entry.ime.hide = { keyboard?.hide() }
+        entry.ime.isUp = { textEntry?.keyboardUp?.value == true }
+        entry.ime.hide = {
+            val shared = textEntry as? com.joeysretro.joey64.launcher.keyboard.SharedTextEntry
+            if (shared != null) shared.closeCurrent() else keyboard?.hide()
+        }
     }
     val isActive by rememberUpdatedState(active)
     val landing = remember { FocusLanding() }
@@ -370,8 +302,8 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
     val rowActions = rememberRowActionsHost({ latest.hints }) { key ->
         when (key) {
             "Start" -> latest.onOptions?.invoke()
-            "X" -> latest.onPadButton?.invoke(KeyEvent.KEYCODE_BUTTON_X)
-            "Y" -> latest.onPadButton?.invoke(KeyEvent.KEYCODE_BUTTON_Y)
+            "X" -> latest.onPadButton?.invoke(PadKey.BUTTON_X)
+            "Y" -> latest.onPadButton?.invoke(PadKey.BUTTON_Y)
         }
     }
     var aDownTime by remember { mutableLongStateOf(-1L) }
@@ -411,11 +343,10 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
     val fullScreen = sp.fullScreen
     val sidePanel = sp.sidePanel
     val bare = sp.bare
-    // The window's own insets: the keyboard opens over this window, not the activity's.
-    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-    val atTop = sp.atTop || (sp.riseWithKeyboard && androidx.compose.foundation.layout.WindowInsets.Companion.isImeVisible)
-    val isTv = remember { com.joeysretro.joey64.launcher.layout.Tv.isTv(view.context) }
-    val okHold = remember { com.joeysretro.joey64.launcher.layout.RemoteKeys.OkHold() }
+    // The keyboard opens over this window/layer, not the activity's.
+    val atTop = sp.atTop || (sp.riseWithKeyboard && LocalTextEntry.current?.keyboardUp?.value == true)
+    val isTv = LocalUiTraits.current.isTv
+    val okHold = remember { RemoteKeys.OkHold() }
     // Each popup puts focus back on show (a popup in the shared window after a tap on the one under it, F2).
     val inputMode = LocalInputModeManager.current
     LaunchedEffect(Unit) { inputMode.requestInputMode(InputMode.Keyboard) }
@@ -468,51 +399,45 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
                 .focusGroup()
                 .onPreviewKeyEvent { event ->
                     if (!isActive) return@onPreviewKeyEvent false
-                    val native = event.nativeKeyEvent
+                    val native = event.padEvent()
                     val p = latest
                     // a card's own window: its keys never reach the activity's dispatchKeyEvent (InputTrace)
-                    com.joeysretro.joey64.launcher.InputTrace.key(native, "card")
-                    com.joeysretro.joey64.launcher.layout.RemoteKeys.note(native, isTv)
-                    if (native.action == KeyEvent.ACTION_DOWN && native.keyCode in DPAD_MOVES) movedAt[0] = landing.armedAt
+                    PopupKeyTrace.key(native, "card")
+                    RemoteKeys.note(native, isTv)
+                    if (native.down && native.code in DPAD_MOVES) movedAt[0] = landing.armedAt
                     // A TV remote's OK: a press on release, Hold OK is Start (TV mockup screen 5).
                     if (isTv && okHold.handle(native, click = {
-                            view.post {
-                                view.dispatchKeyEvent(com.joeysretro.joey64.launcher.layout.RemoteKeys.synth(KeyEvent.ACTION_DOWN))
-                                view.dispatchKeyEvent(com.joeysretro.joey64.launcher.layout.RemoteKeys.synth(KeyEvent.ACTION_UP))
-                            }
+                            sendKey(PadKey.DPAD_CENTER)
                         }, hold = { if (!RowActions.holdOk(rowActions)) p.onOptions?.invoke() })) return@onPreviewKeyEvent true
-                    when (native.keyCode) {
-                        KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_SELECT -> {
-                            if (native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) aDownTime = native.downTime
+                    when (native.code) {
+                        PadKey.BUTTON_A, PadKey.BUTTON_SELECT -> {
+                            if (native.down && native.repeatCount == 0) aDownTime = native.downTime
                             // Select also reaches onPadButton, so a card can see the hotkey button held (Preparing graphics: hotkey + Start quits)
-                            if (native.keyCode == KeyEvent.KEYCODE_BUTTON_SELECT) {
-                                if (native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) { selectHeld = true; p.onPadButton?.invoke(native.keyCode) }
-                                if (native.action == KeyEvent.ACTION_UP) {
+                            if (native.code == PadKey.BUTTON_SELECT) {
+                                if (native.down && native.repeatCount == 0) { selectHeld = true; p.onPadButton?.invoke(native.code) }
+                                if (!native.down) {
                                     selectHeld = false
-                                    if (chordStart) selectUpLate = true else p.onPadButtonUp?.invoke(native.keyCode)
+                                    if (chordStart) selectUpLate = true else p.onPadButtonUp?.invoke(native.code)
                                 }
                             }
-                            if (native.action == KeyEvent.ACTION_UP && !native.isCanceled && native.downTime == aDownTime) {
+                            if (!native.down && !native.canceled && native.downTime == aDownTime) {
                                 aDownTime = -1L
-                                // Posted so it isn't dispatched from inside this dispatch.
-                                view.post {
-                                    view.dispatchKeyEvent(com.joeysretro.joey64.launcher.layout.RemoteKeys.synth(KeyEvent.ACTION_DOWN))
-                                    view.dispatchKeyEvent(com.joeysretro.joey64.launcher.layout.RemoteKeys.synth(KeyEvent.ACTION_UP))
-                                }
+                                // The key sender posts it after this dispatch, as view.post did.
+                                sendKey(PadKey.DPAD_CENTER)
                             }
                             true
                         }
-                        KeyEvent.KEYCODE_BUTTON_B -> {
-                            if (native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) bDownTime = native.downTime
-                            if (native.action == KeyEvent.ACTION_UP && !native.isCanceled && native.downTime == bDownTime) {
+                        PadKey.BUTTON_B -> {
+                            if (native.down && native.repeatCount == 0) bDownTime = native.downTime
+                            if (!native.down && !native.canceled && native.downTime == bDownTime) {
                                 bDownTime = -1L
                                 entry.requestClose()
                             }
                             true
                         }
-                        KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> if (!p.wrap) false else {
-                            if (native.action == KeyEvent.ACTION_DOWN) {
-                                val up = native.keyCode == KeyEvent.KEYCODE_DPAD_UP
+                        PadKey.DPAD_UP, PadKey.DPAD_DOWN -> if (!p.wrap) false else {
+                            if (native.down) {
+                                val up = native.code == PadKey.DPAD_UP
                                 val dir = if (up) FocusDirection.Up else FocusDirection.Down
                                 // At the end: walk to the other end (the rows are few; capped all the same).
                                 if (!focusManager.moveFocus(dir) && native.repeatCount == 0) {
@@ -523,26 +448,26 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
                             }
                             true
                         }
-                        KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_MENU -> {
-                            if (native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) {
+                        PadKey.BUTTON_START, PadKey.MENU -> {
+                            if (native.down && native.repeatCount == 0) {
                                 startDownTime = native.downTime
                                 // Select + Start is a chord: letting go of Select after it isn't a confirm
                                 if (selectHeld) { aDownTime = -1L; chordStart = true }
                             }
-                            if (native.action == KeyEvent.ACTION_UP && !native.isCanceled && native.downTime == startDownTime) {
+                            if (!native.down && !native.canceled && native.downTime == startDownTime) {
                                 startDownTime = -1L
                                 p.onOptions?.invoke()
                             }
-                            if (native.action == KeyEvent.ACTION_UP) {
+                            if (!native.down) {
                                 chordStart = false
-                                if (selectUpLate) { selectUpLate = false; p.onPadButtonUp?.invoke(KeyEvent.KEYCODE_BUTTON_SELECT) }
+                                if (selectUpLate) { selectUpLate = false; p.onPadButtonUp?.invoke(PadKey.BUTTON_SELECT) }
                             }
                             true
                         }
                         else -> {
-                            val pad = KeyEvent.isGamepadButton(native.keyCode)
-                            if (pad && native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) p.onPadButton?.invoke(native.keyCode)
-                            if (pad && native.action == KeyEvent.ACTION_UP) p.onPadButtonUp?.invoke(native.keyCode)
+                            val pad = PadKey.isGamepadButton(native.code)
+                            if (pad && native.down && native.repeatCount == 0) p.onPadButton?.invoke(native.code)
+                            if (pad && !native.down) p.onPadButtonUp?.invoke(native.code)
                             pad
                         }
                     }
@@ -564,7 +489,7 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
     // one (Player 2 › Controller moving to None). Keyed the same, the marked row's effect, launched first, lands first.
     // In the shared window (F2) a popup under another is on top again once that one closes: focus goes back into it,
     // to the row it was on ([focusRestorer]).
-    val windowFocused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    val windowFocused = rememberPopupFocused()
     var wasBelow by remember { androidx.compose.runtime.mutableStateOf(false) }
     LaunchedEffect(windowFocused, active) {
         if (!active) { wasBelow = true; return@LaunchedEffect }
@@ -576,8 +501,8 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
     }
 }
 
-private val DPAD_MOVES = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
-    KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2)
+private val DPAD_MOVES = setOf(PadKey.DPAD_UP, PadKey.DPAD_DOWN, PadKey.DPAD_LEFT,
+    PadKey.DPAD_RIGHT, PadKey.PAGE_UP, PadKey.PAGE_DOWN, PadKey.BUTTON_L2, PadKey.BUTTON_R2)
 
 /** [base]'s distances; notes when one is still to scroll before the first D-pad press ([opening]'s glide). */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -603,8 +528,7 @@ val LocalPopupBack = androidx.compose.runtime.compositionLocalOf<(() -> Unit)?> 
 fun PopupBackButton(modifier: Modifier = Modifier) {
     val back = LocalPopupBack.current ?: return
     // Touch only: without a touchscreen (a TV, a controller-only box) there's nothing to tap, so no back arrow (2026-11-11).
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    if (!androidx.compose.runtime.remember { com.joeysretro.joey64.launcher.layout.Tv.hasTouch(ctx) }) return
+    if (!LocalUiTraits.current.hasTouch) return
     val c = JoeyTheme.colors
     val backWord = com.joeysretro.joey64.launcher.text.resString(com.joeysretro.joey64.Str.hint_back)
     Box(modifier.size(30.dp).background(c.chip, androidx.compose.foundation.shape.CircleShape)

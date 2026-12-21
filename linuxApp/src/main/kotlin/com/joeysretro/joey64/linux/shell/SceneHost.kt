@@ -133,6 +133,12 @@ class SceneHost(
         return sendKey(key, down)
     }
 
+    /** A whole shared pad event into the scene (item 6: raw codes in popup layers). */
+    fun sendPadEvent(event: com.joeysretro.joey64.platform.PadKeyEvent): Boolean {
+        com.joeysretro.joey64.platform.PadKeyAttachment.queue(event)
+        return sendPadKey(event.code, event.down)
+    }
+
     /** A shared pointer event into the scene; touch puts the scene in touch mode. */
     fun sendPointer(e: PointerEvent): Boolean {
         if (e.action == PointerAction.DOWN || e.action == PointerAction.POINTER_DOWN) {

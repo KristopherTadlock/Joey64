@@ -1,12 +1,12 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.files.rememberFolderPicker
+
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.R
 import android.net.Uri
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import com.joeysretro.joey64.launcher.components.PlatformBackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -69,8 +69,9 @@ fun FirstRunScreen(model: LibraryModel, initial: List<Uri> = emptyList(), onUse:
     var empty by remember { mutableStateOf<FolderLook?>(null) }
     var looking by remember { mutableStateOf(false) }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri == null) { landing?.arm(); return@rememberLauncherForActivityResult }
+    val picker = rememberFolderPicker(needWrite = false) { ref ->
+        val uri = ref?.value?.let { android.net.Uri.parse(it) }
+        if (uri == null) { landing?.arm(); return@rememberFolderPicker }
         looking = true
         scope.launch {
             val look = try { model.look(uri) } catch (e: Exception) { FolderLook(uri, 0, "", emptyList()) }
@@ -83,7 +84,7 @@ fun FirstRunScreen(model: LibraryModel, initial: List<Uri> = emptyList(), onUse:
             landing?.arm()
         }
     }
-    val choose = { picker.launch(RomFolders.initialPickerUri(context)) }
+    val choose = { picker.launch(RomFolders.initialPickerUri(context).toString()) }
     // Back from the data folder step (2026-11-29): the folders already in use, as picked.
     androidx.compose.runtime.LaunchedEffect(Unit) {
         if (initial.isEmpty()) return@LaunchedEffect
@@ -93,7 +94,7 @@ fun FirstRunScreen(model: LibraryModel, initial: List<Uri> = emptyList(), onUse:
         landing?.arm()
     }
 
-    BackHandler(enabled = picked.isNotEmpty() || empty != null) {
+    PlatformBackHandler(enabled = picked.isNotEmpty() || empty != null) {
         if (empty != null) empty = null else picked.removeAt(picked.lastIndex)
         landing?.arm()
     }

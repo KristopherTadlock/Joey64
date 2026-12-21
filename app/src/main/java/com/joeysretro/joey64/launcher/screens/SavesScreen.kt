@@ -4,7 +4,7 @@ import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
-import androidx.activity.compose.BackHandler
+import com.joeysretro.joey64.launcher.components.PlatformBackHandler
 import com.joeysretro.joey64.JLog
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -140,7 +140,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
                 manager.backups(), manager.keptCopies())
         }
     }
-    BackHandler { onClose() }
+    PlatformBackHandler { onClose() }
     fun w(id: StrId, vararg args: Any) = words.get(id, *args)
     // Keyed on the words: the hints follow a language change.
     LaunchedEffect(words) { onHints(listOf(Hint("A", w(Str.hint_select)), Hint("B", w(Str.hint_back)))) }

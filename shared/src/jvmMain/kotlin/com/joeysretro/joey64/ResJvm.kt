@@ -346,6 +346,7 @@ private object ResJvmStringsChunk0 {
         79914637, // paks_sub
         80557928, // speech_model_title
         80930162, // settings_tab_ra_help
+        82090769, // osk_space
         82455424, // netplay_ended_file
         82460385, // ingame_texpack_folder_unreachable
         82712082, // firstrun_add_another
@@ -737,7 +738,6 @@ private object ResJvmStringsChunk0 {
         325151082, // speech_lang_english_article
         325184158, // hotkeys_quit_to_desc
         325353408, // saves_page_play_from_here_detail
-        325543836, // picture_shader_scale_text
     )
     val strings: List<StringResource> = listOf(
         Res.string.video_choice_2x,
@@ -860,6 +860,7 @@ private object ResJvmStringsChunk0 {
         Res.string.paks_sub,
         Res.string.speech_model_title,
         Res.string.settings_tab_ra_help,
+        Res.string.osk_space,
         Res.string.netplay_ended_file,
         Res.string.ingame_texpack_folder_unreachable,
         Res.string.firstrun_add_another,
@@ -1251,12 +1252,12 @@ private object ResJvmStringsChunk0 {
         Res.string.speech_lang_english_article,
         Res.string.hotkeys_quit_to_desc,
         Res.string.saves_page_play_from_here_detail,
-        Res.string.picture_shader_scale_text,
     )
 }
 
 private object ResJvmStringsChunk1 {
     val stringsKeys: IntArray = intArrayOf(
+        325543836, // picture_shader_scale_text
         326633986, // licences_note_vosk
         327043079, // texpack_model_step_making_file
         327184891, // video_choice_4_3
@@ -1270,6 +1271,7 @@ private object ResJvmStringsChunk1 {
         328805202, // newpad_row_when
         329021926, // video_section_look
         329415998, // texpack_made_for_this
+        329525083, // osk_shift
         329549964, // video_orient_use_library
         330507076, // game_settings_replace_also_more
         331118716, // games_for_cant_read
@@ -1287,6 +1289,8 @@ private object ResJvmStringsChunk1 {
         340739357, // library_note_back
         344518152, // picture_choice_param_bleed_detail
         344955171, // macro_keep_it
+        345763355, // browser_read_only
+        347463064, // browser_save_here
         347989060, // diagram_moves_stick
         348371187, // saves_move_moved
         348645530, // hotkeys_action_shader_toggle
@@ -1460,6 +1464,7 @@ private object ResJvmStringsChunk1 {
         450129192, // saves_backup_failed
         452012194, // row_game_own_setting
         452398899, // ingame_undo_load_none
+        454103704, // browser_read_only_note
         454795268, // game_settings_replace_and_copy
         455506548, // settings_tab_about_help
         456666756, // netplay_game_host_detail
@@ -1764,13 +1769,9 @@ private object ResJvmStringsChunk1 {
         635452660, // hint_move
         636231992, // audio_apps_help
         636742147, // stickfeel_preview_n64
-        637591703, // audio_mute_help
-        638895188, // saves_choice_backups_on_start
-        639025752, // picture_advanced
-        642059610, // picture_use_found
-        642577046, // picture_choice_green_weak
     )
     val strings: List<StringResource> = listOf(
+        Res.string.picture_shader_scale_text,
         Res.string.licences_note_vosk,
         Res.string.texpack_model_step_making_file,
         Res.string.video_choice_4_3,
@@ -1784,6 +1785,7 @@ private object ResJvmStringsChunk1 {
         Res.string.newpad_row_when,
         Res.string.video_section_look,
         Res.string.texpack_made_for_this,
+        Res.string.osk_shift,
         Res.string.video_orient_use_library,
         Res.string.game_settings_replace_also_more,
         Res.string.games_for_cant_read,
@@ -1801,6 +1803,8 @@ private object ResJvmStringsChunk1 {
         Res.string.library_note_back,
         Res.string.picture_choice_param_bleed_detail,
         Res.string.macro_keep_it,
+        Res.string.browser_read_only,
+        Res.string.browser_save_here,
         Res.string.diagram_moves_stick,
         Res.string.saves_move_moved,
         Res.string.hotkeys_action_shader_toggle,
@@ -1974,6 +1978,7 @@ private object ResJvmStringsChunk1 {
         Res.string.saves_backup_failed,
         Res.string.row_game_own_setting,
         Res.string.ingame_undo_load_none,
+        Res.string.browser_read_only_note,
         Res.string.game_settings_replace_and_copy,
         Res.string.settings_tab_about_help,
         Res.string.netplay_game_host_detail,
@@ -2278,16 +2283,16 @@ private object ResJvmStringsChunk1 {
         Res.string.hint_move,
         Res.string.audio_apps_help,
         Res.string.stickfeel_preview_n64,
-        Res.string.audio_mute_help,
-        Res.string.saves_choice_backups_on_start,
-        Res.string.picture_advanced,
-        Res.string.picture_use_found,
-        Res.string.picture_choice_green_weak,
     )
 }
 
 private object ResJvmStringsChunk2 {
     val stringsKeys: IntArray = intArrayOf(
+        637591703, // audio_mute_help
+        638895188, // saves_choice_backups_on_start
+        639025752, // picture_advanced
+        642059610, // picture_use_found
+        642577046, // picture_choice_green_weak
         642914058, // controls_face_with_place
         643348564, // touch_editor_add
         644581955, // library_sort_recently_added
@@ -2405,6 +2410,7 @@ private object ResJvmStringsChunk2 {
         724624527, // crop_global
         725199962, // extras_keep_it
         725268396, // hotkeys_desc_volume_down
+        726113417, // browser_save_here_title
         726979362, // import_from_fz
         727502362, // tv_not_now
         727542392, // texpack_join
@@ -2458,6 +2464,7 @@ private object ResJvmStringsChunk2 {
         754005614, // paks_auto
         754014786, // controls_chosen
         755027162, // ingame_volume_label
+        755106297, // browser_replace_title
         755394651, // extras_hint_edit
         755420656, // ingame_held_many
         755705853, // video_choice_res_native_detail
@@ -2550,6 +2557,7 @@ private object ResJvmStringsChunk2 {
         806255559, // ra_offline_proxy
         809247435, // picture_choice_mask_slot
         809409014, // saves_page_back_up_help_none
+        809631504, // browser_use_folder
         811612473, // netplay_joining_text
         812397667, // update_permission_title
         813315075, // connecting_card_alongside
@@ -2792,16 +2800,13 @@ private object ResJvmStringsChunk2 {
         978342794, // ingame_turbo_none
         978716552, // update_testing_tag
         978902622, // hint_adjust
-        979068788, // library_filter_never_played
-        979482826, // picture_choice_sharp
-        980506464, // library_tab_dl_cheats_help
-        981904044, // ra_row_leaderboards
-        982766456, // hint_move_a_player
-        982868524, // ra_sound_cant_open
-        983708900, // video_choice_sgsr
-        984279722, // controls_key_dpad_down
     )
     val strings: List<StringResource> = listOf(
+        Res.string.audio_mute_help,
+        Res.string.saves_choice_backups_on_start,
+        Res.string.picture_advanced,
+        Res.string.picture_use_found,
+        Res.string.picture_choice_green_weak,
         Res.string.controls_face_with_place,
         Res.string.touch_editor_add,
         Res.string.library_sort_recently_added,
@@ -2919,6 +2924,7 @@ private object ResJvmStringsChunk2 {
         Res.string.crop_global,
         Res.string.extras_keep_it,
         Res.string.hotkeys_desc_volume_down,
+        Res.string.browser_save_here_title,
         Res.string.import_from_fz,
         Res.string.tv_not_now,
         Res.string.texpack_join,
@@ -2972,6 +2978,7 @@ private object ResJvmStringsChunk2 {
         Res.string.paks_auto,
         Res.string.controls_chosen,
         Res.string.ingame_volume_label,
+        Res.string.browser_replace_title,
         Res.string.extras_hint_edit,
         Res.string.ingame_held_many,
         Res.string.video_choice_res_native_detail,
@@ -3064,6 +3071,7 @@ private object ResJvmStringsChunk2 {
         Res.string.ra_offline_proxy,
         Res.string.picture_choice_mask_slot,
         Res.string.saves_page_back_up_help_none,
+        Res.string.browser_use_folder,
         Res.string.netplay_joining_text,
         Res.string.update_permission_title,
         Res.string.connecting_card_alongside,
@@ -3306,19 +3314,19 @@ private object ResJvmStringsChunk2 {
         Res.string.ingame_turbo_none,
         Res.string.update_testing_tag,
         Res.string.hint_adjust,
-        Res.string.library_filter_never_played,
-        Res.string.picture_choice_sharp,
-        Res.string.library_tab_dl_cheats_help,
-        Res.string.ra_row_leaderboards,
-        Res.string.hint_move_a_player,
-        Res.string.ra_sound_cant_open,
-        Res.string.video_choice_sgsr,
-        Res.string.controls_key_dpad_down,
     )
 }
 
 private object ResJvmStringsChunk3 {
     val stringsKeys: IntArray = intArrayOf(
+        979068788, // library_filter_never_played
+        979482826, // picture_choice_sharp
+        980506464, // library_tab_dl_cheats_help
+        981904044, // ra_row_leaderboards
+        982766456, // hint_move_a_player
+        982868524, // ra_sound_cant_open
+        983708900, // video_choice_sgsr
+        984279722, // controls_key_dpad_down
         984940422, // ach_lb_offline
         984991211, // controls_axis_l_right
         986332326, // video_already_added
@@ -3746,6 +3754,7 @@ private object ResJvmStringsChunk3 {
         1259628081, // onscreen_choice_line_speed
         1260820981, // emulation_row_ff_speed
         1260918072, // game_options_played
+        1261061779, // browser_unreadable
         1261818353, // onscreen_custom_only
         1262450432, // driver_failed_cpu
         1262706783, // speech_lang_english
@@ -3822,17 +3831,16 @@ private object ResJvmStringsChunk3 {
         1318043329, // onscreen_choice_line_vps
         1318269349, // macro_list_title
         1318530113, // connecting_card_free
-        1318991188, // saves_restore_saves_only
-        1319165857, // library_filter_has_achievements
-        1319728742, // ingame_restart_item
-        1319919795, // saves_choice_continue_always_detail
-        1319920478, // saves_move_left_behind
-        1324219064, // hotkeys_speed
-        1324260915, // hotkeys_quit_to_exit
-        1324763101, // gputrial_why_not_in_build
-        1324813520, // picture_choice_param_scanlines_detail
     )
     val strings: List<StringResource> = listOf(
+        Res.string.library_filter_never_played,
+        Res.string.picture_choice_sharp,
+        Res.string.library_tab_dl_cheats_help,
+        Res.string.ra_row_leaderboards,
+        Res.string.hint_move_a_player,
+        Res.string.ra_sound_cant_open,
+        Res.string.video_choice_sgsr,
+        Res.string.controls_key_dpad_down,
         Res.string.ach_lb_offline,
         Res.string.controls_axis_l_right,
         Res.string.video_already_added,
@@ -4260,6 +4268,7 @@ private object ResJvmStringsChunk3 {
         Res.string.onscreen_choice_line_speed,
         Res.string.emulation_row_ff_speed,
         Res.string.game_options_played,
+        Res.string.browser_unreadable,
         Res.string.onscreen_custom_only,
         Res.string.driver_failed_cpu,
         Res.string.speech_lang_english,
@@ -4336,20 +4345,20 @@ private object ResJvmStringsChunk3 {
         Res.string.onscreen_choice_line_vps,
         Res.string.macro_list_title,
         Res.string.connecting_card_free,
-        Res.string.saves_restore_saves_only,
-        Res.string.library_filter_has_achievements,
-        Res.string.ingame_restart_item,
-        Res.string.saves_choice_continue_always_detail,
-        Res.string.saves_move_left_behind,
-        Res.string.hotkeys_speed,
-        Res.string.hotkeys_quit_to_exit,
-        Res.string.gputrial_why_not_in_build,
-        Res.string.picture_choice_param_scanlines_detail,
     )
 }
 
 private object ResJvmStringsChunk4 {
     val stringsKeys: IntArray = intArrayOf(
+        1318991188, // saves_restore_saves_only
+        1319165857, // library_filter_has_achievements
+        1319728742, // ingame_restart_item
+        1319919795, // saves_choice_continue_always_detail
+        1319920478, // saves_move_left_behind
+        1324219064, // hotkeys_speed
+        1324260915, // hotkeys_quit_to_exit
+        1324763101, // gputrial_why_not_in_build
+        1324813520, // picture_choice_param_scanlines_detail
         1326320636, // hotkeys_desc_undo_load
         1327962065, // video_added
         1328218181, // update_later
@@ -4726,6 +4735,7 @@ private object ResJvmStringsChunk4 {
         1577681854, // extras_save
         1577750019, // hotkeys_line_volume_down
         1578970035, // netplay_closed_text
+        1580007893, // browser_save_name
         1580150879, // about_row_copy
         1580851611, // video_filter_lod
         1580893323, // ingame_netplay_label
@@ -4852,18 +4862,17 @@ private object ResJvmStringsChunk4 {
         1655854431, // ingame_restart_row_widescreen
         1655934665, // staterq_no_detail
         1656929665, // game_settings_section_all_of_it
-        1657226312, // netplay_ended_no_answer
-        1657317501, // about_row_oss
-        1657328341, // firstrun_none
-        1658317566, // staterq_why_problem
-        1658437087, // stats_game_run_ahead
-        1658785047, // licences_note_fidelityfx
-        1658813625, // hint_change_box_art
-        1659536549, // controls_add_more
-        1660508592, // tpak_nothing_found
-        1661349521, // ra_taken_by_badges
     )
     val strings: List<StringResource> = listOf(
+        Res.string.saves_restore_saves_only,
+        Res.string.library_filter_has_achievements,
+        Res.string.ingame_restart_item,
+        Res.string.saves_choice_continue_always_detail,
+        Res.string.saves_move_left_behind,
+        Res.string.hotkeys_speed,
+        Res.string.hotkeys_quit_to_exit,
+        Res.string.gputrial_why_not_in_build,
+        Res.string.picture_choice_param_scanlines_detail,
         Res.string.hotkeys_desc_undo_load,
         Res.string.video_added,
         Res.string.update_later,
@@ -5240,6 +5249,7 @@ private object ResJvmStringsChunk4 {
         Res.string.extras_save,
         Res.string.hotkeys_line_volume_down,
         Res.string.netplay_closed_text,
+        Res.string.browser_save_name,
         Res.string.about_row_copy,
         Res.string.video_filter_lod,
         Res.string.ingame_netplay_label,
@@ -5366,21 +5376,21 @@ private object ResJvmStringsChunk4 {
         Res.string.ingame_restart_row_widescreen,
         Res.string.staterq_no_detail,
         Res.string.game_settings_section_all_of_it,
-        Res.string.netplay_ended_no_answer,
-        Res.string.about_row_oss,
-        Res.string.firstrun_none,
-        Res.string.staterq_why_problem,
-        Res.string.stats_game_run_ahead,
-        Res.string.licences_note_fidelityfx,
-        Res.string.hint_change_box_art,
-        Res.string.controls_add_more,
-        Res.string.tpak_nothing_found,
-        Res.string.ra_taken_by_badges,
     )
 }
 
 private object ResJvmStringsChunk5 {
     val stringsKeys: IntArray = intArrayOf(
+        1657226312, // netplay_ended_no_answer
+        1657317501, // about_row_oss
+        1657328341, // firstrun_none
+        1658317566, // staterq_why_problem
+        1658437087, // stats_game_run_ahead
+        1658785047, // licences_note_fidelityfx
+        1658813625, // hint_change_box_art
+        1659536549, // controls_add_more
+        1660508592, // tpak_nothing_found
+        1661349521, // ra_taken_by_badges
         1661568310, // hotkeys_rewind_on_desc
         1662818053, // ra_username
         1667149830, // library_offline_text
@@ -5679,6 +5689,7 @@ private object ResJvmStringsChunk5 {
         1866695100, // video_choice_stretch
         1866970971, // bios_cart_none_in_folder
         1868343944, // about_check_idle
+        1868361196, // osk_new_line
         1868894954, // settings_search_choice_widest
         1871889970, // saves_increment_keep_n_help
         1872236547, // hotkeys_line_undo_load
@@ -5882,19 +5893,18 @@ private object ResJvmStringsChunk5 {
         1996593219, // onscreen_ach_progress_help
         1996862032, // video_row_sides
         1997106766, // touch_help_reset_layouts
-        1998043397, // library_choice_betas_hidden_detail
-        1999397985, // ra_pop_beaten_line
-        1999539748, // video_choice_driver_adreno_only
-        2000994220, // ach_sort
-        2001402947, // about_whats_new
-        2001670579, // appearance_popups_text
-        2001750398, // netplay_game_join_code
-        2002243566, // saves_row_auto_state
-        2003162122, // stats_game_every_other
-        2003649062, // netplay_blocked_frame_advance
-        2003713902, // ra_offline_joey64
     )
     val strings: List<StringResource> = listOf(
+        Res.string.netplay_ended_no_answer,
+        Res.string.about_row_oss,
+        Res.string.firstrun_none,
+        Res.string.staterq_why_problem,
+        Res.string.stats_game_run_ahead,
+        Res.string.licences_note_fidelityfx,
+        Res.string.hint_change_box_art,
+        Res.string.controls_add_more,
+        Res.string.tpak_nothing_found,
+        Res.string.ra_taken_by_badges,
         Res.string.hotkeys_rewind_on_desc,
         Res.string.ra_username,
         Res.string.library_offline_text,
@@ -6193,6 +6203,7 @@ private object ResJvmStringsChunk5 {
         Res.string.video_choice_stretch,
         Res.string.bios_cart_none_in_folder,
         Res.string.about_check_idle,
+        Res.string.osk_new_line,
         Res.string.settings_search_choice_widest,
         Res.string.saves_increment_keep_n_help,
         Res.string.hotkeys_line_undo_load,
@@ -6396,22 +6407,22 @@ private object ResJvmStringsChunk5 {
         Res.string.onscreen_ach_progress_help,
         Res.string.video_row_sides,
         Res.string.touch_help_reset_layouts,
-        Res.string.library_choice_betas_hidden_detail,
-        Res.string.ra_pop_beaten_line,
-        Res.string.video_choice_driver_adreno_only,
-        Res.string.ach_sort,
-        Res.string.about_whats_new,
-        Res.string.appearance_popups_text,
-        Res.string.netplay_game_join_code,
-        Res.string.saves_row_auto_state,
-        Res.string.stats_game_every_other,
-        Res.string.netplay_blocked_frame_advance,
-        Res.string.ra_offline_joey64,
     )
 }
 
 private object ResJvmStringsChunk6 {
     val stringsKeys: IntArray = intArrayOf(
+        1998043397, // library_choice_betas_hidden_detail
+        1999397985, // ra_pop_beaten_line
+        1999539748, // video_choice_driver_adreno_only
+        2000994220, // ach_sort
+        2001402947, // about_whats_new
+        2001670579, // appearance_popups_text
+        2001750398, // netplay_game_join_code
+        2002243566, // saves_row_auto_state
+        2003162122, // stats_game_every_other
+        2003649062, // netplay_blocked_frame_advance
+        2003713902, // ra_offline_joey64
         2004315912, // controls_row_c_buttons
         2005841901, // extras_tap_subtitle
         2006469482, // extras_profile_load_note
@@ -6486,6 +6497,7 @@ private object ResJvmStringsChunk6 {
         2051061417, // hint_open
         2051340549, // audio_section_sound
         2051731393, // picture_panel_title
+        2052407306, // browser_choose_folder
         2052450449, // controls_help_stick_feel
         2052727182, // datafolder_failed_title
         2053182309, // controls_controller_none_detail
@@ -6567,6 +6579,7 @@ private object ResJvmStringsChunk6 {
         2098416042, // onscreen_cover_driver_pack_eg
         2099139259, // macro_press
         2099763736, // netplay_join_code_title
+        2099856004, // browser_choose_file
         2100284375, // game_settings_controls_own
         2101193207, // ra_setup_body
         2102087581, // crop_preview_screen
@@ -6640,6 +6653,17 @@ private object ResJvmStringsChunk6 {
         2146644259, // stickfeel_value_default
     )
     val strings: List<StringResource> = listOf(
+        Res.string.library_choice_betas_hidden_detail,
+        Res.string.ra_pop_beaten_line,
+        Res.string.video_choice_driver_adreno_only,
+        Res.string.ach_sort,
+        Res.string.about_whats_new,
+        Res.string.appearance_popups_text,
+        Res.string.netplay_game_join_code,
+        Res.string.saves_row_auto_state,
+        Res.string.stats_game_every_other,
+        Res.string.netplay_blocked_frame_advance,
+        Res.string.ra_offline_joey64,
         Res.string.controls_row_c_buttons,
         Res.string.extras_tap_subtitle,
         Res.string.extras_profile_load_note,
@@ -6714,6 +6738,7 @@ private object ResJvmStringsChunk6 {
         Res.string.hint_open,
         Res.string.audio_section_sound,
         Res.string.picture_panel_title,
+        Res.string.browser_choose_folder,
         Res.string.controls_help_stick_feel,
         Res.string.datafolder_failed_title,
         Res.string.controls_controller_none_detail,
@@ -6795,6 +6820,7 @@ private object ResJvmStringsChunk6 {
         Res.string.onscreen_cover_driver_pack_eg,
         Res.string.macro_press,
         Res.string.netplay_join_code_title,
+        Res.string.browser_choose_file,
         Res.string.game_settings_controls_own,
         Res.string.ra_setup_body,
         Res.string.crop_preview_screen,

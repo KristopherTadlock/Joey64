@@ -6,7 +6,6 @@ import android.app.Application
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.util.Log
-import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.launcher.data.LibraryDb
@@ -47,7 +46,8 @@ sealed interface FzStep {
 }
 
 /** Import from M64Plus FZ ([FzImport]): reads FZ's game data folder, writes into Joey64's data folder. */
-class FzImportModel(app: Application) : AndroidViewModel(app) {
+class FzImportModel(private val platform: com.joeysretro.joey64.launcher.host.JoeyPlatform) : androidx.lifecycle.ViewModel() {
+    private fun app(): Application = (platform as com.joeysretro.joey64.platform.AndroidJoeyPlatform).application
     private val _step = MutableStateFlow<FzStep>(FzStep.Offer)
     val step: StateFlow<FzStep> = _step
 
@@ -66,7 +66,7 @@ class FzImportModel(app: Application) : AndroidViewModel(app) {
         lookJob?.cancel()
         _step.value = FzStep.Looking
         lookJob = viewModelScope.launch {
-            val app = getApplication<Application>()
+            val app = app()
             // FZ's games are matched to the library: in first run the library is still being read, and a plan made now left
             // the unread games out ("no game in your library is the same copy") and marked the import as having read the
             // flat layout, so the import-again card never offered another try (settings audit 2026-12-10, I2).
@@ -79,7 +79,7 @@ class FzImportModel(app: Application) : AndroidViewModel(app) {
                 val t0 = android.os.SystemClock.elapsedRealtime()
                 try {
                     val fz = TreeSpace(app.contentResolver, tree)
-                    val found = FzImport.find(fz, fzNames(app))
+                    val found = FzImport.find(fz, fzNames(app()))
                     if (found.unmatched.isNotEmpty()) JLog.i(TAG, "loose FZ files for no game: ${found.unmatched.take(20).joinToString()}" +
                         if (found.unmatched.size > 20) " and ${found.unmatched.size - 20} more" else "")
                     val md5s = found.games.map { it.md5 }.toSet()
@@ -114,7 +114,7 @@ class FzImportModel(app: Application) : AndroidViewModel(app) {
 
     /** ROM MD5 (upper case) to the save name the game plays under, for the library games among [md5s]. */
     private fun saveNames(app: Application, md5s: Set<String>): Map<String, String> {
-        val db = LibraryDb.get(app)
+        val db = LibraryDb.get(app())
         val launcher = GameLauncher(app, db)
         return db.libraryGames().filter { it.md5.uppercase() in md5s }.mapNotNull { g ->
             val name = launcher.saveNameFor(g) ?: db.filesOf(g.id).firstOrNull()?.let { GameStates.saveNameOf(it.name) }
@@ -124,7 +124,7 @@ class FzImportModel(app: Application) : AndroidViewModel(app) {
 
     /** ROM MD5 (upper case) to the game's play time in Joey64, for the clash popup's focus ([com.joeysretro.joey64.launcher.library.FzClash.fzFirst]). */
     private fun playSeconds(app: Application, md5s: Set<String>): Map<String, Long> =
-        LibraryDb.get(app).libraryGames().filter { it.md5.uppercase() in md5s }
+        LibraryDb.get(app()).libraryGames().filter { it.md5.uppercase() in md5s }
             .groupBy({ it.md5.uppercase() }, { it.playSeconds }).mapValues { (_, l) -> l.max() }
 
     /** Writes what [f] found. [useFz]: the clashes answered "Use M64Plus FZ's"; the rest keep Joey64's. */
@@ -140,7 +140,7 @@ class FzImportModel(app: Application) : AndroidViewModel(app) {
         fun progress() = Progress(doneFiles, all.size, started, doneBytes, totalBytes)
         _step.value = FzStep.Copying(f.plan.saves, f.plan.states, progress())
         viewModelScope.launch {
-            val app = getApplication<Application>()
+            val app = app()
             _step.value = withContext(Dispatchers.IO) {
                 val fz = TreeSpace(app.contentResolver, f.tree)
                 val joey = DataFolder.of(app, dataFolder)

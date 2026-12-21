@@ -2,7 +2,6 @@ package com.joeysretro.joey64.launcher.components
 
 import com.joeysretro.joey64.DrawableId
 import com.joeysretro.joey64.Drawables
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,7 +29,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import com.joeysretro.joey64.launcher.text.resPainter
 import androidx.compose.ui.text.AnnotatedString
@@ -152,9 +150,9 @@ internal fun accented(label: String, accent: androidx.compose.ui.graphics.Color)
  * read off the main thread.
  */
 @Composable
-internal fun rememberBadge(file: File?): ImageBitmap? {
+fun rememberBadge(file: File?): ImageBitmap? {
     val first = androidx.compose.runtime.remember(file) {
-        file?.let { f -> badgeCache.get(f.path) ?: if (f.length() in 1..BADGE_AT_ONCE_MAX) decodeBadge(f) else null }
+        file?.let { f -> synchronized(badgeCache) { badgeCache[f.path] } ?: if (f.length() in 1..BADGE_AT_ONCE_MAX) decodeBadge(f) else null }
     }
     val bmp by produceState(first, file) {
         value = first ?: file?.let { f -> withContext(Dispatchers.IO) { decodeBadge(f) } }
@@ -163,6 +161,17 @@ internal fun rememberBadge(file: File?): ImageBitmap? {
 }
 
 private const val BADGE_AT_ONCE_MAX = 32L * 1024
-private val badgeCache = android.util.LruCache<String, ImageBitmap>(300)
-private fun decodeBadge(f: File): ImageBitmap? =
-    runCatching { BitmapFactory.decodeFile(f.path)?.asImageBitmap() }.getOrNull()?.also { badgeCache.put(f.path, it) }
+
+/** Size-bounded badge cache (300 entries, as the Android LruCache was), access-ordered. */
+private val badgeCache = object : LinkedHashMap<String, ImageBitmap>(64, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>) = size > 300
+}
+
+private fun decodeBadge(f: File): ImageBitmap? {
+    synchronized(badgeCache) { badgeCache[f.path]?.let { return it } }
+    // Item 4's image codec: BitmapFactory on Android, Skia on Linux.
+    val codec = com.joeysretro.joey64.platform.Platform.parts?.imageCodec ?: return null
+    return runCatching {
+        codec.decode(com.joeysretro.joey64.platform.ImageSource.OfFile(f))
+    }.getOrNull()?.also { synchronized(badgeCache) { badgeCache[f.path] = it } }
+}

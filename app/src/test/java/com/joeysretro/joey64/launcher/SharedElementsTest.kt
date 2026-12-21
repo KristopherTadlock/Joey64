@@ -79,7 +79,9 @@ class SharedElementsTest {
     @Test fun onePopupWindow() {
         // Every popup is JoeyDialog with its own contents; nothing opens another kind of window.
         val bad = offenders(Regex("""\b(Dialog|Popup|AlertDialog|BasicAlertDialog|ModalBottomSheet|DropdownMenu|DatePickerDialog)\s*\(""")) {
-            it == "components/JoeyDialog.kt"
+            // JoeyDialog, and item 6's PopupWindow actuals it opens through.
+            it == "components/JoeyDialog.kt" ||
+                it == "components/PopupWindowAndroid.kt" || it == "components/PopupWindowJvm.kt"
         }
         assertTrue("open popups with JoeyDialog, not their own window: $bad", bad.isEmpty())
     }

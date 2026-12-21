@@ -1,10 +1,13 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.PickerTick
+
+import com.joeysretro.joey64.launcher.files.FileFilter
+import com.joeysretro.joey64.launcher.files.rememberFilePicker
+
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
@@ -167,12 +170,7 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
         val landing = LocalFocusLanding.current
         LaunchedEffect(popup) { landing?.arm() }
         // The window has drawn: the launcher can let go of the page picture it held over the library (A8).
-        val view = androidx.compose.ui.platform.LocalView.current
-        androidx.compose.runtime.DisposableEffect(view) {
-            val drawn = android.view.ViewTreeObserver.OnDrawListener { view.post { model.optionsDrawn() } }
-            view.viewTreeObserver.addOnDrawListener(drawn)
-            onDispose { view.viewTreeObserver.removeOnDrawListener(drawn) }
-        }
+        com.joeysretro.joey64.launcher.components.PopupDrawnEffect { model.optionsDrawn() }
         if (popup == GamePopup.Collections) AddToCollectionBody(game, model, landOnNew = backToNew) { naming = true }
         // Scrolls: with Saves and Screenshots the list is taller than a 1080p handheld's popup room (Thor, 2026-11-08).
         else Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
@@ -344,7 +342,8 @@ private fun DetailRow(label: String, value: String, code: Boolean = false) {
 private fun BoxArtPopup(game: LibraryGame, d: GameDetails?, model: LibraryModel, onDone: (Boolean) -> Unit) {
     val c = JoeyTheme.colors
     val scope = rememberCoroutineScope()
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val pick = rememberFilePicker(FileFilter(listOf("image/*"), setOf("png", "jpg", "jpeg", "webp", "bmp"))) { ref ->
+        val uri = ref?.value?.let { android.net.Uri.parse(it) }
         if (uri != null) scope.launch { onDone(model.chooseImage(game, uri)) }
     }
     val inUse = d?.art
@@ -362,7 +361,7 @@ private fun BoxArtPopup(game: LibraryGame, d: GameDetails?, model: LibraryModel,
             val downloaded = model.hasDownloaded(game)
             val none = inUse == ArtKind.Hidden || inUse == ArtKind.None
             val onDownloaded = downloaded && inUse == ArtKind.Downloaded
-            Choice(resString(Str.game_box_art_choose), inUse == ArtKind.Custom, land = !none && !onDownloaded) { pick.launch(arrayOf("image/*")) }
+            Choice(resString(Str.game_box_art_choose), inUse == ArtKind.Custom, land = !none && !onDownloaded) { pick.launch() }
             if (downloaded) Choice(resString(Str.game_box_art_downloaded), inUse == ArtKind.Downloaded, land = onDownloaded) { scope.launch { model.chooseArt(game, ArtKind.Downloaded); onDone(true) } }
             Choice(resString(Str.game_box_art_none), none, land = none) { scope.launch { model.chooseArt(game, ArtKind.Hidden); onDone(true) } }
         }

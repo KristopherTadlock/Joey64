@@ -72,8 +72,9 @@ fun KeyEvent.padEvent(): PadKeyEvent = PadKeyEvent(
     canceled = isCanceled,
     fromPad = source and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD ||
         source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK ||
-        device?.let { PadDevices.isPad(it) } == true,
+        device?.let { it.toPadInfo().let { info -> info.pad && !info.virtual } } == true,
     metaState = metaState,
+    longPress = isLongPress,
 )
 
 private val MOTION_AXES = intArrayOf(
@@ -93,7 +94,7 @@ fun PadKeyEvent.toKeyEvent(): KeyEvent = KeyEvent(
     downTime, time,
     if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP,
     code, repeatCount, metaState, device, scanCode,
-    if (canceled) KeyEvent.FLAG_CANCELED else 0,
+    (if (canceled) KeyEvent.FLAG_CANCELED else 0) or (if (longPress) KeyEvent.FLAG_LONG_PRESS else 0),
     if (fromPad) InputDevice.SOURCE_GAMEPAD else InputDevice.SOURCE_KEYBOARD,
 )
 

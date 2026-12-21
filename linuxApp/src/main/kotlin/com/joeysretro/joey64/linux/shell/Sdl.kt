@@ -112,6 +112,22 @@ object KeyMapping {
         PadKey.MENU -> Key.Menu
         PadKey.PAGE_UP -> Key.PageUp
         PadKey.PAGE_DOWN -> Key.PageDown
+        // Raw pad buttons reach popup layers as themselves (item 6 section 2.5).
+        PadKey.BUTTON_A -> Key.ButtonA
+        PadKey.BUTTON_B -> Key.ButtonB
+        PadKey.BUTTON_C -> Key.ButtonC
+        PadKey.BUTTON_X -> Key.ButtonX
+        PadKey.BUTTON_Y -> Key.ButtonY
+        PadKey.BUTTON_Z -> Key.ButtonZ
+        PadKey.BUTTON_L1 -> Key.ButtonL1
+        PadKey.BUTTON_R1 -> Key.ButtonR1
+        PadKey.BUTTON_L2 -> Key.ButtonL2
+        PadKey.BUTTON_R2 -> Key.ButtonR2
+        PadKey.BUTTON_THUMBL -> Key.ButtonThumbLeft
+        PadKey.BUTTON_THUMBR -> Key.ButtonThumbRight
+        PadKey.BUTTON_START -> Key.ButtonStart
+        PadKey.BUTTON_SELECT -> Key.ButtonSelect
+        PadKey.BUTTON_MODE -> Key.ButtonMode
         62 -> Key.Spacebar
         61 -> Key.Tab
         67 -> Key.Backspace

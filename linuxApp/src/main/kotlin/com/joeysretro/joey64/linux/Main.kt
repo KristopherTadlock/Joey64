@@ -183,13 +183,26 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
             )
         }
 
+        val screenTextEntry = com.joeysretro.joey64.launcher.keyboard.SharedTextEntry()
+        val screenLifecycle = com.joeysretro.joey64.launcher.host.ShellLifecycleOwner()
+        val screenViewModels = com.joeysretro.joey64.launcher.host.ScreenViewModelStoreOwner()
+        val screenRouter = com.joeysretro.joey64.launcher.host.ScreenKeyRouter(
+            keyboard = { screenTextEntry },
+            backDispatcher = { com.joeysretro.joey64.launcher.host.BackDispatchers.top },
+        )
+
         fun switchTo(nextMode: String, extras: Map<String, Any>) {
+            // Item 6 section 4.2/4.4: hand-off pauses/stops the launcher
+            // lifecycle, writes saved state, then destroys it.
+            if (nextMode == RunContract.MODE_GAME) {
+                screenLifecycle.finish { SavedStateFile.write() }
+                screenViewModels.clear()
+            }
             RunContract.writeNext(
                 RunContract.Next(nextMode, extras = extras, t0 = System.nanoTime()))
             exitCode = RunContract.exitCodeFor(nextMode)
             stop = true
         }
-
         when (mode) {
             RunContract.MODE_GAME -> {
                 val title = next?.extras?.get(RunContract.EXTRA_TITLE) as? String ?: ""
@@ -201,7 +214,19 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
                 val games = loadProofGames()
                 log("proof library: ${games.size} games " +
                     if (System.getenv("JOEY64_PROOF_LIBRARY") != null) "(fixture)" else "(synthetic)")
+                // Item 6: the screen host (popup layers, back, lifecycle,
+                // keyboard, browser) around the launcher composition.
+                SavedStateFile.readAndDelete()
+                screenLifecycle.create()
+                val screenPlatform = LinuxJoeyPlatform()
                 sceneHost.setContent {
+                    com.joeysretro.joey64.launcher.host.ScreenHost(
+                        platform = screenPlatform,
+                        textEntry = screenTextEntry,
+                        lifecycleOwner = screenLifecycle,
+                        viewModelStoreOwner = screenViewModels,
+                        onRootBack = { /* library root: B does nothing, as on Android */ },
+                    ) {
                     ProofApp(games, fonts, state,
                         onPlay = { game ->
                             switchTo(RunContract.MODE_GAME, mapOf(
@@ -210,7 +235,9 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
                             ))
                         },
                         onBack = { /* library root: B does nothing, as on Android */ })
+                    }
                 }
+                screenLifecycle.presented()
             }
         }
 
@@ -228,8 +255,14 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
             leaveTouchMode = { sceneHost.leaveTouchMode() },
             deviceName = { id -> evdevDevices?.deviceById(id)?.name ?: connectedPads.byId(id)?.name ?: "unknown device" },
             triggerKeys = TriggerKeys.ui,
-            sink = { e -> sceneHost.sendPadKey(e.code, e.down) },
+            sink = { e ->
+                val consumed = sceneHost.sendPadKey(e.code, e.down)
+                if (!consumed) screenRouter.unconsumedBack(e)
+                consumed
+            },
         )
+        // Item 6 sections 2.5/6.4: keyboard first, raw codes in popup layers.
+        uiInput.hooks.register(key = { e -> screenRouter.hook(e) { sceneHost.sendPadEvent(it) } })
         val devices = EvdevDevices(
             scheduler = inputScheduler,
             display = { Triple(panelW, panelH, display.rotation) },
