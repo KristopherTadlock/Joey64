@@ -7,6 +7,7 @@ if(ANDROID)
 add_library(joey64host SHARED
     libretro_host.cpp
     egl_context.cpp
+    ui_layer.cpp
     audio_out.cpp
     perf_hint.cpp
     gpu_clock_pin.cpp

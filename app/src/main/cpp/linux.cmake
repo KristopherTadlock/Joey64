@@ -12,6 +12,8 @@ option(JOEY64_HOST_TEST_HOOKS "Test-only JNI entry (HostTestHooks.offscreenSurfa
 add_library(joey64host SHARED
     libretro_host.cpp
     egl_context.cpp
+    ui_layer.cpp
+    present_clock_drm.cpp
     audio_out.cpp
     perf_hint.cpp
     gpu_clock_pin.cpp

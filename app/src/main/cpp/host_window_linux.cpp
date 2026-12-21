@@ -28,6 +28,7 @@ VkResult offVk(void*, VkInstance, PFN_vkGetInstanceProcAddr, VkSurfaceKHR*) {
 }
 void offRelease(void* u) { delete static_cast<Offscreen*>(u); }
 const HostWindowOps kOffscreenOps{offWidth, offHeight, offEgl, offVk, offRelease};
+// rotation/egl* hooks null: offscreen has no panel and no SDL context.
 } // namespace
 
 HostWindow* hostWindowCreate(const HostWindowOps* ops, void* user) {
@@ -50,6 +51,7 @@ void hostWindowRelease(HostWindow* w) {
 }
 int hostWindowWidth(HostWindow* w) { return w && w->ops->width ? w->ops->width(w->user) : 0; }
 int hostWindowHeight(HostWindow* w) { return w && w->ops->height ? w->ops->height(w->user) : 0; }
+int hostWindowRotation(HostWindow* w) { return w && w->ops->rotation ? w->ops->rotation(w->user) : 0; }
 EGLDisplay hostEglDisplay() {
     return g_hooks.eglDisplay ? g_hooks.eglDisplay() : eglGetDisplay(EGL_DEFAULT_DISPLAY);
 }
