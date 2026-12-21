@@ -3,9 +3,6 @@ package com.joeysretro.joey64.launcher.screens
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.view.KeyEvent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -49,17 +46,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.text.rememberWords
 import com.joeysretro.joey64.controls.Macro
@@ -80,8 +72,8 @@ import com.joeysretro.joey64.launcher.components.rememberFocusState
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import com.joeysretro.joey64.touch.Placed
 import com.joeysretro.joey64.touch.TouchControl
-import com.joeysretro.joey64.touch.TouchDraw
 import com.joeysretro.joey64.touch.TouchEditMarks
+import com.joeysretro.joey64.touch.TouchPainter
 import com.joeysretro.joey64.touch.TouchKind
 import com.joeysretro.joey64.touch.TouchLayouts
 import com.joeysretro.joey64.touch.TouchMath
@@ -91,12 +83,13 @@ import kotlinx.coroutines.withContext
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import com.joeysretro.joey64.launcher.text.resString
+import com.joeysretro.joey64.platform.padEvent
 import com.joeysretro.joey64.launcher.text.resPlural
 
 /*
  * Touch controls (approved mockup 2026-11-09, scratchpad build_touch3.py / touch3_mock.png, "Approve as drawn"):
- * the layout editor (screens 3-6) and its popups (screen 9); the settings page (screen 8) is shared
- * (TouchControlsPage.kt, item 8) and the editor moves with item 10.
+ * the layout editor (screens 3-6) and its popups (screen 9), shared with item 10; the settings page
+ * (screen 8) is TouchControlsPage.kt (item 8). Drag and pinch come from each platform's multi-touch.
  */
 
 // ---- the layout editor (screens 3-6) ----
@@ -108,7 +101,7 @@ import com.joeysretro.joey64.launcher.text.resPlural
  * screen-shaped frame of the other shape. B or Done keeps the changes.
  */
 @Composable
-internal fun TouchEditor(
+fun TouchEditor(
     portrait: Boolean,
     start: TouchSettings,
     resetTo: TouchSettings,
@@ -118,7 +111,9 @@ internal fun TouchEditor(
     macrosPopup: @Composable (onClose: () -> Unit) -> Unit,
     onDone: (List<TouchControl>?, Boolean) -> Unit,
 ) {
-    val context = LocalContext.current
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val words = rememberWords()
     val c = JoeyTheme.colors
     var stored by remember { mutableStateOf<List<TouchControl>?>(null) }
     var reset by remember { mutableStateOf(false) }
@@ -128,9 +123,8 @@ internal fun TouchEditor(
     var adding by remember { mutableStateOf(false) }
     var macroPick by remember { mutableStateOf(false) }
     var makingMacro by remember { mutableStateOf(false) }
-    val draw = remember { TouchDraw(context) }
     // In game the paused frame (the Controls page is under this window, not the game); in the launcher the newest screenshot.
-    val shot by produceState<ImageBitmap?>(null) { value = withContext(Dispatchers.IO) { if (inGame) pausedFrame() else stockShot(context) } }
+    val shot by produceState<ImageBitmap?>(null) { value = withContext(Dispatchers.IO) { if (inGame) platform?.let { pausedFrame(it) } else platform?.let { stockPicture(it, "touch") } } }
     val done by rememberUpdatedState {
         if (stored != null && start.hasCustom(portrait) &&
             (reset || start.preset(portrait) != com.joeysretro.joey64.touch.TouchPreset.Custom)) confirm = true
@@ -210,7 +204,7 @@ internal fun TouchEditor(
                         }
                     }
                 }) {
-                    drawIntoCanvas { draw.draw(it.nativeCanvas, list, size.width, size.height, portrait, opacity, marks = TouchEditMarks(selected, grid)) }
+                    with(TouchPainter) { draw(measurer, words, list, size.width, size.height, portrait, opacity, marks = TouchEditMarks(selected, grid)) }
                 }
             }
 
@@ -302,10 +296,14 @@ private fun SheetSlider(label: String, value: Int, min: Int, max: Int, step: Int
         Text(label, style = JoeyTheme.type.rowValue, color = c.textSecondary, modifier = Modifier.width(70.dp))
         Box(Modifier.weight(1f).height(26.dp).coverSelection(focused, corner = 6.dp)
             .onPreviewKeyEvent { e ->
-                val n = e.nativeKeyEvent
-                val d = when (n.keyCode) { KeyEvent.KEYCODE_DPAD_LEFT -> -1; KeyEvent.KEYCODE_DPAD_RIGHT -> 1; else -> 0 }
+                val n = e.padEvent()
+                val d = when (n.code) {
+                    com.joeysretro.joey64.platform.PadKey.DPAD_LEFT -> -1
+                    com.joeysretro.joey64.platform.PadKey.DPAD_RIGHT -> 1
+                    else -> 0
+                }
                 if (d == 0) return@onPreviewKeyEvent false
-                if (n.action == KeyEvent.ACTION_DOWN) change((value + d * step).coerceIn(min, max))
+                if (n.down) change((value + d * step).coerceIn(min, max))
                 true
             }
             .pressable(source) {}
@@ -362,15 +360,10 @@ private fun MacroButtonPopup(macros: List<Macro>, onDismiss: () -> Unit, onMake:
 }
 
 /** The frame the paused game shows (both renderers; null when it can't be read). */
-private fun pausedFrame(): ImageBitmap? = try {
+private fun pausedFrame(platform: com.joeysretro.joey64.launcher.host.JoeyPlatform): ImageBitmap? = try {
     com.joeysretro.joey64.NativeBridge.captureFrame(1000)?.let { cap ->
         val (w, h) = com.joeysretro.joey64.states.FramePicture.size(cap) ?: return@let null
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        bmp.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(cap, 8, cap.size - 8))
-        bmp.asImageBitmap()
+        if (cap.size < 8 + w * h * 4) return@let null
+        platform.codec.fromRgba(w, h, cap, offset = 8)
     }
-} catch (e: Exception) { null }
-
-/** The editor's game picture in the launcher: its own stock picture (Super Smash Bros., [stockPicture]; null: none). */
-private fun stockShot(context: android.content.Context): ImageBitmap? =
-    stockPicture(com.joeysretro.joey64.platform.AndroidJoeyPlatform(context), "touch")
+} catch (e: Exception) { null } catch (e: Exception) { null }

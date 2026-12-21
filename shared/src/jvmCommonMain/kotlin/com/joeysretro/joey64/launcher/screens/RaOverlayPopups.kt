@@ -45,7 +45,6 @@ import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.SectionLabel
 import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.data.LibraryDb
-import com.joeysretro.joey64.launcher.data.get
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import com.joeysretro.joey64.video.Picture
 import com.joeysretro.joey64.video.RaOverlay

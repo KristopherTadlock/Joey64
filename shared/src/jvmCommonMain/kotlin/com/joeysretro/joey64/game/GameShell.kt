@@ -73,12 +73,22 @@ interface MicAccess {
     fun silencedWatch() {}
 }
 
-/** What the session shows; item 10's shared model implements it on both platforms. */
+/**
+ * What the session shows; item 10's shared model (InGameUiModel) implements it on both platforms.
+ * The typed calls are the real surface; the string calls are item 9's first shape, kept for callers
+ * that only have words.
+ */
 interface InGameUi {
     fun popup(id: String, title: String, body: String) {}
     fun menu(open: Boolean) {}
     fun stats(rows: List<String>) {}
     fun netChip(players: List<String>) {}
+    fun showPopup(p: com.joeysretro.joey64.launcher.ingame.InGamePopup) {}
+    fun hidePopup(key: String, waiting: Boolean = false) {}
+    fun setChallengeBadges(ids: List<Int>, files: List<java.io.File?>, timers: List<String> = emptyList()) {}
+    fun setStats(frame: com.joeysretro.joey64.launcher.ingame.StatsFrame?) {}
+    fun setNetPlayers(players: List<com.joeysretro.joey64.netplay.NetPlayer>, statsTopRight: Boolean) {}
+    fun setHeld(frame: com.joeysretro.joey64.launcher.ingame.HeldPictureFrame?) {}
 }
 
 interface HeldPictureOut {

@@ -5,18 +5,12 @@ import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.DashPathEffect
-import android.graphics.Paint
 import android.graphics.PixelFormat
-import android.graphics.Typeface
 import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
-import android.view.View
 import android.view.WindowManager
 import com.joeysretro.joey64.onscreen.GameSetting
 import com.joeysretro.joey64.onscreen.OnScreen
@@ -27,6 +21,11 @@ import com.joeysretro.joey64.onscreen.StatsMode
 import com.joeysretro.joey64.onscreen.StatsRow
 import com.joeysretro.joey64.onscreen.StatsSample
 import com.joeysretro.joey64.onscreen.StatsText
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.joeysretro.joey64.launcher.ingame.StatsFrame
+import com.joeysretro.joey64.launcher.ingame.StatsPanel
 import java.io.File
 import java.io.RandomAccessFile
 
@@ -37,6 +36,7 @@ import java.io.RandomAccessFile
  * [device], [driver], [renderer] are what MainActivity knows about how the game runs.
  * Stats mockup 2 (approved 2026-11-10, scratchpad build_stats2.py): a slight dark panel behind the stats, Layout
  * (down the black bar beside the picture, one stat a line, or the corner), the line graph, and THIS GAME from [game].
+ * The drawing is the shared StatsPanel (item 10); this keeps the window and the sampling.
  * [sideBar]: the width in px of the black bar each side of the picture (0: the picture fills the width).
  */
 class StatsOverlay(private val activity: Activity, private val wm: WindowManager) {
@@ -49,7 +49,11 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
     private val bench = android.system.Os.getenv("N64_BENCH") == "1"
     private val handler = Handler(Looper.getMainLooper())
     private val dp = activity.resources.displayMetrics.density
-    private val view = StatsView(activity)
+    private val owner = OverlayOwner()
+    private var frame by mutableStateOf<StatsFrame?>(null)
+    private val view = activity.overlayComposeView(owner).apply {
+        setContent { frame?.let { StatsPanel(it) } }
+    }
     private var added = false
     private var settings = OnScreen()
     private var lastFrames = 0; private var lastDrawn = 0; private var lastTime = 0L
@@ -61,9 +65,6 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
     /** Applies [o] (game start, and the hotkey); adds, moves or hides the window. Main thread. */
     fun apply(o: OnScreen) {
         settings = o
-        view.textSp = o.size.sp
-        view.sideScale = 1f
-        view.lineGraph = o.graph == StatsGraph.Line
         val show = o.stats != StatsMode.Off || bench
         if (!show) { if (added) { wm.removeView(view); added = false }; return }
         val lp = (if (added) view.layoutParams as WindowManager.LayoutParams else WindowManager.LayoutParams(
@@ -79,17 +80,20 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
             token = activity.window.decorView.windowToken
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
-        view.alignRight = !o.corner.left
         if (added) wm.updateViewLayout(view, lp) else { wm.addView(view, lp); added = true }
         // The new layout's rows at once, from the last speeds measured (B5: the old rows stayed until the next tick, up
         // to 500 ms, at the new size, so a change grew or shrank the panel and then changed it again).
         if (measured && o.stats != StatsMode.Off) render()
-        view.requestLayout(); view.invalidate()
+        view.requestLayout()
     }
 
     fun start() { lastTime = 0L; handler.removeCallbacks(tick); handler.post(tick) }
     fun stop() { handler.removeCallbacks(tick) }
-    fun destroy() { stop(); if (added) { wm.removeViewImmediate(view); added = false } }   // Immediate: see GameOverlay.destroy
+    fun destroy() {
+        stop()
+        if (added) { wm.removeViewImmediate(view); added = false }   // Immediate: see GameOverlay.destroy
+        owner.destroy()
+    }
 
     private val tick = object : Runnable {
         override fun run() {
@@ -118,7 +122,10 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
             cpuBusy = cpu()
             if (added) {
                 // N64_BENCH: the dev counter as before (emulated frames, frames drawn, speed).
-                if (settings.stats == StatsMode.Off) view.set(listOf(StatsRow("%.0f FPS | %.0f DL/s | %.0f%% SPEED".format(vps, fps, speed))), null, 0, target, false)
+                if (settings.stats == StatsMode.Off) frame = StatsFrame(
+                    listOf(StatsRow("%.0f FPS | %.0f DL/s | %.0f%% SPEED".format(vps, fps, speed))),
+                    contentFps = target, side = false, alignRight = !settings.corner.left, textSp = settings.size.sp,
+                    lineGraph = settings.graph == StatsGraph.Line)
                 else render()
             }
         }
@@ -158,9 +165,19 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
         // smaller to fit it and its gap to the edge (the window sits 4 dp in), down to Small's; without one the rows sit
         // over the picture at Position's corner. AMOLED black: no panel while they fit in the bar.
         val bar = sideBar()
-        val inBar = bar > 0 && view.fitSide(sideRows, bar - 6 * dp)
-        view.black = settings.background == StatsBackground.Black && inBar
-        view.set(sideRows, bars, count, target, true)
+        frame = StatsFrame(
+            rows = sideRows,
+            bars = bars?.toList() ?: emptyList(),
+            barCount = count,
+            contentFps = target,
+            side = true,
+            alignRight = !settings.corner.left,
+            textSp = settings.size.sp,
+            lineGraph = settings.graph == StatsGraph.Line,
+            // AMOLED black: no panel while they fit in the bar (StatsPanel decides the fit).
+            black = settings.background == StatsBackground.Black,
+            sideRoomPx = if (bar > 0) bar - 6 * dp else 0f,
+        )
     }
 
     // ---- readings ---------------------------------------------------------------------------
@@ -195,227 +212,5 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
 
     private companion object {
         val GPU_FILES = listOf("/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage", "/sys/kernel/gpu/gpu_busy")
-    }
-}
-
-/**
- * Draws the stats on the slight dark panel (mockup 2: rgba(8,12,28,.55), 8 dp corners). In the corner: the rows
- * (white, the quieter ones grey) with a dark shadow, as built. Down the side ([side]): name left in grey, number
- * right in white, at 12/13 of the corner's size, the small THIS GAME heading and the quiet lines smaller, no shadow.
- * The frame times as a line (green, red where a frame was slow) or bars; dashed: one refresh; top: two.
- */
-private class StatsView(context: Context) : View(context) {
-    var textSp = 13f
-        set(v) {
-            field = v
-            val px = v * resources.displayMetrics.scaledDensity
-            paint.textSize = px; dim.textSize = px
-            val b = px * 12f / 13f * sideScale
-            sName.textSize = b; sValue.textSize = b; sHead.textSize = b * 10.5f / 12f; sQuiet.textSize = b * 11f / 12f
-        }
-    /** Down the side: the text this much smaller, to fit the black bar (Auto; [fitSide]). */
-    var sideScale = 1f
-        set(v) { field = v; if (v >= 1f) tight = false; textSp = textSp }
-    /** Down the side at the smallest text and still too wide: less padding, no spare (Auto; [fitSide]). */
-    private var tight = false
-    var alignRight = true
-    var lineGraph = true
-    /** AMOLED black in the black bar: no panel behind the stats. */
-    var black = false
-        set(v) { if (v != field) { field = v; invalidate() } }
-    var side = false
-        private set
-    private val density = resources.displayMetrics.density
-    // Tabular digits (every digit one width, as the figure-space padding assumes) on fonts that have both kinds.
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); fontFeatureSettings = "tnum"
-        setShadowLayer(3 * density, 0f, 0f, Color.BLACK)
-    }
-    private val dim = Paint(paint).apply { color = DIM; typeface = Typeface.DEFAULT; setShadowLayer(3 * density, 0f, 0f, Color.BLACK) }
-    private val sName = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = DIM; typeface = Typeface.DEFAULT }
-    private val sValue = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); fontFeatureSettings = "tnum" }
-    private val sHead = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = HEAD; typeface = Typeface.DEFAULT; letterSpacing = 0.03f }
-    private val sQuiet = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = DIM; typeface = Typeface.DEFAULT }
-    private val panel = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(140, 8, 12, 28) }
-    private val bar = Paint()
-    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.6f * density; strokeCap = Paint.Cap.ROUND }
-    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE; alpha = 128; strokeWidth = density; style = Paint.Style.STROKE
-        pathEffect = DashPathEffect(floatArrayOf(3 * density, 2 * density), 0f)
-    }
-    private var rows: List<StatsRow> = emptyList()
-    /** The corner's widest text so far for these rows: the panel only grows, so its padding stays even. */
-    private var cornerW = 0f
-    private var bars: FloatArray? = null
-    private var count = 0
-    private var refreshMs = 1000.0 / 60
-
-    init { textSp = 13f }
-
-    fun set(rows: List<StatsRow>, bars: FloatArray?, count: Int, contentFps: Double, side: Boolean) {
-        if (side != this.side || rows.size != this.rows.size) cornerW = 0f
-        val relayout = side != this.side || rows.size != this.rows.size ||
-            rows.zip(this.rows).any { (a, b) -> a.text.length != b.text.length || a.value?.length != b.value?.length }
-        this.rows = rows; this.bars = bars; this.count = count; this.side = side
-        if (contentFps > 0) refreshMs = 1000.0 / contentFps
-        if (relayout) requestLayout()
-        invalidate()
-    }
-
-    // ---- the corner (mockup 2 screen 3: panel padding 6 x 8) ----
-    private val lineH get() = paint.fontSpacing
-    private val graphW get() = 150f / 13f * textSp * density
-    private val graphH get() = 26f / 13f * textSp * density
-    private val padH get() = 8 * density
-    private val padV get() = 6 * density
-
-    // ---- down the side (mockup 2 screen 1: 12 px text, 1.38 lines, 7 px gaps, the graph 84 x 36, padding 6 x 7) ----
-    private val base get() = sValue.textSize
-    private val sPadH get() = (if (tight) 4 else 7) * density
-
-    /**
-     * The side panel's content width: the widest line; with a graph at least the mockup's 84 at 12 (without one, Simple's
-     * two lines, that minimum made the panel wider than the Flip's 4:3 bar, 2026-12-06 item 61).
-     */
-    private fun sideContent(rows: List<StatsRow>): Float {
-        var w = if (rows.any { it.graph }) base * 7f else 0f
-        for (r in rows) w = maxOf(w, when {
-            r.value != null -> sName.measureText(r.text) + (if (tight) 4 else 6) * density + sValue.measureText(r.value)
-            r.heading -> sHead.measureText(r.text)
-            r.dim -> sQuiet.measureText(r.text)
-            else -> 0f
-        })
-        return w + (if (tight) 0 else 4) * density // spare, so a number growing a digit doesn't move the window each tick
-    }
-
-    /** The side panel's width for [rows]. */
-    private fun sideWidth(rows: List<StatsRow>): Float = sideContent(rows) + 2 * sPadH
-
-    /**
-     * Auto: true when [rows] fit in [room] px down the side, at the size in use, or else made smaller in steps, no
-     * smaller than Small's side text (11 sp in the corner, so 10.2 sp). The size only shrinks during a play; [sideScale]
-     * goes back to 1 with the settings ([StatsOverlay.apply]). At the smallest size, still too wide: the padding narrows
-     * ([tight]). False: too wide even then.
-     */
-    fun fitSide(rows: List<StatsRow>, room: Float): Boolean {
-        if (sideWidth(rows) <= room) return true
-        // No smaller than Small's side text, or the size picked when that is smaller (Extra small).
-        val min = minOf(11f, textSp) / textSp
-        var s = sideScale
-        while (s > min) {
-            s = maxOf(min, s - 0.04f)
-            sideScale = s
-            if (sideWidth(rows) <= room) return true
-        }
-        tight = true
-        requestLayout()
-        return sideWidth(rows) <= room
-    }
-
-    private fun sideRowH(r: StatsRow) = when {
-        r.graph -> base * 36f / 12f + 7 * density
-        r.gap -> base * 7f / 12f
-        r.dim -> sQuiet.textSize * 1.3f
-        else -> base * 1.38f
-    }
-
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        if (rows.isEmpty()) { setMeasuredDimension(0, 0); return }
-        if (side) {
-            setMeasuredDimension(sideWidth(rows).toInt(), (rows.sumOf { sideRowH(it).toDouble() }.toFloat() + 2 * padV).toInt())
-            return
-        }
-        var w = 0f; var h = 0f
-        for (r in rows) {
-            if (r.graph) { w = maxOf(w, graphW); h += graphH + 6 * density }
-            else { w = maxOf(w, (if (r.dim) dim else paint).measureText(r.text)); h += lineH }
-        }
-        // The widest so far, so a number growing a digit doesn't move the window each tick. It was a fixed 12 dp spare,
-        // all of it left of right-aligned text: the left gap looked wider than the right (player, 2026-12-05).
-        cornerW = maxOf(cornerW, w)
-        setMeasuredDimension(kotlin.math.ceil(cornerW + 2 * padH).toInt(), (h + 2 * padV).toInt())
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        if (rows.isEmpty()) return
-        val r8 = 8 * density
-        if (!black) canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), r8, r8, panel)
-        if (side) drawSide(canvas) else drawCorner(canvas)
-    }
-
-    private fun drawCorner(canvas: Canvas) {
-        var y = padV
-        val right = width - padH
-        for (r in rows) {
-            if (r.graph) {
-                y += 3 * density
-                drawGraph(canvas, if (alignRight) right - graphW else padH, y, graphW, graphH)
-                y += graphH + 3 * density
-                continue
-            }
-            val p = if (r.dim) dim else paint
-            val x = if (alignRight) right - p.measureText(r.text) else padH
-            canvas.drawText(r.text, x, y - p.ascent(), p)
-            y += lineH
-        }
-    }
-
-    private fun drawSide(canvas: Canvas) {
-        var y = padV
-        val left = sPadH
-        val right = width - sPadH
-        for (r in rows) {
-            val h = sideRowH(r)
-            when {
-                r.graph -> drawGraph(canvas, left, y + 4 * density, right - left, base * 36f / 12f)
-                r.gap -> {}
-                r.value != null -> {
-                    val baseline = y + (h - (sValue.descent() - sValue.ascent())) / 2 - sValue.ascent()
-                    canvas.drawText(r.text, left, baseline, sName)
-                    canvas.drawText(r.value!!, right - sValue.measureText(r.value!!), baseline, sValue)
-                }
-                else -> {
-                    val p = if (r.heading) sHead else sQuiet
-                    canvas.drawText(r.text, left, y + (h - (p.descent() - p.ascent())) / 2 - p.ascent(), p)
-                }
-            }
-            y += h
-        }
-    }
-
-    private fun drawGraph(canvas: Canvas, left: Float, top: Float, gw: Float, gh: Float) {
-        val b = bars ?: return
-        val top33 = refreshMs * 2 // the graph's full height: two refreshes
-        bar.color = Color.argb(90, 0, 0, 0)
-        canvas.drawRect(left, top, left + gw, top + gh, bar)
-        // Newest on the right; a short run (game just started) fills from the right.
-        val start = b.size - count
-        if (lineGraph) {
-            val dx = gw / (b.size - 1).coerceAtLeast(1)
-            fun yOf(v: Float) = top + gh - (v / top33).toFloat().coerceIn(0f, 1f) * gh
-            for (i in 1 until count) {
-                stroke.color = if (StatsText.slow(b[i], refreshMs) || StatsText.slow(b[i - 1], refreshMs)) SLOW else ON_TIME
-                canvas.drawLine(left + (start + i - 1) * dx, yOf(b[i - 1]), left + (start + i) * dx, yOf(b[i]), stroke)
-            }
-        } else {
-            val w = gw / b.size.coerceAtLeast(1)
-            for (i in 0 until count) {
-                val v = b[i]
-                val bh = (v / top33).toFloat().coerceIn(0.05f, 1f) * gh
-                bar.color = if (StatsText.slow(v, refreshMs)) SLOW else ON_TIME
-                val x = left + (start + i) * w
-                canvas.drawRect(x, top + gh - bh, x + w - 0.6f * density.coerceAtMost(1f), top + gh, bar)
-            }
-        }
-        val y = top + gh - (refreshMs / top33).toFloat() * gh
-        canvas.drawLine(left, y, left + gw, y, line)
-    }
-
-    private companion object {
-        // The mockup's colours: grey lines #C9CFE4, heading #8C96B8, on time #9FE0A8, slow #F28B82.
-        val DIM = Color.rgb(0xC9, 0xCF, 0xE4)
-        val HEAD = Color.rgb(0x8C, 0x96, 0xB8)
-        val ON_TIME = Color.rgb(0x9F, 0xE0, 0xA8)
-        val SLOW = Color.rgb(0xF2, 0x8B, 0x82)
     }
 }

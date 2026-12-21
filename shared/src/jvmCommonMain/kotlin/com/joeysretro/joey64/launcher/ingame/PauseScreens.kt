@@ -40,7 +40,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.components.Hint
 import com.joeysretro.joey64.launcher.components.JoeyDialog
 import com.joeysretro.joey64.launcher.components.JoeyOption
@@ -132,7 +131,7 @@ sealed interface PauseScreen {
      * seconds left, null before there's a rate; [done] == [total] says Starting.
      */
     /** [importWait]: the launch handoff's wait for the import warm-up (its own text); false: the update wait's text. */
-    data class Preparing(val game: String, val done: Int, val total: Int, val left: Long?, val hotkeyButton: Int = android.view.KeyEvent.KEYCODE_BUTTON_SELECT,
+    data class Preparing(val game: String, val done: Int, val total: Int, val left: Long?, val hotkeyButton: Int = com.joeysretro.joey64.platform.PadKey.BUTTON_SELECT,
                          val importWait: Boolean = false) : PauseScreen
     /** The pause menu's Hardcore row, Off to On (approved part B mockup 2026-11-16, screen 2): "Turn on Hardcore?", Cancel focused. */
     data object HardcoreOn : PauseScreen
@@ -199,6 +198,30 @@ object GpuTrialCard {
 enum class DisconnectChoice { BuiltIn, Touch, WithoutThem, Quit }
 
 enum class MenuRow { Resume, Save, Load, GameSettings, Paks, Cheats, Hardcore, Achievements }
+
+/** Every row the pause menu can show, in Android's order (item 10 section 8). */
+enum class PauseMenuRowId { Resume, Save, Load, GameSettings, Paks, Cheats, Hardcore, Achievements, Reset, Quit, LeaveRoom }
+
+/** One pause-menu row: [blocked] is greyed in a netplay room, [locked] is Hardcore's lock. */
+data class PauseMenuRow(val id: PauseMenuRowId, val blocked: Boolean = false, val locked: Boolean = false)
+
+/**
+ * The menu's rows for this play. [hardcore] null: no Hardcore row (not offered, not signed in, or a
+ * room, as [PauseActions.hardcore] reports); [hasAchievements]: the game has an RA set. Quit is
+ * Leave the room in a room (its label otherwise is [PauseActions.quitLabel]: library or exit).
+ */
+fun pauseMenuRows(hardcore: Boolean?, inRoom: Boolean, hasAchievements: Boolean): List<PauseMenuRow> = buildList {
+    add(PauseMenuRow(PauseMenuRowId.Resume))
+    add(PauseMenuRow(PauseMenuRowId.Save, blocked = inRoom))
+    add(PauseMenuRow(PauseMenuRowId.Load, blocked = inRoom, locked = !inRoom && hardcore == true))
+    add(PauseMenuRow(PauseMenuRowId.GameSettings))
+    add(PauseMenuRow(PauseMenuRowId.Paks))
+    add(PauseMenuRow(PauseMenuRowId.Cheats, blocked = inRoom, locked = !inRoom && hardcore == true))
+    if (hardcore != null) add(PauseMenuRow(PauseMenuRowId.Hardcore))
+    if (hasAchievements) add(PauseMenuRow(PauseMenuRowId.Achievements))
+    add(PauseMenuRow(PauseMenuRowId.Reset, blocked = inRoom))
+    add(PauseMenuRow(if (inRoom) PauseMenuRowId.LeaveRoom else PauseMenuRowId.Quit))
+}
 
 /** One cell of the slot picker. [savedAt] null: nothing in the slot. [picture]: the PNG beside the state, if any. */
 data class SlotView(val slot: Int, val name: String, val savedAt: Long?, val picture: ImageBitmap?)
@@ -347,7 +370,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
     if (screen is PauseScreen.NoSpace) {
         JoeyDialog(onDismiss = { actions.closeNoSpace() }, hints = listOf(Hint("A", resString(Str.hint_ok)), Hint("B", resString(Str.hint_back_to_game))), width = 470.dp) {
             Column {
-                PopupTitle(resString(com.joeysretro.joey64.saves.NoSpace.TITLE), screen.text)
+                PopupTitle(resString(Str.ingame_nospace_title), screen.text)
                 JoeyOption(resString(Str.common_ok), Modifier.initialFocus()) { actions.closeNoSpace() }
             }
         }
@@ -403,44 +426,53 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
                 val room = androidx.compose.runtime.remember(screen) { actions.inRoom }
                 // The rows scroll under the title: on a short screen (the Thor at 1080p) the card ran out of
                 // room and squeezed the last row, Quit, to a thin line with no text. Focus brings a row into view.
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                val saveState = resString(Str.pause_save_state)
-                val loadState = resString(Str.pause_load_state)
-                val cheats = resString(Str.pause_cheats)
-                JoeyOption(resString(Str.pause_resume), Modifier.initialFocus(screen.from == MenuRow.Resume)) { actions.resume() }
-                // Netplay screen 6: greyed in a room, with the pop-up's words.
-                if (room) {
-                    NetBlockedRow(saveState)
-                    NetBlockedRow(loadState)
-                } else {
-                JoeyOption(saveState, Modifier.initialFocus(screen.from == MenuRow.Save), value = "$saveSlotName  ▸") { actions.openSave() }
-                if (hardcore == true) com.joeysretro.joey64.launcher.components.JoeyRow(loadState, Modifier.initialFocus(screen.from == MenuRow.Load),
-                    value = "›", enabled = false, lock = true) {}
-                else JoeyOption(loadState, Modifier.initialFocus(screen.from == MenuRow.Load), value = "›") { actions.openLoad() }
+                val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current
+                val hasSet = androidx.compose.runtime.remember(screen, platform) {
+                    val ra = platform?.ports?.achievements
+                    ra != null && (ra.gameInfo() != "null" || ra.debugCache != null)
                 }
-                PopupDivider()
-                JoeyOption(resString(Str.pause_game_settings), Modifier.initialFocus(screen.from == MenuRow.GameSettings),
-                    value = androidx.compose.runtime.remember(screen) { actions.gameSettingsLabel } + "  ›") { actions.openGameSettings() }
-                // No Controls row of its own (2026-11-27, 5o: "Keep Game settings only"): Game settings › Controls.
-                // Approved paksmenu mockup 2026-11-17, screen 5: Paks came after Controls; nothing else moves.
-                JoeyOption(resString(Str.pause_paks), Modifier.initialFocus(screen.from == MenuRow.Paks),
-                    value = androidx.compose.runtime.remember(screen) { actions.paksLabel } + "  ›") { actions.openPaks() }
-                if (room) NetBlockedRow(cheats)
-                else if (hardcore == true) com.joeysretro.joey64.launcher.components.JoeyRow(cheats, Modifier.initialFocus(screen.from == MenuRow.Cheats),
-                    value = "›", enabled = false, lock = true) {}
-                else JoeyOption(cheats, Modifier.initialFocus(screen.from == MenuRow.Cheats), value = "›") { actions.openCheats() }
-                // NEW in part B (option A): this play's Hardcore, only when it can be picked and outside a netplay room.
-                if (hardcore != null) JoeyOption(resString(Str.pause_hardcore), Modifier.initialFocus(screen.from == MenuRow.Hardcore),
-                    value = resString(if (hardcore) Str.common_on else Str.common_off) + "  ›") { actions.hardcoreRow() }
-                // Only when RetroAchievements knows the game (signed in, and it has a set).
-                val hasSet = androidx.compose.runtime.remember(screen) { com.joeysretro.joey64.achievements.RaBridge.gameInfo() != "null" ||
-                    com.joeysretro.joey64.achievements.RaBridge.debugCache != null }
-                if (hasSet) JoeyOption(resString(Str.pause_achievements), Modifier.initialFocus(screen.from == MenuRow.Achievements), value = "›") { actions.openAchievements() }
-                PopupDivider()
-                val reset = resString(Str.pause_reset)
-                if (room) NetBlockedRow(reset) else JoeyOption(reset) { actions.reset() }
-                if (room) JoeyOption(com.joeysretro.joey64.netplay.NetplayWords.leave(com.joeysretro.joey64.launcher.text.rememberWords())) { actions.netLeave() }
-                else JoeyOption(actions.quitLabel) { actions.quit() }
+                val gameSettingsLabel = androidx.compose.runtime.remember(screen) { actions.gameSettingsLabel }
+                val paksLabel = androidx.compose.runtime.remember(screen) { actions.paksLabel }
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                for (row in pauseMenuRows(hardcore, room, hasSet)) {
+                    if (row.id == PauseMenuRowId.GameSettings || row.id == PauseMenuRowId.Reset) PopupDivider()
+                    when (row.id) {
+                        PauseMenuRowId.Resume ->
+                            JoeyOption(resString(Str.pause_resume), Modifier.initialFocus(screen.from == MenuRow.Resume)) { actions.resume() }
+                        // Netplay screen 6: greyed in a room, with the pop-up's words.
+                        PauseMenuRowId.Save -> if (row.blocked) NetBlockedRow(resString(Str.pause_save_state))
+                            else JoeyOption(resString(Str.pause_save_state), Modifier.initialFocus(screen.from == MenuRow.Save), value = "$saveSlotName  \u25b8") { actions.openSave() }
+                        PauseMenuRowId.Load -> when {
+                            row.blocked -> NetBlockedRow(resString(Str.pause_load_state))
+                            row.locked -> com.joeysretro.joey64.launcher.components.JoeyRow(resString(Str.pause_load_state),
+                                Modifier.initialFocus(screen.from == MenuRow.Load), value = "\u203a", enabled = false, lock = true) {}
+                            else -> JoeyOption(resString(Str.pause_load_state), Modifier.initialFocus(screen.from == MenuRow.Load), value = "\u203a") { actions.openLoad() }
+                        }
+                        PauseMenuRowId.GameSettings ->
+                            JoeyOption(resString(Str.pause_game_settings), Modifier.initialFocus(screen.from == MenuRow.GameSettings),
+                                value = gameSettingsLabel + "  \u203a") { actions.openGameSettings() }
+                        // No Controls row of its own (2026-11-27, 5o: "Keep Game settings only"): Game settings, then Controls.
+                        PauseMenuRowId.Paks ->
+                            JoeyOption(resString(Str.pause_paks), Modifier.initialFocus(screen.from == MenuRow.Paks),
+                                value = paksLabel + "  \u203a") { actions.openPaks() }
+                        PauseMenuRowId.Cheats -> when {
+                            row.blocked -> NetBlockedRow(resString(Str.pause_cheats))
+                            row.locked -> com.joeysretro.joey64.launcher.components.JoeyRow(resString(Str.pause_cheats),
+                                Modifier.initialFocus(screen.from == MenuRow.Cheats), value = "\u203a", enabled = false, lock = true) {}
+                            else -> JoeyOption(resString(Str.pause_cheats), Modifier.initialFocus(screen.from == MenuRow.Cheats), value = "\u203a") { actions.openCheats() }
+                        }
+                        PauseMenuRowId.Hardcore ->
+                            JoeyOption(resString(Str.pause_hardcore), Modifier.initialFocus(screen.from == MenuRow.Hardcore),
+                                value = resString(if (hardcore == true) Str.common_on else Str.common_off) + "  \u203a") { actions.hardcoreRow() }
+                        PauseMenuRowId.Achievements ->
+                            JoeyOption(resString(Str.pause_achievements), Modifier.initialFocus(screen.from == MenuRow.Achievements), value = "\u203a") { actions.openAchievements() }
+                        PauseMenuRowId.Reset -> if (row.blocked) NetBlockedRow(resString(Str.pause_reset))
+                            else JoeyOption(resString(Str.pause_reset)) { actions.reset() }
+                        PauseMenuRowId.LeaveRoom ->
+                            JoeyOption(com.joeysretro.joey64.netplay.NetplayWords.leave(com.joeysretro.joey64.launcher.text.rememberWords())) { actions.netLeave() }
+                        PauseMenuRowId.Quit -> JoeyOption(actions.quitLabel) { actions.quit() }
+                    }
+                }
                 }
             }
             is PauseScreen.Picker -> SlotGrid(screen, now, onFocus = { pickerAt = it }, onUndo = { actions.undo(screen.save) }) {

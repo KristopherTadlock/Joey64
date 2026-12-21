@@ -27,8 +27,8 @@ import java.util.concurrent.TimeUnit
  * item 3's game-mode edges. Exits are item 3's exit codes / re-exec
  * (through [onClose]/[onRestart] the game mode owns), env goes through
  * item 1's JNI shim, GPU is item 11's Linux profile (no trial, D6),
- * rumble is item 5's. Until items 10/11/13 land their actuals, the UI
- * and system hooks are the shared no-ops.
+ * rumble is item 5's, the UI is item 10's shared model (hosted by
+ * InGameScene); system hooks are the shared no-ops until item 13.
  */
 class LinuxGameShell(
     private val envSink: EnvSink,
@@ -38,6 +38,8 @@ class LinuxGameShell(
     private val onRestart: (GameLaunch) -> Unit,
     private val onEndProcess: () -> Unit,
     private val log: (String) -> Unit = {},
+    /** Item 10's shared in-game UI model, hosted by InGameScene; null keeps the no-op UI. */
+    private val ui: com.joeysretro.joey64.game.InGameUi? = null,
 ) {
     private val scheduler = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "joey64-ticker").apply { isDaemon = true }
@@ -61,6 +63,7 @@ class LinuxGameShell(
             override fun beforeCore(): String = renderer()
         },
         rumble = rumble,
+        ui = ui ?: object : com.joeysretro.joey64.game.InGameUi {},
         ticker = ticker,
     )
 
@@ -79,6 +82,8 @@ class DevSocket(
     private val runtimeDir: File,
     private val handle: (DevCommand) -> Unit,
     private val log: (String) -> Unit = {},
+    /** Item 10's shared in-game UI model, hosted by InGameScene; null keeps the no-op UI. */
+    private val ui: com.joeysretro.joey64.game.InGameUi? = null,
 ) {
     @Volatile private var server: ServerSocketChannel? = null
     private var thread: Thread? = null

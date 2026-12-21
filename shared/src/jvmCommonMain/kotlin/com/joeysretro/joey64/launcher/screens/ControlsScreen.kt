@@ -94,7 +94,6 @@ import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.controls.CaptureInput
 import com.joeysretro.joey64.launcher.controls.Control
 import com.joeysretro.joey64.launcher.controls.ControlBus
-import com.joeysretro.joey64.launcher.data.get
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.text.rememberWords
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
@@ -885,15 +884,15 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             if (edited == null) {
                 if (reset) setTouch(touchNow.rowFrom(if (portrait) "tPortrait" else "tLandscape", touchBase))
                 macroRenames = emptyMap(); macroRemoved = emptySet()
-                return@invoke
-            }
+            } else {
             // The editor's own list still has the names from when it opened.
             val seen = editor.shown.players[0].macros.map { it.name }.toSet()
             val list = com.joeysretro.joey64.touch.TouchSettings(landscape = edited).withMacros(macroRenames, macroRemoved, seen).landscape ?: edited
             macroRenames = emptyMap(); macroRemoved = emptySet()
             setTouch(touchNow.withLayout(portrait, list))
             JLog.i(TAG, "touch controls: ${if (portrait) "portrait" else "landscape"} layout saved, ${list.count { !it.hidden }} controls shown")
-        }
+            }
+        })
     }
 }
 

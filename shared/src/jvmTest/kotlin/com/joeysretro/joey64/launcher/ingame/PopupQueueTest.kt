@@ -1,15 +1,15 @@
 package com.joeysretro.joey64.launcher.ingame
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class PopupQueueTest {
     private fun p(key: String, name: String = key) = InGamePopup(key, InGamePopup.Kind.Saved, "Save state", name, "")
 
-    @Test fun showsOneAtATimeInOrder() {
+    @Test fun `showsOneAtATimeInOrder`() {
         val q = PopupQueue(5_000)
         q.add(p("a"), 0)
         q.add(p("b"), 100)
@@ -22,7 +22,7 @@ class PopupQueueTest {
         assertNull(q.current)
     }
 
-    @Test fun theSameKeyTakesThePlaceOfTheOneShowing() {
+    @Test fun `theSameKeyTakesThePlaceOfTheOneShowing`() {
         val q = PopupQueue(5_000)
         q.add(p("slot", "Slot 2"), 0)
         q.add(p("slot", "Slot 3"), 3_000)
@@ -30,7 +30,7 @@ class PopupQueueTest {
         assertEquals(8_000, q.until)
     }
 
-    @Test fun theSameKeyTakesThePlaceOfTheOneWaiting() {
+    @Test fun `theSameKeyTakesThePlaceOfTheOneWaiting`() {
         val q = PopupQueue(5_000)
         q.add(p("saved"), 0)
         q.add(p("slot", "Slot 2"), 10)
@@ -41,7 +41,7 @@ class PopupQueueTest {
         assertNull(q.current)
     }
 
-    @Test fun aPopUpsOwnStayTimeWins() {
+    @Test fun `aPopUpsOwnStayTimeWins`() {
         val q = PopupQueue(5_000)
         q.add(InGamePopup("progress", InGamePopup.Kind.Progress, "Time Trialist", "4 / 16", "", stayMs = 2_000), 0)
         assertEquals(2_000, q.until)
@@ -50,7 +50,7 @@ class PopupQueueTest {
         assertEquals(7_000, q.until)
     }
 
-    @Test fun onlyHidingEndsPausedAndNewerOnesShowOverIt() {
+    @Test fun `onlyHidingEndsPausedAndNewerOnesShowOverIt`() {
         val q = PopupQueue(5_000)
         q.add(InGamePopup("paused", InGamePopup.Kind.Paused, "Paused", "Press Pause again to go on", "", stayMs = PopupQueue.UNTIL_HIDDEN), 0)
         assertFalse(q.tick(1_000_000_000))
@@ -66,7 +66,7 @@ class PopupQueueTest {
         assertNull(q.current)
     }
 
-    @Test fun removeTakesTheOneShowingAwayAndShowsTheNext() {
+    @Test fun `removeTakesTheOneShowingAwayAndShowsTheNext`() {
         val q = PopupQueue(5_000)
         q.add(p("progress"), 0)
         q.add(p("unlock"), 10)
