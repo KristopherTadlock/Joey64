@@ -10,3 +10,4 @@ java.desktop       # FINDING (design section 4): Compose desktop KeyEvent / Skik
 jdk.unsupported    # sun.misc.Unsafe: Skiko, coroutines, Compose runtime
 jdk.crypto.ec      # item 12: HTTPS (ECDSA) for RA / box art / update check
 java.instrument    # Compose runtime references java.lang.instrument (agent hooks)
+java.management # FrameStats memory-pool split for the section 8 RSS accounting

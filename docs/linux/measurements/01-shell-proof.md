@@ -18,7 +18,8 @@ confirm the JVM shell scales to 1 GB.
   library with generated covers, scripted Down scroll.
 - `bin/joey64` supervisor, trimmed JDK 21 `jlink` runtime
   (modules: `java.base, java.desktop, java.instrument, java.logging,
-  java.sql, java.xml, jdk.unsupported, jdk.crypto.ec`), CDS archive
+  java.sql, java.xml, java.management, jdk.unsupported,
+  jdk.crypto.ec`), CDS archive
   created on first run.
 - This is not Panfrost, not KMS, and not aarch64: llvmpipe, desktop
   SDL2 and fontconfig all cost memory and time the handheld image
