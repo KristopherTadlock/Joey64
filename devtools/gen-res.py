@@ -16,6 +16,13 @@ On Android the app's ResTable translates an id back to the exact R id
 it always was, so values, contents and locale behaviour are R's unchanged.
 On the JVM target ResJvm maps the same id to the generated Compose resource.
 Raw ids stay Android-only in :app (real R.raw values).
+
+The strings tables are chunked (512 entries per private chunk object):
+one object initialising all ~3,300 keys + values measured 63,800 bytes
+of <clinit> for ResJvm and 54,598 for ResTable, against the JVM's
+65,535-byte method limit -- a few hundred more strings would not
+compile. Str's own <clinit> is 29,693 bytes (~3,900 more strings of
+headroom); chunk it the same way before it nears the limit.
 """
 import os, re, sys
 root = sys.argv[1]  # app/src/main
@@ -50,6 +57,7 @@ def check_collisions(items, table):
         if h in seen:
             sys.exit(f'{table}: hash collision {seen[h]} vs {i} ({h}); rename one')
         seen[h] = i
+CHUNK = 512  # entries per chunk object; see the header note
 def seq_obj(name, items, doc, idtype):
     check_collisions(items, name)
     lines = [f'/** {doc} */', f'object {name} {{']
@@ -105,15 +113,34 @@ elif mode == 'app':
  */
 object ResTable {
 '''
+    chunks = []
     def table(field, items, rtype):
         rows = sorted(items, key=res_hash)
         check_collisions(items, field)
-        t = f'    private val {field}Keys = intArrayOf(\n'
-        t += ''.join(f'        {res_hash(i)}, // {i}\n' for i in rows)
-        t += f'    )\n    private val {field} = intArrayOf(\n'
-        t += ''.join(f'        R.{rtype}.{i},\n' for i in rows)
-        t += '    )\n'
-        return t
+        if len(rows) <= CHUNK:
+            t = f'    private val {field}Keys = intArrayOf(\n'
+            t += ''.join(f'        {res_hash(i)}, // {i}\n' for i in rows)
+            t += f'    )\n    private val {field} = intArrayOf(\n'
+            t += ''.join(f'        R.{rtype}.{i},\n' for i in rows)
+            t += '    )\n'
+            return t
+        # Chunked: see the header note. The chunk objects follow ResTable;
+        # ResTest reads every chunk's keys in file order.
+        parts = [rows[i:i + CHUNK] for i in range(0, len(rows), CHUNK)]
+        for n, part in enumerate(parts):
+            c = f'private object ResTable{field.capitalize()}Chunk{n} {{\n'
+            c += f'    val {field}Keys = intArrayOf(\n'
+            c += ''.join(f'        {res_hash(i)}, // {i}\n' for i in part)
+            c += f'    )\n    val {field} = intArrayOf(\n'
+            c += ''.join(f'        R.{rtype}.{i},\n' for i in part)
+            c += '    )\n}\n\n'
+            chunks.append(c)
+        join = ' +\n        '.join(
+            f'ResTable{field.capitalize()}Chunk{n}.{field}Keys' for n in range(len(parts)))
+        joinv = ' +\n        '.join(
+            f'ResTable{field.capitalize()}Chunk{n}.{field}' for n in range(len(parts)))
+        return (f'    private val {field}Keys: IntArray =\n        {join}\n'
+                f'    private val {field}: IntArray =\n        {joinv}\n')
     out += table('strings', names, 'string')
     out += table('plurals', plurals, 'plurals')
     out += table('drawables', drawables, 'drawable')
@@ -137,7 +164,9 @@ object ResTable {
             drawablesKeys, drawables, fontsKeys, fonts)
     }
 }
+
 '''
+    out += ''.join(chunks)
     print(out)
 elif mode == 'jvm':
     out = head
@@ -149,15 +178,34 @@ import org.jetbrains.compose.resources.StringResource
 /** The JVM side of the shared typed ids: sorted id-hash keys, parallel resource lists. */
 internal object ResJvm {
 '''
+    chunks = []
     def jtable(field, items, rtype, restype):
         rows = sorted(items, key=res_hash)
         check_collisions(items, field)
-        t = f'    val {field}Keys: IntArray = intArrayOf(\n'
-        t += ''.join(f'        {res_hash(i)}, // {i}\n' for i in rows)
-        t += f'    )\n    val {field}: List<{restype}> = listOf(\n'
-        t += ''.join(f'        Res.{rtype}.{i},\n' for i in rows)
-        t += '    )\n'
-        return t
+        if len(rows) <= CHUNK:
+            t = f'    val {field}Keys: IntArray = intArrayOf(\n'
+            t += ''.join(f'        {res_hash(i)}, // {i}\n' for i in rows)
+            t += f'    )\n    val {field}: List<{restype}> = listOf(\n'
+            t += ''.join(f'        Res.{rtype}.{i},\n' for i in rows)
+            t += '    )\n'
+            return t
+        # Chunked: see the header note. The chunk objects follow ResJvm;
+        # ResTest reads every chunk's keys in file order.
+        parts = [rows[i:i + CHUNK] for i in range(0, len(rows), CHUNK)]
+        for n, part in enumerate(parts):
+            c = f'private object ResJvm{field.capitalize()}Chunk{n} {{\n'
+            c += f'    val {field}Keys: IntArray = intArrayOf(\n'
+            c += ''.join(f'        {res_hash(i)}, // {i}\n' for i in part)
+            c += f'    )\n    val {field}: List<{restype}> = listOf(\n'
+            c += ''.join(f'        Res.{rtype}.{i},\n' for i in part)
+            c += '    )\n}\n\n'
+            chunks.append(c)
+        join = ' +\n        '.join(
+            f'ResJvm{field.capitalize()}Chunk{n}.{field}Keys' for n in range(len(parts)))
+        joinv = ' +\n        '.join(
+            f'ResJvm{field.capitalize()}Chunk{n}.{field}' for n in range(len(parts)))
+        return (f'    val {field}Keys: IntArray =\n        {join}\n'
+                f'    val {field}: List<{restype}> =\n        {joinv}\n')
     out += jtable('strings', names, 'string', 'StringResource')
     out += jtable('plurals', plurals, 'plurals', 'PluralStringResource')
     out += '''    fun string(id: StrId): StringResource {
@@ -181,7 +229,8 @@ internal object ResJvm {
                        'Float format specs (%1$.1f) by Str id hash: (argument index, precision) pairs.')
     out += float_table('pluralFloatFormats', plurals, plural_bodies,
                        'Float format specs by Plurals id hash, as above.')
-    out += '}\n'
+    out += '}\n\n'
+    out += ''.join(chunks)
     print(out)
 else:
     sys.exit(f'unknown mode {mode}')
