@@ -1,0 +1,232 @@
+package com.joeysretro.joey64.linux
+
+import com.joeysretro.joey64.linux.proof.GameProofApp
+import com.joeysretro.joey64.linux.proof.ProofApp
+import com.joeysretro.joey64.linux.proof.ProofFonts
+import com.joeysretro.joey64.linux.proof.ProofScript
+import com.joeysretro.joey64.linux.proof.ProofState
+import com.joeysretro.joey64.linux.proof.loadProofGames
+import com.joeysretro.joey64.linux.run.RunContract
+import com.joeysretro.joey64.linux.shell.EventKind
+import com.joeysretro.joey64.linux.shell.FrameRenderer
+import com.joeysretro.joey64.linux.shell.FrameStats
+import com.joeysretro.joey64.linux.shell.KeyMapping
+import com.joeysretro.joey64.linux.shell.SceneHost
+import com.joeysretro.joey64.linux.shell.Sdl
+import com.joeysretro.joey64.linux.shell.SdlEventSource
+import com.joeysretro.joey64.linux.shell.ShellDisplay
+import com.joeysretro.joey64.linux.shell.ShellEvent
+import com.joeysretro.joey64.linux.shell.ShellLoop
+import com.joeysretro.joey64.linux.shell.ShellMainDispatcherFactory
+import com.joeysretro.joey64.linux.shell.SkiaTarget
+import com.joeysretro.joey64.platform.PadKey
+import java.io.File
+import kotlin.system.exitProcess
+
+/**
+ * Entry point (design sections 1, 4, 9). One mode per process: the
+ * supervisor (bin/joey64) starts --mode=launcher or --mode=game, this
+ * process exits with the code asking for the next mode, and the start
+ * file carries the extras. Never two JVMs resident.
+ */
+fun main(args: Array<String>) {
+    val mode = args.firstOrNull { it.startsWith("--mode=") }?.substringAfter('=')
+        ?: RunContract.MODE_LAUNCHER
+    val exitCode = try {
+        runShell(mode)
+    } catch (t: Throwable) {
+        System.err.println("joey64: $mode mode failed: ${t.message}")
+        t.printStackTrace()
+        1
+    }
+    exitProcess(exitCode)
+}
+
+private fun log(message: String) = println("joey64: $message")
+
+private fun runShell(mode: String): Int {
+    val t0 = System.getenv("JOEY64_T0")?.toLongOrNull() ?: 0L
+    val next = RunContract.readAndDeleteNext()
+    if (next != null && next.mode != mode) {
+        log("next.json asked for ${next.mode}, supervisor started $mode; continuing as $mode")
+    }
+    val stats = FrameStats(mode)
+    val raster = System.getenv("JOEY64_RENDER")?.lowercase() == "raster"
+    val allowDesktop = System.getenv("JOEY64_ALLOW_DESKTOP") == "1"
+    val window = System.getenv("JOEY64_WINDOW")?.split('x')?.mapNotNull { it.toIntOrNull() }
+    val flags = (if (allowDesktop) Sdl.FLAG_ALLOW_DESKTOP else 0)
+
+    Sdl.open(flags, window?.getOrNull(0) ?: 0, window?.getOrNull(1) ?: 0)
+    ShellMainDispatcherFactory.install { Sdl.wake() }
+    val dispatcher = ShellMainDispatcherFactory.dispatcher
+
+    var exitCode = RunContract.EXIT_LEAVE
+    var target: SkiaTarget? = null
+    var host: SceneHost? = null
+    try {
+        val (panelW, panelH) = Sdl.drawableSize().let { it[0] to it[1] }
+        val display = ShellDisplay.fromEnvironment(panelW, panelH, Sdl.panelRotation())
+        log("driver=${Sdl.driverName()} gl=${Sdl.glVersion()} renderer=${Sdl.glRenderer()}")
+        log("panel=${panelW}x$panelH rotation=${display.rotation} density=${display.density} " +
+            "logical=${display.logicalWidth}x${display.logicalHeight} " +
+            "(${display.widthDp.toInt()}x${display.heightDp.toInt()}dp) render=${if (raster) "raster" else "gl"}")
+        Sdl.setSwapInterval(1)
+
+        val skia = SkiaTarget(display, raster).also { it.open() }
+        target = skia
+        val sceneHost = SceneHost(display, dispatcher) { }
+        host = sceneHost
+
+        val fonts = ProofFonts.load()
+        val state = ProofState()
+        var stop = false
+
+        fun switchTo(nextMode: String, extras: Map<String, String>) {
+            RunContract.writeNext(
+                RunContract.Next(nextMode, extras, returnTo = "library", t0 = System.nanoTime()))
+            exitCode = RunContract.exitCodeFor(nextMode)
+            stop = true
+        }
+
+        when (mode) {
+            RunContract.MODE_GAME -> {
+                val title = next?.extras?.get(RunContract.EXTRA_TITLE) ?: ""
+                sceneHost.setContent {
+                    GameProofApp(title, fonts) {
+                        switchTo(RunContract.MODE_LAUNCHER, emptyMap())
+                    }
+                }
+            }
+            else -> {
+                val games = loadProofGames()
+                log("proof library: ${games.size} games " +
+                    if (System.getenv("JOEY64_PROOF_LIBRARY") != null) "(fixture)" else "(synthetic)")
+                sceneHost.setContent {
+                    ProofApp(games, fonts, state,
+                        onPlay = { game ->
+                            switchTo(RunContract.MODE_GAME, mapOf(
+                                RunContract.EXTRA_ROM_PATH to (game.coverFile?.path ?: ""),
+                                RunContract.EXTRA_TITLE to game.title,
+                            ))
+                        },
+                        onBack = { /* library root: B does nothing, as on Android */ })
+                }
+            }
+        }
+
+        val stickHeld = mutableSetOf<Int>()
+        fun injectPadKey(padKey: Int, down: Boolean) {
+            val key = KeyMapping.composeKeyForPadKey(padKey) ?: return
+            if (mode == RunContract.MODE_GAME && padKey == PadKey.BUTTON_B && down) {
+                switchTo(RunContract.MODE_LAUNCHER, emptyMap())
+                return
+            }
+            sceneHost.sendKey(key, down)
+        }
+
+        fun onEvent(event: ShellEvent) {
+            when (event.kind) {
+                EventKind.QUIT -> { exitCode = RunContract.EXIT_LEAVE; stop = true }
+                EventKind.BUTTON_DOWN, EventKind.BUTTON_UP -> {
+                    KeyMapping.padKeyForButton(event.code)?.let {
+                        injectPadKey(it, event.kind == EventKind.BUTTON_DOWN)
+                    }
+                }
+                EventKind.KEY_DOWN, EventKind.KEY_UP -> {
+                    KeyMapping.padKeyForScancode(event.code)?.let {
+                        injectPadKey(it, event.kind == EventKind.KEY_DOWN)
+                    }
+                }
+                EventKind.AXIS -> {
+                    val direction = KeyMapping.stickDirection(event.code, event.value)
+                    val axisKeys = if (event.code == 0)
+                        setOf(PadKey.DPAD_LEFT, PadKey.DPAD_RIGHT)
+                    else setOf(PadKey.DPAD_UP, PadKey.DPAD_DOWN)
+                    for (key in axisKeys) {
+                        if (key == direction && key !in stickHeld) {
+                            stickHeld += key
+                            injectPadKey(key, down = true)
+                        } else if (key != direction && key in stickHeld) {
+                            stickHeld -= key
+                            injectPadKey(key, down = false)
+                        }
+                    }
+                }
+            }
+        }
+
+        val maxFrames = System.getenv("JOEY64_PROOF_FRAMES")?.toIntOrNull() ?: 0
+        // Scripted scroll for smoke/measurement runs: Down repeated on a
+        // timer, because an idle launcher correctly presents no frames
+        // for a frame-count limit to count.
+        val autoScroll = System.getenv("JOEY64_PROOF_SCROLL") == "1"
+
+        var frameCheck = false
+        val renderer = object : FrameRenderer {
+            override fun frameWanted(): Boolean = sceneHost.frameWanted()
+            override fun renderFrame() {
+                val startNs = System.nanoTime()
+                sceneHost.render(skia.canvas(), startNs)
+                // Check before present: after swap the back buffer is
+                // undefined, so a post-swap snapshot can read black.
+                if (stats.framesPresented == 9) {
+                    frameCheck = runCatching { skia.frameNonEmpty() }.getOrDefault(false)
+                    System.getenv("JOEY64_PROOF_PNG")?.let { path ->
+                        runCatching { skia.dumpPng(File(path)) }
+                    }
+                }
+                val swapUs = skia.present()
+                val endNs = System.nanoTime()
+                stats.recordFrame((endNs - startNs) / 1e6, swapUs / 1000.0, endNs)
+                if (stats.framesPresented == 1) log("first frame presented")
+                if (state.gridFocused || mode == RunContract.MODE_GAME) {
+                    stats.markInteractive(endNs)
+                }
+            }
+        }
+
+        val loop = ShellLoop(
+            events = SdlEventSource(),
+            renderer = renderer,
+            drainMain = { dispatcher.drain() },
+            onEvent = ::onEvent,
+            script = ProofScript.fromEnvironment(mode)
+                ?: if (autoScroll && mode != RunContract.MODE_GAME)
+                    ProofScript.parse("hold down 3600000") else null,
+            onScript = { injection ->
+                if (injection.quit) {
+                    exitCode = RunContract.EXIT_LEAVE
+                    stop = true
+                } else {
+                    injectPadKey(injection.padKey, injection.down)
+                }
+            },
+            shouldStop = { stop },
+            maxFrames = maxFrames,
+            refreshHz = Sdl.refreshHz().takeIf { it > 0 } ?: 60,
+        )
+        loop.run()
+
+        val nonEmpty = frameCheck ||
+            runCatching { skia.frameNonEmpty() }.getOrDefault(false)
+        val extra = mapOf(
+            "FRAMECHECK" to "nonEmpty=$nonEmpty",
+            "FOCUSED_INDEX" to state.focusedIndex.toString(),
+            "COLUMNS" to state.columns.toString(),
+            "DRIVER" to Sdl.driverName(),
+        )
+        stats.reportLines(t0, skia.modeName, extra).forEach { log(it) }
+        System.getenv("JOEY64_REPORT")?.let { path ->
+            stats.writeReport(File(path), t0, skia.modeName, extra)
+        }
+        if (maxFrames > 0 && !nonEmpty) {
+            System.err.println("joey64: proof run drew an empty frame")
+            exitCode = 1
+        }
+        return exitCode
+    } finally {
+        runCatching { host?.close() }
+        runCatching { target?.close() }
+        runCatching { Sdl.close() }
+    }
+}

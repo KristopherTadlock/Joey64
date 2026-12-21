@@ -1,0 +1,12 @@
+# jlink module allowlist for the trimmed runtime (design section 7).
+# :linuxApp:runtimeModules fails on any module jdeps finds outside this list.
+# Every line states why the module is in the shipped runtime.
+java.base          # everything
+java.logging       # Skiko / Compose desktop logging facade
+java.sql           # item 4: JDBC SQLite
+java.xml           # item 4: settings XML (Android SharedPreferences format)
+java.desktop       # FINDING (design section 4): Compose desktop KeyEvent / Skiko AWT
+                   # classes reference java.awt; measured and reported, item 4/6 revisit
+jdk.unsupported    # sun.misc.Unsafe: Skiko, coroutines, Compose runtime
+jdk.crypto.ec      # item 12: HTTPS (ECDSA) for RA / box art / update check
+java.instrument    # Compose runtime references java.lang.instrument (agent hooks)
