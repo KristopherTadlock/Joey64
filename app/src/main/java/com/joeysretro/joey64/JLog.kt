@@ -1,6 +1,7 @@
 package com.joeysretro.joey64
 
 import android.util.Log
+import com.joeysretro.joey64.launcher.library.read
 
 /** Android's sink: the native session-log sink first, logcat when there is no native library. */
 object AndroidLogSink : LogSink {

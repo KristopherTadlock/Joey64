@@ -1,8 +1,5 @@
 package com.joeysretro.joey64.launcher.library
 
-import android.content.ContentResolver
-import android.net.Uri
-import android.os.ParcelFileDescriptor
 import com.joeysretro.joey64.JLog
 import java.io.File
 import java.io.InputStream
@@ -13,8 +10,12 @@ import java.util.concurrent.Semaphore
  * 7z files read by 7-Zip's own C decoder (`sevenz_jni.c`, LZMA SDK 25.01, public domain; 2026-12-07, "Native
  * reader"): a few times faster than Commons Compress's Java one, and its dictionary and the unpacked ROM stay out of the
  * Java heap, so the 192 MB launcher heap that six Java decodes ran out of (Retroid Pocket 2S, 1356 7z files, "4 hours or
- * more") no longer limits it. [read] says [Outcome.Unavailable] when it can't read a file (no library, encryption, an
+ * more") no longer limits it. [decode] says [Outcome.Unavailable] when it can't read a file (no library, encryption, an
  * unknown method, a solid block over 160 MB); the caller then reads it with the Java reader as before.
+ *
+ * Shared by Android and Linux (design 02 section 8): this object holds everything that is not
+ * platform-specific; each platform keeps only how it opens the file (Android: a
+ * ParcelFileDescriptor's fd, NativeSevenZAndroid.kt; Linux: a plain path, LinuxSevenZ.kt).
  */
 object NativeSevenZ {
     private const val TAG = "Joey64Library"
@@ -45,24 +46,20 @@ object NativeSevenZ {
         data class Unavailable(val why: String) : Outcome<Nothing>()
     }
 
+    /** An opened archive: its native handle, and what to close after it (Android's descriptor). */
+    class Opened(val handle: Long, val closeAfter: () -> Unit = {})
+
     /**
-     * Offers each file in the 7z at [uri] to [take], as [ArchiveReader.firstIn7z] does, until it returns non-null.
-     * Throws what opening the file throws (a grant gone, a card out), like the Java path.
+     * Offers each file in the 7z [opener] opens to [take], as [ArchiveReader.firstIn7z] does, until
+     * it returns non-null. Throws what [opener] throws (a grant gone, a card out), like the Java path.
      */
-    fun <T : Any> read(resolver: ContentResolver, uri: Uri, take: (String, InputStream) -> T?): Outcome<T> =
-        decode({ resolver.openFileDescriptor(uri, "r") ?: throw java.io.IOException("no descriptor") }, take)
-
-    /** Launch already holds a bounded, seekable copy in the private game cache. */
-    internal fun <T : Any> read(file: File, take: (String, InputStream) -> T?): Outcome<T> =
-        decode({ ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY) }, take)
-
-    private fun <T : Any> decode(descriptor: () -> ParcelFileDescriptor,
-                                 take: (String, InputStream) -> T?): Outcome<T> {
+    fun <T : Any> decode(opener: () -> Opened, take: (String, InputStream) -> T?): Outcome<T> {
         if (!loaded) return Outcome.Unavailable("no library")
         gate.acquire()
         try {
-            descriptor().use {
-                val h = open(it.fd)
+            val opened = opener()
+            try {
+                val h = opened.handle
                 if (h == 0L) return Outcome.Unavailable("can't open it as a 7z")
                 try {
                     val why = IntArray(1)
@@ -77,6 +74,8 @@ object NativeSevenZ {
                 } finally {
                     close(h)
                 }
+            } finally {
+                opened.closeAfter()
             }
         } finally {
             gate.release()
@@ -101,7 +100,10 @@ object NativeSevenZ {
         override fun available(): Int = b.remaining()
     }
 
-    @JvmStatic private external fun open(fd: Int): Long
+    // The platform openers call these two; the rest is decode's.
+    @JvmStatic external fun open(fd: Int): Long
+    /** Linux only (not exported on Android): the archive owns the fd it opens. */
+    @JvmStatic external fun openPath(path: String): Long
     @JvmStatic private external fun count(h: Long): Int
     @JvmStatic private external fun name(h: Long, i: Int): String?
     @JvmStatic private external fun extract(h: Long, i: Int, why: IntArray): ByteBuffer?
