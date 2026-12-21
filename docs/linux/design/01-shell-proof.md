@@ -53,6 +53,7 @@ Shared-core share: by section 1's file list, an estimate of 0 shared lines and a
 - The threading diagram.
 - The re-exec contract skeleton, only as far as the round trip needs: modes, the start file, exit codes, the lock.
 - The measurement protocol, the report, and the §4.1 decision rule.
+- `.github/workflows/ci.yml`: the fork's first build and test workflow (plan open question 5, decided: CI is the merge bar for every later item). On each push and pull request it runs `./gradlew :app:assembleDebug :linuxApp:proofDist` and the unit tests of `:shared`, `:app` and `:linuxApp` on an Ubuntu runner with JDK 17 and the NDK version `CLAUDE.md` names; later items add their tasks to it.
 
 ## Not in scope
 
@@ -278,9 +279,10 @@ All under `linuxApp/src/test/kotlin/com/joeysretro/joey64/linux/`, run by `./gra
 
 ## Acceptance criteria
 
-- [ ] `:linuxApp` exists with the files of section 1 and builds with `./gradlew :linuxApp:proofDist`; `:app` and `:shared` builds are unchanged (no file outside `linuxApp/`, `settings.gradle.kts` and `docs/` changes).
+- [ ] `:linuxApp` exists with the files of section 1 and builds with `./gradlew :linuxApp:proofDist`; `:app` and `:shared` builds are unchanged (no file outside `linuxApp/`, `settings.gradle.kts`, `.github/workflows/ci.yml` and `docs/` changes).
 - [ ] The runtime module list passes the allowlist check, and the allowlist states the reason for every module.
 - [ ] Host tests and `proofSmoke` pass.
+- [ ] `.github/workflows/ci.yml` runs on the PR and passes.
 - [ ] Device checks 1 to 11 pass on the ARC-D and ARC-S, and 1 to 10 on the roomier device.
 - [ ] `docs/linux/measurements/01-shell-proof.md` reports M1 to M8 for every device and memory limit, with the RSS split and the tuning tried for each missed target.
 - [ ] The report applies section 11's rule and says which outcome holds.
