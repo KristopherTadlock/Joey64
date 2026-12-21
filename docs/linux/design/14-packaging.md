@@ -178,7 +178,7 @@ joey64-<version>-linux-aarch64/
 | SDL video drivers compiled in, and whether KMSDRM initialises | `SDL_GetNumVideoDrivers`/`SDL_GetVideoDriver`, then `SDL_VideoInit` on the chosen one | fatal when none gives a display |
 | Display ownership | KMSDRM init failing with `EACCES`/`EBUSY` on the DRM master | fatal, "another program is using the display", instead of a hang (the GammaOS Nano guard's case) |
 | GL versus GLES | EGL client APIs, the GLES context version, the renderer string, whether a desktop GL context can be made | GLideN64 needs GLES 3.0 (item 11); librashader's desktop GL need on the GLES path is reported (port design `:1244-1247`) |
-| Vulkan | `dlopen("libvulkan.so.1")`, physical devices, `VK_KHR_display` on the device, whether SDL was built with Vulkan (`SDL_Vulkan_LoadLibrary`) | parallel-RDP is offered only when all are present (item 11); on RK3566 with Panfrost all are absent (00-plan `:164-168`) |
+| Vulkan | `dlopen("libvulkan.so.1")`, physical devices, `VK_KHR_display` on the device, whether SDL was built with Vulkan (`SDL_Vulkan_LoadLibrary`) | parallel-RDP is offered only when all are present (item 11); on RK3566 they are absent on today's thimsy-os image (00-plan `:193-197`, thimsy-os D11) and present once item 15's T3 adds PanVK, the loader and SDL2's Vulkan (Kristopher's plan for Vulkan, 2026-12-21); the probe reports what the image has |
 | Writable roots | create, write, `fsync`, rename and delete a probe file in item 4's config, data, cache folders and the data folder | an unwritable config or cache folder is fatal with its path; an unwritable data folder sends the user to the folder picker, as Android's missing grant does |
 | exFAT locking | `statfs` type of the data folder and of the database folder; a `fcntl` lock and a shared `mmap` of a file there | reported; item 4 keeps SQLite and DataStore off a filesystem that fails, and the log names why |
 | Memory, CPU, panel | `/proc/meminfo` MemTotal and MemAvailable through item 13's shared `MemInfo` parser, core count and cluster sizes from sysfs, the panel mode from SDL | the tier (section 7) |
@@ -196,7 +196,7 @@ Three tiers, never a refusal and never a different feature set:
 | Standard | otherwise | item 1's middle heap and caches; Android's default animation |
 | Roomy | MemTotal 4 GiB or more, and Vulkan with `VK_KHR_display` or a panel over 1280x720 | Android's defaults for caches and automatic video defaults |
 
-- The ARC-S (1 GB) is constrained and the ARC-D (2 GB, GLES only) is standard by these rules.
+- The ARC-S (1 GB) is constrained and the ARC-D (2 GB) is standard by these rules, on today's image (GLES 3.1, no Vulkan) and on one with PanVK alike: memory decides both, and Vulkan alone does not lift a 2 GB device to Roomy.
 - `ScalingTier.choose(report: CapabilityReport, override: Tier?): TierChoice` is pure and returns the tier and the reasons ("MemTotal 987 MiB < 1.5 GiB"). The reasons are logged and shown with the report.
 - Heap comes first: the launch script needs it before the JVM starts, so it reads MemTotal itself and the override file. The JVM's full probe may lower other defaults further (a 2 GB device with GLES 2 only) but never changes the heap of a running JVM.
 - Override: a Linux-only setting (item 8 places the row, in Settings › About › Device info beside the report) written to `linux.json` in item 4's config folder as `{"tier": "constrained"|"standard"|"roomy"|null}`, and the environment variable `JOEY64_TIER` for a firmware or a test. Android never reads or writes `linux.json`, so D7's identical-data rule holds.
@@ -252,7 +252,7 @@ Three tiers, never a refusal and never a different feature set:
 - `cli/FrontendStartTest.kt` against item 9's controller with a fake host: Continue on Play Never, Always and Ask behave as `README.md:263-265`; B on Ask ends with 0 and starts nothing; play time is recorded for a library game only, in monotonic time; a frontend start never opens the library; a 64DD disk starts with no cartridge.
 - `shared/src/jvmTest/.../RecentlyPlayedTest.kt`: the existing `app/src/test/java/com/joeysretro/joey64/RecentlyPlayedTest.kt` cases moved, plus a `file://` entry, the 50-entry cap and the `.part` rename.
 - `probe/CapabilityProbeTest.kt`: `/proc/meminfo`, cpu cluster and `statfs` fixtures; Vulkan absent, loader present with no `VK_KHR_display`, and present; unwritable folders (chmod on temp folders); report JSON round trip.
-- `probe/ScalingTierTest.kt`: 1 GiB GLES 3.1 is constrained; 2 GiB GLES 3.1 is standard; 8 GiB with Vulkan is roomy; `linux.json` and `JOEY64_TIER` override; reasons are listed.
+- `probe/ScalingTierTest.kt`: 1 GiB GLES 3.1 is constrained, with or without Vulkan; 2 GiB GLES 3.1 is standard, with or without Vulkan; 8 GiB with Vulkan is roomy; `linux.json` and `JOEY64_TIER` override; reasons are listed.
 - `linuxApp/src/test/sh/joey64-script-test.sh` (plain `sh`, a fake `java` that exits with scripted codes): the mode loop, one JVM at a time, the crash guard (three 70s in 60 s back to the launcher; a frontend start returns 70 at once), the CDS file name and stale-archive removal, the heap option per tier, nothing written under the install folder (run from a read-only bind).
 - `devtools/test_check_linux_deps.py`: the dependency check on small fixture ELFs (`readelf` output fixtures, no build needed).
 - `buildSrc/src/test/kotlin/BundledFileCheckTest.kt`: on a fixture tree, a wrong md5, a missing file, a core without `N64_NETPLAY`, an unlisted driver file and a missing licence each fail with Android's message; Android's configuration and Linux's configuration both run the same class.
@@ -266,7 +266,7 @@ Three tiers, never a refusal and never a different feature set:
 On an RG ARC-D and an RG ARC-S with thimsy-os (from a shell first, from Nano after item 15):
 
 1. Unpack the tarball to `/storage` and to a read-only location; `joey64 --version` and `joey64 --probe` run from both; nothing is written beside the install.
-2. `joey64 --probe` reports KMSDRM, GLES 3.1 (Panfrost), no Vulkan, the writable roots, exFAT on the games drive, and tier constrained on the ARC-S and standard on the ARC-D.
+2. `joey64 --probe` reports KMSDRM, GLES 3.1 (Panfrost), the writable roots, exFAT on the games drive, and tier constrained on the ARC-S and standard on the ARC-D. Vulkan: on today's image "no Vulkan" and Joey64 still starts and plays (the no-Vulkan path); on an image with item 15's T3, the Mali-G52 PanVK device, `VK_KHR_display` and SDL's Vulkan support, with the same tiers.
 3. `joey64` opens the library; leaving it ends with 0.
 4. `joey64 /path/game.z64`, `.zip` and `.7z` start the game; Quit (to Library) returns to the shell with 0; with Quit to: Exit, also 0.
 5. Continue on Play Never, Always and Ask from a shell start; B on Pick where to start returns 0 with nothing started.
