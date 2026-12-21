@@ -52,7 +52,7 @@ Shared-core share: by the design's file list, an estimate of 7 shared native fil
 
 ## Scope
 
-- The run contract: modes, the start and result files, exit codes, the supervisor's restart and crash-loop guard, the single-instance lock and handing a ROM to the running instance.
+- The run contract: modes, the start and result files, exit codes, the supervisor's restart and crash-loop guard, and the single-instance lock.
 - The SDL/DRM startup and teardown order in game mode.
 - The game surface on KMS for both renderers: SDL's EGL (GBM) window for GLideN64, `SDL_Vulkan_CreateSurface` (`VK_KHR_display`) for parallel-RDP.
 - The UI layer: a host-owned, per-frame RGBA layer with dirty-tile upload, composited after look and librashader and before present in both renderers; the producer side in `:linuxApp`.
@@ -97,7 +97,7 @@ Item 1's supervisor (`bin/joey64`, `linuxApp/src/main/cpp/joey64_run.c`) is comp
 
 **Quit saves across the exit.** Android finishes a quit save's write after the library is back (`MainActivity.kt:4466-4472`) and stages what a dying process could not commit (`QuitStage`, `states/QuitStage.kt:21-29`). Linux does the same as `switchGame`: before exiting, game mode waits for the staged writes in the app's own folder (`GameStates.awaitWrites`), calls `GameStates.stopCommits()`, and the launcher's `commitAllLater` moves them into the data folder. So the transition never waits for the SD card's data-folder write.
 
-**Lock and a second launch.** The lock file holds the supervisor's PID. A second `joey64 <rom>` while one runs writes its request to `<cache>/run/incoming.json` and sends `SIGUSR1` to that PID; the supervisor forwards it to the JVM. In game mode this is `switchGame` (exit 12 with the new ROM after the current game is stopped and saved, as `MainActivity.kt:4586-4649`); in launcher mode it is a start (exit 10). The second process exits 0 once the request file is taken, or with a message after 5 s.
+**Lock and a second launch.** The lock file holds the supervisor's PID. A second `joey64` while one runs is refused: it exits 4 with "Joey64 is already running (pid N)" and the running instance is not touched (item 14 section 3; its open question 3, decided by Kristopher on 2026-12-21). Android instead hands the ROM to the running game (`switchGame`, `MainActivity.kt:4586-4649`); on bare KMS a frontend is not on screen while Joey64 runs, so the second start can only come from a shell. A hand-off (the request written to the runtime folder and the supervisor signalled, then `switchGame` as exit 12) can follow if a firmware needs it.
 
 **Crash path and crash-loop guard.** A game-mode crash (exit not in the table, or a signal) makes the supervisor write `result.json` with `"ended":"crash"` and the last `framesDrawn` the game mode reported (`<cache>/run/progress`, rewritten each second), then start launcher mode, which shows the problem pop-up and, through the existing recovery state, the recovery offer: the same outcome as Android restoring the library after the game's process dies. A frontend-started game's crash exits with item 14's crash code instead. If launcher mode itself crashes 3 times within 60 s, the supervisor stops, writes `<cache>/run/last-crash.txt` with the exit codes and the last 50 log lines, and exits with the crash code: there is no screen left to show the error on, so the frontend regains the display.
 
@@ -105,7 +105,7 @@ Item 1's supervisor (`bin/joey64`, `linuxApp/src/main/cpp/joey64_run.c`) is comp
 
 **Startup:** read `next.json` → item 9 resolves the ROM and the renderer (item 11's Auto) → `SDL_Init(VIDEO, GAMECONTROLLER, AUDIO, EVENTS, HAPTIC)` → window with `SDL_WINDOW_OPENGL` or `SDL_WINDOW_VULKAN` (SDL2 cannot switch a window between the two, so the renderer is known first) → host init and core load on the emulation thread (item 2) → UI layer configured (section 4) → audio opened → first frame. The game-mode Compose scene never touches GL: it renders to CPU memory (section 4), so the window's GL or Vulkan context belongs to the emulation thread alone.
 
-**Teardown, every exit path** (quit, restart, SIGTERM), in this order: (1) item 9's session end (stop the core, quit save staged, `plannedRestart` equivalent); (2) the shell stops producing UI frames and releases its Skia surfaces over the layer's buffers; (3) the host detaches the surface (the `setSurface(null)` path: Vulkan swapchain and surface destroyed, GL presents stop) and destroys the renderer (`VkContext::destroy`, `vk_context.cpp:1865`; `EglContext::destroy`, `egl_context.cpp:578`), then frees the UI layer; (4) audio device closed; (5) game controllers and haptics closed; (6) `SDL_GL_DeleteContext` if GL, `SDL_DestroyWindow` (SDL restores the CRTC and drops DRM master); (7) `SDL_Quit`; (8) `next.json`/`result.json` written; (9) `exitProcess(code)`. On a crash the kernel closes the DRM file and drops master; the next process sets its own mode, so nothing is restored by hand.
+**Teardown, every exit path** (quit, restart, SIGTERM), in this order: (1) item 9's session end (stop the core, quit save staged on quit and restart but not on SIGTERM, `plannedRestart` equivalent); (2) the shell stops producing UI frames and releases its Skia surfaces over the layer's buffers; (3) the host detaches the surface (the `setSurface(null)` path: Vulkan swapchain and surface destroyed, GL presents stop) and destroys the renderer (`VkContext::destroy`, `vk_context.cpp:1865`; `EglContext::destroy`, `egl_context.cpp:578`), then frees the UI layer; (4) audio device closed; (5) game controllers and haptics closed; (6) `SDL_GL_DeleteContext` if GL, `SDL_DestroyWindow` (SDL restores the CRTC and drops DRM master); (7) `SDL_Quit`; (8) `next.json`/`result.json` written; (9) `exitProcess(code)`. On a crash the kernel closes the DRM file and drops master; the next process sets its own mode, so nothing is restored by hand.
 
 ### 3. The game surface on KMS
 
@@ -204,7 +204,7 @@ The state machine holds only the Linux triggers and the order of the states; wha
 | Suspended | the system sleeps or freezes the process | nothing |
 | Resuming | resume notice, the resume detector, or master back | what `surfaceCreated` and `onResume` do (`:2456-2466`, `:5617-5633`): surface reattached (Vulkan swapchain made again; the 250 ms retry covers a slow display), the held frame shown again under the menu (`showAgain`), pads re-enumerated (item 5's hotplug), audio reopened if its device is gone, then unpaused unless the menu is open or the game was paused by hotkey, stats and rumble restored |
 
-- **SIGTERM** runs Pausing and Backgrounded, then the teardown order with exit 0, within the supervisor's 5 s grace (open question 1 asks whether it also takes a quit save).
+- **SIGTERM** runs Pausing and Backgrounded, then the teardown order with exit 0, within the supervisor's 5 s grace, with no quit save (open question 1, decided: as Android's background-then-kill).
 - **DRM master loss** shows as presents failing (`SDL_GL_SwapWindow` false, `VK_ERROR_SURFACE_LOST_KHR` or `OUT_OF_DATE`) and is confirmed with `drmIsMaster` on SDL's DRM file; master is polled at 4 Hz while Detached.
 - Launcher mode needs only Resuming's redraw and pad re-enumeration; item 13 wires it.
 
@@ -263,7 +263,7 @@ Added to item 1's report (`docs/linux/measurements/`) on the same devices, with 
 - `.../game/RunContractGameTest.kt`: `next.json` for each kind, the `extras` names round-trip as the Android key strings (after item 9, through the shared `GameLaunch` codec), `result.json` for quit, stuck, crash and start failure; exit-code table.
 - `.../game/GameLifecycleTest.kt` (fake host, fake `GameLifecycleHooks` and power seam): every transition in section 9's table; SIGTERM ends in exit 0 after Backgrounded; resume with the menu open stays paused; master loss without suspend goes Detached and back.
 - `.../game/GameInputRouterTest.kt`: hotkeys first, capture on and off, pointer hit and miss.
-- `linuxApp/src/test/cpp/joey64_run_test.sh`: exit 12 restarts game mode; a crash writes `result.json` and starts the launcher; three launcher crashes in 60 s stop with `last-crash.txt`; a second instance hands over its ROM by `SIGUSR1`.
+- `linuxApp/src/test/cpp/joey64_run_test.sh`: exit 12 restarts game mode; a crash writes `result.json` and starts the launcher; three launcher crashes in 60 s stop with `last-crash.txt`; a second instance exits 4 and leaves the first running.
 - `linuxApp/src/test/cpp/ui_composite_gl_test.cpp` (SDL offscreen driver, Mesa llvmpipe, item 2's fake core): a known game frame plus a known layer reads back as the premultiplied blend, with each look option on and off, with rotation 0, 90, 180, 270.
 - `linuxApp/src/test/cpp/ui_composite_vk_test.cpp` (lavapipe, offscreen image in place of a display surface): the same for the Vulkan UI and turn passes.
 - Host tests prove protocol and pixels on desktop Mesa only; KMS, Panfrost and `VK_KHR_display` behaviour are device checks (port design §9).
@@ -296,7 +296,7 @@ Added to item 1's report (`docs/linux/measurements/`) on the same devices, with 
 
 ## Acceptance criteria
 
-- [ ] `joey64_run.c` implements section 1's table, the crash path, the crash-loop guard and the second-instance hand-off, with its tests passing.
+- [ ] `joey64_run.c` implements section 1's table, the crash path, the crash-loop guard and the second-instance refusal (exit 4), with its tests passing.
 - [ ] Game mode starts and tears down in section 2's order on every exit path, confirmed by log lines.
 - [ ] GLideN64 runs on SDL's EGL window and parallel-RDP on `SDL_Vulkan_CreateSurface`; Android's surface code is unchanged.
 - [ ] `ui_layer.{h,cpp}`, the GL and Vulkan UI passes and the Linux JNI file exist; the layer composites after look and librashader and before present in both renderers, including the paused redraw and repeat-frame repaint.
@@ -315,4 +315,4 @@ Added to item 1's report (`docs/linux/measurements/`) on the same devices, with 
 
 ## Open questions
 
-1. **What SIGTERM does mid-game.** A frontend or firmware closing Joey64 sends SIGTERM. Options: (a) as Android's background-then-kill: recovery state and save RAM written (`onPause`/`onStop`), no quit save, and the next start offers to carry on; (b) as Quit game: the quit save under Settings › Saves' "Save on quit", then exit. Default: (a), which is what Android does when the system ends a game in the background (`MainActivity.kt:5599-5616`). Recommendation: (a); the recovery state already covers the play, and a closing frontend should not wait for a full quit save on a slow card.
+1. **What SIGTERM does mid-game.** A frontend or firmware closing Joey64 sends SIGTERM. Decided by Kristopher on 2026-12-21: (a), as Android's background-then-kill (`MainActivity.kt:5599-5616`): recovery state and save RAM written (`onPause`/`onStop`), no quit save, and the next start offers to carry on, because the recovery state already covers the play and a closing frontend should not wait for a full quit save on a slow card. The option not taken was (b), as Quit game: the quit save under Settings › Saves' "Save on quit", then exit.
