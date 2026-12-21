@@ -1,4 +1,5 @@
 package com.joeysretro.joey64
+import com.joeysretro.joey64.reports.keepJavaCrash
 
 import com.joeysretro.joey64.platform.kv
 
@@ -59,21 +60,12 @@ object LogFiles {
         if (started) { logIntent(intent); return }
         started = true
         val dir = dir(ctx)
-        session = "${stamp.format(Date())}-${Process.myPid()}"
-        prune(dir)
-        NativeBridge.openLog(File(dir, "$session-app.log").absolutePath)
+        session = com.joeysretro.joey64.platform.LogSessions.sessionName(Date(), Process.myPid().toLong())
+        com.joeysretro.joey64.platform.LogSessions.open(dir, session)
         captureLogcat(File(dir, "$session-system.log"))
         catchUncaught(ctx.applicationContext)
         header(ctx, intent)
         previousExits(ctx, dir)
-    }
-
-    /** Sessions sorted oldest first; keeps the newest KEEP - 1 plus the one starting now. */
-    private fun prune(dir: File) {
-        val sessions = dir.listFiles().orEmpty().filter { it.isFile }.groupBy { it.name.split('-').take(3).joinToString("-") }
-            .toSortedMap()
-        val drop = sessions.size - (KEEP - 1)
-        if (drop > 0) sessions.values.take(drop).flatten().forEach { it.delete() }
     }
 
     /**

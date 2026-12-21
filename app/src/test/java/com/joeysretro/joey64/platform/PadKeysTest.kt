@@ -38,10 +38,24 @@ class PadKeysTest {
         assertEquals(KeyEvent.KEYCODE_BUTTON_SELECT, PadKey.BUTTON_SELECT)
         assertEquals(KeyEvent.KEYCODE_BUTTON_MODE, PadKey.BUTTON_MODE)
         assertEquals(KeyEvent.KEYCODE_NUMPAD_ENTER, PadKey.NUMPAD_ENTER)
+        assertEquals(KeyEvent.KEYCODE_ESCAPE, PadKey.ESCAPE)
+        assertEquals(KeyEvent.KEYCODE_F1, PadKey.F1)
+        assertEquals(KeyEvent.KEYCODE_F12, PadKey.F12)
         assertEquals(KeyEvent.KEYCODE_BUTTON_1, PadKey.BUTTON_1)
         assertEquals(KeyEvent.KEYCODE_BUTTON_6, PadKey.BUTTON_6)
         assertEquals(KeyEvent.KEYCODE_BUTTON_7, PadKey.BUTTON_7)
         assertEquals(KeyEvent.KEYCODE_BUTTON_16, PadKey.BUTTON_16)
+    }
+
+    @Test fun isGamepadButtonMatchesAndroid() {
+        // KeyEvent.isGamepadButton itself is not mocked in unit tests; pin
+        // its documented ranges against Android's own constants instead:
+        // BUTTON_A..BUTTON_MODE and BUTTON_1..BUTTON_16, nothing else.
+        for (code in 0..260) {
+            val android = code in KeyEvent.KEYCODE_BUTTON_A..KeyEvent.KEYCODE_BUTTON_MODE ||
+                code in KeyEvent.KEYCODE_BUTTON_1..KeyEvent.KEYCODE_BUTTON_16
+            assertEquals("code $code", android, PadKey.isGamepadButton(code))
+        }
     }
 
     @Test fun axesAreAndroids() {
@@ -49,6 +63,7 @@ class PadKeysTest {
         assertEquals(MotionEvent.AXIS_Y, PadAxis.Y)
         assertEquals(MotionEvent.AXIS_Z, PadAxis.Z)
         assertEquals(MotionEvent.AXIS_RX, PadAxis.RX)
+        assertEquals(MotionEvent.AXIS_RY, PadAxis.RY)
         assertEquals(MotionEvent.AXIS_RZ, PadAxis.RZ)
         assertEquals(MotionEvent.AXIS_HAT_X, PadAxis.HAT_X)
         assertEquals(MotionEvent.AXIS_HAT_Y, PadAxis.HAT_Y)

@@ -10,22 +10,22 @@ class ScreenTurnTest {
     private val free = ActivityInfo.SCREEN_ORIENTATION_FULL_USER
 
     @Test fun gamesOnlyIsTheOldWay() {
-        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, ScreenTurn.library(emptyMap()))
-        assertEquals(land, ScreenTurn.game(emptyMap(), null))
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, ScreenTurn.library(emptyMap()).toActivityInfo())
+        assertEquals(land, ScreenTurn.game(emptyMap(), null).toActivityInfo())
     }
 
     @Test fun bothHoldsTheLibraryAndGames() {
         val all = mapOf(VideoKey.Orientation to "portrait", VideoKey.OrientationUse to "both")
-        assertEquals(port, ScreenTurn.library(all))
-        assertEquals(port, ScreenTurn.game(all, null))
+        assertEquals(port, ScreenTurn.library(all).toActivityInfo())
+        assertEquals(port, ScreenTurn.game(all, null).toActivityInfo())
         // A game's own Which way wins for that game.
-        assertEquals(land, ScreenTurn.game(all, mapOf(VideoKey.Orientation to "landscape")))
+        assertEquals(land, ScreenTurn.game(all, mapOf(VideoKey.Orientation to "landscape")).toActivityInfo())
     }
 
     @Test fun libraryOnlyLetsGamesTurn() {
         val all = mapOf(VideoKey.Orientation to "landscape", VideoKey.OrientationUse to "library")
-        assertEquals(land, ScreenTurn.library(all))
-        assertEquals(free, ScreenTurn.game(all, null))
-        assertEquals(port, ScreenTurn.game(all, mapOf(VideoKey.Orientation to "portrait")))
+        assertEquals(land, ScreenTurn.library(all).toActivityInfo())
+        assertEquals(free, ScreenTurn.game(all, null).toActivityInfo())
+        assertEquals(port, ScreenTurn.game(all, mapOf(VideoKey.Orientation to "portrait")).toActivityInfo())
     }
 }

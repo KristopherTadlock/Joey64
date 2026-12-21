@@ -7,6 +7,7 @@ import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.runtime.Recomposer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertNotSame
@@ -37,7 +38,7 @@ class WindowTokenTest {
         composition.setContent(content)
         composition.dispose()
         recomposer.close()
-        job.cancel()
+        job.cancelAndJoin()
     }
 
     @Test fun oneTokenPerWindow() {

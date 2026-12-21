@@ -1,89 +1,97 @@
 package com.joeysretro.joey64
 
-import androidx.compose.foundation.layout.padding
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.graphics.PixelFormat
+import android.os.SystemClock
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.core.app.ActivityOptionsCompat
-import android.graphics.PixelFormat
-import android.os.Handler
-import android.os.Looper
-import android.os.SystemClock
-import android.view.Gravity
-import android.view.View
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.geometry.Rect
-import android.view.ViewGroup
-import android.view.WindowManager
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ComposeView
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
-import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.setViewTreeLifecycleOwner
-import androidx.lifecycle.setViewTreeViewModelStoreOwner
-import androidx.savedstate.SavedStateRegistry
-import androidx.savedstate.SavedStateRegistryController
-import androidx.savedstate.SavedStateRegistryOwner
-import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import androidx.core.app.ActivityOptionsCompat
 import com.joeysretro.joey64.achievements.PopupSpot
 import com.joeysretro.joey64.achievements.RaSettings
+import com.joeysretro.joey64.achievements.current
+import com.joeysretro.joey64.game.HandlerTicker
+import com.joeysretro.joey64.launcher.ingame.Announcer
 import com.joeysretro.joey64.launcher.ingame.ChallengeBadges
 import com.joeysretro.joey64.launcher.ingame.InGamePopup
 import com.joeysretro.joey64.launcher.ingame.InGamePopupCard
+import com.joeysretro.joey64.launcher.ingame.InGameUiModel
 import com.joeysretro.joey64.launcher.ingame.PauseActions
 import com.joeysretro.joey64.launcher.ingame.PausePopup
 import com.joeysretro.joey64.launcher.ingame.PauseScreen
-import com.joeysretro.joey64.launcher.ingame.PopupQueue
+import com.joeysretro.joey64.launcher.settings.LauncherSettings
 import com.joeysretro.joey64.launcher.settings.SettingsStore
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
+import com.joeysretro.joey64.launcher.theme.PopupTheme
 import com.joeysretro.joey64.launcher.theme.ThemeChoice
+import com.joeysretro.joey64.onscreen.OnScreen
 import java.io.File
 
 /**
- * The game screen's Compose UI (plan, Phase 3: the pause menu, the slot picker). The game draws
- * straight into the activity's window (MainActivity: takeSurface), so its views never draw; this
- * view only hosts the composition, and what it shows opens as real popup windows ([PausePopup] is a
- * JoeyDialog) over the game. MainActivity is a plain Activity, so the view gets an owner of its own
- * for lifecycle and saved state, which Compose needs.
- *
- * Pop-ups ("Slot 3 saved") are different: they show while the game runs and must not take the pad
- * or touches, so they're drawn in a panel window of their own in the top left corner, like the FPS
- * counter (top right), that can't be focused or touched. Where they go and how long they stay is
- * Settings › RetroAchievements › Pop-up place / Pop-ups stay for. Challenge badges (the
- * achievements a player is attempting right now) get a second such window at Badge place.
+ * The Android host of the shared in-game UI (item 10 section 11): [model] holds every layer's state
+ * and rules; this keeps the windows. The game draws straight into the activity's window
+ * (MainActivity: takeSurface), so its views never draw; the pause view only hosts the composition,
+ * and what it shows opens as popup windows (PausePopup is a JoeyDialog) over the game. Pop-ups and
+ * challenge badges get panel windows of their own that can't be focused or touched, so the game
+ * keeps the pad and touches and SurfaceFlinger composites them. MainActivity is a plain Activity,
+ * so the views get an owner of their own for lifecycle and saved state, which Compose needs.
  */
 class GameOverlay(private val activity: Activity, private val actions: PauseActions) {
-    var screen by mutableStateOf<PauseScreen?>(null)
-    var title by mutableStateOf("")
+    /**
+     * The shared model. TalkBack is its Announcer: Android lists no window that can't be touched
+     * for a screen reader, so the game's own window says each pop-up instead.
+     */
+    val model = InGameUiModel(
+        clock = { SystemClock.uptimeMillis() },
+        ticker = HandlerTicker(),
+        announcer = Announcer { words -> activity.window?.decorView?.announceForAccessibility(words) },
+        raOptions = { RaSettings.current(activity) },
+    )
+
+    var screen: PauseScreen?
+        get() = model.screen
+        set(v) { model.screen = v }
+    var title: String
+        get() = model.title
+        set(v) { model.title = v }
+    var saveSlotName: String
+        get() = model.saveSlotName
+        set(v) { model.saveSlotName = v }
     /** Settings › On screen: pop-ups keep out of the stats' corner. */
-    var onScreen = com.joeysretro.joey64.onscreen.OnScreen()
-    var saveSlotName by mutableStateOf("Slot 1")
+    var onScreen: OnScreen
+        get() = model.onScreen
+        set(v) { model.onScreen = v }
 
     private val owner = OverlayOwner()
 
     /**
-     * Pickers in the pause menu's pages (the Picture panel's Your own image, Thor 2026-11-08: without an
-     * owner it crashed). The game screen is a plain Activity, so a pick launches through
-     * startActivityForResult and MainActivity.onActivityResult hands the answer back here.
+     * Pickers in the pause menu's pages (the Picture panel's Your own image): the game screen is a
+     * plain Activity, so a pick launches through startActivityForResult and
+     * MainActivity.onActivityResult hands the answer back here.
      */
     val results = object : ActivityResultRegistry() {
         override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
@@ -98,198 +106,127 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
     private val resultsOwner = object : ActivityResultRegistryOwner {
         override val activityResultRegistry: ActivityResultRegistry get() = results
     }
-    private val popups = PopupQueue()
-    /**
-     * The pop-up showing. With none the window is made invisible: at 0 px high it kept its last
-     * frame on screen ("Slot 1 loaded" stayed for minutes, Thor 2026-11-07).
-     */
-    private var popup: InGamePopup?
-        get() = popupState
-        set(v) { popupState = v; popupView.visibility = if (v == null) View.INVISIBLE else View.VISIBLE }
-    private var popupState by mutableStateOf<InGamePopup?>(null)
-    private val handler = Handler(Looper.getMainLooper())
-    private val popupTick = Runnable { advancePopups() }
-    private val view = ComposeView(activity).apply {
-        setViewTreeLifecycleOwner(owner)
-        setViewTreeSavedStateRegistryOwner(owner)
-        setViewTreeViewModelStoreOwner(owner)
+
+    private val view = activity.overlayComposeView(owner).apply {
         setContent {
             val store = remember { SettingsStore(context) }
             val settings by store.settings.collectAsState(initial = null)
-            val s = screen
-            // The game screen's card popups share one window too (F2 step 2, 2026-11-12), as in the launcher:
-            // the pause menu, the slot picker, Restart, the problem and netplay cards. A card that takes another's
-            // place (NetPaused's B to the menu) keeps the window and its dim; full-screen pages keep their own.
+            val s = model.screen
+            // The game screen's card popups share one window too, as in the launcher.
             val popupHost = remember { com.joeysretro.joey64.launcher.components.PopupHost() }
             if (s != null) JoeyTheme(settings?.theme ?: ThemeChoice.Dark) {
-                CompositionLocalProvider(LocalActivityResultRegistryOwner provides resultsOwner,
-                    com.joeysretro.joey64.launcher.components.LocalPopupHost provides popupHost,
-                    com.joeysretro.joey64.launcher.components.LocalTidyNames provides (settings?.tidyNames ?: true)) {
-                    PausePopup(s, title, saveSlotName, System.currentTimeMillis(), actions)
-                    com.joeysretro.joey64.launcher.components.PopupHostWindow(popupHost)
+                com.joeysretro.joey64.launcher.host.ScreenHost(
+                    platform = remember { com.joeysretro.joey64.platform.AndroidJoeyPlatform(context) },
+                ) {
+                    CompositionLocalProvider(
+                        LocalActivityResultRegistryOwner provides resultsOwner,
+                        com.joeysretro.joey64.launcher.LocalLauncherSlots provides com.joeysretro.joey64.launcher.LauncherSlots(
+                            touchEditor = { a ->
+                                com.joeysretro.joey64.launcher.screens.TouchEditor(
+                                    a.portrait, a.start, a.resetTo, a.opacity, a.macros, a.inGame, a.macrosPopup, a.onDone)
+                            }),
+                        com.joeysretro.joey64.launcher.components.LocalPopupHost provides popupHost,
+                        com.joeysretro.joey64.launcher.components.LocalTidyNames provides (settings?.tidyNames ?: true),
+                    ) {
+                        PausePopup(s, model.title, model.saveSlotName, System.currentTimeMillis(), actions)
+                        com.joeysretro.joey64.launcher.components.PopupHostWindow(popupHost)
+                    }
                 }
             }
         }
     }
 
-    private val popupView = ComposeView(activity).apply {
-        setViewTreeLifecycleOwner(owner)
-        setViewTreeSavedStateRegistryOwner(owner)
-        setViewTreeViewModelStoreOwner(owner)
-        setContent {
-            val store = remember { SettingsStore(context) }
-            val settings by store.settings.collectAsState(initial = null)
-            val p = popupState
-            if (p != null) JoeyTheme(popupTheme(settings)) {
-                Across(popupSpot) { Box(Modifier.onGloballyPositioned { popupBox = it.boundsInWindow() }) { InGamePopupCard(p) } }
-            }
-        }
-    }
+    private lateinit var popupView: ComposeView
     private var popupAdded = false
-    private var popupSpot by mutableStateOf<PopupSpot?>(null)
+    private var popupAt: PopupSpot? = null
 
-    private var badgeFiles by mutableStateOf<List<File?>>(emptyList())
-    private var badgeTimers by mutableStateOf<List<String>>(emptyList())
-    private val badgeView = ComposeView(activity).apply {
-        setViewTreeLifecycleOwner(owner)
-        setViewTreeSavedStateRegistryOwner(owner)
-        setViewTreeViewModelStoreOwner(owner)
-        setContent {
-            val store = remember { SettingsStore(context) }
-            val settings by store.settings.collectAsState(initial = null)
-            val b = badgeFiles
-            val t = badgeTimers
-            if (b.isNotEmpty() || t.isNotEmpty()) JoeyTheme(popupTheme(settings)) {
-                Across(badgeSpot) { Box(Modifier.onGloballyPositioned { badgeBox = it.boundsInWindow() }) { ChallengeBadges(b, t) { r -> timerBox = r } } }
+    private lateinit var badgeView: ComposeView
+    private var badgeAdded = false
+    private var badgeAt: PopupSpot? = null
+
+    init {
+        popupView = activity.overlayComposeView(owner).apply {
+            setContent {
+                val store = remember { SettingsStore(context) }
+                val settings by store.settings.collectAsState(initial = null)
+                val p = model.popup.value
+                // With none the window is invisible: at 0 px high it kept its last frame on screen.
+                LaunchedEffect(p == null) { popupView.visibility = if (p == null) View.INVISIBLE else View.VISIBLE }
+                if (p != null) JoeyTheme(popupTheme(settings)) {
+                    Across(model.popupSpot) {
+                        Box(Modifier.onGloballyPositioned { model.popupBox = it.boundsInWindow().onScreen(popupView) }) {
+                            InGamePopupCard(p)
+                        }
+                    }
+                }
             }
         }
+        badgeView = activity.overlayComposeView(owner).apply {
+            setContent {
+                val store = remember { SettingsStore(context) }
+                val settings by store.settings.collectAsState(initial = null)
+                val b = model.badges.value
+                LaunchedEffect(b.shown) { badgeView.visibility = if (b.shown) View.VISIBLE else View.INVISIBLE }
+                if (b.shown) JoeyTheme(popupTheme(settings)) {
+                    Across(model.badgeSpot) {
+                        Box(Modifier.onGloballyPositioned { model.badgeBox = it.boundsInWindow().onScreen(badgeView) }) {
+                            ChallengeBadges(b.files, b.timers) { r -> model.timerBox = r.onScreen(badgeView) }
+                        }
+                    }
+                }
+            }
+        }
+        // Inside a FocusSafeFrame, as the launcher's: a view-tree focus request that finds a Compose
+        // element gone is refused. The frame gets the overlay's owners, or the ComposeView's window
+        // recomposer (which looks upward from the content child) finds none.
+        activity.addContentView(
+            com.joeysretro.joey64.launcher.components.FocusSafeFrame(activity).apply {
+                withOwner(owner)
+                addView(view)
+            },
+            ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+        )
     }
-    private var badgeAdded = false
-    private var badgeSpot by mutableStateOf<PopupSpot?>(null)
-    private var badgeIds: List<Int> = emptyList()
 
-    // Where the card and the badge box are in their windows, for taps (the windows themselves can't be
-    // touched, so the game's window gets every touch and asks [tapAt]).
-    private var popupBox: Rect? = null
-    private var badgeBox: Rect? = null
-    private var timerBox: Rect? = null
-
-    /** What a tap opens (plan: tap to open). */
-    sealed interface Tap { data class Popup(val popup: InGamePopup) : Tap; data class Badges(val newest: Int?) : Tap
-        /** The leaderboard timer: the Leaderboards tab (approved tap-to-open, 2026-11-04). */
-        data object Timer : Tap }
+    /** A box in [v]'s window, in screen pixels (where taps land). */
+    private fun Rect.onScreen(v: View): Rect {
+        val at = IntArray(2).also { v.getLocationOnScreen(it) }
+        return translate(Offset(at[0].toFloat(), at[1].toFloat()))
+    }
 
     /** The pop-up or the badge box under a tap at screen [x], [y], or null. Main thread. */
-    fun tapAt(x: Float, y: Float): Tap? {
-        fun hit(v: View, box: Rect?): Boolean {
-            if (box == null || v.visibility != View.VISIBLE || !v.isAttachedToWindow) return false
-            val at = IntArray(2).also { v.getLocationOnScreen(it) }
-            return box.contains(androidx.compose.ui.geometry.Offset(x - at[0], y - at[1]))
+    fun tapAt(x: Float, y: Float): InGameUiModel.Tap? {
+        // A window not up can't be tapped, whatever box it last reported.
+        if (!popupAdded || popupView.visibility != View.VISIBLE || !popupView.isAttachedToWindow) model.popupBox = null
+        if (!badgeAdded || badgeView.visibility != View.VISIBLE || !badgeView.isAttachedToWindow) {
+            model.badgeBox = null; model.timerBox = null
         }
-        val p = popup
-        if (p != null && hit(popupView, popupBox)) return Tap.Popup(p)
-        if (badgeTimers.isNotEmpty() && hit(badgeView, timerBox)) return Tap.Timer
-        if (badgeFiles.isNotEmpty() && hit(badgeView, badgeBox)) return Tap.Badges(badgeIds.lastOrNull())
-        if (badgeTimers.isNotEmpty() && hit(badgeView, badgeBox)) return Tap.Timer
-        return null
+        return model.tapAt(x, y)
     }
 
     /** Settings › Appearance › Pop-ups for the pop-up and badge windows; the pause menu follows Theme. */
-    private fun popupTheme(s: com.joeysretro.joey64.launcher.settings.LauncherSettings?) =
-        (s?.popupTheme ?: com.joeysretro.joey64.launcher.theme.PopupTheme.Dark).resolve(s?.theme ?: ThemeChoice.Dark)
-
-    init {
-        // Inside a FocusSafeFrame, as the launcher's: a view-tree focus request that finds a Compose element gone is refused.
-        // MainActivity is a plain Activity, so the window has no view-tree owners: the frame, the window's content child, gets
-        // the overlay's, or the ComposeView's window recomposer (which looks upward from the content child) finds none.
-        activity.addContentView(com.joeysretro.joey64.launcher.components.FocusSafeFrame(activity).apply {
-            setViewTreeLifecycleOwner(owner)
-            setViewTreeSavedStateRegistryOwner(owner)
-            setViewTreeViewModelStoreOwner(owner)
-            addView(view)
-        },
-            ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-    }
+    private fun popupTheme(s: LauncherSettings?) =
+        (s?.popupTheme ?: PopupTheme.Dark).resolve(s?.theme ?: ThemeChoice.Dark)
 
     /** Shows [p] at Pop-up place (after the one showing, unless it's about the same thing). Main thread. */
     fun show(p: InGamePopup) {
-        // Settings › On screen › Pop-ups: every pop-up goes through here (queue 5m).
-        if (!onScreen.shows(p)) return
-        val o = RaSettings.current(activity)
-        popups.stayMs = o.popSeconds * 1_000L
-        val place = onScreen.popupSpot(o.popPlace)
-        placeWindow(popupView, popupAdded, popupSpot, place)?.let { popupAdded = it; if (it) popupSpot = place }
-        popups.add(p, SystemClock.uptimeMillis())
-        announce(p)
-        popup = popups.current
-        handler.removeCallbacks(popupTick)
-        handler.postAtTime(popupTick, popups.until)
+        if (!model.show(p)) return
+        val spot = model.popupSpot ?: return
+        placeWindow(popupView, popupAdded, popupAt, spot)?.let { popupAdded = it; if (it) popupAt = spot }
     }
 
-    /**
-     * Ends the pop-up with [key] now if it's the one showing (rcheevos hides a progress one itself). One
-     * still waiting behind an unlock stays: its count is still news when its turn comes. Main thread.
-     */
-    fun hide(key: String, waiting: Boolean = false) {
-        if (popups.current?.key != key) {
-            // [waiting]: one waiting behind newer pop-ups goes too (Paused, under a volume pop-up).
-            if (waiting) popups.remove(key, SystemClock.uptimeMillis())
-            return
-        }
-        popups.remove(key, SystemClock.uptimeMillis())
-        if (key == saidKey) { handler.removeCallbacks(sayLater); toSay = null }
-        popup = popups.current
-        handler.removeCallbacks(popupTick)
-        if (popups.current != null) handler.postAtTime(popupTick, popups.until)
-    }
+    /** Ends the pop-up with [key] now if it's the one showing; [waiting] takes a waiting one too. */
+    fun hide(key: String, waiting: Boolean = false) = model.hide(key, waiting)
 
-    // TalkBack (code audit 3, M33): Android lists no window that can't be touched for a screen reader, so the pop-up
-    // window's words are never read; the game's own window says each pop-up instead (announceForAccessibility does
-    // nothing while no accessibility service is on). One that changes while it shows (Rewinding, the volume) is said
-    // at most once a second, its newest words last.
-    private var saidKey: String? = null
-    private var saidAt = 0L
-    private var toSay: String? = null
-    private val sayLater = Runnable { sayPending() }
-
-    private fun announce(p: InGamePopup) {
-        val words = listOf(p.label.replace("*", ""), p.name, p.line, p.extra.orEmpty()).filter { it.isNotBlank() }.joinToString(", ")
-        if (words.isEmpty()) return
-        if (p.key != saidKey) sayPending()
-        val wait = if (p.key == saidKey) saidAt + 1_000 - SystemClock.uptimeMillis() else 0L
-        saidKey = p.key
-        handler.removeCallbacks(sayLater)
-        if (wait <= 0) { toSay = null; say(words) } else { toSay = words; handler.postDelayed(sayLater, wait) }
-    }
-
-    private fun sayPending() {
-        handler.removeCallbacks(sayLater)
-        toSay?.let { say(it) }
-        toSay = null
-    }
-
-    private fun say(words: String) {
-        saidAt = SystemClock.uptimeMillis()
-        activity.window?.decorView?.announceForAccessibility(words)
-    }
-
-    /** The challenge badges at Badge place, newest last, and the leaderboard timers under them; empty lists take them away. Main thread. */
+    /** The challenge badges at Badge place, newest last, and the leaderboard timers under them. Main thread. */
     fun setChallengeBadges(ids: List<Int>, files: List<File?>, timers: List<String> = emptyList()) {
-        badgeIds = ids
+        model.setChallengeBadges(ids, files, timers)
+        if (badgeAdded) badgeView.visibility =
+            if (files.isEmpty() && timers.isEmpty()) View.INVISIBLE else View.VISIBLE
         if (files.isNotEmpty() || timers.isNotEmpty()) {
-            val spot = RaSettings.current(activity).badgePlace
-            placeWindow(badgeView, badgeAdded, badgeSpot, spot)?.let { badgeAdded = it; if (it) badgeSpot = spot }
+            val spot = model.badgeSpot ?: return
+            placeWindow(badgeView, badgeAdded, badgeAt, spot)?.let { badgeAdded = it; if (it) badgeAt = spot }
         }
-        badgeFiles = files
-        badgeTimers = timers
-        if (timers.isEmpty()) timerBox = null
-        badgeView.visibility = if (files.isEmpty() && timers.isEmpty()) View.INVISIBLE else View.VISIBLE
-    }
-
-    private fun advancePopups() {
-        popups.tick(SystemClock.uptimeMillis())
-        popup = popups.current
-        if (popups.current != null) handler.postAtTime(popupTick, popups.until)
     }
 
     private fun gravityOf(spot: PopupSpot) = when (spot) {
@@ -308,10 +245,16 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
             PopupSpot.TopRight, PopupSpot.BottomRight -> Alignment.CenterEnd
             else -> Alignment.CenterStart
         }
-        // On a TV, inside the safe area (TV audit 2026-11-29); the window itself spans the screen.
-        val pad = if (tv) Modifier.padding(horizontal = com.joeysretro.joey64.launcher.layout.Tv.SAFE_SIDES, vertical = com.joeysretro.joey64.launcher.layout.Tv.SAFE_ENDS) else Modifier
-        // Out of the camera cutout whatever Fill the camera cutout says (Fold 8, 2026-12-07): pop-ups are UI, not picture.
-        Box(Modifier.fillMaxWidth().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.displayCutout).then(pad), contentAlignment = align) { content() }
+        // On a TV, inside the safe area; the window itself spans the screen.
+        val pad = if (tv) Modifier.padding(
+            horizontal = com.joeysretro.joey64.launcher.layout.Tv.SAFE_SIDES,
+            vertical = com.joeysretro.joey64.launcher.layout.Tv.SAFE_ENDS,
+        ) else Modifier
+        // Out of the camera cutout whatever Fill the camera cutout says: pop-ups are UI, not picture.
+        Box(
+            Modifier.fillMaxWidth().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.displayCutout).then(pad),
+            contentAlignment = align,
+        ) { content() }
     }
     private val tv by lazy { com.joeysretro.joey64.launcher.layout.Tv.isTv(activity) }
 
@@ -328,7 +271,7 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT,
         ).apply {
-            gravity = gravityOf(spot)   // top left for pop-ups and bottom right for badges by default (approved)
+            gravity = gravityOf(spot)
             token = activity.window.decorView.windowToken
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
@@ -342,38 +285,13 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
     }
 
     fun destroy() {
-        screen = null
-        handler.removeCallbacks(popupTick)
-        popups.clear()
-        popup = null
-        // Immediate: removeView only queues it, and Android's leak check right after onDestroy still saw the
-        // window (WindowLeaked on every Quit to library, 2026-11-10).
+        model.destroy()
+        // Immediate: removeView only queues it, and Android's leak check right after onDestroy still
+        // saw the window (WindowLeaked on every Quit to library).
         if (popupAdded) try { activity.windowManager.removeViewImmediate(popupView) } catch (e: Exception) {}
         popupAdded = false
-        badgeFiles = emptyList()
-        badgeTimers = emptyList()
-        badgeIds = emptyList()
         if (badgeAdded) try { activity.windowManager.removeViewImmediate(badgeView) } catch (e: Exception) {}
         badgeAdded = false
         owner.destroy()
-    }
-
-    private class OverlayOwner : LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner {
-        private val registry = LifecycleRegistry(this)
-        private val saved = SavedStateRegistryController.create(this)
-        override val lifecycle: Lifecycle get() = registry
-        override val savedStateRegistry: SavedStateRegistry get() = saved.savedStateRegistry
-        override val viewModelStore = ViewModelStore()
-
-        init {
-            saved.performAttach()
-            saved.performRestore(null)
-            registry.currentState = Lifecycle.State.RESUMED
-        }
-
-        fun destroy() {
-            registry.currentState = Lifecycle.State.DESTROYED
-            viewModelStore.clear()
-        }
     }
 }

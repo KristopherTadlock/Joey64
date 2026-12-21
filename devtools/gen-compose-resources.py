@@ -21,6 +21,7 @@ Styling markup (<b> etc.) is carried through as text, as Android carries it
 when the string is read with getString.
 """
 import re
+import shutil
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -74,12 +75,44 @@ def convert_file(src, dst):
     dst.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def convert_drawables(res_dir, out_dir):
+    # Android vector drawables -> Compose vector XML (item 4): same geometry,
+    # android: attribute prefix dropped, dp suffix dropped.
+    src_dir = res_dir / "drawable"
+    if not src_dir.exists():
+        return
+    dst_dir = out_dir / "drawable"
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    for src in sorted(src_dir.glob("*.xml")):
+        text = src.read_text(encoding="utf-8")
+        if "<vector" not in text:
+            continue
+        # Compose Multiplatform vector XML is Android vector XML as-is
+        # (xmlns:android + android: attributes); stripping the prefix breaks
+        # its parser (lookupPrefix NPE, ProofSceneTest).
+        text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+        (dst_dir / src.name).write_text(text, encoding="utf-8")
+
+
+def copy_fonts(res_dir, out_dir):
+    src_dir = res_dir / "font"
+    if not src_dir.exists():
+        return
+    dst_dir = out_dir / "font"
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    for src in sorted(src_dir.iterdir()):
+        if src.suffix.lower() in (".ttf", ".otf"):
+            shutil.copyfile(src, dst_dir / src.name)
+
+
 def main():
     res_dir, out_dir = Path(sys.argv[1]), Path(sys.argv[2])
     for values in sorted(res_dir.glob("values*")):
         src = values / "strings.xml"
         if src.exists():
             convert_file(src, out_dir / values.name / "strings.xml")
+    convert_drawables(res_dir, out_dir)
+    copy_fonts(res_dir, out_dir)
 
 
 if __name__ == "__main__":

@@ -3094,6 +3094,7 @@ object Str {
     val update_ready: StrId = StrId(834902328)
     val update_whats_new: StrId = StrId(683203233)
     val update_update: StrId = StrId(1920644688)
+    val update_notify_line: StrId = StrId(623493799)
     val update_later: StrId = StrId(1328218181)
     val update_updating: StrId = StrId(1845863531)
     val update_downloading: StrId = StrId(1775108291)
@@ -3306,6 +3307,19 @@ object Str {
     val touch_replace_info: StrId = StrId(1175902376)
     val touch_replace_keep: StrId = StrId(1971055957)
     val touch_replace_save: StrId = StrId(1017942449)
+    val osk_space: StrId = StrId(82090769)
+    val osk_shift: StrId = StrId(329525083)
+    val osk_new_line: StrId = StrId(1868361196)
+    val browser_choose_folder: StrId = StrId(2052407306)
+    val browser_choose_file: StrId = StrId(2099856004)
+    val browser_save_here_title: StrId = StrId(726113417)
+    val browser_use_folder: StrId = StrId(809631504)
+    val browser_read_only: StrId = StrId(345763355)
+    val browser_read_only_note: StrId = StrId(454103704)
+    val browser_unreadable: StrId = StrId(1261061779)
+    val browser_save_name: StrId = StrId(1580007893)
+    val browser_save_here: StrId = StrId(347463064)
+    val browser_replace_title: StrId = StrId(755106297)
 }
 
 /** Plurals names as typed ids. Resolve through Words or resPlural. */

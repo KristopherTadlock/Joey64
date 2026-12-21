@@ -5,7 +5,9 @@
 #include "display_opts.h"
 #include "hitch_monitor.h"
 #include "pace_lead.h"
-#include <android/log.h>
+#include "panel_rotation.h"
+#include "present_clock.h"
+#include "ui_layer.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -14,7 +16,9 @@
 #include <ctime>
 #include <dlfcn.h>
 #include <string>
+#if defined(__ANDROID__)
 #include <adrenotools/driver.h>
+#endif
 // Dev env N64_LOG_ERR=1 logs info at error level, for devices whose logd drops everything
 // below error (Retroid Pocket Duo).
 #define LOGI(...) joeyLog(ANDROID_LOG_INFO, "joey64host", __VA_ARGS__)
@@ -26,9 +30,12 @@ int64_t monoNs() {
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (int64_t)ts.tv_sec * 1000000000 + ts.tv_nsec;
 }
-#define VK_FUNCS(X) X(vkAcquireNextImageKHR) X(vkAllocateCommandBuffers) X(vkBeginCommandBuffer) X(vkCmdBlitImage) X(vkCmdClearColorImage) X(vkCmdPipelineBarrier) X(vkCreateAndroidSurfaceKHR) X(vkCreateCommandPool) X(vkCreateDevice) X(vkCreateFence) X(vkCreateSemaphore) X(vkCreateSwapchainKHR) X(vkDestroyCommandPool) X(vkDestroyDevice) X(vkDestroyFence) X(vkDestroyInstance) X(vkDestroySemaphore) X(vkDestroySurfaceKHR) X(vkDestroySwapchainKHR) X(vkDeviceWaitIdle) X(vkEndCommandBuffer) X(vkEnumerateDeviceExtensionProperties) X(vkEnumeratePhysicalDevices) X(vkFreeCommandBuffers) X(vkGetDeviceQueue) X(vkGetPhysicalDeviceFeatures2) X(vkGetPhysicalDeviceProperties) X(vkGetPhysicalDeviceQueueFamilyProperties) X(vkGetPhysicalDeviceSurfaceCapabilitiesKHR) X(vkGetPhysicalDeviceSurfaceFormatsKHR) X(vkGetPhysicalDeviceSurfacePresentModesKHR) X(vkGetPhysicalDeviceSurfaceSupportKHR) X(vkGetSwapchainImagesKHR) X(vkQueuePresentKHR) X(vkQueueSubmit) X(vkResetCommandBuffer) X(vkResetFences) X(vkWaitForFences) X(vkGetFenceStatus) X(vkGetDeviceProcAddr) X(vkCreateImage) X(vkDestroyImage) X(vkGetImageMemoryRequirements) X(vkAllocateMemory) X(vkFreeMemory) X(vkBindImageMemory) X(vkGetPhysicalDeviceMemoryProperties) X(vkQueueWaitIdle) X(vkCreateImageView) X(vkDestroyImageView) X(vkCreateBuffer) X(vkDestroyBuffer) X(vkGetBufferMemoryRequirements) X(vkBindBufferMemory) X(vkMapMemory) X(vkUnmapMemory) X(vkCmdCopyImageToBuffer) X(vkInvalidateMappedMemoryRanges)
+#define VK_FUNCS(X) X(vkAcquireNextImageKHR) X(vkAllocateCommandBuffers) X(vkBeginCommandBuffer) X(vkCmdBlitImage) X(vkCmdClearColorImage) X(vkCmdPipelineBarrier) X(vkCreateCommandPool) X(vkCreateDevice) X(vkCreateFence) X(vkCreateSemaphore) X(vkCreateSwapchainKHR) X(vkDestroyCommandPool) X(vkDestroyDevice) X(vkDestroyFence) X(vkDestroyInstance) X(vkDestroySemaphore) X(vkDestroySurfaceKHR) X(vkDestroySwapchainKHR) X(vkDeviceWaitIdle) X(vkEndCommandBuffer) X(vkEnumerateDeviceExtensionProperties) X(vkEnumeratePhysicalDevices) X(vkFreeCommandBuffers) X(vkGetDeviceQueue) X(vkGetPhysicalDeviceFeatures2) X(vkGetPhysicalDeviceProperties) X(vkGetPhysicalDeviceQueueFamilyProperties) X(vkGetPhysicalDeviceSurfaceCapabilitiesKHR) X(vkGetPhysicalDeviceSurfaceFormatsKHR) X(vkGetPhysicalDeviceSurfacePresentModesKHR) X(vkGetPhysicalDeviceSurfaceSupportKHR) X(vkGetSwapchainImagesKHR) X(vkQueuePresentKHR) X(vkQueueSubmit) X(vkResetCommandBuffer) X(vkResetFences) X(vkWaitForFences) X(vkGetFenceStatus) X(vkGetDeviceProcAddr) X(vkCreateImage) X(vkDestroyImage) X(vkGetImageMemoryRequirements) X(vkAllocateMemory) X(vkFreeMemory) X(vkBindImageMemory) X(vkGetPhysicalDeviceMemoryProperties) X(vkQueueWaitIdle) X(vkCreateImageView) X(vkDestroyImageView) X(vkCreateBuffer) X(vkDestroyBuffer) X(vkGetBufferMemoryRequirements) X(vkBindBufferMemory) X(vkMapMemory) X(vkUnmapMemory) X(vkCmdCopyImageToBuffer) X(vkInvalidateMappedMemoryRanges) X(vkCreateFramebuffer) X(vkDestroyFramebuffer)
 #define VK_DECLARE(f) PFN_##f f = nullptr;
 VK_FUNCS(VK_DECLARE)
+#if defined(__ANDROID__)
+PFN_vkCreateAndroidSurfaceKHR vkCreateAndroidSurfaceKHR = nullptr;
+#endif
 PFN_vkCreateInstance vkCreateInstance = nullptr;
 
 std::string g_driverDir, g_driverName, g_hookDir, g_tmpDir;
@@ -41,7 +48,12 @@ bool g_customFailed = false;
 int g_hostReset[2] = {-1, -1};
 
 void* systemLibrary() {
+#if defined(__ANDROID__)
     if (!g_sysLib) g_sysLib = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
+#else
+    // Runtime images have no libvulkan.so link (that is the -dev package's).
+    if (!g_sysLib) g_sysLib = dlopen("libvulkan.so.1", RTLD_NOW | RTLD_LOCAL);
+#endif
     return g_sysLib;
 }
 
@@ -52,6 +64,7 @@ void* systemLibrary() {
 // g_customGipa: set when the driver was opened this way (no exported vkGetInstanceProcAddr then).
 PFN_vkGetInstanceProcAddr g_customGipa = nullptr;
 
+#if defined(__ANDROID__)
 void* openDirect() {
     const std::string path = g_driverDir + g_driverName;
     void* h = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
@@ -104,6 +117,9 @@ void* customLibrary() {
     }
     return g_customLib;
 }
+#else
+void* customLibrary() { return nullptr; }   // no custom drivers on Linux (D6)
+#endif
 bool hasExt(const std::vector<VkExtensionProperties>& exts, const char* name) {
     for (auto& e : exts) if (!strcmp(e.extensionName, name)) return true;
     return false;
@@ -158,10 +174,28 @@ std::string VkContext::probe(bool custom) {
         auto destroyInst = reinterpret_cast<PFN_vkDestroyInstance>(gipa(inst, "vkDestroyInstance"));
         auto getFeatures2 = reinterpret_cast<PFN_vkGetPhysicalDeviceFeatures2>(gipa(inst, "vkGetPhysicalDeviceFeatures2"));
         auto getProps2 = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties2>(gipa(inst, "vkGetPhysicalDeviceProperties2"));
-        uint32_t n = 1;
+        // Item 11 section 2: skip CPU physical devices (lavapipe/SwiftShader) on both
+        // platforms: a CPU Vulkan cannot run parallel-RDP at speed anywhere, so a
+        // CPU-only Vulkan reads as "no Vulkan". First non-CPU device wins.
+        uint32_t n = 0;
         VkPhysicalDevice gpu = VK_NULL_HANDLE;
-        VkResult r = enumerate(inst, &n, &gpu);
-        if ((r == VK_SUCCESS || r == VK_INCOMPLETE) && n && gpu) {
+        if (enumerate(inst, &n, nullptr) == VK_SUCCESS && n) {
+            std::vector<VkPhysicalDevice> gpus(n);
+            if (enumerate(inst, &n, gpus.data()) == VK_SUCCESS || n) {
+                for (VkPhysicalDevice g : gpus) {
+                    if (!g) continue;
+                    VkPhysicalDeviceProperties gp;
+                    getProps(g, &gp);
+                    if (gp.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU) {
+                        LOGI("vulkan probe (%s): skipping CPU device %s", custom ? "custom" : "system", gp.deviceName);
+                        continue;
+                    }
+                    gpu = g;
+                    break;
+                }
+            }
+        }
+        if (gpu) {
             VkPhysicalDeviceProperties props;
             getProps(gpu, &props);
             g_hostReset[custom ? 1 : 0] = 0;   // until the features say otherwise below
@@ -260,7 +294,14 @@ bool VkContext::loadLibrary() {
     lib_ = customLibrary();
     if (!lib_ && !g_driverName.empty()) LOGE("vulkan: custom driver %s unusable, using system driver", g_driverName.c_str());
     if (!lib_) lib_ = systemLibrary();
-    if (!lib_) { LOGE("cannot load libvulkan.so"); return false; }
+    if (!lib_) {
+#if defined(__ANDROID__)
+        LOGE("cannot load libvulkan.so");
+#else
+        LOGE("cannot load libvulkan.so.1");
+#endif
+        return false;
+    }
     gipa_ = lib_ == g_customLib && g_customGipa ? g_customGipa
                                                 : reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(lib_, "vkGetInstanceProcAddr"));
     if (!gipa_) { LOGE("no vkGetInstanceProcAddr"); return false; }
@@ -284,14 +325,23 @@ bool VkContext::init(const retro_hw_render_context_negotiation_interface_vulkan*
     if (negotiation_ && negotiation_->get_application_info && negotiation_->get_application_info())
         app = negotiation_->get_application_info();
 
+#if defined(__ANDROID__)
     const char* instExts[] = {VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_ANDROID_SURFACE_EXTENSION_NAME};
+    uint32_t instExtCount = 2;
+#else
+    uint32_t instExtCount = 0;
+    const char* const* instExts = hostVkInstanceExtensions(&instExtCount);
+#endif
     VkInstanceCreateInfo ici{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
     ici.pApplicationInfo = app;
-    ici.enabledExtensionCount = 2;
+    ici.enabledExtensionCount = instExtCount;
     ici.ppEnabledExtensionNames = instExts;
     if (vkCreateInstance(&ici, nullptr, &instance_) != VK_SUCCESS) { LOGE("vkCreateInstance failed"); return false; }
 #define VK_LOAD(f) f = reinterpret_cast<PFN_##f>(gipa_(instance_, #f));
     VK_FUNCS(VK_LOAD)
+#if defined(__ANDROID__)
+    vkCreateAndroidSurfaceKHR = reinterpret_cast<PFN_vkCreateAndroidSurfaceKHR>(gipa_(instance_, "vkCreateAndroidSurfaceKHR"));
+#endif
 #undef VK_LOAD
 
     // Display timing for the latency stats, if the first GPU (the one the core picks) offers it.
@@ -417,6 +467,11 @@ bool VkContext::init(const retro_hw_render_context_negotiation_interface_vulkan*
         std::lock_guard<std::mutex> lk(queueMutex_);
         vkQueueWaitIdle(queue_);
     });
+    static_assert(kSyncFrames == VkUi::kFrames, "ui pass sets per frame");
+    ui_.setDevice(device_, memProps, vkGetDeviceProcAddr, [this] {
+        std::lock_guard<std::mutex> lk(queueMutex_);
+        vkQueueWaitIdle(queue_);
+    });
     const char* dupes = getenv("N64_SKIP_DUPES");
     skipDupesWanted_ = !(dupes && *dupes == '0');
     // Black frame insertion presents every refresh (a frame, then black), so repeats can't be skipped.
@@ -447,7 +502,7 @@ bool VkContext::init(const retro_hw_render_context_negotiation_interface_vulkan*
     return true;
 }
 
-void VkContext::attachWindow(ANativeWindow* win) {
+void VkContext::attachWindow(HostWindow* win) {
     surfaceLost_ = false;
     swapFails_ = 0;
     if (surface_) {
@@ -457,11 +512,19 @@ void VkContext::attachWindow(ANativeWindow* win) {
         surface_ = VK_NULL_HANDLE;
     }
     window_ = win;
+    rotation_ = PanelRotation::normalize(hostWindowRotation(win));
     if (!win) return;
+#if defined(__ANDROID__)
     VkAndroidSurfaceCreateInfoKHR sci{VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR};
     sci.window = win;
-    if (vkCreateAndroidSurfaceKHR(instance_, &sci, nullptr, &surface_) != VK_SUCCESS) {
-        LOGE("vkCreateAndroidSurfaceKHR failed"); surface_ = VK_NULL_HANDLE; return;
+    VkResult sr = vkCreateAndroidSurfaceKHR(instance_, &sci, nullptr, &surface_);
+#else
+    const HostWindowOps* ops = hostWindowOps(win);
+    VkResult sr = ops && ops->vkSurface ? ops->vkSurface(hostWindowUser(win), instance_, gipa_, &surface_)
+                                        : VK_ERROR_EXTENSION_NOT_PRESENT;
+#endif
+    if (sr != VK_SUCCESS) {
+        LOGE("vulkan: surface create failed (%d)", (int)sr); surface_ = VK_NULL_HANDLE; return;
     }
     VkBool32 supported = VK_FALSE;
     vkGetPhysicalDeviceSurfaceSupportKHR(gpu_, queueFamily_, surface_, &supported);
@@ -516,8 +579,8 @@ bool VkContext::createSwapchain() {
 
     extent_ = caps.currentExtent;
     if (extent_.width == UINT32_MAX) {
-        extent_.width = (uint32_t)ANativeWindow_getWidth(window_);
-        extent_.height = (uint32_t)ANativeWindow_getHeight(window_);
+        extent_.width = (uint32_t)hostWindowWidth(window_);
+        extent_.height = (uint32_t)hostWindowHeight(window_);
     }
     if (const uint32_t ww = wantW_, wh = wantH_; ww && wh && (extent_.width != ww || extent_.height != wh)) {
         // currentExtent can lag a turn of the screen (wantSize): build at the size Android gave.
@@ -546,6 +609,39 @@ bool VkContext::createSwapchain() {
         }
     }
 
+    // Panel rotation (design 03 section 6): the passes draw in logical geometry.
+    // preTransform does the turn for free where the surface offers it and takes the
+    // logical extent; otherwise the turn pass draws the logical image onto the
+    // panel-size swapchain. extent_ is logical from here; swapExtent_ is the image's.
+    swapExtent_ = extent_;
+    turnPass_ = false;
+    VkSurfaceTransformFlagBitsKHR preTransform =
+        (caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR)
+            ? VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR : caps.currentTransform;
+    if (rotation_ != 0) {
+        VkExtent2D logical{(uint32_t)PanelRotation::logicalWidth((int)extent_.width, (int)extent_.height, rotation_),
+                           (uint32_t)PanelRotation::logicalHeight((int)extent_.width, (int)extent_.height, rotation_)};
+        const auto want = (VkSurfaceTransformFlagBitsKHR)PanelRotation::vkPreTransform(rotation_);
+        const bool fits = logical.width >= caps.minImageExtent.width &&
+                          logical.width <= caps.maxImageExtent.width &&
+                          logical.height >= caps.minImageExtent.height &&
+                          logical.height <= caps.maxImageExtent.height;
+        if ((caps.supportedTransforms & want) && fits) {
+            preTransform = want;
+            extent_ = logical;
+            swapExtent_ = logical;
+            LOGI("vulkan: panel rotation %d by preTransform, logical %ux%u", rotation_,
+                 logical.width, logical.height);
+        } else {
+            turnPass_ = true;
+            extent_ = logical;
+            LOGI("vulkan: panel rotation %d by turn pass, logical %ux%u on %ux%u swapchain",
+                 rotation_, logical.width, logical.height, swapExtent_.width, swapExtent_.height);
+        }
+        fullExtent_ = {(uint32_t)PanelRotation::logicalWidth((int)fullExtent_.width, (int)fullExtent_.height, rotation_),
+                       (uint32_t)PanelRotation::logicalHeight((int)fullExtent_.width, (int)fullExtent_.height, rotation_)};
+    }
+
     VkCompositeAlphaFlagBitsKHR alpha = VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
     for (auto a : {VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR, VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR})
         if (caps.supportedCompositeAlpha & a) { alpha = a; break; }
@@ -556,13 +652,13 @@ bool VkContext::createSwapchain() {
     ci.imageFormat = fmt.format;
     format_ = fmt.format;
     ci.imageColorSpace = fmt.colorSpace;
-    ci.imageExtent = extent_;
+    ci.imageExtent = swapExtent_;
     ci.imageArrayLayers = 1;
     ci.imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
     ci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
-    // Identity lets the compositor rotate if the panel is mounted rotated. M4 can pre-rotate.
-    ci.preTransform = (caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR)
-                          ? VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR : caps.currentTransform;
+    // Identity lets the compositor rotate if the panel is mounted rotated (Android);
+    // a Linux panel rotation is preTransform above, or the turn pass.
+    ci.preTransform = preTransform;
     ci.compositeAlpha = alpha;
     // FIFO = vsync (M4 adds Swappy). Unthrottled (fast-forward) prefers mailbox, then immediate.
     ci.presentMode = VK_PRESENT_MODE_FIFO_KHR;
@@ -603,12 +699,21 @@ void VkContext::updateSwapInterval() {
     uint32_t interval = 1;
     skipDupes_ = skipDupesWanted_; // presented again below only while black frames go in
     VkRefreshCycleDurationGOOGLE rc{};
-    if (getRefreshCycle_ && swapchain_ && getRefreshCycle_(device_, swapchain_, &rc) == VK_SUCCESS && rc.refreshDuration) {
-        double ratio = 1e9 / (double)rc.refreshDuration / contentHz_;
+    uint64_t refreshDuration = 0;
+    if (getRefreshCycle_ && swapchain_ && getRefreshCycle_(device_, swapchain_, &rc) == VK_SUCCESS)
+        refreshDuration = rc.refreshDuration;
+#if !defined(__ANDROID__)
+    // No VK_GOOGLE_display_timing on KMS: the DRM mode's refresh (design 03 section 7),
+    // so the audio engine gets the panel refresh as on Android's Vulkan path. Timed
+    // pacing still needs display timing and stays off below (getPastTiming_ guards).
+    if (!refreshDuration) refreshDuration = presentClockRefreshNs();
+#endif
+    if (refreshDuration) {
+        double ratio = 1e9 / (double)refreshDuration / contentHz_;
         // Only whole multiples pace evenly (120 Hz for 60 fps; not 90 Hz, or 120 Hz for PAL's 50).
         uint32_t n = (uint32_t)(ratio + 0.5);
         if (n >= 2 && std::abs(ratio - n) < 0.03 * n) interval = n;
-        refreshNs_ = rc.refreshDuration;
+        refreshNs_ = refreshDuration;
         // Opt-in for now: presenting twice (1) fills the swapchain queue, which cost 8-16 ms of
         // poll->display (Duo 22-25 -> 31-39 ms, Portal 18-25 -> 32-41 ms) for even pacing. Timed
         // pacing (2) costs 2-7 ms (Portal, Duo, Odin 3) for nearly the same evenness.
@@ -627,7 +732,7 @@ void VkContext::updateSwapInterval() {
         const bool bfiIdle = Display::opts().bfi && !bfiNow;
         if (bfiIdle != bfiIdle_)
             LOGI("vulkan: black frame insertion %s (refresh %.2f Hz, game %.2f fps)", bfiIdle ? "has no spare refresh here: off, repeats skipped" : "can go in again",
-                 1e9 / (double)rc.refreshDuration, contentHz_);
+                 1e9 / (double)refreshDuration, contentHz_);
         bfiIdle_ = bfiIdle;
         if (bfiNow) skipDupes_ = false;
         // Auto pacing (Steady's switch to timed pacing) isn't used with black frames, which are always timed: its rules
@@ -664,7 +769,7 @@ void VkContext::updateSwapInterval() {
                           !bfiNow;
         if (want != pace60Want_)
             LOGI("vulkan: 60 Hz timed pacing %s (refresh %.2f Hz, game %.2f fps, %.2f%% off)", want ? "on" : "off",
-                 1e9 / (double)rc.refreshDuration, contentHz_, (ratio - 1.0) * 100.0);
+                 1e9 / (double)refreshDuration, contentHz_, (ratio - 1.0) * 100.0);
         pace60Want_ = want;
         timed1_ = want && !pace60Aside_;
         if (want) swapMode_ = 2;
@@ -673,17 +778,120 @@ void VkContext::updateSwapInterval() {
                           !bfiNow;
         if (frac != fracTimed_)
             LOGI("vulkan: fractional timed pacing %s (refresh %.2f Hz, game %.2f fps, %.2f refreshes a frame)", frac ? "on" : "off",
-                 1e9 / (double)rc.refreshDuration, contentHz_, ratio);
+                 1e9 / (double)refreshDuration, contentHz_, ratio);
         fracTimed_ = frac; fracIdealNs_ = 0;
         if (interval != swapInterval_)
-            LOGI("vulkan: refresh %.1f Hz, game %.2f fps: swap interval %u%s", 1e9 / (double)rc.refreshDuration,
+            LOGI("vulkan: refresh %.1f Hz, game %.2f fps: swap interval %u%s", 1e9 / (double)refreshDuration,
                  contentHz_, interval, swapMode_ == 2 ? " (timed)" : "");
     }
     swapInterval_ = interval;
 }
 
+void VkContext::destroySwapViews() {
+    for (auto fb : swapFbs_) if (fb) vkDestroyFramebuffer(device_, fb, nullptr);
+    for (auto v : swapViews_) if (v) vkDestroyImageView(device_, v, nullptr);
+    swapFbs_.clear();
+    swapViews_.clear();
+}
+
+void VkContext::destroyTurnImage() {
+    if (turnFb_) { vkDestroyFramebuffer(device_, turnFb_, nullptr); turnFb_ = VK_NULL_HANDLE; }
+    if (turnView_) { vkDestroyImageView(device_, turnView_, nullptr); turnView_ = VK_NULL_HANDLE; }
+    if (turnImage_) { vkDestroyImage(device_, turnImage_, nullptr); turnImage_ = VK_NULL_HANDLE; }
+    if (turnMem_) { vkFreeMemory(device_, turnMem_, nullptr); turnMem_ = VK_NULL_HANDLE; }
+}
+
+// Views and framebuffers for the UI/turn passes over the swapchain images, made
+// with the swapchain (design section 4) -- or on the first present that needs
+// them, if the layer was configured after the swapchain.
+bool VkContext::ensureSwapViews() {
+    if (!swapFbs_.empty()) return true;
+    VkRenderPass pass = ui_.renderPass(format_);
+    if (!pass) return false;
+    swapViews_.assign(images_.size(), VK_NULL_HANDLE);
+    swapFbs_.assign(images_.size(), VK_NULL_HANDLE);
+    for (size_t i = 0; i < images_.size(); i++) {
+        VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+        vi.image = images_[i]; vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        vi.format = format_; vi.subresourceRange = kColorRange;
+        if (vkCreateImageView(device_, &vi, nullptr, &swapViews_[i]) != VK_SUCCESS) {
+            destroySwapViews();
+            return false;
+        }
+        VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
+        fi.renderPass = pass;
+        fi.attachmentCount = 1; fi.pAttachments = &swapViews_[i];
+        fi.width = swapExtent_.width; fi.height = swapExtent_.height; fi.layers = 1;
+        if (vkCreateFramebuffer(device_, &fi, nullptr, &swapFbs_[i]) != VK_SUCCESS) {
+            destroySwapViews();
+            return false;
+        }
+    }
+    return true;
+}
+
+bool VkContext::ensureTurnImage() {
+    if (turnImage_) return true;
+    VkImageCreateInfo ci{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+    ci.imageType = VK_IMAGE_TYPE_2D;
+    ci.format = format_;
+    ci.extent = {extent_.width, extent_.height, 1};
+    ci.mipLevels = 1; ci.arrayLayers = 1;
+    ci.samples = VK_SAMPLE_COUNT_1_BIT;
+    ci.tiling = VK_IMAGE_TILING_OPTIMAL;
+    ci.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
+               VK_IMAGE_USAGE_SAMPLED_BIT;
+    ci.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    ci.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    if (vkCreateImage(device_, &ci, nullptr, &turnImage_) != VK_SUCCESS) {
+        turnImage_ = VK_NULL_HANDLE;
+        return false;
+    }
+    VkMemoryRequirements req;
+    vkGetImageMemoryRequirements(device_, turnImage_, &req);
+    VkPhysicalDeviceMemoryProperties memProps;
+    vkGetPhysicalDeviceMemoryProperties(gpu_, &memProps);
+    uint32_t type = UINT32_MAX;
+    for (uint32_t t = 0; t < memProps.memoryTypeCount && type == UINT32_MAX; t++)
+        if ((req.memoryTypeBits & (1u << t)) &&
+            (memProps.memoryTypes[t].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)) type = t;
+    if (type == UINT32_MAX)
+        for (uint32_t t = 0; t < memProps.memoryTypeCount && type == UINT32_MAX; t++)
+            if (req.memoryTypeBits & (1u << t)) type = t;
+    VkMemoryAllocateInfo mai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+    mai.allocationSize = req.size; mai.memoryTypeIndex = type;
+    if (type == UINT32_MAX || vkAllocateMemory(device_, &mai, nullptr, &turnMem_) != VK_SUCCESS) {
+        turnMem_ = VK_NULL_HANDLE;
+        destroyTurnImage();
+        return false;
+    }
+    vkBindImageMemory(device_, turnImage_, turnMem_, 0);
+    VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+    vi.image = turnImage_; vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
+    vi.format = format_; vi.subresourceRange = kColorRange;
+    if (vkCreateImageView(device_, &vi, nullptr, &turnView_) != VK_SUCCESS) {
+        turnView_ = VK_NULL_HANDLE;
+        destroyTurnImage();
+        return false;
+    }
+    VkRenderPass pass = ui_.renderPass(format_);
+    if (!pass) { destroyTurnImage(); return false; }
+    VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
+    fi.renderPass = pass;
+    fi.attachmentCount = 1; fi.pAttachments = &turnView_;
+    fi.width = extent_.width; fi.height = extent_.height; fi.layers = 1;
+    if (vkCreateFramebuffer(device_, &fi, nullptr, &turnFb_) != VK_SUCCESS) {
+        turnFb_ = VK_NULL_HANDLE;
+        destroyTurnImage();
+        return false;
+    }
+    return true;
+}
+
 void VkContext::destroySwapchain() {
     if (!swapchain_) return;
+    destroySwapViews();
+    destroyTurnImage();
     for (auto s : renderDone_) vkDestroySemaphore(device_, s, nullptr);
     for (auto s : acquireSems_) vkDestroySemaphore(device_, s, nullptr);
     renderDone_.clear(); acquireSems_.clear(); images_.clear();
@@ -1209,6 +1417,8 @@ void VkContext::present(bool newImage) {
     if (lost_) { presented_ = true; return; } // nothing more goes to a GPU that stopped answering
     if (skip_) { submitSkipped(newImage); return; }
     if (needAcquire_) {
+        // A UI layer change repaints a repeat frame with the new layer (design section 4).
+        if (!newImage && Display::uiLayer().gen() != uiGenSeen_) repaint_ = true;
         // N64_SKIP_DUPES: a repeat frame leaves the last image up (FIFO keeps showing it); presenting
         // it again was a blit, a submit and a present per refresh while games draw 20-30 frames a second.
         if (!newImage && !repaint_) { presented_ = true; newStreak_ = 0; return; }
@@ -1217,8 +1427,12 @@ void VkContext::present(bool newImage) {
     }
     newStreak_ = newImage ? newStreak_ + 1 : 0;
     repaint_ = false;
+    uiGenSeen_ = Display::uiLayer().gen();
     VkCommandBuffer cmd = frameCmds_[sync_];
-    VkImage dst = images_[index_];
+    // Panel rotation by turn pass: the picture and UI draw into the logical turn
+    // image; the turn pass below draws it onto the swapchain image.
+    const bool turn = turnPass_ && ensureTurnImage() && ensureSwapViews();
+    VkImage dst = turn ? turnImage_ : images_[index_];
     VkExtent2D dstExtent = extent_;
     vkResetFences(device_, 1, &frameFences_[sync_]);
     vkResetCommandBuffer(cmd, 0);
@@ -1452,8 +1666,46 @@ void VkContext::present(bool newImage) {
                      srcStage, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, toFam, fromFam);
     }
 
-    imageBarrier(cmd, dst, kColorRange, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
-                 VK_ACCESS_TRANSFER_WRITE_BIT, 0, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
+    // The UI layer over everything, unfiltered, then rotation, then present
+    // (design sections 4 and 6). Inert on Android: never configured, never rotated.
+    const bool uiWanted = Display::uiLayer().configured() && Display::uiLayer().visible();
+    bool uiDrawn = false;
+    if (uiWanted && (turn || ensureSwapViews())) {
+        imageBarrier(cmd, dst, kColorRange, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                     VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_ACCESS_TRANSFER_WRITE_BIT,
+                     VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+                     VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
+        uiDrawn = ui_.recordUi(cmd, sync_, turn ? turnFb_ : swapFbs_[index_], dstExtent, format_);
+        imageBarrier(cmd, dst, kColorRange, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                     turn ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+                     VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+                     turn ? VK_ACCESS_SHADER_READ_BIT : 0,
+                     VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+                     turn ? VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT : VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
+    } else if (turn) {
+        imageBarrier(cmd, dst, kColorRange, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                     VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_ACCESS_TRANSFER_WRITE_BIT,
+                     VK_ACCESS_SHADER_READ_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                     VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
+    } else {
+        imageBarrier(cmd, dst, kColorRange, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+                     VK_ACCESS_TRANSFER_WRITE_BIT, 0, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
+    }
+    if (turn) {
+        VkImage swap = images_[index_];
+        imageBarrier(cmd, swap, kColorRange, VK_IMAGE_LAYOUT_UNDEFINED,
+                     VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, 0,
+                     VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                     VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
+        if (!ui_.recordTurn(cmd, sync_, swapFbs_[index_], swapExtent_, format_, turnView_, rotation_)) {
+            static bool told = false;
+            if (!told) { told = true; LOGE("vulkan: turn pass failed; the picture is not rotated"); }
+        }
+        imageBarrier(cmd, swap, kColorRange, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                     VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, 0,
+                     VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
+    }
+    (void)uiDrawn;
     vkEndCommandBuffer(cmd);
 
     std::vector<VkCommandBuffer> submitCmds;
@@ -1867,6 +2119,7 @@ void VkContext::destroy() {
     if (device_) waitIdle();
     post_.destroy();
     look_.destroy();
+    ui_.destroy();
     libra_.destroy();
     destroyLibraImage();
     destroySharpImage();

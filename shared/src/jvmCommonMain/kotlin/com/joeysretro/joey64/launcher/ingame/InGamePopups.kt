@@ -1,0 +1,168 @@
+package com.joeysretro.joey64.launcher.ingame
+
+import com.joeysretro.joey64.Drawables
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.joeysretro.joey64.launcher.text.resPainter
+import androidx.compose.ui.unit.dp
+import com.joeysretro.joey64.launcher.components.JoeyToast
+import com.joeysretro.joey64.launcher.components.rememberBadge
+import com.joeysretro.joey64.launcher.theme.JoeyTheme
+import java.io.File
+
+/**
+ * The pop-up queue: one at a time, each for [stayMs] (Settings › Pop-ups stay for, 5 s by default
+ * as approved) or its own, then the next. Times are passed in, so it's tested without a clock.
+ */
+class PopupQueue(var stayMs: Long = 5_000) {
+    var current: InGamePopup? = null
+        private set
+    /** When [current] goes. */
+    var until = 0L
+        private set
+    private val waiting = ArrayDeque<InGamePopup>()
+
+    private fun stay(p: InGamePopup) = p.stayMs ?: stayMs
+
+    fun add(p: InGamePopup, now: Long) {
+        val showing = current
+        when {
+            showing == null || showing.key == p.key -> { current = p; until = now + stay(p) }
+            // One that stays until hidden lets the new one show now, and comes back after it.
+            showing.stayMs == UNTIL_HIDDEN -> { waiting.removeAll { it.key == p.key }; waiting.addFirst(showing); current = p; until = now + stay(p) }
+            else -> { waiting.removeAll { it.key == p.key }; waiting.addLast(p) }
+        }
+    }
+
+    /** Moves on once [current]'s time is up. True if what shows changed. */
+    fun tick(now: Long): Boolean {
+        if (current == null || now < until) return false
+        current = waiting.removeFirstOrNull()
+        current?.let { until = now + stay(it) }
+        return true
+    }
+
+    /** Takes a pop-up away before its time (a progress pop-up rcheevos says to hide). */
+    fun remove(key: String, now: Long) {
+        waiting.removeAll { it.key == key }
+        if (current?.key == key) { current = waiting.removeFirstOrNull(); current?.let { until = now + stay(it) } }
+    }
+
+    fun clear() { current = null; waiting.clear() }
+
+    companion object {
+        /** A pop-up's [InGamePopup.stayMs] for one that stays until it's hidden. */
+        const val UNTIL_HIDDEN = Long.MAX_VALUE / 4
+    }
+}
+
+@Composable
+fun InGamePopupCard(p: InGamePopup) {
+    val icon = when (p.kind) {
+        InGamePopup.Kind.Saved, InGamePopup.Kind.Slot -> Drawables.ic_state_save
+        InGamePopup.Kind.Loaded -> Drawables.ic_state_load
+        InGamePopup.Kind.Screenshot -> Drawables.ic_camera
+        InGamePopup.Kind.Reset -> Drawables.ic_reset
+        InGamePopup.Kind.Problem -> Drawables.ic_alert
+        InGamePopup.Kind.Account -> Drawables.ic_user_alert
+        InGamePopup.Kind.Achievement, InGamePopup.Kind.Progress, InGamePopup.Kind.Game -> Drawables.ic_trophy
+        InGamePopup.Kind.ChallengeFailed -> Drawables.ic_target_off
+        InGamePopup.Kind.Stats -> Drawables.ic_sliders
+        InGamePopup.Kind.Volume -> Drawables.ic_volume
+        InGamePopup.Kind.Mute -> if (p.off) Drawables.ic_volume_off else Drawables.ic_volume
+        InGamePopup.Kind.Resolution -> Drawables.ic_zoom_in
+        InGamePopup.Kind.Paused -> Drawables.ic_pause
+        InGamePopup.Kind.NoAchievements -> Drawables.ic_trophy
+        InGamePopup.Kind.SlowMotion -> Drawables.ic_clock
+        InGamePopup.Kind.Rewind -> Drawables.ic_history
+        InGamePopup.Kind.FastForward -> Drawables.ic_fast_forward
+        InGamePopup.Kind.Held -> Drawables.ic_hand_click
+        InGamePopup.Kind.AchievementsOff -> Drawables.ic_trophy_off
+        InGamePopup.Kind.Turbo -> Drawables.ic_bolt
+        InGamePopup.Kind.TurboOff -> Drawables.ic_bolt_off
+        InGamePopup.Kind.Undo -> Drawables.ic_arrow_back_up
+        InGamePopup.Kind.Shader, InGamePopup.Kind.Sides -> Drawables.ic_device_tv_old
+        InGamePopup.Kind.NetWait -> Drawables.ic_hourglass
+        InGamePopup.Kind.NetBlocked -> Drawables.ic_x
+        InGamePopup.Kind.PlayNote -> Drawables.ic_history
+        InGamePopup.Kind.NoSticks -> Drawables.ic_rail_controls
+        InGamePopup.Kind.DPadSwap -> Drawables.ic_rail_controls
+        InGamePopup.Kind.PadConnected -> Drawables.ic_rail_controls
+        InGamePopup.Kind.GpuOk -> Drawables.ic_circle_check
+        InGamePopup.Kind.GpuNote -> Drawables.ic_alert
+        InGamePopup.Kind.GpuFaster -> Drawables.ic_bolt
+        InGamePopup.Kind.GpuBack -> Drawables.ic_arrow_back_up
+        InGamePopup.Kind.TexPack -> Drawables.ic_hd
+        InGamePopup.Kind.TexPackNote -> Drawables.ic_alert
+        InGamePopup.Kind.Hardcore -> Drawables.ic_alert
+        InGamePopup.Kind.HardcoreOff -> Drawables.ic_trophy_off
+        InGamePopup.Kind.Leaderboard -> Drawables.ic_flag
+        InGamePopup.Kind.LeaderboardResult -> Drawables.ic_trophy
+        InGamePopup.Kind.MicOff -> Drawables.ic_mic_off
+    }
+    JoeyToast(icon, p.label, p.name, p.line, iconTint = when (p.kind) {
+        InGamePopup.Kind.Problem, InGamePopup.Kind.ChallengeFailed -> JoeyTheme.colors.error
+        InGamePopup.Kind.Account, InGamePopup.Kind.Achievement, InGamePopup.Kind.Progress, InGamePopup.Kind.Game,
+        InGamePopup.Kind.NoAchievements, InGamePopup.Kind.AchievementsOff, InGamePopup.Kind.GpuFaster,
+        InGamePopup.Kind.Turbo, InGamePopup.Kind.TurboOff, InGamePopup.Kind.NetBlocked, InGamePopup.Kind.Hardcore,
+        InGamePopup.Kind.Leaderboard, InGamePopup.Kind.LeaderboardResult, InGamePopup.Kind.MicOff -> JoeyTheme.colors.gold
+        InGamePopup.Kind.NetWait, InGamePopup.Kind.GpuNote, InGamePopup.Kind.TexPackNote -> JoeyTheme.colors.tagMissable
+        InGamePopup.Kind.TexPack -> JoeyTheme.colors.accent
+        InGamePopup.Kind.GpuOk -> JoeyTheme.colors.good
+        InGamePopup.Kind.GpuBack, InGamePopup.Kind.HardcoreOff -> JoeyTheme.colors.textDim
+        else -> null
+    }, badge = p.badge, compact = p.compact, framed = p.framed, extra = p.extra, bar = p.bar, chip = p.chip, warn = p.warn)
+}
+
+/**
+ * The bottom-right stack (approved toast2.html and ach3.html, 2026-11-04): the challenge badges, the achievements whose
+ * challenge is running right now, 30 dp each, newest on the right (a badge that hasn't come yet shows the trophy);
+ * under them the leaderboard timer, a stopwatch and the live time or score, one line per board running. One box at
+ * Settings › Badge place; the whole box is the tap area. [onTimer] gets where the timer part is, for taps.
+ */
+@Composable
+fun ChallengeBadges(files: List<File?>, timers: List<String> = emptyList(), onTimer: (androidx.compose.ui.geometry.Rect) -> Unit = {}) {
+    val c = JoeyTheme.colors
+    val shape = RoundedCornerShape(8.dp)
+    androidx.compose.foundation.layout.Column(
+        Modifier.padding(12.dp).background(c.surface, shape).border(1.dp, c.border, shape).padding(5.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp), horizontalAlignment = Alignment.End,
+    ) {
+        if (files.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            for (f in files) {
+                val picture = rememberBadge(f)
+                val badgeShape = RoundedCornerShape(5.dp)
+                if (picture != null) Image(picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(30.dp).clip(badgeShape))
+                else Box(Modifier.size(30.dp).background(c.chip, badgeShape), contentAlignment = Alignment.Center) {
+                    Icon(resPainter(Drawables.ic_trophy), contentDescription = null, tint = c.gold, modifier = Modifier.size(17.dp))
+                }
+            }
+        }
+        if (timers.isNotEmpty()) androidx.compose.foundation.layout.Column(
+            Modifier.onGloballyPositioned { onTimer(it.boundsInWindow()) },
+            verticalArrangement = Arrangement.spacedBy(2.dp), horizontalAlignment = Alignment.End,
+        ) {
+            for (t in timers) Row(Modifier.padding(horizontal = 3.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Icon(resPainter(Drawables.ic_stopwatch), contentDescription = null, tint = c.gold, modifier = Modifier.size(16.dp))
+                androidx.compose.material3.Text(t, style = JoeyTheme.type.small.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = c.text)
+            }
+        }
+    }
+}

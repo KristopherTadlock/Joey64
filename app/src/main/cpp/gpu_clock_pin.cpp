@@ -1,6 +1,5 @@
 #include "joeylog.h"
 #include "gpu_clock_pin.h"
-#include <android/log.h>
 #include <cerrno>
 #include <chrono>
 #include <cstdint>
@@ -10,6 +9,9 @@
 #include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <unistd.h>
+#if !defined(__ANDROID__)
+#define __user /* kernel annotation in kgsl.h; empty in userspace */
+#endif
 #include "third_party/libadrenotools/src/hook/kgsl.h"
 
 #define LOGI(...) joeyLog(ANDROID_LOG_INFO, "joey64host", __VA_ARGS__)

@@ -4153,6 +4153,8 @@
     <string name="update_ready">Joey64 &lt;b&gt;%1$s&lt;/b&gt; is ready. You have %2$s. Your games, saves and settings are kept.</string>
     <string name="update_whats_new">What\'s new in %1$s</string>
     <string name="update_update">Update</string>
+    <!-- Linux: Joey64 can't install its own update there (item 12). -->
+    <string name="update_notify_line">Download it from the release page on a computer.</string>
     <string name="update_later">Later</string>
     <string name="update_updating">Updating Joey64</string>
     <!-- %1$s the version. -->
@@ -4460,4 +4462,18 @@
     <string name="touch_replace_info">Saving these edits replaces your custom layout for this orientation.</string>
     <string name="touch_replace_keep">Discard edits</string>
     <string name="touch_replace_save">Replace</string>
+    <!-- Item 6: the on-screen keyboard and the folder/file browser (Linux; debug-only on Android). -->
+    <string name="osk_space">Space</string>
+    <string name="osk_shift">Shift</string>
+    <string name="osk_new_line">New line</string>
+    <string name="browser_choose_folder">Choose a folder</string>
+    <string name="browser_choose_file">Choose a file</string>
+    <string name="browser_save_here_title">Save here</string>
+    <string name="browser_use_folder">Use this folder</string>
+    <string name="browser_read_only">Read only</string>
+    <string name="browser_read_only_note">This folder is read only, so Joey64 can\'t keep its files here. Choose a folder it can write to.</string>
+    <string name="browser_unreadable">This folder can\'t be read. It may have been removed.</string>
+    <string name="browser_save_name">File name</string>
+    <string name="browser_save_here">Save here</string>
+    <string name="browser_replace_title">Replace %1$s?</string>
 </resources>

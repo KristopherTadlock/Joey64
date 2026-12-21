@@ -381,6 +381,52 @@ object GpuRules {
     fun gameRenderer(md5: String?): Pick<String>? = md5?.lowercase()?.let { GLIDEN_GAMES[it] }?.let { Pick("gliden64", it) }
 
     /**
+     * Item 11 section 1: what Linux calls. Features only, no driver chain, no
+     * trial, no speed check (D6) — [chain], [autoDriver], [carryOver],
+     * [speedSkip], [tested], [gameDriver], [failedPicks], [beforeDriver],
+     * GpuOrder/GpuSpeed and the trial are never called on Linux. On the ARC
+     * (RK3566, Mali-G52) Auto picks parallel-RDP through Mesa's PanVK once
+     * thimsy-os ships Vulkan there (item 15's T3), as Android's RG353P runs
+     * parallel-RDP; on an image without it, or a driver the probe finds
+     * unusable, GLideN64. No Linux code names the ARC.
+     */
+    object Linux {
+        /** Auto's renderer on Linux. [vkSurface]: item 3's "can a Vulkan swapchain be shown here". */
+        fun renderer(vk: com.joeysretro.joey64.video.VkProbe?, vkSurface: Boolean, f: Family): Pick<String> = when {
+            vk == null -> Pick("gliden64", "no Vulkan driver: GLideN64")
+            !vkSurface -> Pick("gliden64", "Vulkan can't show on this display: GLideN64")
+            !vk.vulkan11 -> Pick("gliden64", "no Vulkan 1.1: GLideN64")
+            !vk.canParallel -> Pick("gliden64", "no Vulkan 1.1 features: GLideN64")
+            else -> Pick("parallel", "system Vulkan driver ${vk.name}: parallel-RDP")
+        }
+
+        /**
+         * The renderer a game starts with: [renderer], then [gameRenderer]
+         * (a parallel-RDP pick becomes GLideN64 for its games), then a
+         * Settings pick wins — "gliden64" always; "parallel" only when
+         * [renderer] could have started it, else GLideN64 (the same test as
+         * MainActivity's, so a synced card saying parallel-RDP plays GLideN64
+         * on an image without Vulkan).
+         */
+        fun resolve(vk: com.joeysretro.joey64.video.VkProbe?, vkSurface: Boolean, f: Family,
+                    settingsPick: String?, md5: String?): Pick<String> {
+            val auto = renderer(vk, vkSurface, f)
+            return when (settingsPick) {
+                "gliden64" -> Pick("gliden64", "Settings pick: GLideN64")
+                "parallel" -> if (auto.value == "parallel") Pick("parallel", "Settings pick: parallel-RDP")
+                    else Pick("gliden64", "Renderer parallel-RDP picked, but this GPU can't run it: GLideN64 (${auto.rule})")
+                else -> if (auto.value == "parallel") gameRenderer(md5) ?: auto else auto
+            }
+        }
+
+        /** The switches table with no Android board name (its pace leads were measured against SurfaceFlinger,
+         *  so platform = null drops the PACE_LEAD_US and FAST_PACE_OFF rows; every other switch applies by family). */
+        fun settings(f: Family, cpuinfo: String?, refreshHz: Float, upscale: Int): List<Setting> =
+            GpuRules.settings(f, littleCoresOnly(cpuinfo), platform = null, refreshHz = refreshHz,
+                upscale = upscale, equalCores = equalCores(cpuinfo))
+    }
+
+    /**
      * The driver trial's picture test (2026-11-15): [frame] as NativeBridge.captureFrame gives it (width and height as
      * little-endian u32, then RGBA rows) has a picture, not just black or noise. The frame is cut into 32 x 24 cells, each
      * the average of 8 x 8 points in it; lit when at least 2 cells average a channel over 24, so a small logo on black

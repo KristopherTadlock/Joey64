@@ -5,7 +5,6 @@
 // VK_GOOGLE_display_timing instead of hakuX's swap chain stages.
 #include "hitch_monitor.h"
 #include "joeylog.h"
-#include <android/log.h>
 #include <dirent.h>
 #include <dlfcn.h>
 #include <pthread.h>
