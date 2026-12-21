@@ -10,6 +10,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogWindowProvider
 import com.joeysretro.joey64.controls.AxisPicker
+import com.joeysretro.joey64.controls.padEvent
+import com.joeysretro.joey64.controls.padMotion
+import com.joeysretro.joey64.controls.toPadInfo
 import com.joeysretro.joey64.controls.PadInput
 
 /**
@@ -23,58 +26,32 @@ import com.joeysretro.joey64.controls.PadInput
  * screen ask it first.
  */
 object PadCapture {
-    private var swallowUp = -1
-
     /** True when [e] is the release of a button a capture took; it's then consumed. */
-    fun swallowRelease(e: KeyEvent): Boolean {
-        if (e.action != KeyEvent.ACTION_UP || e.keyCode != swallowUp) return false
-        swallowUp = -1
-        return true
-    }
-
-    /** A key a capture takes: any pad button, the D-pad, Back, or a keyboard key. Volume and power stay Android's. */
-    private fun takes(code: Int) = code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN &&
-        code != KeyEvent.KEYCODE_POWER && code != KeyEvent.KEYCODE_HOME
+    fun swallowRelease(e: KeyEvent): Boolean =
+        com.joeysretro.joey64.controls.PadCaptureLogic.swallowRelease(e.padEvent())
 
     /** The input a key event names, or null (consumed either way while capturing). */
-    fun keyInput(e: KeyEvent): PadInput? {
-        if (!takes(e.keyCode)) return null
-        if (e.action != KeyEvent.ACTION_DOWN || e.repeatCount != 0) return null
-        swallowUp = e.keyCode
-        // A pad with an Xbox/Nintendo toggle is saved as its Nintendo position sends it (Controllers.faceKey).
-        return PadInput.Key(com.joeysretro.joey64.Controllers.faceKey(e.device, e.keyCode))
-    }
+    fun keyInput(e: KeyEvent): PadInput? = com.joeysretro.joey64.controls.PadCaptureLogic.keyInput(
+        e.padEvent(), e.device?.toPadInfo(), com.joeysretro.joey64.Controllers.layoutToggle())
 
     /** A hat D-pad press, as the D-pad key it is (no rest or release wait: it's a button). */
-    fun hatInput(e: MotionEvent): PadInput? {
-        val hx = e.getAxisValue(MotionEvent.AXIS_HAT_X); val hy = e.getAxisValue(MotionEvent.AXIS_HAT_Y)
-        return when {
-            hy < -0.5f -> PadInput.Key(KeyEvent.KEYCODE_DPAD_UP)
-            hy > 0.5f -> PadInput.Key(KeyEvent.KEYCODE_DPAD_DOWN)
-            hx < -0.5f -> PadInput.Key(KeyEvent.KEYCODE_DPAD_LEFT)
-            hx > 0.5f -> PadInput.Key(KeyEvent.KEYCODE_DPAD_RIGHT)
-            else -> null
-        }
-    }
+    fun hatInput(e: MotionEvent): PadInput? =
+        com.joeysretro.joey64.controls.PadCaptureLogic.hatInput(e.padMotion())
 
     /** A stick or trigger reading, for [AxisPicker] (its guards: seen at rest first, biggest move, given on release). */
-    fun feed(picker: AxisPicker, e: MotionEvent): PadInput? = picker.feed(
-        STICK_AXES.associateWith { e.getAxisValue(it) },
-        maxOf(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE)),
-        maxOf(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS)),
-        android.os.SystemClock.uptimeMillis(),
-    )
+    fun feed(picker: AxisPicker, e: MotionEvent): PadInput? =
+        com.joeysretro.joey64.controls.PadCaptureLogic.feed(picker, e.padMotion(), android.os.SystemClock.uptimeMillis())
 
     /** Every stick reading in [e] goes on record for the next capture's start ([com.joeysretro.joey64.controls.AxisRest]). */
     fun note(e: MotionEvent) {
         if (!e.isFromSource(InputDevice.SOURCE_JOYSTICK)) return
-        for (a in STICK_AXES) com.joeysretro.joey64.controls.AxisRest.note(e.deviceId, a, e.getAxisValue(a))
+        com.joeysretro.joey64.controls.PadCaptureLogic.note(e.padMotion())
     }
 
     /** A picker for a capture opening now: stick directions on record as at rest count as seen at rest. */
-    fun picker(keysOnly: Boolean) = AxisPicker(sticks = !keysOnly, restedAtStart = com.joeysretro.joey64.controls.AxisRest.atRest(STICK_AXES))
+    fun picker(keysOnly: Boolean) = com.joeysretro.joey64.controls.PadCaptureLogic.picker(keysOnly)
 
-    val STICK_AXES = listOf(MotionEvent.AXIS_X, MotionEvent.AXIS_Y, MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ)
+    val STICK_AXES = com.joeysretro.joey64.controls.PadCaptureLogic.STICK_AXES
 }
 
 /**

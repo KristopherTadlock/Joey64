@@ -27,6 +27,8 @@ import com.joeysretro.joey64.controls.ConnectSettings
 import com.joeysretro.joey64.controls.ControlsStore
 import com.joeysretro.joey64.controls.NewPadCard
 import com.joeysretro.joey64.controls.NewPads
+import com.joeysretro.joey64.controls.answer
+import com.joeysretro.joey64.controls.cardFor
 import com.joeysretro.joey64.launcher.components.Hint
 import com.joeysretro.joey64.launcher.components.JoeyDialog
 import com.joeysretro.joey64.launcher.components.JoeyRow

@@ -25,9 +25,13 @@ interface Clipboard {
     fun setText(text: String, label: String? = null)
 }
 
-/** Seam 8: sharing a file through the platform's share sheet. */
+/**
+ * Seam 8: sharing a file through the platform's share sheet. [subject]
+ * is the share's subject line (Android EXTRA_SUBJECT), not a chooser
+ * title: Android's chooser takes no title here.
+ */
 interface ShareService {
-    fun shareFile(file: File, mime: String, title: String?)
+    fun shareFile(file: File, mime: String, subject: String?)
 }
 
 /** Seam 8: opening a web page in the platform's browser. */

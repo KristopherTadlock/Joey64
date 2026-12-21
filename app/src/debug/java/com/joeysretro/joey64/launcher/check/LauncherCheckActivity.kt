@@ -44,7 +44,13 @@ import com.joeysretro.joey64.launcher.components.PopupNote
 import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.SectionLabel
 import com.joeysretro.joey64.launcher.components.initialFocus
-import com.joeysretro.joey64.launcher.controls.KeyNormaliser
+import com.joeysretro.joey64.controls.AndroidRepeatTiming
+import com.joeysretro.joey64.controls.HandlerScheduler
+import com.joeysretro.joey64.controls.TriggerKeys
+import com.joeysretro.joey64.controls.padEvent
+import com.joeysretro.joey64.controls.toKeyEvent
+import com.joeysretro.joey64.launcher.controls.UiInput
+import com.joeysretro.joey64.launcher.controls.UiInputAdapterRules
 import com.joeysretro.joey64.launcher.data.LibraryDb
 import com.joeysretro.joey64.launcher.data.get
 import com.joeysretro.joey64.launcher.library.LibraryScanner
@@ -82,15 +88,24 @@ private const val TEST_NAME = "joey64-check"
 // launcher's own activity will need this too.
 @SuppressLint("RestrictedApi")
 class LauncherCheckActivity : ComponentActivity() {
-    private val keys = KeyNormaliser { super.dispatchKeyEvent(it) }
+    private val keys by lazy {
+        UiInput(
+            scheduler = HandlerScheduler(),
+            clock = { SystemClock.uptimeMillis() },
+            timing = { AndroidRepeatTiming(this) },
+            triggerKeys = TriggerKeys.ui,
+            sink = { super.dispatchKeyEvent(it.toKeyEvent()) },
+        )
+    }
 
     override fun attachBaseContext(base: android.content.Context) {
         super.attachBaseContext(base)
-        com.joeysretro.joey64.AndroidShell.install()
+        com.joeysretro.joey64.AndroidShell.install(base)
         com.joeysretro.joey64.launcher.text.AppLanguage.apply(this, base)
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean = keys.dispatch(event)
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        if (UiInputAdapterRules.dropKey(event.repeatCount)) true else keys.key(event.padEvent())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

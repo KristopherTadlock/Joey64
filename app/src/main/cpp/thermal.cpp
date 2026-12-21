@@ -1,7 +1,6 @@
 #include "joeylog.h"
 #include "thermal.h"
 
-#include <android/log.h>
 #include <atomic>
 #include <chrono>
 #include <cmath>

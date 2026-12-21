@@ -2,7 +2,6 @@
 #include "post_consts.h"
 #include "joeylog.h"
 #include "shaders/post_spv.h"
-#include <android/log.h>
 
 #include <algorithm>
 #include <cmath>

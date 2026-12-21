@@ -1,0 +1,35 @@
+# JVM options per tier (design section 7). The supervisor picks the tier
+# from MemTotal and passes [common] plus that tier's section.
+# ${CACHE} is $XDG_CACHE_HOME/joey64 (else ~/.cache/joey64); ${APP} is the
+# install root. Tier values are starting points tuned by the measurements;
+# item 14 turns the tier into a product feature.
+[common]
+-XX:+UseSerialGC
+-XX:TieredStopAtLevel=1
+-XX:-UsePerfData
+-XX:+ExitOnOutOfMemoryError
+-Djava.awt.headless=true
+-Xshare:auto
+-XX:+AutoCreateSharedArchive
+-XX:SharedArchiveFile=${CACHE}/joey64.jsa
+
+[constrained]
+-Xmx128m
+-XX:MaxMetaspaceSize=96m
+-XX:ReservedCodeCacheSize=32m
+-XX:MaxDirectMemorySize=32m
+-Dkotlinx.coroutines.io.parallelism=8
+
+[standard]
+-Xmx256m
+-XX:MaxMetaspaceSize=128m
+-XX:ReservedCodeCacheSize=48m
+-XX:MaxDirectMemorySize=64m
+-Dkotlinx.coroutines.io.parallelism=16
+
+[roomy]
+-Xmx384m
+-XX:MaxMetaspaceSize=160m
+-XX:ReservedCodeCacheSize=64m
+-XX:MaxDirectMemorySize=96m
+-Dkotlinx.coroutines.io.parallelism=32
