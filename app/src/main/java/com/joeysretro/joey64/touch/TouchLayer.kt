@@ -15,6 +15,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import com.joeysretro.joey64.JLog
+import com.joeysretro.joey64.controls.verdict
 
 /**
  * The touch controls over the game (approved mockup 2026-11-09). The game draws straight into the activity's

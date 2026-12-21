@@ -169,37 +169,20 @@ class ShellDisplayTest {
 
 class KeyMappingTest {
     @Test
-    fun `dpad and face buttons map to PadKey and Compose Key`() {
-        assertEquals(PadKey.DPAD_UP, KeyMapping.padKeyForButton(SdlButton.DPAD_UP))
-        assertEquals(PadKey.DPAD_DOWN, KeyMapping.padKeyForButton(SdlButton.DPAD_DOWN))
-        assertEquals(PadKey.DPAD_LEFT, KeyMapping.padKeyForButton(SdlButton.DPAD_LEFT))
-        assertEquals(PadKey.DPAD_RIGHT, KeyMapping.padKeyForButton(SdlButton.DPAD_RIGHT))
-        assertEquals(PadKey.BUTTON_A, KeyMapping.padKeyForButton(SdlButton.A))
-        assertEquals(PadKey.BUTTON_B, KeyMapping.padKeyForButton(SdlButton.B))
-        assertEquals(Key.DirectionUp, KeyMapping.composeKeyForButton(SdlButton.DPAD_UP))
-        assertEquals(Key.DirectionDown, KeyMapping.composeKeyForButton(SdlButton.DPAD_DOWN))
-        assertEquals(Key.DirectionLeft, KeyMapping.composeKeyForButton(SdlButton.DPAD_LEFT))
-        assertEquals(Key.DirectionRight, KeyMapping.composeKeyForButton(SdlButton.DPAD_RIGHT))
-        assertEquals(Key.Enter, KeyMapping.composeKeyForButton(SdlButton.A))
-        assertEquals(Key.Back, KeyMapping.composeKeyForButton(SdlButton.B))
-        assertNull(KeyMapping.padKeyForButton(2)) // X: not in the proof
-    }
-
-    @Test
-    fun `stick past half travel is the dpad`() {
-        assertEquals(PadKey.DPAD_LEFT, KeyMapping.stickDirection(SdlAxis.LEFT_X, -20000))
-        assertEquals(PadKey.DPAD_RIGHT, KeyMapping.stickDirection(SdlAxis.LEFT_X, 20000))
-        assertEquals(PadKey.DPAD_UP, KeyMapping.stickDirection(SdlAxis.LEFT_Y, -20000))
-        assertEquals(PadKey.DPAD_DOWN, KeyMapping.stickDirection(SdlAxis.LEFT_Y, 20000))
-        assertNull(KeyMapping.stickDirection(SdlAxis.LEFT_X, 1000))
-        assertNull(KeyMapping.stickDirection(2, 30000)) // right stick: not in the proof
-    }
-
-    @Test
-    fun `desktop keyboard fallback`() {
-        assertEquals(PadKey.DPAD_UP, KeyMapping.padKeyForScancode(82))
-        assertEquals(PadKey.BUTTON_A, KeyMapping.padKeyForScancode(40))
-        assertEquals(PadKey.BUTTON_B, KeyMapping.padKeyForScancode(41))
-        assertNull(KeyMapping.padKeyForScancode(4)) // A key
+    fun `normalised pad and keyboard codes map to Compose keys`() {
+        assertEquals(Key.DirectionUp, KeyMapping.composeKeyForPadKey(PadKey.DPAD_UP))
+        assertEquals(Key.DirectionDown, KeyMapping.composeKeyForPadKey(PadKey.DPAD_DOWN))
+        assertEquals(Key.DirectionLeft, KeyMapping.composeKeyForPadKey(PadKey.DPAD_LEFT))
+        assertEquals(Key.DirectionRight, KeyMapping.composeKeyForPadKey(PadKey.DPAD_RIGHT))
+        assertEquals(Key.Enter, KeyMapping.composeKeyForPadKey(PadKey.DPAD_CENTER))
+        assertEquals(Key.Back, KeyMapping.composeKeyForPadKey(PadKey.BACK))
+        assertEquals(Key.Escape, KeyMapping.composeKeyForPadKey(PadKey.ESCAPE))
+        assertEquals(Key.A, KeyMapping.composeKeyForPadKey(29)) // KEYCODE_A
+        assertEquals(Key.Z, KeyMapping.composeKeyForPadKey(54)) // KEYCODE_Z
+        assertEquals(Key.Zero, KeyMapping.composeKeyForPadKey(7)) // KEYCODE_0
+        assertEquals(Key.F1, KeyMapping.composeKeyForPadKey(PadKey.F1))
+        assertEquals(Key.F12, KeyMapping.composeKeyForPadKey(PadKey.F12))
+        assertEquals(Key.Spacebar, KeyMapping.composeKeyForPadKey(62))
+        assertNull(KeyMapping.composeKeyForPadKey(PadKey.BUTTON_A)) // normalised before the scene
     }
 }

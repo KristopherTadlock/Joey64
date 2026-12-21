@@ -48,7 +48,7 @@ endif()
 message(STATUS "SDL2 includes: ${SDL2_INCLUDE_DIRS}")
 message(STATUS "SDL2 library: ${SDL2_LIBRARY}")
 
-add_library(joey64shell SHARED shell_jni.c)
+add_library(joey64shell SHARED shell_jni.c evdev_input.c)
 target_include_directories(joey64shell PRIVATE
     ${JAVA_HOME}/include ${JAVA_HOME}/include/linux ${SDL2_INCLUDE_DIRS})
 target_link_libraries(joey64shell PRIVATE ${SDL2_LIBRARY} dl)

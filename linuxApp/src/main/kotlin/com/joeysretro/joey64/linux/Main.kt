@@ -1,5 +1,15 @@
 package com.joeysretro.joey64.linux
 
+import com.joeysretro.joey64.controls.ConnectedPads
+import com.joeysretro.joey64.controls.LidTouch
+import com.joeysretro.joey64.controls.PadRules
+import com.joeysretro.joey64.controls.RumbleRouter
+import com.joeysretro.joey64.controls.TriggerKeys
+import com.joeysretro.joey64.launcher.controls.UiInput
+import com.joeysretro.joey64.linux.input.EvdevDevices
+import com.joeysretro.joey64.linux.input.EvdevReader
+import com.joeysretro.joey64.linux.input.InputAction
+import com.joeysretro.joey64.linux.input.LinuxVibrators
 import com.joeysretro.joey64.linux.proof.GameProofApp
 import com.joeysretro.joey64.linux.proof.ProofApp
 import com.joeysretro.joey64.linux.proof.ProofFonts
@@ -27,8 +37,12 @@ import com.joeysretro.joey64.linux.shell.ShellDisplay
 import com.joeysretro.joey64.linux.shell.ShellEvent
 import com.joeysretro.joey64.linux.shell.ShellLoop
 import com.joeysretro.joey64.linux.shell.ShellMainDispatcherFactory
+import com.joeysretro.joey64.linux.shell.ShellScheduler
 import com.joeysretro.joey64.linux.shell.SkiaTarget
 import com.joeysretro.joey64.platform.PadKey
+import com.joeysretro.joey64.platform.PadKeyEvent
+import com.joeysretro.joey64.platform.PointerAction
+import com.joeysretro.joey64.platform.PointerEvent
 import java.io.File
 import kotlin.system.exitProcess
 
@@ -75,6 +89,7 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
     var exitCode = RunContract.EXIT_LEAVE
     var target: SkiaTarget? = null
     var host: SceneHost? = null
+    var inputReader: EvdevReader? = null
     try {
         val (panelW, panelH) = Sdl.drawableSize().let { it[0] to it[1] }
         val display = ShellDisplay.fromEnvironment(panelW, panelH, Sdl.panelRotation())
@@ -199,49 +214,115 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
             }
         }
 
-        val stickHeld = mutableSetOf<Int>()
+        // Kernel input (item 5): evdev reader thread -> queue -> this shell
+        // thread -> registry -> shared UiInput -> scene. SDL is video only;
+        // its input events are drained and ignored in shell_jni.c.
+        val inputScheduler = ShellScheduler()
+        val connectedPads = ConnectedPads()
+        val padRules = PadRules({ connectedPads.devices.value })
+        val lidTouch = LidTouch()
+        var evdevDevices: EvdevDevices? = null
+        val uiInput = UiInput(
+            scheduler = inputScheduler,
+            clock = { System.nanoTime() / 1_000_000L },
+            leaveTouchMode = { sceneHost.leaveTouchMode() },
+            deviceName = { id -> evdevDevices?.deviceById(id)?.name ?: connectedPads.byId(id)?.name ?: "unknown device" },
+            triggerKeys = TriggerKeys.ui,
+            sink = { e -> sceneHost.sendPadKey(e.code, e.down) },
+        )
+        val devices = EvdevDevices(
+            scheduler = inputScheduler,
+            display = { Triple(panelW, panelH, display.rotation) },
+            connected = connectedPads,
+            listener = object : EvdevDevices.Listener {
+                override fun removed(info: com.joeysretro.joey64.controls.PadInfo) {
+                    uiInput.deviceGone(info.id)
+                }
+                override fun key(e: PadKeyEvent) {
+                    if (mode == RunContract.MODE_GAME) {
+                        // Item 9 wires game input onto PadRoster; until then
+                        // preserve the proof path (B quits) on raw codes.
+                        if (e.down) gameRouter?.padEvent(e.code)
+                        else sceneHost.sendPadKey(e.code, false)
+                    } else {
+                        uiInput.key(e)
+                    }
+                }
+                override fun motion(e: com.joeysretro.joey64.platform.PadMotionEvent) {
+                    if (mode != RunContract.MODE_GAME) uiInput.motion(e)
+                }
+                override fun pointer(e: PointerEvent) {
+                    when (lidTouch.verdict(e)) {
+                        LidTouch.Verdict.PASS -> sceneHost.sendPointer(e)
+                        LidTouch.Verdict.CANCEL -> sceneHost.sendPointer(
+                            PointerEvent(PointerAction.CANCEL, 0, e.pointers, e.time, e.device))
+                        LidTouch.Verdict.DROP -> Unit
+                    }
+                }
+                override fun systemKey(e: PadKeyEvent) {
+                    // Item 13 acts on volume/power/home/sleep; deliver/log now.
+                    log("system key device=${e.device} code=${e.code} down=${e.down}")
+                }
+                override fun switch(device: Int, code: Int, value: Int) {
+                    log("input switch device=$device code=$code value=$value")
+                }
+            },
+        )
+        evdevDevices = devices
+        // Constructed here so the Linux rumble seam is wired to the same
+        // registry/rules; item 9's session calls setRumbling/stopAll.
+        val rumbleRouter = RumbleRouter(LinuxVibrators(devices, padRules))
+        val reader = EvdevReader { Sdl.wake() }
+        inputReader = reader
+        runCatching { reader.start() }
+            .onFailure { log("evdev reader unavailable: ${it.message}; proof input only") }
+        fun drainInput() {
+            inputScheduler.runDue()
+            while (true) {
+                val action = reader.queue.poll() ?: break
+                when (action) {
+                    is InputAction.Added -> devices.nodeAdded(action.caps)
+                    is InputAction.Removed -> devices.nodeRemoved(action.path)
+                    is InputAction.Batch -> devices.rawEvents(action.path, action.events)
+                }
+            }
+            inputScheduler.runDue()
+        }
+
+        val proofDownTimes = HashMap<Int, Long>()
         fun injectPadKey(padKey: Int, down: Boolean) {
-            val key = KeyMapping.composeKeyForPadKey(padKey) ?: return
             if (mode == RunContract.MODE_GAME && down) {
                 gameRouter?.padEvent(padKey) // hotkey, UI, or game: router decides
                 return
             }
-            sceneHost.sendKey(key, down)
+            if (mode == RunContract.MODE_GAME) {
+                sceneHost.sendPadKey(padKey, down)
+                return
+            }
+            val now = System.nanoTime() / 1_000_000L
+            val downTime = if (down) now.also { proofDownTimes[padKey] = it }
+                else proofDownTimes.remove(padKey) ?: now
+            uiInput.key(PadKeyEvent(
+                device = -1, code = padKey, down = down,
+                downTime = downTime, time = now, fromPad = true,
+            ))
         }
 
         fun onEvent(event: ShellEvent) {
             when (event.kind) {
                 EventKind.QUIT -> { exitCode = RunContract.EXIT_LEAVE; stop = true }
+                EventKind.WAKE -> drainInput()
+                EventKind.FOCUS_LOST -> {
+                    drainInput()
+                    uiInput.focusLost()
+                }
                 EventKind.AUDIO_REMOVED ->
                     // Item 9/13 reopen on the default device; log the seam now.
                     log("audio device removed (id=${event.code}, capture=${event.value})")
                 EventKind.AUDIO_ADDED ->
                     log("audio device added (id=${event.code}, capture=${event.value})")
-                EventKind.BUTTON_DOWN, EventKind.BUTTON_UP -> {
-                    KeyMapping.padKeyForButton(event.code)?.let {
-                        injectPadKey(it, event.kind == EventKind.BUTTON_DOWN)
-                    }
-                }
-                EventKind.KEY_DOWN, EventKind.KEY_UP -> {
-                    KeyMapping.padKeyForScancode(event.code)?.let {
-                        injectPadKey(it, event.kind == EventKind.KEY_DOWN)
-                    }
-                }
-                EventKind.AXIS -> {
-                    val direction = KeyMapping.stickDirection(event.code, event.value)
-                    val axisKeys = if (event.code == 0)
-                        setOf(PadKey.DPAD_LEFT, PadKey.DPAD_RIGHT)
-                    else setOf(PadKey.DPAD_UP, PadKey.DPAD_DOWN)
-                    for (key in axisKeys) {
-                        if (key == direction && key !in stickHeld) {
-                            stickHeld += key
-                            injectPadKey(key, down = true)
-                        } else if (key != direction && key in stickHeld) {
-                            stickHeld -= key
-                            injectPadKey(key, down = false)
-                        }
-                    }
-                }
+                // SDL button/key/axis events are not emitted any more:
+                // pads, keyboards and touch come from evdev (item 5).
             }
         }
 
@@ -284,7 +365,11 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
         val loop = ShellLoop(
             events = SdlEventSource(),
             renderer = renderer,
-            drainMain = { dispatcher.drain() },
+            drainMain = {
+                val drained = dispatcher.drain()
+                drainInput()
+                drained
+            },
             onEvent = ::onEvent,
             script = ProofScript.fromEnvironment(mode)
                 ?: if (autoScroll && mode != RunContract.MODE_GAME)
@@ -304,13 +389,15 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
             maxFrames = maxFrames,
             refreshHz = Sdl.refreshHz().takeIf { it > 0 } ?: 60,
             wakeInMs = {
-                if (proofTimeoutMs > 0)
+                val proofDue = if (proofTimeoutMs > 0)
                     (proofTimeoutMs - (System.nanoTime() - loopStartNs) / 1_000_000L)
                         .coerceAtLeast(0)
                 else null
+                listOfNotNull(proofDue, inputScheduler.nextDueInMs()).minOrNull()
             },
         )
         loop.run()
+        rumbleRouter.stopAll()
 
         stats.sampleMilestone("end")
         val nonEmpty = frameCheck ||
@@ -331,6 +418,7 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
         }
         return exitCode
     } finally {
+        runCatching { inputReader?.stop() }
         runCatching { host?.close() }
         runCatching { target?.close() }
         runCatching { Sdl.close() }

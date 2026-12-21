@@ -3,6 +3,7 @@ package com.joeysretro.joey64.linux.shell
 import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
@@ -14,10 +15,21 @@ import androidx.compose.ui.platform.PlatformScreenReader
 import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.scene.CanvasLayersComposeScene
 import androidx.compose.ui.scene.ComposeScene
+import androidx.compose.ui.scene.ComposeScenePointer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerButtons
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
+import androidx.compose.ui.input.pointer.PointerType
+import com.joeysretro.joey64.launcher.components.LocalKeySender
+import com.joeysretro.joey64.launcher.components.LocalLeaveTouchMode
 import com.joeysretro.joey64.launcher.components.LocalWindowToken
+import com.joeysretro.joey64.platform.PointerAction
+import com.joeysretro.joey64.platform.PointerEvent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -33,7 +45,7 @@ import kotlin.coroutines.CoroutineContext
  * type) factory, which needs no AWT event; java.desktop still enters the
  * runtime through Skiko/Compose desktop classes (measured, section 7).
  */
-@OptIn(InternalComposeUiApi::class)
+@OptIn(InternalComposeUiApi::class, ExperimentalComposeUiApi::class)
 class SceneHost(
     private val display: ShellDisplay,
     private val dispatcher: ShellMainDispatcher,
@@ -41,6 +53,14 @@ class SceneHost(
 ) {
     val frameClock = BroadcastFrameClock()
     private val windowToken = Any()
+
+    /** Keyboard until a touch lands; a pad press leaves touch mode (item 5 section 6). */
+    var currentInputMode: InputMode = InputMode.Keyboard
+        private set
+
+    fun leaveTouchMode() {
+        if (currentInputMode == InputMode.Touch) currentInputMode = InputMode.Keyboard
+    }
 
     @Volatile
     var invalidated = false
@@ -56,10 +76,11 @@ class SceneHost(
             override val isActive: Boolean = false
         }
         override val inputModeManager: InputModeManager = object : InputModeManager {
-            // A pad device has no touch mode until item 5.
-            override val inputMode: InputMode = InputMode.Keyboard
-            override fun requestInputMode(inputMode: InputMode): Boolean =
-                inputMode == InputMode.Keyboard
+            override val inputMode: InputMode get() = currentInputMode
+            override fun requestInputMode(inputMode: InputMode): Boolean {
+                currentInputMode = inputMode
+                return true
+            }
         }
         // Text input is a no-op until item 6's on-screen keyboard; the
         // clipboard is in-app until item 4. PlatformContext's defaults
@@ -80,7 +101,11 @@ class SceneHost(
 
     fun setContent(content: @Composable () -> Unit) {
         scene.setContent {
-            CompositionLocalProvider(LocalWindowToken provides windowToken) {
+            CompositionLocalProvider(
+                LocalWindowToken provides windowToken,
+                LocalKeySender provides { code -> sendPadKey(code, down = true); sendPadKey(code, down = false) },
+                LocalLeaveTouchMode provides { leaveTouchMode() },
+            ) {
                 content()
             }
         }
@@ -101,6 +126,40 @@ class SceneHost(
 
     fun sendKey(key: Key, down: Boolean): Boolean =
         scene.sendKeyEvent(KeyEvent(key, if (down) KeyEventType.KeyDown else KeyEventType.KeyUp))
+
+    /** A shared PadKey code into the scene, through the Compose key mapping. */
+    fun sendPadKey(padKey: Int, down: Boolean): Boolean {
+        val key = KeyMapping.composeKeyForPadKey(padKey) ?: return false
+        return sendKey(key, down)
+    }
+
+    /** A shared pointer event into the scene; touch puts the scene in touch mode. */
+    fun sendPointer(e: PointerEvent): Boolean {
+        if (e.action == PointerAction.DOWN || e.action == PointerAction.POINTER_DOWN) {
+            currentInputMode = InputMode.Touch
+        }
+        val type = when (e.action) {
+            PointerAction.DOWN, PointerAction.POINTER_DOWN -> PointerEventType.Press
+            PointerAction.MOVE -> PointerEventType.Move
+            PointerAction.POINTER_UP, PointerAction.UP -> PointerEventType.Release
+            PointerAction.CANCEL -> PointerEventType.Unknown
+        }
+        val pointers = e.pointers.map { pt ->
+            val down = !(e.action == PointerAction.UP && pt.id == e.pointers[e.actionIndex].id) &&
+                !(e.action == PointerAction.POINTER_UP && pt.id == e.pointers[e.actionIndex].id) &&
+                e.action != PointerAction.CANCEL
+            ComposeScenePointer(
+                id = PointerId(pt.id.toLong()),
+                position = Offset(pt.x, pt.y),
+                pressed = down,
+                type = PointerType.Touch,
+                pressure = if (down) 1f else 0f,
+            )
+        }
+        val result = scene.sendPointerEvent(
+            type, pointers, PointerButtons(), PointerKeyboardModifiers(), timeMillis = e.time)
+        return result.anyMovementConsumed
+    }
 
     fun close() = scene.close()
 }
