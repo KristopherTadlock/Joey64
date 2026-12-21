@@ -6,6 +6,14 @@ import com.joeysretro.joey64.linux.proof.ProofFonts
 import com.joeysretro.joey64.linux.proof.ProofScript
 import com.joeysretro.joey64.linux.proof.ProofState
 import com.joeysretro.joey64.linux.proof.loadProofGames
+import com.joeysretro.joey64.linux.game.GameInputRouter
+import com.joeysretro.joey64.linux.game.GameLifecycle
+import com.joeysretro.joey64.linux.game.GameModeSequencer
+import com.joeysretro.joey64.linux.game.NoOpLifecycleHooks
+import com.joeysretro.joey64.linux.game.OverlayPacer
+import com.joeysretro.joey64.linux.game.PaceDeadlineKms
+import com.joeysretro.joey64.linux.game.UiLayerBridge
+import com.joeysretro.joey64.linux.game.UiLayerProducer
 import com.joeysretro.joey64.linux.run.RunContract
 import com.joeysretro.joey64.linux.shell.EventKind
 import com.joeysretro.joey64.linux.shell.FrameRenderer
@@ -90,6 +98,71 @@ private fun runShell(mode: String): Int {
         val state = ProofState()
         var stop = false
 
+        // Game mode (design 03): sequencer/lifecycle/router/pacer seams around
+        // the proof scene until item 9's session and item 10's UI content land.
+        // The producer stays invisible (no in-game UI yet), so nothing renders
+        // or composites; the proof scene still presents through SkiaTarget.
+        var gameSequencer: GameModeSequencer? = null
+        var gameRouter: GameInputRouter<Int>? = null
+        if (mode == RunContract.MODE_GAME) {
+            PaceDeadlineKms.log(Sdl.refreshHz().takeIf { it > 0 }?.toDouble() ?: 60.0) { log(it) }
+            val producer = if (UiLayerBridge.available) {
+                UiLayerProducer(display.logicalWidth, display.logicalHeight,
+                    { canvas, ns -> sceneHost.render(canvas, ns) })
+                    .also { if (it.open()) it.setVisible(false) }
+            } else {
+                log("game: no host library in this dist; UI layer unavailable (proof only)")
+                null
+            }
+            val pacer = OverlayPacer(Sdl.refreshHz().takeIf { it > 0 } ?: 60)
+            pacer.invalidate() // item 10 drives this from scene invalidations
+            val sequencer = GameModeSequencer(
+                object : GameModeSequencer.Hooks {
+                    override fun stopUiProduction() { producer?.close() }
+                    // Session/audio/controller/window steps are item 9's; the
+                    // finally below still owns window + SDL_Quit for the proof.
+                },
+                log = { log(it) },
+            )
+            gameSequencer = sequencer
+            sequencer.startProgress { stats.framesPresented.toLong() }
+            val lifecycle = GameLifecycle(NoOpLifecycleHooks, onTeardown = {
+                exitCode = RunContract.EXIT_LEAVE
+                stop = true
+                Sdl.wake()
+            }, log = { log(it) })
+            // SIGTERM/SIGINT: background (no quit save), teardown, exit 0 --
+            // inside the supervisor's 5-second grace (design 03 section 8).
+            for (signal in listOf("TERM", "INT")) {
+                runCatching {
+                    sun.misc.Signal.handle(sun.misc.Signal(signal)) {
+                        lifecycle.terminate("SIG$signal")
+                    }
+                }
+            }
+            gameRouter = GameInputRouter(
+                hotkeys = { padKey ->
+                    if (padKey == PadKey.BUTTON_B) {
+                        exitCode = sequencer.teardown(
+                            GameModeSequencer.Exit.QUIT_TO_LIBRARY,
+                            result = RunContract.Result(
+                                RunContract.Ended.QUIT,
+                                framesDrawn = stats.framesPresented.toLong(),
+                            ),
+                        )
+                        stop = true
+                        true
+                    } else {
+                        false
+                    }
+                },
+                uiCaptures = { false }, // item 10's UI captures when up
+                toUi = {},
+                toGame = { padKey -> sceneHost.sendKey(
+                    KeyMapping.composeKeyForPadKey(padKey) ?: return@GameInputRouter, true) },
+            )
+        }
+
         fun switchTo(nextMode: String, extras: Map<String, Any>) {
             RunContract.writeNext(
                 RunContract.Next(nextMode, extras = extras, t0 = System.nanoTime()))
@@ -126,8 +199,7 @@ private fun runShell(mode: String): Int {
         val stickHeld = mutableSetOf<Int>()
         fun injectPadKey(padKey: Int, down: Boolean) {
             val key = KeyMapping.composeKeyForPadKey(padKey) ?: return
-            if (mode == RunContract.MODE_GAME && padKey == PadKey.BUTTON_B && down) {
-                switchTo(RunContract.MODE_LAUNCHER, emptyMap())
+            if (mode == RunContract.MODE_GAME && down && gameRouter?.padEvent(padKey) == true) {
                 return
             }
             sceneHost.sendKey(key, down)
@@ -136,6 +208,11 @@ private fun runShell(mode: String): Int {
         fun onEvent(event: ShellEvent) {
             when (event.kind) {
                 EventKind.QUIT -> { exitCode = RunContract.EXIT_LEAVE; stop = true }
+                EventKind.AUDIO_REMOVED ->
+                    // Item 9/13 reopen on the default device; log the seam now.
+                    log("audio device removed (id=${event.code}, capture=${event.value})")
+                EventKind.AUDIO_ADDED ->
+                    log("audio device added (id=${event.code}, capture=${event.value})")
                 EventKind.BUTTON_DOWN, EventKind.BUTTON_UP -> {
                     KeyMapping.padKeyForButton(event.code)?.let {
                         injectPadKey(it, event.kind == EventKind.BUTTON_DOWN)

@@ -14,6 +14,8 @@ add_library(joey64host SHARED
     egl_context.cpp
     ui_layer.cpp
     present_clock_drm.cpp
+    sdl_window_linux.cpp
+    ui_layer_jni.cpp
     audio_out.cpp
     perf_hint.cpp
     gpu_clock_pin.cpp

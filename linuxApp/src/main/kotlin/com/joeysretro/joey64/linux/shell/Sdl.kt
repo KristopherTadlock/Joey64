@@ -31,8 +31,16 @@ object Sdl {
         System.load(File(dir, "libjoey64shell.so").absolutePath)
     }
 
-    /** SDL_Init + window + GLES 3.0 context. Returns 0, or throws with SDL's message. */
+    /** SDL_Init + window + GLES 3.0 context. Returns the window pointer, or throws. */
     external fun open(flags: Int, width: Int, height: Int): Long
+
+    /**
+     * Game-mode window (design 03 section 3): SDL_Init with audio/haptics too, an
+     * OpenGL or Vulkan window, and no shell GL context (the host makes its own on
+     * its thread). Returns the SDL_Window pointer for GameWindow.create.
+     */
+    external fun openGame(flags: Int, width: Int, height: Int, vulkan: Boolean): Long
+    external fun windowPtr(): Long
     external fun driverName(): String
     external fun glVersion(): String
     external fun glRenderer(): String
@@ -85,6 +93,8 @@ object EventKind {
     const val WAKE = 5
     const val KEY_DOWN = 6
     const val KEY_UP = 7
+    const val AUDIO_REMOVED = 8 // code = device id, value = isCapture
+    const val AUDIO_ADDED = 9
 }
 
 /** One decoded event record. */
