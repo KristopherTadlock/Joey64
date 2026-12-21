@@ -10,7 +10,7 @@ What exists on Android (`app/src/main/java/com/joeysretro/joey64/` unless a path
 
 | Piece | Where | Android coupling |
 |---|---|---|
-| Pad identity | `DeviceChoice.Pad(descriptor, name)` (`shared/.../controls/ControlsModel.kt:104-111`), written as `{"kind":"pad","descriptor","name"}` (`:213-215`, read `:249-253`); `controls/seen.txt`, one descriptor a line (`shared/.../controls/ControlsStore.kt:37-68`); stick calibration keyed by descriptor in `shared_prefs/sticks.xml` (`Controllers.kt:177-205`, `MainActivity.kt:5231-5239`) | `InputDevice.getDescriptor()` |
+| Pad identity and the stored bindings | `InputDevice.getDescriptor()` names a pad; the bindings kept with it are a player's `DeviceChoice.Pad(descriptor, name)` (`shared/.../controls/ControlsModel.kt:104-111`, written as `{"kind":"pad","descriptor","name"}` `:213-215`, read `:249-253`), `controls/seen.txt`, one descriptor a line (`shared/.../controls/ControlsStore.kt:37-68`), and stick calibration keyed by descriptor in `shared_prefs/sticks.xml` (`Controllers.kt:177-205`, `MainActivity.kt:5231-5238`). These bindings are not designed here (§5) | `InputDevice.getDescriptor()` |
 | Which devices are pads, built in, stickless; Auto map setup | `controls/PadDevices.kt:16-163` (`isPad` `:35-37`, `isBuiltIn` `:41-42`, built-in IDs `:18-30`, `noSticks` `:50-51`, `autoSetup` `:143-151`) | `InputDevice` |
 | Face-code profiles and Xbox/Nintendo toggles | `Controllers.kt:38-56` (by vendor/product), `toggleXbox` reads `Settings.System` (`:66-75`, the read at `:71`), `faceKey` (`:84-94`) | `Settings.System`, `KeyEvent` |
 | New controller card rules | `controls/NewPads.kt:10-46` (settle 400 ms, `:17`) | `InputDevice` |
@@ -29,18 +29,18 @@ The first Linux devices (thimsy-os on the RG ARC-D and ARC-S) present input this
 
 ## Goal
 
-On a Linux handheld the built-in pad works with no setup; external pads, keyboards and the touchscreen work as on Android; every code that reaches shared code is the number Android would have produced for the same kernel event; the controls files carry over between platforms with each platform's pad bindings kept (D10); and the launcher's input behaviour (repeat, stick navigation, A on release, B as Back, L2/R2 paging) is one shared implementation, tested with synthetic events, used by both platforms.
+On a Linux handheld the built-in pad works with no setup; external pads, keyboards and the touchscreen work as on Android; every code that reaches shared code is the number Android would have produced for the same kernel event, so a mapping in the controls files means the same buttons on both platforms (D10); each device is reported with the facts a controller binding needs (identity, name, IDs, class, connect and disconnect); and the launcher's input behaviour (repeat, stick navigation, A on release, B as Back, L2/R2 paging) is one shared implementation, tested with synthetic events, used by both platforms.
 
 ## Shared core and platform layers
 
-Everything that decides what an input means is shared: the event types, the pad rules and profiles, player assignment, rumble routing, the trigger and lid rules, remap capture, the launcher's input stages and the controls files' platform values. What stays in a platform layer is only what reads an operating-system input API: on Android the framework's `InputDevice`, `KeyEvent`, `MotionEvent`, `Vibrator` and window callbacks, wrapped by thin adapters; on Linux the kernel's `/dev/input` nodes, which also means Linux must reproduce the work Android's input framework does before an app sees an event (classifying and merging devices, key layout translation, touch decoding). Choosing the kernel and Android's key layout tables over SDL2's GameController (open question 1) is what lets the Auto-map tables and face-button profiles stay shared as written.
+Everything that decides what an input means is shared: the event types, the pad rules and profiles, player assignment, rumble routing, the trigger and lid rules, remap capture and the launcher's input stages. Controller binding (which pad each player uses, and what is kept about pads for that) is not designed here (§5). What stays in a platform layer is only what reads an operating-system input API: on Android the framework's `InputDevice`, `KeyEvent`, `MotionEvent`, `Vibrator` and window callbacks, wrapped by thin adapters; on Linux the kernel's `/dev/input` nodes, which also means Linux must reproduce the work Android's input framework does before an app sees an event (classifying and merging devices, key layout translation, touch decoding). Choosing the kernel and Android's key layout tables over SDL2's GameController (open question 1) is what lets the Auto-map tables and face-button profiles stay shared as written.
 
 | Piece | Shared core | Android layer | Linux layer | Why platform-specific |
 |---|---|---|---|---|
 | Event types (`PadKeyEvent`, `PadMotionEvent`, `PointerEvent`) | `shared/src/commonMain/.../platform/InputEvents.kt` | adapter from `KeyEvent`/`MotionEvent` | built by the evdev reader | Android's events are framework objects; Linux has raw kernel events |
 | Event source, hotplug | none | Android's input framework (window callbacks, `InputManager`) | `linuxApp/src/main/native/evdev_input.c` (epoll, inotify), `linuxApp/.../input/EvdevDevices.kt` | reading device nodes or framework callbacks is an OS API |
 | Classification, merging, device ids | none | the framework (`InputDevice.getSources`, `getId`) | `EvdevDevices.kt` | Android's input reader does it before Joey64 sees a device; Linux has no framework |
-| Pad identity string | stored by shared `PlayerSetup`/`ControlsStore` | `InputDevice.getDescriptor()` | `sdl:` identity in `EvdevDevices.kt` | the value comes from each OS (D10) |
+| Device identity string | none (reported to callers; how it is stored is the controller binding work's, §5) | `InputDevice.getDescriptor()` | `sdl:` identity in `EvdevDevices.kt` | the value comes from each OS |
 | Kernel code to Android code | none | the framework's key layout files | `linuxApp/.../input/KeyLayouts.kt`, generated from AOSP's `.kl` files | Android translates in its input reader; Linux must reproduce it |
 | Connected pads list | `jvmCommonMain/.../controls/ConnectedPads.kt` | one `InputDeviceListener` adapter | fed by the registry | device-change listeners are an OS API |
 | Pad rules, face profiles, new-pad card rules, Auto map | `controls/PadRules.kt`, `PadProfiles.kt`, `NewPads.kt` (moved), `AutoMap.kt` (already shared) | `InputDevice` to `PadInfo` adapter | registry to `PadInfo` | only where the device description comes from |
@@ -48,10 +48,9 @@ Everything that decides what an input means is shared: the event types, the pad 
 | Player assignment | `controls/PadRoster.kt` | none (item 9 wires `MainActivity`) | none | nothing platform-specific |
 | Rumble routing | `controls/RumbleRouter.kt` | `Vibrators` over `Vibrator`/`VibratorManager` | `Vibrators` over `EVIOCSFF` | motor APIs |
 | Trigger keys, lid touch, axis picker, capture logic | `TriggerKeys` core, `LidTouch` rule, `AxisPicker`/`AxisRest`, `PadCaptureLogic.kt` | window-callback glue (`TriggerKeys.kt:69-88`, `LidTouch.kt:43-79`) | none (run as `UiInput` stages) | Android window callbacks |
-| Launcher input stages | `launcher/controls/UiInput.kt`, `Controls.kt`, `KeyNormaliser` over a `Scheduler` | adapter; key repeat and stick navigation stay the framework's (open question 4) | shell clock as `Scheduler` | Android's framework repeats keys and moves focus from sticks before the app sees them |
+| Launcher input stages | `launcher/controls/UiInput.kt`, `Controls.kt`, `KeyNormaliser` over a `Scheduler` | adapter; key repeat and stick navigation stay the framework's (open question 2) | shell clock as `Scheduler` | Android's framework repeats keys and moves focus from sticks before the app sees them |
 | Touch | `PointerEvent`, `LidTouch` rule | `MotionEvent` adapter | `linuxApp/.../input/TouchDecoder.kt` | protocol B decoding is a kernel format |
 | Key names | `InputNames` | `KeyEvent::keyCodeToString` | generated `KEYCODE_*` name table | Android's names are a framework call |
-| Controls files' per-platform pad choice | `PlayerSetup`, `ControlsCarry`, `seen.txt` handling with item 4's `PlatformValues` | writes `device` | writes `linux.device` | each platform's pad identity (D10) |
 
 Shared-core share (an estimate from this design's file list): about 2,000 lines in about 16 shared files (about 1,400 moved from `:app`: `PadDevices` 163, `Controllers` 206, `NewPads` 46, `TriggerKeys` 89, `LidTouch` 90, `AxisPicker` 105, `PadCapture` 153, `Controls.kt` 235, and about 320 of `MainActivity`'s assignment and rumble code; plus about 600 new), against about 300 lines of Android adapters and about 1,800 lines of Linux reader, classifier, identity, translation, touch and rumble code, not counting the generated layout table. Roughly half shared, a tenth Android, two fifths Linux; the Linux share is large because Linux has no input framework to lean on.
 
@@ -59,8 +58,8 @@ Shared-core share (an estimate from this design's file list): about 2,000 lines 
 
 - The Linux input source: device discovery, classification, hotplug, merging nodes of one physical device, events, rumble, touch, keyboard, in `:linuxApp`.
 - Translation of Linux events into Android key and axis codes.
-- The Linux pad identity string, and how D10 applies to `all.json`, `games/*.json`, `seen.txt` and `sticks.xml`.
-- Shared logic moved out of Android types: pad rules (`PadDevices`, `NewPads`, `Controllers`' profiles and stick calibration), player assignment (`PadRoster`, from `MainActivity`), rumble routing, `TriggerKeys`, `LidTouch`, `AxisPicker`/`AxisRest`, the capture logic of `PadCapture`.
+- The Linux device identity string and the other device facts (name, IDs, classification, connect and disconnect events) that the separate controller binding work can use (§5).
+- Shared logic moved out of Android types: pad rules (`PadDevices`, `NewPads`, `Controllers`' profiles and the stick calibration rule, not its store), player assignment (`PadRoster`, from `MainActivity`), rumble routing, `TriggerKeys`, `LidTouch`, `AxisPicker`/`AxisRest`, the capture logic of `PadCapture`.
 - The shared UI input translator: key repeat, trigger-axis presses, stick and hat to D-pad, `KeyNormaliser` and `ControlBus`, focus-loss release, touch mode.
 - The JVM actuals of `rememberKeySender` and `rememberLeaveTouchMode`, and `InputNames.platformName` on Linux.
 - The Android changes these moves need, with an Android device check list.
@@ -73,6 +72,7 @@ Shared-core share (an estimate from this design's file list): about 2,000 lines 
 - Volume, power and lid switches as system actions: item 13 (this item delivers them as events).
 - The window token and back handling: item 6. Text entry and the on-screen keyboard: item 6.
 - thimsy-os's emulator definition, hotkey profile and Button Map reader: item 15. No Thimsy name or id appears in Joey64 code.
+- Controller binding: which pad each player uses and what is kept about pads for that (each player's `device` in `controls/all.json` and `games/*.json`, `controls/seen.txt`, `shared_prefs/sticks.xml` and the like), on either platform. Kristopher decided on 2026-12-21 that it is a platform-local system setting, not shared between Linux and Android and not on the SD card; separate controller binding work, on its own branch, designs it (§5).
 
 ## Proposed design
 
@@ -98,7 +98,7 @@ Why not SDL2's GameController layer, which the port design names (§7.4). Androi
 
 **Device ids** are process-unique integers, never reused, like Android's `InputDevice.getId()`.
 
-**Identity**, the string stored where Android stores the descriptor: `sdl:` followed by the 32-hex-digit GUID laid out as SDL 2.26 lays it out for Linux devices (bus, CRC-16 of the name, vendor, product, version, little-endian, driver bytes zero), then `/` and the kernel's unique id (`EVIOCGUNIQ`, a Bluetooth address or USB serial, reduced to `[0-9A-Za-z:._-]`, at most 64 characters) when the device has one, then `#2`, `#3` for a second identical device without a unique id, in connection order. Examples: `sdl:06000000485400000100000000000000` (a pad with no unique id) and `sdl:05000000c82d00001930000001000000/e4:17:d8:01:02:03`. The name is stored beside it, as Android stores `name`. Properties: stable across reconnects and reboots (no port path in it), the same for a pad seen raw or through a mirror that keeps its ids (`UinputSink.cpp:104-110`), and never equal to an Android descriptor (40 hex digits, no prefix). Two identical pads without serial numbers swap if they are plugged in the other order; Android's descriptor has the same limit for such pads (its nonce; open question 3).
+**Identity**, the string that plays the part of Android's descriptor: `sdl:` followed by the 32-hex-digit GUID laid out as SDL 2.26 lays it out for Linux devices (bus, CRC-16 of the name, vendor, product, version, little-endian, driver bytes zero), then `/` and the kernel's unique id (`EVIOCGUNIQ`, a Bluetooth address or USB serial, reduced to `[0-9A-Za-z:._-]`, at most 64 characters) when the device has one, then `#2`, `#3` for a second identical device without a unique id, in connection order. Examples: `sdl:06000000485400000100000000000000` (a pad with no unique id) and `sdl:05000000c82d00001930000001000000/e4:17:d8:01:02:03`. The name is reported beside it, as Android's `InputDevice.getName()`. Properties: stable across reconnects and reboots (no port path in it), the same for a pad seen raw or through a mirror that keeps its ids (`UinputSink.cpp:104-110`), and never equal to an Android descriptor (40 hex digits, no prefix). Two identical pads without serial numbers swap if they are plugged in the other order; Android's descriptor has the same limit for such pads (its nonce).
 
 ### 3. Translation into Android codes
 
@@ -132,24 +132,22 @@ class PadInfo(val id: Int, val identity: String, val name: String, val vendor: I
 ```
 
 - `PadRules.kt` from `PadDevices.kt`: `BUILT_IN_IDS` (`:18-30`) unchanged, `isPad`, `isBuiltIn` (`!external || builtInId && !passedOn`, `:41-42`), `noSticks`, `fixStickless`, `fixToggleFace(Once)`, `face`, `choiceFor`, `matches`, `layouts`, `autoSetup`, `firstSet`. Android builds `PadInfo` from `InputDevice` (`external = isExternal`, `identity = descriptor`, `hasKeys`, `getMotionRange`); Linux from the registry, with `external` true for USB and Bluetooth buses only. So Thimsy Gamepad (bus virtual) and a handheld's platform-bus pad are built in by the same formula; a USB-bus built-in pad is built in through the same ID table as on Android.
-- `PadProfiles.kt` from `Controllers.kt`: `Profile`, `KNOWN` (`:38-52`), `profile`, `faceRetroId`, `faceKey`, `faceSeenLine`, `StickCal`. The toggle read goes behind a seam, `LayoutToggle.isXbox(settingKey, xboxValue)`: Android reads `Settings.System` as today; Linux answers false, since a Linux firmware applies its own swap before Joey64 sees a code (thimsy-padd's ABXY Swap, `README.md:12-14`). Profiles marked `xboxPosition` by product id still apply on Linux.
+- `PadProfiles.kt` from `Controllers.kt`: `Profile`, `KNOWN` (`:38-52`), `profile`, `faceRetroId`, `faceKey`, `faceSeenLine`, and `StickCal`'s rule (`Controllers.kt:177-205`; it already takes its store and key from the caller). Which store and key a calibration is kept under is controller binding work (§5): on Android the caller keeps passing `sticks.xml` and the descriptor as today (`MainActivity.kt:5238`); this item gives Linux no calibration store. The toggle read goes behind a seam, `LayoutToggle.isXbox(settingKey, xboxValue)`: Android reads `Settings.System` as today; Linux answers false, since a Linux firmware applies its own swap before Joey64 sees a code (thimsy-padd's ABXY Swap, `README.md:12-14`). Profiles marked `xboxPosition` by product id still apply on Linux.
 - `NewPads.kt` (`cardFor`, `answer`) and `AxisPicker`/`AxisRest` over `PadInfo` and `PadKey` constants; `TriggerKeys` core and `LidTouch`'s rule as they are (both already pure apart from constants).
 - `PadCaptureLogic.kt` from `PadCapture.kt:25-78`: `swallowRelease`, `keyInput` (with `faceKey`), `hatInput`, `feed`, `note`, `picker` over the shared events.
-- `PadRoster.kt`, the player assignment from `MainActivity`, as decisions without side effects. State: device-to-player map, names, Not now this play, on built-in, left out, on touch, the disconnect queue, unplugged ports, the waiting player, the built-in-for player. Calls: `playerFor(info)` (`:4841`), `claimFreePlayer(info, context)` answering `Player(p)`, `AskCard` or `NoPlayer` (`:4868`), `gone(id)` answering `Nothing`, `Queued` or `Pause(p, name)` (`:4972`), `back(info)` (`:5014`), `connected(info)` (`:5061`), `atStart(pads)` (`:5082`). The context carries what `MainActivity` reads (game loaded, quitting, overlay up, netplay room, cards off at start, ask setting). Item 9 makes the game controller call it and shows the cards.
+- `PadRoster.kt`, the player assignment from `MainActivity`, as decisions without side effects. State: device-to-player map, names, Not now this play, on built-in, left out, on touch, the disconnect queue, unplugged ports, the waiting player, the built-in-for player. Calls: `playerFor(info)` (`:4841`), `claimFreePlayer(info, context)` answering `Player(p)`, `AskCard` or `NoPlayer` (`:4868`), `gone(id)` answering `Nothing`, `Queued` or `Pause(p, name)` (`:4972`), `back(info)` (`:5014`), `connected(info)` (`:5061`), `atStart(pads)` (`:5082`). The context carries what `MainActivity` reads (game loaded, quitting, overlay up, netplay room, cards off at start, ask setting). Whether a pad was seen before and which pad a player's saved choice names are inputs it is given, not values it stores: where they are kept is the controller binding work's (§5). Item 9 makes the game controller call it and shows the cards.
 - `ConnectedPads.kt`, the connected-device list as a `StateFlow<List<PadInfo>>` with added and removed events. Android registers one `InputDeviceListener` in its adapter; Linux feeds it from the registry. Today four places register their own listener (`TvPopups.kt:40-49`, `NewControllerPopup.kt:100-114`, `LauncherActivity.kt:140-145, 245` for the input trace, `MainActivity.kt:3137`); the needs-a-controller and new-controller popups read `ConnectedPads` when items 7 and 8 move them, and the game's listener when item 9 moves it, so one shared list serves both platforms in place of a Linux-only device list.
 - `RumbleRouter.kt` from `vibratorFor`/`setRumbling` (`MainActivity.kt:480-519`): Off shakes nothing, This device the device's motor, otherwise the player's pads (last used first), then a connected pad matching the player's choice, then the device's motor for the built-in player (or player 1 when none has the built-in controls). Over a `Vibrators` seam: `pad(deviceId)`, `device()`, each with `hasAmplitudeControl`, `vibrate(ms, amplitude)` and `cancel()`.
 
 The Android adapters (`InputDevice` to `PadInfo`, `Settings.System` toggle, `Vibrator`) stay in `app`; `PadDevices`, `Controllers` and `NewPads` keep their names as thin wrappers until their callers move.
 
-### 5. Pad identity in the controls files (D10)
+### 5. Controller binding (not in this design)
 
-Mappings travel; which pad a player has is each platform's own. Using item 4's per-platform rule (a `"linux"` object holding Linux's values, Android's keys unchanged, every whole-object writer keeping the other platform's part):
+Kristopher decided on 2026-12-21: "The controller binding should not be shared between Linux and Android. Some of the system settings don't live on the SD card, and that should be one of them. So let's not account for it in the design." and "The work going on in the controller binding branch, leave it alone."
 
-- `all.json` and `games/*.json`: each player's `device` stays Android's; Linux writes `"linux": {"device": {"kind": "builtin" | "none" | "pad", "descriptor": "<identity>", "name": "<name>"}}`, the same object shape in its own place. `PlayerSetup` keeps the other platform's `device` through edits (item 4's `PlatformValues`). Buttons, extras, stick, dead zone, feel, latch, macros, turbo, rumble settings and the hold for C stay shared keys: they are the mapping.
-- Reading on Linux when a player has no `linux.device` (a file from Android): `builtin` and `none` carry over; an Android pad reads as None, so the first pad that connects on Linux gets the new controller card or the first free player as on Android (open question 2).
-- `ControlsCarry` (`shared/.../controls/ControlsCarry.kt:13, 17-20`) reads the current platform's device kind when it decides which slots keep this device's built-in setup. A copy from Android is always "another model" on Linux (`otherModel`, `:67`), so built-in slots keep Linux's own setup, as between two Android models.
-- `seen.txt`: Linux identities and Android descriptors share the file without collision (different shapes); each platform's `padSeen` matches only its own. It is already in the settings copy's device-only list for removals (`saves/SettingsMirror.kt:91`).
-- `shared_prefs/sticks.xml`: keys `<identity>:<stick>:<dir>`; Linux keys never equal Android's.
+Controller binding is which pad each player uses and what is kept about pads for that: on Android each player's `device` in `controls/all.json` and `controls/games/*.json` (`ControlsModel.kt:104-111`, `:213-215`), `controls/seen.txt` (`ControlsStore.kt:37-68`), the stick calibration in `shared_prefs/sticks.xml` (`MainActivity.kt:5238`) and the like. It is a platform-local system setting: each platform keeps its own in its own app storage, off the SD card and the data folder, and neither platform reads the other's. Separate controller binding work, on its own branch, designs it, including which files and keys count as bindings and how they are kept out of what travels on the card. This design does not design it: no per-platform values for bindings, no reading of Android's bindings on Linux, and no Linux storage for them.
+
+What this item provides is the device facts that work can use, without deciding how they are stored: each device's identity string (§2), name, vendor, product and version, bus, built-in or external and pad, keyboard or touchscreen class (§2, §4's `PadInfo`), and connect and disconnect events (§7, `ConnectedPads`). The mappings in the controls files (buttons, D-pad and C, stick, dead zone, feel, Tap to hold, macros, turbo, rumble settings, the hold for C) stay shared keys and mean the same buttons on both platforms, because both platforms hand shared code Android's codes (§3).
 
 ### 6. The shared UI input translator
 
@@ -168,7 +166,7 @@ On Android the same translator replaces `KeyNormaliser`'s Android form and the t
 
 ### 7. Hotplug
 
-`inotify` on `/dev/input` (create, attribute change, delete). A new node is opened when readable (retrying up to 1 s while the device manager sets permissions), classified, merged, and announced after the same 400 ms settle Android uses for AYN's short-lived copies (`NewPads.kt:17`, `MainActivity.kt:4963-4967`). A read error `ENODEV` or a delete closes the node at once and announces removal immediately, as `onInputDeviceRemoved` does. A device announced while a game runs reaches `PadRoster.connected` (item 9 shows the card); one removed reaches `PadRoster.gone`.
+`inotify` on `/dev/input` (create, attribute change, delete). A new node is opened when readable (retrying up to 1 s while the device manager sets permissions), classified, merged, and announced after the same 400 ms settle Android uses for AYN's short-lived copies (`NewPads.kt:17`, `MainActivity.kt:4963-4967`). A read error `ENODEV` or a delete closes the node at once and announces removal immediately, as `onInputDeviceRemoved` does. Each announcement is logged with the device's identity, name, bus, vendor, product, version and class, as Android's pad line names a pad (`Controllers.kt:103-138`). A device announced while a game runs reaches `PadRoster.connected` (item 9 shows the card); one removed reaches `PadRoster.gone`.
 
 ### 8. Touch
 
@@ -187,14 +185,13 @@ A keyboard is a device like any other: its keys arrive translated by `Generic.kl
 Moves and adapters only; Android's behaviour and files are unchanged:
 
 1. `PadDevices`, `Controllers` (minus the `Settings.System` read), `NewPads`, `TriggerKeys` core, `LidTouch` rule, `AxisPicker`/`AxisRest`, `PadCapture`'s logic, `Controls.kt` and `KeyNormaliser` to shared code; Android adapters for `InputDevice`, `KeyEvent`, `MotionEvent`, `Handler`, `Vibrator`.
-2. `PlayerSetup` keeps a player's `"linux"` object (item 4's mechanism, applied to `device`).
-3. `LauncherActivity`, `JoeyDialog` and `MainActivity` call the shared code through the adapters. `MainActivity`'s assignment code moves onto `PadRoster` in item 9, not here.
+2. `LauncherActivity`, `JoeyDialog` and `MainActivity` call the shared code through the adapters. `MainActivity`'s assignment code moves onto `PadRoster` in item 9, not here.
 
 ## Dependencies
 
 - PR 1: `PadKey`/`PadAxis`, the controls model and store, `InputNames`.
 - Item 1: `:linuxApp`, its JNI shim, the shell thread and clock, the scene's key, pointer and input-mode entry points, and the display transform.
-- Item 4: `PlatformValues` (the `"linux"` object), `KeyValueStore` for `sticks.xml`.
+- Item 4: `Platform.install`, which sets `InputNames.platformName` (04 §1).
 - Items that use this: 6 (popup hooks, text entry, `PadKeyEvent`), 7 (`ConnectedPads` for the needs-a-controller popup), 8 (Controls screens and capture composables), 9 (game input and `PadRoster`), 10 (touch controls), 13 (system keys, lid switch), 14 (`/dev/input` access in the capability probe).
 - thimsy-os facts for the device checks: Thimsy Gamepad and its mirrors (`thimsy-padd/README.md:3-4, 12-14, 61-62`; `UinputSink.cpp:104-110`; `Mappings.cpp:85-90`), Thimsy Keys (`PadSpec.h:29`).
 
@@ -214,10 +211,9 @@ Moves and adapters only; Android's behaviour and files are unchanged:
 Shared tests (`shared/src/jvmTest/kotlin/com/joeysretro/joey64/...`), dev-machine runnable with `./gradlew :shared:jvmTest`:
 
 - `controls/PadRulesTest`: `PadDevicesTest`'s cases over `PadInfo`; the built-in formula for bus virtual, platform bus, USB with a listed ID, USB with a passed-on name; `autoSetup` and `firstSet` equal today's results for each fake device.
-- `controls/PadRosterTest`: a pad never seen takes the first player with None and is marked seen; a seen pad stays unused; the built-in pad plays only as the built-in player; Not now holds for this play; two disconnects queue; a pad's return resumes its player; a phone without a built-in pad gives the first pad the built-in player; the netplay room never asks.
+- `controls/PadRosterTest`, with whether a pad was seen before given as input: a pad not seen before takes the first player with None; a pad seen before stays unused; the built-in pad plays only as the built-in player; Not now holds for this play; two disconnects queue; a pad's return resumes its player; a phone without a built-in pad gives the first pad the built-in player; the netplay room never asks.
 - `controls/ConnectedPadsTest`: added and removed events update the list once each; a device that changes is replaced, not doubled; a listener added late sees the current list.
 - `controls/RumbleRouterTest`: each `RumbleOn` value, last-used pad first, fallback to the device for the built-in player and for player 1.
-- `controls/PlayerDevicePlatformTest`: an Android `all.json` read on Linux (builtin and none carried, pad as None); Linux edits keep Android's `device`; Android edits keep `linux.device`; `ControlsCarry` uses the current platform's kinds; a mixed `seen.txt`.
 - `launcher/controls/UiInputTest`, synthetic events in, key events and `Control`s out: A acts on release only after its press; B is Back; Start is Options; L2/R2 page and repeat at 400 then 160 ms; a held D-pad repeats, only the last key; a stick past half reach moves once then repeats, a hat the same; a trigger axis presses L2 once and its key does not press again; focus loss cancels held keys and A's later release does nothing; a gamepad press leaves touch mode before the release; a capture hook takes a stick push only after rest, through `AxisPicker`.
 - `controls/TriggerKeysTest`, `LidTouchTest`, `AxisPickerTest`: moved from `app/src/test/.../controls/` unchanged.
 
@@ -238,14 +234,13 @@ On the RG ARC-D and ARC-S with thimsy-os:
 1. First start: the built-in pad moves through the launcher with no setup; A acts on release; B goes back; Start opens options; L1/R1 change tabs.
 2. Holding the D-pad repeats; the left stick moves focus and repeats; L2/R2 page and repeat while held.
 3. Controls shows player 1 as Built-in controls, Auto mapped by position (bottom button is N64 A); with ABXY Swap on in the firmware, the same physical buttons stay N64 A and B in game (item 9 for the game half).
-4. A USB pad plugged in: announced once after settling; unplugged and plugged into another port: the same identity in `seen.txt`; through a firmware mirror (padd restarted): still the same identity.
+4. A USB pad plugged in: announced once after settling; unplugged and plugged into another port: the same identity in the line `EvdevDevices` logs when it announces a device; through a firmware mirror (padd restarted): still the same identity.
 5. A Bluetooth pad pairs and is announced; its identity carries its address.
 6. Rumble: a Rumble Pak game shakes the external pad for its player and the device for the built-in player (ARC motor), stopping when the game stops it.
 7. ARC-D: taps, scrolling and long presses in the launcher land where the finger is, in each panel rotation the shell supports.
 8. A USB keyboard navigates; Escape goes back; F-keys reach the hotkey layer (with the firmware's hotkey keys too).
 9. Volume keys change the volume (item 13) and never press anything in the launcher.
 10. Suspend with a button held, resume: nothing stays pressed.
-11. A card whose `controls/all.json` came from an Android device: on Linux the built-in player is kept and Android's pads read as None; after a change on Linux and the card back in the Android device, Android's players are unchanged.
 
 ### Android device checks
 
@@ -258,27 +253,24 @@ On the Thor, the Odin 2 Portal, a Retroid Pocket 5 and the RG477M (the devices t
 - A5. Rumble per player, Rumble on This device and Off, Rumble strength on a motor with amplitude control.
 - A6. Xbox/Nintendo toggle flipped mid-game on the RG477M and the AYN pad: the same physical button stays N64 A.
 - A7. The Thor's lid closing over the library does not start a game.
-- A8. Stick calibration carries over the update (same `sticks.xml` keys).
-- A9. An `all.json` with a hand-added player `"linux"` object keeps it after a change in Controls and after a backup and restore.
+- A8. Stick calibration saved before the update still applies after it (Android's own `sticks.xml`, read by the caller as today).
 
 ## Acceptance criteria
 
 - [ ] `:linuxApp` reads pads, keyboards and touchscreens from `/dev/input` with no SDL input events used, and never grabs a device.
 - [ ] Every key and axis code reaching shared code on Linux comes from AOSP's layout files by Android's lookup order, plus the documented gamepad.rst axis rule; the generated table has a test.
-- [ ] Linux pad identities have the documented `sdl:` form and are stored in `linux.device`, `seen.txt` and `sticks.xml` without touching Android's values; the round-trip test passes both ways.
+- [ ] Linux device identities have the documented `sdl:` form and are reported with each device's name, IDs, bus and class and its connect and disconnect events; this item adds no reader or writer of controller bindings (a player's `device`, `seen.txt`, `sticks.xml`) on Linux, and nothing on Linux reads Android's.
 - [ ] `PadRules`, `PadProfiles`, `NewPads`, `ConnectedPads`, `PadRoster`, `RumbleRouter`, `TriggerKeys`, `LidTouch`, `AxisPicker`, `PadCaptureLogic`, `Controls`/`ControlBus` and `KeyNormaliser` are shared code with no Android import; the Android app uses them through adapters.
 - [ ] `rememberKeySender`, `rememberLeaveTouchMode` and `InputNames.platformName` have Linux actuals.
-- [ ] Host tests pass; device checks 1-11 pass on both ARC models (7 on the ARC-D only); CI passes; Android checks A1-A9 are recorded when run (plan open question 5: CI is the merge bar).
+- [ ] Host tests pass; device checks 1-10 pass on both ARC models (7 on the ARC-D only); CI passes; Android checks A1-A8 are recorded when run (plan open question 5: CI is the merge bar).
 
 ## Success criteria
 
 - A player picks up a Linux handheld and moves through Joey64 with its own buttons, with the feel of the Android build: same repeat, same paging, same A and B.
 - Any pad that Auto maps on Android Auto maps the same way on Linux, and a setup made on one platform plays the same buttons on the other.
-- Moving a card between an Android and a Linux device never loses either platform's player-to-pad choices.
+- The device facts item 5 reports are enough for the separate controller binding work to name a pad across reconnects and reboots, with no change to item 5.
 
 ## Open questions
 
 1. **Where pad events come from.** Decided by Kristopher on 2026-12-21: (b), every pad read from the kernel and translated with Android's key layout rules, with SDL2 used for video only. `PadTable`'s rows, the face-code profiles, `PadRules` and every saved setup are written against Android's codes for kernel events (`AutoMap.kt:171-172`, `Controllers.kt:25-37`), so they run unchanged on both platforms, and the Linux-only code is the reader, the classifier and merger, and a generated layout table. This amends the port design's choice of SDL2's GameController (§4.4 item 5, §7.4). The option not taken was (a), SDL2 GameController with SDL's mapping database, which would have given Linux its own button tables and left pads SDL has no mapping for without input.
-2. **A player whose Android setting is an external pad, read on Linux.** Options: (a) read as None until a pad is given to that player on Linux (the first new pad is asked about or takes the first free player); (b) give the player a connected Linux pad whose name equals the Android pad's name. Default: (a), as Android treats a descriptor it does not know. Recommendation: (a), since names are shared by different pads and a wrong guess sends input to the wrong player.
-3. **Two identical pads without serial numbers.** Options: (a) told apart by connection order (`#2`), so they may swap players after a replug, as Android's descriptors for such pads can; (b) told apart by USB port, so they swap when moved between ports. Default: (a), Android's behaviour. Recommendation: (a), because Bluetooth pads have no fixed port and most pads have a unique id anyway.
-4. **Key repeat and stick navigation on Android.** §6's stages 3 (key repeat) and 4 (stick and hat to D-pad) are shared code, but on Android the adapter skips them because Android's framework already does both before Joey64 sees an event. Options: (a) Android keeps the framework's repeat and stick navigation, and the shared stages run on Linux only; (b) Android runs the shared stages too: its adapter drops the framework's repeated key events (`repeatCount > 0`) and consumes stick and hat motion before the framework turns it into focus moves, and the repeat timing comes in through a timing hook (Android: `ViewConfiguration`'s long-press timeout, so a user's accessibility setting still counts; Linux: the pinned values). Default: (a), Android unchanged. Recommendation: (b), so one tested implementation gives the same feel on both platforms, checked by A1's `InputTrace` comparison before and after on each Android device (Kristopher's rule of 2026-12-21: keep reusable code in a shared core).
+2. **Key repeat and stick navigation on Android.** §6's stages 3 (key repeat) and 4 (stick and hat to D-pad) are shared code, but on Android the adapter skips them because Android's framework already does both before Joey64 sees an event. Options: (a) Android keeps the framework's repeat and stick navigation, and the shared stages run on Linux only; (b) Android runs the shared stages too: its adapter drops the framework's repeated key events (`repeatCount > 0`) and consumes stick and hat motion before the framework turns it into focus moves, and the repeat timing comes in through a timing hook (Android: `ViewConfiguration`'s long-press timeout, so a user's accessibility setting still counts; Linux: the pinned values). Default: (a), Android unchanged. Recommendation: (b), so one tested implementation gives the same feel on both platforms, checked by A1's `InputTrace` comparison before and after on each Android device (Kristopher's rule of 2026-12-21: keep reusable code in a shared core).
