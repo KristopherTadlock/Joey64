@@ -1,0 +1,305 @@
+# Joey64 on Linux: the port plan after PR 1
+
+> Design only. Item 0 of 15 in the Linux port stack. No code in this PR.
+> Base: `refactor/shared-architecture` (PR #1) at `73097018`. Every later
+> item is its own draft PR stacked on this one, holding one design doc.
+
+## Problem
+
+`docs/linux-port-design.md` (the "port design") plans the Linux work as one
+PR 2 stacked on PR 1 (§8, "PR 2 — Linux handheld target"). PR 1 has since
+landed its refactor (`:shared`, seams, resource ids, logic and theme moves),
+and its own appendix records what it did not do: "Screens mostly stay in
+`:app` for now", and "the design's other seams (picked folder, pad identity,
+app dirs, build info, credential store) arrive with PR 2's shell"
+(`docs/linux-port-design.md`, "Appendix: PR 1 implementation notes").
+
+What is left is far larger than one reviewable PR. Measured on
+`refactor/shared-architecture` at `73097018`:
+
+| Area | Still Android-only | Already shared |
+|---|---|---|
+| Launcher UI | 102 files, about 30,600 lines under `app/.../launcher/` (every screen, popup and the popup host `JoeyDialog`) | theme, focus, `Rail`, buttons, `ControllerTextField`, `SetupPage`, the `SettingsTab` enum |
+| Game screen | `MainActivity.kt` (6,051 lines), `GameOverlay`, `StatsOverlay`, `NetChip`, `TouchLayer`, `PauseScreens.kt`, `InGamePopups.kt`, `RestartActivity` | `PlayerInput`, hotkey model, touch model, stats text, state format, slot dates |
+| Native host | `app/src/main/cpp`, 19,775 lines of C++ built only by the NDK; 97 `Java_..._NativeBridge_*` entry points, AAudio, `ANativeWindow`, `android/log.h` | none (not moved, decision D11) |
+| Feature logic | RA bridge and HTTP, netplay rooms and LAN beacons, box art loaders, updater, reports sender, texture-pack service, speech models | settings models and stores, `LibraryDb` over `SqlExecutor`, ROM reading, importers, ScreenScraper client, `DataFeed`, `GpuRules` |
+| Seams | picked folder, app dirs, pad identity, pickers, platform services, lifecycle/back, image codec, build info, credential store: not present | `KeyValueStore`, `SqlExecutor`, `BundledAssets`, `Clipboard`, `ShareService`, `UrlOpener`, resource accessors, `PlatformUi` (JVM stubs) |
+
+Counts: `app/src/main/java` holds 208 Kotlin files (61,084 lines); the
+`:shared` main source sets hold 120. Evidence for each row is in the item
+that ports it.
+
+## Goal
+
+Joey64 runs on Linux handhelds with every feature, screen, menu and
+behaviour it has on Android, as the port design's §3.2 matrix states, built
+from the same shared code, with the exceptions the owner already decided
+(D6: no bundled GPU drivers or driver trial, updater notify-only, no
+RAOfflineProxy; touch controls kept). The work is split into items small
+enough to review, each with a design a reviewer can hold the
+implementation to.
+
+## Shared core first
+
+Kristopher's rule for this port (2026-12-21): "try to keep as much reusable
+code in a core implementation between Android and Linux as you can." Every
+item is shaped by it:
+
+- **One shared core, two thin platform layers.** Logic, models, screens and
+  game-session behaviour live in `:shared` (`commonMain` for seam
+  interfaces and pure models, `jvmCommonMain` for the rest). The Android
+  layer is `shared/src/androidMain` plus the `:app` shell; the Linux layer
+  is `shared/src/jvmMain` plus `:linuxApp`. A platform layer holds only what
+  calls an operating-system API: windows and surfaces, input events, audio
+  devices, storage access, pickers, system services.
+- **The native host is one portable core.** `app/src/main/cpp` stays one
+  source tree (D11). The portable part (libretro frontend, renderers' post
+  passes, rewind, states, netplay, achievements, audio ring and resampler)
+  builds for both platforms; per-platform files are small and chosen by
+  CMake (logging sink, surface creation, audio device, microphone).
+- **Moving beats copying.** Where Linux needs something that exists only in
+  `:app` today, the item moves it into `:shared` behind a seam, so Android
+  runs the same code, rather than writing a Linux copy. Where an Android
+  component draws with Views or Canvas and Linux needs a Compose version,
+  the recommendation is that Android switches to the shared Compose one,
+  with Android device checks (open question 5).
+- **Each doc shows the split.** Every item has a "Shared core and platform
+  layers" section: a table of each piece, what is shared, what each
+  platform layer holds, and why that part cannot be shared.
+
+## How the plan follows the SeedlessDS port
+
+The SeedlessDS port is the model for structure, not for the UI runtime:
+
+- **Where code lives.** As Kristopher decided for SeedlessDS (thimsy-os
+  #138: "all SeedlessDS Linux code ... lives in the owner's fork, and
+  thimsy-os only packages the build"), all Joey64 Linux code lives in this
+  fork. thimsy-os gets only a package, an emulator definition, a hotkey
+  profile and Nano's path seams (item 15).
+- **Android is the reference.** "Where Android has a defined behaviour,
+  Linux matches it" (#142's owner decision). Each item names the Android
+  source it matches and the files Android writes, so a card moved between
+  an Android device and a Linux device keeps its data (port design D7).
+- **Doc shape.** Every item uses the shape of thimsy-os's
+  `docs/linux/design/parity-*.md`: Problem with file evidence, Goal, Scope,
+  Not in scope, Proposed design, Dependencies, Risks, Testing (host and
+  device), Acceptance criteria, Success criteria, Open questions with a
+  default and a recommendation.
+- **Platform model.** SeedlessDS's fork design keeps a KMP `:shared` UI on
+  a JVM shell with a measured scaling prototype first (SeedlessDS
+  `docs/linux-port-design.md` §5, D2). Joey64's port design decided the
+  same (D1, D3, D12), so item 1 is that prototype. thimsy-os's SeedlessDS
+  items (#138, #142) chose a native C frontend with Dear ImGui screens
+  instead; that difference is open question 1.
+
+## The items
+
+Each item is one draft PR. Its branch is `linux/NN-name`, stacked on the
+previous item's branch, and its doc is `docs/linux/design/NN-name.md`.
+
+| # | Item | What it builds | Needs |
+|---|---|---|---|
+| 0 | This plan | the index, the order, the open questions | PR 1 |
+| 1 | Shell proof | `:linuxApp`, the SDL2/KMS shell, the shared Compose UI drawn by Skia on GLES, pad navigation, JVM configuration, measurements on real handhelds. A gate for everything after it | 0 |
+| 2 | Native host on Linux | `app/src/main/cpp` built for aarch64 Linux: CMake platform split, logging shim, surface-handle type, SDL2 audio backend, JNI loading from the JVM, host tests, a fork CI job | 1 |
+| 3 | Game mode | the process model (re-exec into game mode, restart, crash guard), Vulkan and GLES surfaces on KMS, the UI overlay texture in both renderers, presentation timing, suspend and resume | 1, 2 |
+| 4 | Platform actuals | JVM actuals: plain-path storage and the picked-folder seam, app dirs, `KeyValueStore` writing Android's XML, DataStore paths, JDBC SQLite, credential store, build info, image codec, bundled assets, log sink, clipboard/share/URL | 1 |
+| 5 | Input | SDL2 pads and evdev fallback, pad identity, the shared UI input translator, hotplug, built-in pad tables, rumble, touch as pointer, keyboard | 1, 4 |
+| 6 | UI foundation | the popup host without Android windows, back and lifecycle seams, ViewModel replacement, the in-app on-screen keyboard, the folder and file browser | 4, 5 |
+| 7 | Library screens | library grid, search, collections, per-game pages, first run, imports, BIOS and box art, moved to shared code with their models | 6 |
+| 8 | Settings and Controls | every Settings tab and the Controls pages in shared code, with the table of Android-only rows hidden on Linux | 6, 7 |
+| 9 | Game session | `MainActivity`'s game logic as a shared controller: start, restart, quit and Continue on Play, states and recovery, hotkey dispatch, settings to native, netplay and RA in game | 3, 5 |
+| 10 | In-game UI | pause menu, pop-ups, badges, stats overlay, net chip, held picture, touch controls and their editor, drawn through item 3's overlay | 6, 9 |
+| 11 | Video | renderer Auto for Linux, `GpuRules` Linux profile, shaders and librashader, texture-pack conversion helper, pipeline warm-up, previews, rotation and refresh | 3, 8 |
+| 12 | Online | RetroAchievements, netplay rooms and LAN discovery, box art and data feed, cheat lists, reports and logs, state requests, updater notify-only | 4, 9 |
+| 13 | System services | audio settings, VRU microphone and models, battery, brightness, volume keys, power and lid, thermal, language, theme, docked display | 3, 4 |
+| 14 | Packaging | `joey64 <rom>` CLI, exit codes, the tarball with a trimmed JRE, capability probe and tiers, licences, README, the walked parity checklist | all above |
+| 15 | thimsy-os integration | the matching thimsy-os PRs: Buildroot package, emulator definition, hotkey profile, first-run seed, path seams, Button Map reader, BIOS slot | 14 |
+
+Order reasoning: item 1 decides whether the JVM shell scales (port design
+§4.1), so nothing is built on it before it passes. Items 2 to 5 are
+platform plumbing that adds files and changes no shared behaviour. Items 6
+to 10 move Android code into `:shared`, which changes the Android build and
+so carries an Android device check list each. Items 11 to 13 fill in
+feature rows. Items 14 and 15 ship it.
+
+## Parity map
+
+Every row of the port design's §3.2 matrix, and every screen and menu found
+in the inventory, has one owning item:
+
+| Feature (port design §3.2 and inventory) | Item |
+|---|---|
+| Library grid, letter rail, search, filters, sort, favourites, collections, version folding, hidden games | 7 |
+| Per-game pages: game settings, saves, screenshots, cheats, achievements; game options popup | 7, 8 |
+| First run, data folder, RetroArch and M64Plus FZ import, Transfer Pak write-back | 7 |
+| BIOS and 64DD IPL by MD5 | 7 |
+| Box art: ScreenScraper, Joey64 covers, own image, mirror | 7 (screens), 12 (network) |
+| Settings tabs: Appearance, Video, Emulation, Audio, On-screen, Saves, Library, RetroAchievements, About; settings search; reset | 8 |
+| Controls: players 1-4, hotkeys, connecting, profiles, auto map, stick feel, tap to hold, turbo, macros, paks | 8 (screens), 5 (input) |
+| Touch controls and editor | 10 (in game), 8 (settings page), 5 (touch input) |
+| Text entry (search, sign-in, cheat codes, names, room codes) | 6 |
+| Folder and file picking | 6 (browser), 4 (seam) |
+| parallel-RDP (Vulkan), GLideN64 (GLES) | 3, 11 |
+| GPU drivers, driver trial, speed check | 11 (hidden on Linux, D6) |
+| Texture packs and background conversion | 11 |
+| Shaders, `.slangp`, sides, overlays, look, colour, sharpening, crop, trim | 11 |
+| Pause menu and every sub-page | 10 |
+| In-game pop-ups, challenge badges, stats overlay, net chip, held picture | 10 |
+| Hotkeys and their dispatch, fast-forward, slow motion, rewind, frame advance | 9 |
+| States, quit save, recovery, Continue on Play, undo | 9 |
+| Restart flows (settings, Hardcore, trial), one game per process | 3, 9 |
+| Cheats in game, GameShark button | 9, 10 |
+| RetroAchievements, hardcore, offline unlocks, leaderboards, unlock sounds | 12, 9 |
+| Netplay rooms, LAN discovery, UPnP and NAT-PMP, rollback | 12, 2 (native) |
+| Emulation and audio settings | 8, 13 |
+| VRU voice | 13 |
+| Recovery, save backups, full backup and restore, data folder moves | 7, 4 |
+| Updater (notify-only, D6) | 12 |
+| Opt-in reports, share logs, state requests | 12 |
+| About, licences, credits, device info | 8, 14 |
+| Language, theme, docked/TV layout | 13 |
+| Frontend launches (`joey64 <rom>`) | 14 |
+| Battery, brightness, volume, suspend, lid, Wi-Fi state, thermal stats | 13 |
+| Packaging, capability probe, tiers | 14 |
+| thimsy-os package and Nano integration | 15 |
+
+## Decisions carried forward
+
+The port design's D1 to D12 (resolved 2026-12-19) hold for every item:
+handhelds first (D1), any core by path with a stock core bundled (D2),
+Compose composited over the game (D3), `strings.xml` canonical (D4), Linux
+parity exceptions (D6), identical data-folder layout with per-platform
+folder references (D7), nothing sent upstream until Kristopher says so
+(D8), tarball first (D9), mappings carried over and pad bindings per
+platform (D10), host stays in `app/src/main/cpp` (D11), no hardware floor
+(D12). Three facts from PR 1 shape the items:
+
+- Key and axis codes are Android's numbers on every platform
+  (`shared/src/commonMain/.../platform/PadKeys.kt`: "each shell translates
+  its own events into these codes"). Saved controls JSON and hotkeys are
+  therefore the same file on both platforms; only pad identity differs.
+- Resource ids are typed and platform-neutral (`Str`, `Plurals`,
+  `Drawables`, `FontRes`), with JVM resources generated from `res/values*`.
+- The JVM target compiles but has stub actuals (`PlatformUiJvm.kt`,
+  `resPainter` draws nothing). Items 4 and 6 replace each stub.
+
+## The thimsy-os facts the items design for
+
+The first Linux devices are thimsy-os's RG ARC-D and ARC-S (RK3566,
+Mali-G52):
+
+- Vulkan is off on RK3566 (`docs/linux/DECISIONS.md` D11;
+  `linux/configs/fragments/gpu-panfrost.fragment`: "GLES, no Vulkan on
+  Bifrost"). So on these devices Joey64 renders with GLideN64 on Panfrost
+  GLES only. parallel-RDP stays designed for devices with a Vulkan driver.
+  See open question 2.
+- The ARC-S has 1 GB of RAM and is a low-memory device (one app at a time
+  at 1.3 GB or less). This is where item 1's measurements matter most.
+- On Android, Joey64 is installed only in the Medium and Heavy profiles
+  (thimsy-os `OWNER_DECISIONS_45.md` joey64def-1); Light has no N64
+  emulator. Linux images build the light profile now. See open question 3.
+
+## Not in scope
+
+- Implementation. Each PR holds its design doc only, as Kristopher asked on
+  2026-12-21. Code is a later decision, item by item.
+- PR 1's own open items (upstream's 9 newer commits and two conflicts,
+  `verify.sh`, the two skipped tests, the coroutines pin, the description's
+  string count). They are PR 1's to fix; this stack rebases when PR 1's head
+  moves.
+- Upstream contact (D8) and a desktop Linux target (D1).
+
+## Dependencies
+
+- PR #1 (`refactor/shared-architecture`): every item is based on it.
+- thimsy-os: D11 (no Vulkan on RK3566), the low-memory rule, the light
+  profile, and the SeedlessDS items #138 and #142 for the integration shape.
+
+## Risks
+
+- **Stack depth.** Sixteen stacked branches rebase together whenever PR 1
+  moves. Each branch holds one new file, so a rebase cannot conflict.
+- **Android churn.** Items 6 to 10 move screens and game logic into
+  `:shared`; PR 1 held them back because they "cannot be verified without a
+  device". Each of those items lists the Android device checks it owes.
+- **The JVM on 1 GB.** If item 1 shows the shell cannot scale to the ARC-S,
+  items 6 to 10 change shape (open question 1).
+
+## Testing
+
+This PR is a document. Its check is that every §3.2 row and every screen in
+the inventory has exactly one owning item (the parity map above), and that
+each later doc carries host tests, device checks and acceptance criteria.
+
+## Acceptance criteria
+
+- [ ] The 16 items exist as draft PRs on this fork, stacked in the order
+      above, each holding only its design doc.
+- [ ] Every row of the port design's §3.2 matrix maps to an item.
+- [ ] Every open question below is answered or deferred by Kristopher
+      before the item that depends on it is implemented.
+
+## Success criteria
+
+- A reviewer can take any one item and implement it from its doc without
+  reading the others, apart from the dependencies it names.
+- When item 14 walks the parity checklist, every row is "same", "Linux way"
+  with its reason, or a decided exception. None is silently missing.
+
+## Open questions
+
+Each later doc repeats the question that is its own, with options.
+
+1. **The UI runtime on 1 GB.** Joey64's port design runs the shared Compose
+   UI on a JVM shell (D3, D12). thimsy-os's SeedlessDS items chose a native
+   C frontend with Dear ImGui screens for the same 1 GB ARC-S. Options:
+   (a) the JVM shell as decided, with item 1 measuring it on the ARC-S and
+   the port design's §4.1 criterion deciding a fallback; (b) a native shell
+   for Joey64 now, like SeedlessDS on thimsy-os, which drops the shared
+   Compose UI on Linux. Default: (a). Recommendation: (a), since it is
+   already decided and only (a) keeps one UI for both platforms; item 1
+   gives the numbers that would justify (b).
+2. **Vulkan on RK3566.** thimsy-os keeps Vulkan off there (D11), so the ARC
+   gets GLideN64 only, while Android on the same chip runs parallel-RDP
+   (`GpuRules.littleCoresOnly` gives it parallel-RDP since 2026-11-22).
+   Options: (a) GLideN64 on the ARC, parallel-RDP wherever a Vulkan driver
+   exists; (b) ask thimsy-os to ship PanVK for Joey64. Default: (a).
+   Recommendation: (a) for the first release, and measure PanVK in item 11.
+3. **Which thimsy-os profile gets Joey64.** Android installs it only in
+   Medium and Heavy (joey64def-1); Linux images build light. Options:
+   (a) match Android: not in light; (b) light gets Joey64 as its N64
+   default. Default: (a), by the match-Android rule. Recommendation: (b),
+   since the light image has no other standalone N64 emulator and
+   joey64def-7 left the Linux N64 choice open. Item 15.
+4. **The core.** D2 bundles the stock mupen64plus-libretro-nx core, which
+   loses netplay rooms as implemented and some per-game fixes; joey64-core is
+   a private upstream repository. Options: (a) stock core, rows hidden where
+   it lacks a feature; (b) ask upstream for a Linux joey64-core build.
+   Default: (a). Recommendation: (a); (b) needs upstream contact (D8).
+5. **Android device checks.** Items 6 to 10 change the Android build. Options:
+   (a) each of those PRs stays draft until its Android check list passes on
+   named hardware; (b) merge on host tests alone. Default: (a).
+6. **Opening the thimsy-os PRs.** Item 15 designs them here. Options:
+   (a) keep the design in this fork until Kristopher says to open them in
+   thimsy-os; (b) open them now. Default: (a).
+
+## Questions inside the items
+
+Each item's doc ends with its own open questions (46 across items 1 to 15,
+each with a default that matches Android and a recommendation). Three of
+them change an earlier decision or reach outside the fork, so they are
+named here:
+
+- Item 5, question 1: pad events read from the kernel with Android's key
+  layout tables, instead of SDL2 GameController as the port design says
+  (§7.4). Recommended because it keeps the Auto map tables and face-button
+  profiles shared with Android unchanged.
+- Item 12, question 1: whether Linux builds send reports, logs, state
+  uploads and public room listings to upstream's servers. Recommended: send
+  nothing to them until Kristopher decides, since D8 gates upstream contact.
+- Item 14, question 1: whether the fork publishes release tarballs.
+  Item 15's package source depends on the answer.
+
+Items 7 and 8 each ask whether to split into smaller PRs (7a to 7c, 8a and
+8b); this stack keeps one PR each until that is answered.
