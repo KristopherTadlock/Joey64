@@ -28,6 +28,8 @@ interface GameHost {
     fun warmStop(): Boolean
     fun warmPipelines(corePath: String, folder: String, list: String?, scale: Int, helpers: Int, force: Boolean): String
     fun glInfo(): String
+    /** Item 11 section 2: "renderer|version|extensions" from a surfaceless context (Linux; Android never calls it). */
+    fun probeGl(): String = ""
     fun setSharp(on: Boolean)
     fun setDisplay(aspW: Int, aspH: Int, integer: Boolean, bfi: Boolean)
     fun setPortraitTop(perMille: Int)

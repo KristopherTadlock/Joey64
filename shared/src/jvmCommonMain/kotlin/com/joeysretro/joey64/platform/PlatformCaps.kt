@@ -36,6 +36,8 @@ data class PlatformCaps(
     val raOfflineProxy: Boolean,
     /** Texture-pack conversion's notification question. */
     val notificationAsk: Boolean,
+    /** Item 11 section 4: which Video rows do something on this device. */
+    val video: com.joeysretro.joey64.video.VideoCaps = com.joeysretro.joey64.video.VideoCaps.ANDROID,
 )
 
 /**
@@ -66,7 +68,8 @@ fun androidCaps(tv: Boolean, touch: Boolean, motor: Boolean, play: Boolean) = Pl
  * motor; [tv] and [screenTurn] start false and item 13 sets them from
  * the display. The D6 rows and the Android-only mechanisms are off.
  */
-fun linuxCaps(touchscreen: Boolean, deviceMotor: Boolean, tv: Boolean = false, screenTurn: Boolean = false) = PlatformCaps(
+fun linuxCaps(touchscreen: Boolean, deviceMotor: Boolean, tv: Boolean = false, screenTurn: Boolean = false,
+              video: com.joeysretro.joey64.video.VideoCaps = com.joeysretro.joey64.video.VideoCaps.NONE) = PlatformCaps(
     kind = PlatformKind.Linux,
     tv = tv,
     touchscreen = touchscreen,
@@ -80,6 +83,7 @@ fun linuxCaps(touchscreen: Boolean, deviceMotor: Boolean, tv: Boolean = false, s
     thermalGovernor = false,
     raOfflineProxy = false,
     notificationAsk = false,
+    video = video,
 )
 
 /** The caps for this composition, provided by ScreenHost from the platform's flow. */

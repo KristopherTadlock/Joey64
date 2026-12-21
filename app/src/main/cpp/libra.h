@@ -34,6 +34,10 @@ void set(const std::string& path, std::vector<std::pair<std::string, float>> par
 /** "ok\n<path>", "error\n<path>\n<message>", or "" before the chain for the current preset was tried. */
 std::string status();
 bool available();
+/** Item 11 section 7: the library name/path to dlopen, from init (Android:
+ *  the bare name, the default; Linux: the full path in the library folder).
+ *  Call before available()/any chain; later calls are ignored once loaded. */
+void setLibraryPath(const char* path);
 
 /** A preset's settings: name, description, the preset's own value, minimum, maximum, step. */
 struct ParamInfo { std::string name, description; float value, minimum, maximum, step; };

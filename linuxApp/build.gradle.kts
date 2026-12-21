@@ -173,6 +173,18 @@ val proofDist by tasks.registering {
             layout.projectDirectory.file("../app/src/main/res/font/$name").asFile
                 .copyTo(File(fonts, name), overwrite = true)
         }
+        // Item 11 sections 6-7, 9: bundled assets the video code reads --
+        // stock preview pictures, gametrim.tsv, the warm-up pipeline list.
+        val assets = File(proof, "share/joey64/assets").apply { mkdirs() }
+        val previews = File(assets, "previews").apply { mkdirs() }
+        layout.projectDirectory.file("../app/src/previews/assets/previews").asFile
+            .listFiles().orEmpty().filter { it.isFile }
+            .forEach { it.copyTo(File(previews, it.name), overwrite = true) }
+        layout.projectDirectory.file("../app/src/main/assets/gametrim.tsv").asFile
+            .copyTo(File(assets, "gametrim.tsv"), overwrite = true)
+        val pipelines = File(assets, "pipelines").apply { mkdirs() }
+        layout.projectDirectory.file("../app/src/main/assets/pipelines/common.bin").asFile
+            .copyTo(File(pipelines, "common.bin"), overwrite = true)
         layout.projectDirectory.file("dist/joey64.jvmopts").asFile
             .copyTo(File(proof, "joey64.jvmopts"), overwrite = true)
 

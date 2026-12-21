@@ -1,11 +1,14 @@
 package com.joeysretro.joey64.video
 
+import android.net.Uri
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.launcher.storage.DataFolders
 import com.joeysretro.joey64.launcher.storage.DataKind
 import com.joeysretro.joey64.launcher.storage.current
 import com.joeysretro.joey64.launcher.storage.openFd
 import java.io.File
+
+private const val TAG = "TexPacks"
 
 /** The open .hts the core reads through /proc/self/fd (one game at a time). */
 @Volatile private var heldFd: android.os.ParcelFileDescriptor? = null

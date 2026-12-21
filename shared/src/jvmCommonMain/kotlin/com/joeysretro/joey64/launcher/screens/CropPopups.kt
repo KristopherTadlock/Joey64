@@ -219,7 +219,7 @@ private fun trimFractions(platform: com.joeysretro.joey64.launcher.host.JoeyPlat
  * height): as display_opts.h cutOf / zoomCut do it for a 4:3 picture. Below 100 nothing more is cut (the picture is
  * shown smaller instead, [CropPreviews]' shrink).
  */
-internal fun previewKept(trim: FloatArray, tenths: Int, zoom: Int, screen: Float): FloatArray {
+fun previewKept(trim: FloatArray, tenths: Int, zoom: Int, screen: Float): FloatArray {
     val kw = 1f - trim[0] - trim[2]; val kh = 1f - trim[1] - trim[3]
     var sx = 0f; var sy = 0f
     if (zoom > 100) {
@@ -327,7 +327,7 @@ internal fun CropPopup(value: String, zoomOn: Boolean, zoom: Int, who: String, t
 
 /** Focus returns to the saved picture. Selecting an amount always overrides the
  * game's default, even when both the automatic edges and Off show as "0". */
-internal fun panelPreview(code: String?, settings: VideoSettings, key: VideoKey, value: String,
+fun panelPreview(code: String?, settings: VideoSettings, key: VideoKey, value: String,
                           selected: Boolean): VideoSettings {
     if (!selected && key == VideoKey.Crop && value == GameCrop.value(code, settings)) return settings
     return VideoSettings.resolve(settings.values, mapOf(key to value))
@@ -341,7 +341,7 @@ internal fun panelPreview(code: String?, settings: VideoSettings, key: VideoKey,
 @Composable
 internal fun CropPanel(saveName: String, onDone: () -> Unit) {
     val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
-    val store = remember { VideoStore(java.io.File(platform.dirs.files, "video")) }
+    val store = remember { VideoStore(platform) }
     var version by remember { mutableIntStateOf(0) }
     var allGames by remember { mutableStateOf(false) }
     @Suppress("UNUSED_EXPRESSION") version

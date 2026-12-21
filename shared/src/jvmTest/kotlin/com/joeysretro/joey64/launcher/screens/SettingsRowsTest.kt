@@ -30,6 +30,23 @@ class SettingsRowsTest {
             shown(linuxCaps(touchscreen = true, deviceMotor = true)))
     }
 
+    @Test fun linuxVideoCapsGateVideoRows() {
+        // Item 11 section 4: a GLideN64-only ARC (ES 3.1, slang check passed).
+        val glide = linuxCaps(touchscreen = true, deviceMotor = false,
+            video = com.joeysretro.joey64.video.VideoCaps(
+                driverRows = false, vulkanRenderer = false, glPasses = true,
+                slangPresets = true, texturePacks = false))
+        assertEquals(setOf(RowGate.Always, RowGate.UpdateCheck, RowGate.GlPasses, RowGate.SlangPresets),
+            shown(glide))
+        // The same device with PanVK and a joey64-core: every video row but drivers.
+        val vulkan = linuxCaps(touchscreen = true, deviceMotor = false,
+            video = com.joeysretro.joey64.video.VideoCaps(
+                driverRows = false, vulkanRenderer = true, glPasses = true,
+                slangPresets = true, texturePacks = true))
+        assertEquals(setOf(RowGate.Always, RowGate.UpdateCheck, RowGate.GlPasses,
+            RowGate.SlangPresets, RowGate.VulkanRenderer, RowGate.TexturePacks), shown(vulkan))
+    }
+
     @Test fun linuxDockedTurnShowsTurnRow() {
         assertEquals(setOf(RowGate.Always, RowGate.UpdateCheck, RowGate.Turn),
             shown(linuxCaps(touchscreen = false, deviceMotor = false, tv = true, screenTurn = true)))

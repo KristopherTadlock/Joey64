@@ -22,7 +22,7 @@ import java.nio.ByteBuffer
  * (drawn here: navy, faint yellow stripes, the J64 mark; the host draws its yellow edge beside the game),
  * and the user's own PNGs, copied into `files/video/images/` when picked.
  */
-object PictureImages {
+object PictureImagesAndroid {
     /** An image as the host takes it: RGBA8, top row first, not premultiplied. */
     class Rgba(val bytes: ByteArray, val w: Int, val h: Int)
 

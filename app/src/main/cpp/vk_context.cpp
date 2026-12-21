@@ -174,10 +174,28 @@ std::string VkContext::probe(bool custom) {
         auto destroyInst = reinterpret_cast<PFN_vkDestroyInstance>(gipa(inst, "vkDestroyInstance"));
         auto getFeatures2 = reinterpret_cast<PFN_vkGetPhysicalDeviceFeatures2>(gipa(inst, "vkGetPhysicalDeviceFeatures2"));
         auto getProps2 = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties2>(gipa(inst, "vkGetPhysicalDeviceProperties2"));
-        uint32_t n = 1;
+        // Item 11 section 2: skip CPU physical devices (lavapipe/SwiftShader) on both
+        // platforms: a CPU Vulkan cannot run parallel-RDP at speed anywhere, so a
+        // CPU-only Vulkan reads as "no Vulkan". First non-CPU device wins.
+        uint32_t n = 0;
         VkPhysicalDevice gpu = VK_NULL_HANDLE;
-        VkResult r = enumerate(inst, &n, &gpu);
-        if ((r == VK_SUCCESS || r == VK_INCOMPLETE) && n && gpu) {
+        if (enumerate(inst, &n, nullptr) == VK_SUCCESS && n) {
+            std::vector<VkPhysicalDevice> gpus(n);
+            if (enumerate(inst, &n, gpus.data()) == VK_SUCCESS || n) {
+                for (VkPhysicalDevice g : gpus) {
+                    if (!g) continue;
+                    VkPhysicalDeviceProperties gp;
+                    getProps(g, &gp);
+                    if (gp.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU) {
+                        LOGI("vulkan probe (%s): skipping CPU device %s", custom ? "custom" : "system", gp.deviceName);
+                        continue;
+                    }
+                    gpu = g;
+                    break;
+                }
+            }
+        }
+        if (gpu) {
             VkPhysicalDeviceProperties props;
             getProps(gpu, &props);
             g_hostReset[custom ? 1 : 0] = 0;   // until the features say otherwise below

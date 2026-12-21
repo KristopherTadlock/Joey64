@@ -15,7 +15,6 @@ class UnavailablePortsTest {
                 "NetworkStateUnavailable", "PickerStartsUnavailable", "AchievementsUnavailable",
                 "NetplayUnavailable", "VoiceUnavailable", "StateRequestsUnavailable",
                 "ReportsUnavailable", "CheatDownloadsUnavailable", "AppUpdaterUnavailable",
-                "VideoHooksUnavailable",
             ),
             LibraryPorts.UNAVAILABLE,
         )

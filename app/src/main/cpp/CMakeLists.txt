@@ -19,6 +19,7 @@ add_library(joey64host SHARED
     vk_look.cpp
     vk_ui.cpp
     libra.cpp
+    libra_egl_android.cpp
     host_events.cpp
     rewind_test.cpp
     rewind.cpp

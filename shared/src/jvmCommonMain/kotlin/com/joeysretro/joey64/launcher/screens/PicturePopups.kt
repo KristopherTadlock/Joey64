@@ -183,11 +183,11 @@ internal fun PicturePopups(page: PicPage, ctx: PictureCtx, onPage: (PicPage?) ->
         is PicPage.Rename -> NameEntryPopup(resString(Str.picture_rename_title, page.name), page.name, null,
             taken = { n -> ctx.presets.any { it.name != page.name && it.name.equals(n, ignoreCase = true) } },
             onDismiss = { onPage(PicPage.Shader) }) { n ->
-            ctx.store.rename(page.name, n, VideoStore(java.io.File(platform.dirs.files, "video"))); ctx.presetsChanged(); rows[PicPage.Shader] = Picture.PRESET + n; onPage(PicPage.Shader)
+            ctx.store.rename(page.name, n, VideoStore(platform)); ctx.presetsChanged(); rows[PicPage.Shader] = Picture.PRESET + n; onPage(PicPage.Shader)
         }
         is PicPage.Delete -> ResetTabPopup(resString(Str.picture_delete_title, page.name), resString(Str.picture_delete_note),
             resString(Str.picture_keep_it), resString(Str.picture_delete),
-            { onPage(PicPage.Shader) }) { ctx.store.delete(page.name, VideoStore(java.io.File(platform.dirs.files, "video"))); ctx.presetsChanged(); onPage(PicPage.Shader) }
+            { onPage(PicPage.Shader) }) { ctx.store.delete(page.name, VideoStore(platform)); ctx.presetsChanged(); onPage(PicPage.Shader) }
         PicPage.Sides -> SidesPopup(ctx, rows, onPage)
         PicPage.RaOverlays -> RaOverlayPopup(ctx, onPage)
         is PicPage.Place -> PlacePopup(ctx, page.ra) { onPage(PicPage.Sides) }
@@ -449,11 +449,13 @@ private fun slangPreviewClose() { try { com.joeysretro.joey64.NativeBridge.slang
 
 // ---- Shader (screens 2 and 6) ----
 
-private fun entries(ctx: PictureCtx): List<ShEntry> = buildList {
+private fun entries(ctx: PictureCtx, slangPresets: Boolean = true): List<ShEntry> = buildList {
     add(ShEntry.Auto); add(ShEntry.None)
     for (d in Shaders.BUILT_IN) add(ShEntry.BuiltIn(d))
     for (p in ctx.presets) add(ShEntry.Preset(p))
-    add(ShEntry.Own); add(ShEntry.Advanced)
+    // Item 11 section 4/7: Your own RetroArch preset only where librashader can run it here.
+    if (slangPresets) add(ShEntry.Own)
+    add(ShEntry.Advanced)
 }
 
 /** What the entry draws, for its preview and Save as preset. */
@@ -515,7 +517,8 @@ private fun pick(e: ShEntry, ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
 @Composable
 private fun ShaderPopup(ctx: PictureCtx, rows: MutableMap<PicPage, String>, onPage: (PicPage?) -> Unit) {
     val pWords = rememberWords()
-    val list = entries(ctx)
+    val videoCaps = com.joeysretro.joey64.platform.LocalPlatformCaps.current.video
+    val list = entries(ctx, videoCaps.slangPresets)
     // Back from a page over it (Adjust, Save as preset, a preset's options, Advanced): the row you left from.
     val back = remember { rows[PicPage.Shader]?.takeIf { k -> list.any { it.key == k } } }
     var focused by remember { mutableStateOf<ShEntry>(list.firstOrNull { it.key == back } ?: list.firstOrNull { isOn(it, ctx.v) } ?: ShEntry.Auto) }
@@ -561,7 +564,8 @@ private fun ShaderPopup(ctx: PictureCtx, rows: MutableMap<PicPage, String>, onPa
                             detail = when (e) {
                                 ShEntry.Auto -> Picture.autoLabel(rememberWords(), ctx.autoSharp)
                                 is ShEntry.Preset -> resString(Str.picture_preset_detail, e.p.setup.label(rememberWords()))
-                                ShEntry.Own -> if (on) resString(Str.picture_retroarch_preset) else null
+                                ShEntry.Own -> if (on) resString(Str.picture_retroarch_preset)
+                                    else if (videoCaps.slangNeedsParallel) "Needs parallel-RDP here" else null
                                 else -> null
                             },
                             value = when (e) { ShEntry.Own -> if (on) null else "›"; ShEntry.Advanced -> resString(Str.picture_stack_scale); else -> null },
@@ -1026,7 +1030,7 @@ private fun OverlayPopup(ctx: PictureCtx, onDone: () -> Unit) {
 internal fun PicturePanel(saveName: String, row: String, onChanged: () -> Unit, onDone: () -> Unit) {
     val pWords = rememberWords()
     val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
-    val store = remember { VideoStore(java.io.File(platform.dirs.files, "video")) }
+    val store = remember { VideoStore(platform) }
     val pictures = remember { PictureStore(java.io.File(platform.dirs.files, "video")) }
     var version by remember { mutableIntStateOf(0) }
     var allGames by remember { mutableStateOf(false) }

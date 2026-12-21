@@ -22,7 +22,7 @@ OBJECTS = [
      "Java_com_joeysretro_joey64_NativeBridge_", "host"),
     ("app/src/main/java/com/joeysretro/joey64/achievements/RaBridge.kt",
      "Java_com_joeysretro_joey64_achievements_RaBridge_", "host"),
-    ("app/src/main/java/com/joeysretro/joey64/video/TexBuild.kt",
+    ("shared/src/jvmCommonMain/kotlin/com/joeysretro/joey64/video/TexBuild.kt",
      "Java_com_joeysretro_joey64_video_TexBuild_", "host"),
     ("shared/src/jvmCommonMain/kotlin/com/joeysretro/joey64/launcher/library/NativeSevenZ.kt",
      "Java_com_joeysretro_joey64_launcher_library_NativeSevenZ_", "sevenz"),

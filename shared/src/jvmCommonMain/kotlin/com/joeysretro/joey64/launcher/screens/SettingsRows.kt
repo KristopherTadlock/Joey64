@@ -10,7 +10,10 @@ import com.joeysretro.joey64.platform.PlatformCaps
  * every gated search row's gate is named beside the row in its tab.
  * Hidden rows keep their stored values untouched (D7).
  */
-enum class RowGate { Always, Turn, Cutout, UpdateCheck, Drivers, AudioFocus, Thermal, NotificationAsk }
+enum class RowGate { Always, Turn, Cutout, UpdateCheck, Drivers, AudioFocus, Thermal, NotificationAsk,
+    // Item 11 section 4 (VideoCaps): Renderer + parallel-RDP-only rows, the GL/Vulkan picture
+    // passes, texture packs, RetroArch presets.
+    VulkanRenderer, GlPasses, TexturePacks, SlangPresets }
 
 fun RowGate.shown(c: PlatformCaps): Boolean = when (this) {
     RowGate.Always -> true
@@ -21,4 +24,8 @@ fun RowGate.shown(c: PlatformCaps): Boolean = when (this) {
     RowGate.AudioFocus -> c.audioFocus
     RowGate.Thermal -> c.thermalGovernor
     RowGate.NotificationAsk -> c.notificationAsk
+    RowGate.VulkanRenderer -> c.video.vulkanRenderer
+    RowGate.GlPasses -> c.video.glPasses
+    RowGate.TexturePacks -> c.video.texturePacks
+    RowGate.SlangPresets -> c.video.slangPresets
 }

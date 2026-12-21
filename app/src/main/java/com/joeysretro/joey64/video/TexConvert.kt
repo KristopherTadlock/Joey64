@@ -41,24 +41,11 @@ object TexConvert {
      * take out, PNG and .htc packs to make into one (nor left for the game to make, with an older core). Named after the
      * library game's header name when there is one, else the pack's.
      */
-    fun pending(context: Context, store: TexPackStore = TexPackStore(context)): List<TexJob> {
-        val index = store.index() ?: return emptyList()
-        index.forEach { store.endCrashedRepack(it) }
-        // Made ones still in conv/ move to the picked data folder's textures/ (2026-12-07).
-        val todo = index.filter { it.converts && ((!store.isConverted(it) && !store.isCopied(it)) || store.needsRepack(it) || store.needsKeep(it)) }
-        if (todo.isEmpty()) return emptyList()
-        val db = com.joeysretro.joey64.launcher.data.LibraryDb.get(context)
-        val games = try { db.libraryGames().filter { !it.packName.isNullOrEmpty() && it.hiddenAt == null }.groupBy { it.packName!!.uppercase() } }
-            catch (e: Exception) { emptyMap() }
-        val launcher by lazy { com.joeysretro.joey64.launcher.library.GameLauncher(com.joeysretro.joey64.platform.AndroidJoeyPlatform(context), db) }
-        return todo.map { p ->
-            val g = games[p.packName.uppercase()]?.firstOrNull() ?: return@map TexJob(p, p.packName, null, p.shown)
-            TexJob(p, g.packName!!, try { launcher.saveNameFor(g) } catch (e: Exception) { null }, g.title)
-        }
-    }
+    fun pending(context: Context, store: TexPackStore = TexPackStore(context)): List<TexJob> =
+        TexPending.pending(com.joeysretro.joey64.platform.AndroidJoeyPlatform(context), store)
 
-    fun jobFor(context: Context, id: String): TexJob? = pending(context).firstOrNull { it.pack.id == id }
-        ?: TexPackStore(context).index()?.firstOrNull { it.id == id }?.let { p -> TexJob(p, p.packName, null, p.shown) }
+    fun jobFor(context: Context, id: String): TexJob? =
+        TexPending.jobFor(com.joeysretro.joey64.platform.AndroidJoeyPlatform(context), id)
 
     /**
      * Starts the conversion when packs wait and it isn't running already. Off the main thread; only from a screen Joey64 shows.
@@ -110,7 +97,7 @@ object TexConvert {
         if (id != packId) return
         val am = context.getSystemService(android.app.ActivityManager::class.java)
         am.runningAppProcesses?.firstOrNull { it.processName.endsWith(":texconv") }?.let { proc ->
-            JLog.i(TAG, "texture packs: stopping the conversion of ${st.cur.shown} (it was removed)")
+            JLog.i(TAG, "texture packs: stopping the conversion of ${st.cur?.shown} (it was removed)")
             android.os.Process.killProcess(proc.pid)
         }
         store.statusFile.delete()

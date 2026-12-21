@@ -93,7 +93,7 @@ object TexPacks {
     const val PICK = "pack:"
 
     /** The scan already matched this marker without regard to case. Keep the original game spelling. */
-    internal fun keptGame(name: String, metadata: JSONObject?): String? {
+    fun keptGame(name: String, metadata: JSONObject?): String? {
         if (metadata != null && !metadata.isNull("packName")) {
             metadata.optString("packName").takeIf { it.isNotBlank() }?.let { return it }
         }
@@ -102,7 +102,7 @@ object TexPacks {
     }
 
     /** Rebuild only missing index entries from the data folder, preserving provider filenames. */
-    internal fun newKept(hts: List<com.joeysretro.joey64.launcher.storage.SpaceEntry>, have: Set<String>, side: JSONObject?): List<TexPack> =
+    fun newKept(hts: List<com.joeysretro.joey64.launcher.storage.SpaceEntry>, have: Set<String>, side: JSONObject?): List<TexPack> =
         hts.filter { it.name !in have }.mapNotNull { e ->
             val o = side?.optJSONObject(e.name)
             val packName = keptGame(e.name, o) ?: return@mapNotNull null
@@ -122,7 +122,7 @@ object TexPacks {
         return file.substring(0, marker.range.first).takeIf { it.isNotBlank() }
     }
 
-    internal fun pickedFile(key: String, file: String, size: Long): TexPack? {
+    fun pickedFile(key: String, file: String, size: Long): TexPack? {
         val htc = file.endsWith(HTC_SUFFIX, ignoreCase = true)
         val game = fileGame(file, htc) ?: return null
         return TexPack(key, key, game, game, file, size, png = false, htc = htc)

@@ -41,7 +41,10 @@ class LinuxJoeyPlatform(
                 com.joeysretro.joey64.platform.linuxCaps(
                     touchscreen = devices.any {
                         it.deviceClass == com.joeysretro.joey64.controls.PadClass.TOUCHSCREEN },
-                    deviceMotor = devices.any { it.vibrator && !it.external })
+                    deviceMotor = devices.any { it.vibrator && !it.external },
+                    // Item 11 section 4: probed once per process (the
+                    // launcher probes before the first game).
+                    video = com.joeysretro.joey64.linux.video.LinuxVideoCaps.caps(dirs, kv("device")))
             override val value get() = capsOf(connectedPads.devices.value)
             override val replayCache get() = listOf(value)
             override suspend fun collect(collector: kotlinx.coroutines.flow.FlowCollector<com.joeysretro.joey64.platform.PlatformCaps>): Nothing {
@@ -53,7 +56,7 @@ class LinuxJoeyPlatform(
                 error("unreachable")
             }
         }
-    /** Item 7: Linux's device info and picker starts are real; the feature ports are their named stand-ins until items 11-13. */
+    /** Item 7/11: Linux's device info, picker starts and video ports are real; the rest are stand-ins until items 12-13. */
     override val libraryDb: com.joeysretro.joey64.launcher.data.LibraryDb by lazy {
         com.joeysretro.joey64.launcher.data.LibraryDb(
             com.joeysretro.joey64.platform.JdbcSqlExecutor(
@@ -71,18 +74,10 @@ class LinuxJoeyPlatform(
             override val installedVersion: String get() = build.versionName
             override val installedCode: Long get() = build.versionCode.toLong()
         },
-        // Item 8: conversion status is read from the same status.json Android's service
-        // writes; kick/stop are named stand-ins until item 11's converter (packs still
-        // add and list, and a stale status never shows a bar: TexConvStatus.fresh).
-        tex = object : com.joeysretro.joey64.launcher.ports.TexConversion {
-            private val flow = kotlinx.coroutines.flow.MutableStateFlow<com.joeysretro.joey64.video.TexConvStatus?>(null)
-            override val status: kotlinx.coroutines.flow.StateFlow<com.joeysretro.joey64.video.TexConvStatus?> = flow
-            override fun refresh() {
-                flow.value = com.joeysretro.joey64.video.StoreFiles
-                    .readJson(File(dirs.files, "video/texpacks/status.json"))
-                    ?.let { try { com.joeysretro.joey64.video.TexConvStatus.of(it) } catch (e: Exception) { null } }
-            }
-        },
+        // Item 11: video hooks and texture-pack conversion are real
+        // (helper processes, results.json popups).
+        video = com.joeysretro.joey64.linux.video.LinuxVideoHooks { this },
+        tex = com.joeysretro.joey64.linux.video.LinuxTexConversion { this },
     )
     /**
      * Share on Linux is save-a-copy through the browser (item 6 section

@@ -225,7 +225,6 @@ static int read_jvmopts(const char *path, const char *tier, const char *app,
 }
 
 int main(int argc, char **argv) {
-    (void)argc; (void)argv;
     char bin[PATH_MAX], app[PATH_MAX], cache[PATH_MAX], run[PATH_MAX];
     if (!exe_dir(bin, sizeof bin)) {
         fprintf(stderr, "joey64: cannot find own path\n");
@@ -238,6 +237,36 @@ int main(int argc, char **argv) {
     char tmpdir[PATH_MAX];
     snprintf(tmpdir, sizeof tmpdir, "%s/tmp", cache);
     mkdirs(tmpdir);
+
+    /* Item 11 sections 8-9: helper modes (joey64 --texconv/--warm/--warm2)
+     * run beside the launcher, so they take no supervisor lock: a small-heap
+     * JVM straight into MainKt's helper handling. */
+    if (argc > 1 && (strcmp(argv[1], "--texconv") == 0 ||
+                     strcmp(argv[1], "--warm") == 0 ||
+                     strcmp(argv[1], "--warm2") == 0)) {
+        char java_path[PATH_MAX], classpath[PATH_MAX], native_prop[PATH_MAX + 32];
+        char tmp_prop[PATH_MAX + 32], install_prop[PATH_MAX + 32];
+        const char *java_env = getenv("JOEY64_JAVA");
+        if (java_env && *java_env) snprintf(java_path, sizeof java_path, "%s", java_env);
+        else {
+            snprintf(java_path, sizeof java_path, "%s/runtime/bin/java", app);
+            if (access(java_path, X_OK) != 0) {
+                const char *java_home = getenv("JAVA_HOME");
+                if (java_home && *java_home) snprintf(java_path, sizeof java_path, "%s/bin/java", java_home);
+                else snprintf(java_path, sizeof java_path, "java");
+            }
+        }
+        snprintf(classpath, sizeof classpath, "%s/lib/*", app);
+        snprintf(native_prop, sizeof native_prop, "-Djoey64.nativeDir=%s/lib/native", app);
+        snprintf(install_prop, sizeof install_prop, "-Djoey64.install=%s", app);
+        snprintf(tmp_prop, sizeof tmp_prop, "-Djava.io.tmpdir=%s", tmpdir);
+        char *helper_argv[] = {java_path, "-Xmx96m", native_prop, install_prop, tmp_prop,
+                               "-cp", classpath, "com.joeysretro.joey64.linux.MainKt",
+                               argv[1], NULL};
+        execvp(java_path, helper_argv);
+        fprintf(stderr, "joey64: cannot exec %s: %s\n", java_path, strerror(errno));
+        return 127;
+    }
 
     /* The lock, held for the supervisor's lifetime. A second joey64
      * exits with a message (exit 4, item 14's decided code); no ROM is

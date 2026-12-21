@@ -90,7 +90,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     val caps = com.joeysretro.joey64.platform.LocalPlatformCaps.current
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
-    val store = remember { VideoStore(java.io.File(platform.dirs.files, "video")) }
+    val store = remember { VideoStore(platform) }
     var version by remember { mutableIntStateOf(0) }
     @Suppress("UNUSED_EXPRESSION") version
     val all = remember(version) { store.all() }
@@ -442,6 +442,8 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             }
             if (RowGate.Cutout.shown(caps)) row("cut", resString(Str.video_row_cutout), VideoKey.Cutout)
             SectionLabel(resString(Str.video_section_look))
+            // Item 11 section 4: rows that do nothing on this device are not shown (VideoCaps).
+            if (RowGate.GlPasses.shown(caps)) {
             val colourDefault = COLOUR_ROW_KEYS.all { v[it] == it.default }
             JoeyRow(resString(Str.video_row_colour), Modifier.initialFocus(startRow == "col"), value = resString(if (colourDefault) Str.video_colour_default else Str.video_colour_changed) + "  ›", sideways = true, dot = dot(*COLOUR_ROW_KEYS.toTypedArray()),
                 onFocused = { if (it) focused = "col" }) { popup = VPopup.Colour }
@@ -455,11 +457,15 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                 dot = dot(*SHADER_KEYS.toTypedArray()), onFocused = { if (it) focused = "sh" }) {
                 if (onPicturePanel != null) onPicturePanel("sh") else popup = VPopup.Picture(PicPage.Shader)
             }
+            }
+            if (RowGate.TexturePacks.shown(caps)) {
             JoeyRow(resString(if (target == null) Str.video_row_texture_packs else Str.texpack_title_one), Modifier.initialFocus(startRow == "tex"),
                 value = texRowValue(words, tex, v[VideoKey.TexPack], target != null) + "  ›", sideways = true, dot = dot(VideoKey.TexPack),
                 experimental = true, onFocused = { if (it) focused = "tex" }) {
                 if (onPicturePanel != null) onPicturePanel("tex") else if (target == null) texAll = true else if (!panel.enter()) texPopup = true
             }
+            }
+            if (RowGate.GlPasses.shown(caps)) {
             JoeyRow(resString(Str.video_row_sides), Modifier.initialFocus(startRow == "sd"), value = com.joeysretro.joey64.video.Picture.sidesLabel(words, v, widescreenOn) + "  ›",
                 sideways = true, dot = dot(*SIDES_KEYS.toTypedArray()), onFocused = { if (it) focused = "sd" }) {
                 if (onPicturePanel != null) onPicturePanel("sd") else popup = VPopup.Picture(PicPage.Sides)
@@ -467,6 +473,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             JoeyRow(resString(Str.video_row_overlay), Modifier.initialFocus(startRow == "ov"), value = com.joeysretro.joey64.video.Picture.overlayLabel(words, v) + "  ›", sideways = true,
                 dot = dot(*OVERLAY_KEYS.toTypedArray()), onFocused = { if (it) focused = "ov" }) {
                 if (onPicturePanel != null) onPicturePanel("ov") else popup = VPopup.Picture(PicPage.Overlay)
+            }
             }
             JoeyRow(resString(Str.video_row_bfi), Modifier.initialFocus(startRow == "bfi"),
                 value = if (VideoKey.bfiScreen) VideoChoices.label(words, VideoKey.Bfi, v[VideoKey.Bfi]) else resString(BFI_NEEDS), enabled = VideoKey.bfiScreen,
@@ -479,12 +486,17 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             val driver = when (val d = lastPick(platform, "driver")) { "system" -> resString(Str.video_driver_system); "custom" -> resString(Str.video_driver_your_own)
                 else -> com.joeysretro.joey64.GpuRules.Driver.byId(d)?.shown }
             for ((id, k, label) in listOf(Triple("rend", VideoKey.Renderer, resString(Str.video_row_renderer)), Triple("drv", VideoKey.Driver, resString(Str.video_row_driver)),
-                    Triple("pace", VideoKey.Pacing, resString(Str.video_row_pacing)))) {
+                    Triple("pace", VideoKey.Pacing, resString(Str.video_row_pacing)))
+                    .filter { (id, _, _) -> when (id) {
+                        "rend" -> RowGate.VulkanRenderer.shown(caps)
+                        "drv" -> RowGate.Drivers.shown(caps)
+                        else -> true
+                    } }) {
                 JoeyRow(label, Modifier.initialFocus(startRow == id), value = auto(k, when (k) { VideoKey.Renderer -> renderer; VideoKey.Driver -> driver; else -> autoPace }),
                     sideways = true, dot = dot(k), experimental = VideoChoices.of(k).any { it.value == v[k] && it.experimental },
                     onFocused = { if (it) focused = id }) { if (!panel.enter()) popup = VPopup.Choice(k, row = id) }
             }
-            JoeyRow(resString(Str.video_row_filters), Modifier.initialFocus(startRow == "filt"), value = "${v.lookLabel(words)}  ›", sideways = true,
+            if (RowGate.VulkanRenderer.shown(caps)) JoeyRow(resString(Str.video_row_filters), Modifier.initialFocus(startRow == "filt"), value = "${v.lookLabel(words)}  ›", sideways = true,
                 dot = dot(*FILTER_KEYS.toTypedArray()), onFocused = { if (it) focused = "filt" }) { popup = VPopup.Filters("look") }
         }
     }

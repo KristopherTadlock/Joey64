@@ -73,6 +73,13 @@ object NativeBridge : com.joeysretro.joey64.host.GameHost {
     /** After a loadGame on GL (no Vulkan): "GL_RENDERER|GL_VERSION" as the GL context read them; "" if none was made. */
     override external fun glInfo(): String
 
+    /** Item 11 section 2: "renderer|version|extensions" from a throwaway surfaceless context. Linux only,
+     *  and only when there is no Vulkan device; Android never calls it (the host returns ""). */
+    override external fun probeGl(): String
+
+    /** Item 11 section 7: librashader's full path (Linux init); Android never calls it. */
+    external fun setLibrashaderPath(path: String)
+
     /** Sharp display: whole-number nearest prescale, then linear to the screen. Any time. */
     override external fun setSharp(on: Boolean)
 

@@ -51,6 +51,18 @@ object Sdl {
     external fun drawableSize(): IntArray
     external fun refreshHz(): Int
 
+    /** glibc setenv/unsetenv (value null unsets): Linux's EnvSink (item 9 section 5). */
+    external fun setEnv(key: String, value: String?)
+
+    /** Item 11 section 11: the panel's modes flattened [w, h, hz, ...]. */
+    external fun displayModes(): IntArray
+
+    /** Ask for this exact mode (game mode's topMode); false when refused. */
+    external fun setDisplayMode(w: Int, h: Int, hz: Int): Boolean
+
+    /** Item 11 section 1: can a Vulkan swapchain be shown on this display? */
+    external fun vulkanSurface(): Boolean
+
     /** DRM panel orientation: 0, 90, 180, 270, or -1 when unknown (section 5). */
     external fun panelRotation(): Int
 
