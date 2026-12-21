@@ -183,7 +183,7 @@ Every `start: (Intent) -> Unit` in the model and screens becomes `start: (GameSt
 
 **5.2 Reading.** File reads go through item 4's picked-folder seam (`openRead`, `openChannel`), which on Linux opens the file. Zips are read by the shared `ArchiveReader` over a `FileChannel`, as on Android. 7z files use the shared `NativeSevenZReader` seam: on Linux the shell installs a reader over item 2's native 7z entry, which opens the file by path (no `ParcelFileDescriptor`); without it, `SevenZGate` falls back to the Java reader as an Android build without the native library does.
 
-**5.3 When to read.** As Android: no watcher. The library reads on the launcher's resume per Look for new games (`LookFor.Start` every time, `Daily` once a day, `Asked` only on Look now), always when the folder list changed, and on Look now. On Linux every return from a game is a new launcher process (item 3), so "When Joey64 starts" reads after every game, which is also what Android does on every resume of the launcher; unchanged files are skipped by `ScanPlanner` as on Android. An inotify watch is not added (open question 2): Android has none, the scan is incremental, and inotify on a removable exFAT card misses changes made while the card was elsewhere.
+**5.3 When to read.** As Android: no watcher. The library reads on the launcher's resume per Look for new games (`LookFor.Start` every time, `Daily` once a day, `Asked` only on Look now), always when the folder list changed, and on Look now. On Linux every return from a game is a new launcher process (item 3), so "When Joey64 starts" reads after every game, which is also what Android does on every resume of the launcher; unchanged files are skipped by `ScanPlanner` as on Android. An inotify watch is not added (open question 2, decided): Android has none, the scan is incremental, and inotify on a removable exFAT card misses changes made while the card was elsewhere.
 
 **5.4 First-run and import starts.** `FirstRunScreen`'s start (`RomFolders.initialPickerUri`) and the import pickers' starts (`ImportModel.pickerUri`, `FzImportModel.pickerUri`) become a `PickerStarts` port: Android builds today's `DocumentsContract` URIs; Linux returns the first root (item 6 §7.4) with a `ROMs/<n64 folder>` per `RomFolderRules.startFolder`, a `RetroArch` folder or an `M64Plus` folder at its top, else no start. `FolderLook.place` ("SD card › ROMs › n64") is built from item 6's root label and the path segments.
 
@@ -214,7 +214,13 @@ All the popups in the table move with the library: `OfflinePopup`, `CarryOnPopup
 
 ### 10. Delivery
 
-The item is about 11,600 lines of Android code. It lands as one PR (open question 1) in commits that each build and pass: (1) ports, `GameStart`, `DeviceInfo`, `NetworkState`, Android actuals, `start: (GameStart) -> Unit` in place (no moves yet); (2) data classes (`GameStates`, `SaveManager`, `GameScreenshots`, `TransferBackups`, `GameCheats`, `TouchStore`, records) and the box-art and BIOS logic; (3) `LibraryScanner`, `GameLauncher`, the four models; (4) the library screens and popups; (5) per-game pages; (6) first run and imports; (7) `LauncherApp` and `LauncherSlots`; (8) the Linux actuals (`PathScanTree`, `PickerStarts`, `DeviceInfo`). Each of commits 1 to 7 carries its share of the Android check list.
+The item is about 11,600 lines of Android code. It lands as three stacked PRs (open question 1, decided by Kristopher on 2026-12-21), each merged once CI passes (plan open question 5), in commits that each build and pass. The split is for easier review and for placing a regression in a smaller change, not for separate Android device passes:
+
+- **7a, ports, data and models:** (1) ports, `GameStart`, `DeviceInfo`, `NetworkState`, Android actuals, `start: (GameStart) -> Unit` in place (no moves yet); (2) data classes (`GameStates`, `SaveManager`, `GameScreenshots`, `TransferBackups`, `GameCheats`, `TouchStore`, records) and the box-art and BIOS logic; (3) `LibraryScanner`, `GameLauncher`, the four models; (4) the Linux actuals `PathScanTree` and `DeviceInfo`. Android checks 4 to 9 cover it.
+- **7b, screens:** (5) the library screens and popups; (6) per-game pages. Android checks 2, 3 and 10 to 12 cover it.
+- **7c, first run, imports and the router:** (7) first run and imports; (8) `LauncherApp` and `LauncherSlots`; (9) the Linux actual `PickerStarts`. Android checks 1, 13 and 14 cover it. The Linux launcher shows the library from 7c on, so the Linux device checks run on 7c.
+
+Each PR's Android checks are run when a device is at hand, as the whole list was.
 
 ## Dependencies
 
@@ -229,7 +235,7 @@ The item is about 11,600 lines of Android code. It lands as one PR (open questio
 
 ## Risks
 
-- **Size.** 11,600 lines of churn in the Android launcher is the largest change in the stack. Mitigations: verbatim moves, ports whose Android actuals call the old objects, the commit order above, CI on every commit, and the Android check list on hardware when a device is at hand (plan open question 5: CI is the merge bar).
+- **Size.** 11,600 lines of churn in the Android launcher is the largest change in the stack. Mitigations: three stacked PRs (7a to 7c), verbatim moves, ports whose Android actuals call the old objects, the commit order above, CI on every commit, and the Android check list on hardware when a device is at hand (plan open question 5: CI is the merge bar).
 - **Intent equivalence.** A missed or renamed extra changes what the game screen does (a 64DD disk without its cartridge, a state not loaded, netplay without keys). The field-to-extra test and device checks 10 to 14 cover each extra.
 - **Ports that drift.** A port whose stand-in hides a row can leave the row hidden after its item lands. Each port's Linux stand-in is one class named `<Port>Unavailable`, and an acceptance test lists them; the owning item deletes its class.
 - **Scan speed on a card.** The JVM walk on exFAT over thousands of files is slower than SAF on some phones and faster on others; the scan is incremental and runs in the background with the existing progress line. Measured in device check 5.
@@ -293,8 +299,8 @@ Android device checks (an Android handheld with a pad and touch, and an Android 
 - [ ] No moved file imports `android.*`, `LocalContext` or `Intent`.
 - [ ] Every port has an Android actual over the existing object and a named Linux stand-in or actual; `UnavailablePortsTest` lists the stand-ins.
 - [ ] Host tests above pass on the JVM; the moved unit tests pass where they now live.
-- [ ] CI passes on the PR; Android device checks 1 to 14 are recorded in the PR when they have been run (plan open question 5).
-- [ ] Linux device checks 1 to 7, 9, 13 to 15 pass on the ARC-D and ARC-S (where Wi-Fi is not needed); 8, 10 to 12 once items 3 and 9 land.
+- [ ] The item lands as 7a, 7b and 7c with the commits §10 gives each; CI passes on each of them; Android device checks 1 to 14 are recorded in the PR §10 assigns them to when they have been run (plan open question 5).
+- [ ] Linux device checks 1 to 7, 9, 13 to 15 pass on the ARC-D and ARC-S (where Wi-Fi is not needed) from 7c on; 8, 10 to 12 once items 3 and 9 land.
 
 ## Success criteria
 
@@ -304,6 +310,6 @@ Android device checks (an Android handheld with a pad and touch, and an Android 
 
 ## Open questions
 
-1. **One PR or three.** The plan makes each item one PR; this one moves about 11,600 lines. Options: (a) one PR with the commit order in §10; (b) three stacked PRs: 7a ports, data classes, scanner and models; 7b library screens, popups and per-game pages; 7c first run, imports and the router. Default: (a), as the plan says. Recommendation: (b), because each part then gets its own Android device pass and review, as the SeedlessDS screens item split into 21a to 21c.
-2. **Noticing new games on Linux.** Android reads folders on the launcher's resume per Look for new games and has no watcher. Options: (a) match Android: no watcher; (b) add an inotify watch on the ROM folders while the launcher is up. Default: (a). Recommendation: (a), since every return from a game already starts a new launcher that reads, and inotify on a removable exFAT card does not see changes made in another device.
-3. **The netplay name's device name on Linux.** Android falls from the RetroAchievements name to the user-set device name to the maker and model. Options: (a) no device name on Linux, so the model ("Anbernic RG ARC-D") follows the RetroAchievements name; (b) use the hostname. Default: (a), as an Android device without a set name behaves. Recommendation: (a), because firmware hostnames are build defaults that would show the same name for every player.
+1. **One PR or three.** The plan makes each item one PR; this one moves about 11,600 lines. Decided by Kristopher on 2026-12-21: (b), three stacked PRs: 7a ports, data classes, scanner and models; 7b library screens, popups and per-game pages; 7c first run, imports and the router (§10), as the SeedlessDS screens item split into 21a to 21c. With CI as the merge bar (plan open question 5), the reason is easier review and placing a regression in a smaller change, not separate Android device passes. The option not taken was (a), one PR with the same commit order.
+2. **Noticing new games on Linux.** Android reads folders on the launcher's resume per Look for new games and has no watcher. Decided by Kristopher on 2026-12-21: (a), match Android with no watcher, since every return from a game already starts a new launcher that reads, and inotify on a removable exFAT card does not see changes made in another device. The option not taken was (b), an inotify watch on the ROM folders while the launcher is up.
+3. **The netplay name's device name on Linux.** Android falls from the RetroAchievements name to the user-set device name to the maker and model. Decided by Kristopher on 2026-12-21: (a), no device name on Linux, so the model ("Anbernic RG ARC-D") follows the RetroAchievements name, as an Android device without a set name behaves, because firmware hostnames are build defaults that would show the same name for every player. The option not taken was (b), the hostname.
