@@ -9,7 +9,7 @@ Settings › Video on Android is driven by four things the Linux build does not 
 - **Renderer and driver.** `MainActivity.setupGpu` (`app/src/main/java/com/joeysretro/joey64/MainActivity.kt:733`) probes Vulkan (`NativeBridge.probeVulkan`, `cpp/vk_context.cpp:138`), builds the driver chain (`GpuRules.chain`, `shared/.../GpuRules.kt:168`), runs the driver trial and the speed check, then asks `GpuRules.autoRenderer` (`GpuRules.kt:275`) for parallel-RDP or GLideN64 and `GpuRules.gameRenderer` (`:381`) for a per-game override. A Settings pick of parallel-RDP is honoured only where the probe says it can run (`MainActivity.kt:968`). What Auto picked is written to the `device` prefs for Settings' "Auto · ..." label (`MainActivity.kt:952`, `:265`), because the launcher does not open Vulkan. The GPU switches come from `GpuRules.settings` (`GpuRules.kt:476`), called with the Android board name (`ro.board.platform`) and the screen's rate (`MainActivity.kt:270`). The Vulkan probe's parser lives inside `MainActivity` (`VkGpu`, `canParallel` at `:719`) and again in `PipelineWarmup.kt` (`Probe`).
 - **Drivers.** Bundled and user-added drivers, the trial, the speed check (`GpuSpeed`, `GpuOrder`), `UserDrivers.kt` and `DriverMirror.kt` load `.so` files through libadrenotools. D6 removes all of it on Linux. The stored value is `VideoKey.Driver` (`video/VideoSettings.kt:66`) in `files/video/all.json` and `games/<save name>.json`; `VideoChoices.REMOVED_DRIVERS` (`:173`) shows the values already in the wild.
 - **GLES path.** `EglContext::init` asks for an ES3 config and the newest ES 3.x context, "GLideN64 needs them for N64 coverage emulation" (`cpp/egl_context.cpp:20`, `:27-33`), and records `GL_RENDERER` for reports (`:40-45`). The host tells the core it prefers `RETRO_HW_CONTEXT_OPENGLES3` (`cpp/libretro_host.cpp:870`). The Android core is built with `GLES3=1` (`CLAUDE.md:24`). The host's GLES passes are `#version 310 es` (`cpp/shaders/post_gl.frag:1`, `look_gl.frag:1`), so they need ES 3.1.
-- **RK3566.** On Android the RG353P class gets parallel-RDP: "Little-core Malis (RK3566 ...) ... measured level (RG353P capped 1x, 10 games, geomean 0.996 ...)" (`GpuRules.kt:285-290`). thimsy-os ships Panfrost without Vulkan on these chips (`linux/configs/fragments/gpu-panfrost.fragment`: "GLES, no Vulkan on Bifrost"; `# BR2_PACKAGE_MESA3D_VULKAN_DRIVER_PANFROST is not set`), so the first Linux devices can only run GLideN64.
+- **RK3566.** On Android the RG353P class gets parallel-RDP: "Little-core Malis (RK3566 ...) ... measured level (RG353P capped 1x, 10 games, geomean 0.996 ...)" (`GpuRules.kt:285-290`), on Arm's own Vulkan driver, the first of the Mali chain (`CLAUDE.md:34`). Today's thimsy-os image ships Panfrost without Vulkan on these chips (thimsy-os D11, `docs/linux/DECISIONS.md:78-83`: "Vulkan stays off on RK3566 and H700"; `linux/configs/fragments/gpu-panfrost.fragment:1`, "GLES, no Vulkan on Bifrost", and `:10`, `# BR2_PACKAGE_MESA3D_VULKAN_DRIVER_PANFROST is not set`), and its SDL2 is built without Vulkan (`linux/package/thimsy-sdl2/thimsy-sdl2.mk:64-79`). Kristopher decided on 2026-12-21 to plan for Vulkan there (open question 1): the target on the ARC is parallel-RDP through Mesa's PanVK, as on Android's RG353P, once thimsy-os turns Vulkan on for RK3566 (item 15 designs that change, its T3). Linux has no Arm driver on Panfrost's kernel driver, so PanVK is the only Vulkan driver the ARC can have. Until then, and on any image or driver the probe finds unusable, the ARC runs GLideN64.
 - **librashader.** The host dlopens `liblibrashader_capi.so` (`cpp/libra.cpp:39`), uses its Vulkan runtime on parallel-RDP and its GL runtime on GLideN64 with "GLSL ES 300/310/320 on GLES 3.x" (`libra.cpp:346`). The library is built for `aarch64-linux-android` with `--features runtime-vulkan,runtime-opengl` (`devtools/build-librashader.sh:33`). Android already runs presets on GLideN64 at 60 fps (`CLAUDE.md:84`, Thor 2026-11-08), which narrows the port design's worry ("its GL runtime wants desktop OpenGL 3.3+", `docs/linux-port-design.md` §3.2) to Panfrost specifically. Settings previews draw presets on an offscreen pbuffer from `eglGetDisplay(EGL_DEFAULT_DISPLAY)` (`libra.cpp:462-471`).
 - **Previews.** `LookPreview` is plain Kotlin (`video/LookPreview.kt:10-15`, no Android import); the stock preview pictures are added to the debug and release builds only (`app/build.gradle.kts:176-179`, `app/src/previews/assets/previews/*.png`).
 - **Texture packs.** `TexConvertService` is a foreground service in its own process "so ... a crash in it never takes a game down" (`video/TexConvertService.kt:76-83`; manifest `android:process=":texconv"`, `AndroidManifest.xml:133-134`). It writes `status.json` for the screens (`TexturePacks.kt:662`), waits while a game is played by reading the game's `playing` file and `/proc/<pid>` (`TexConvertService.kt:556-591`), holds a wake lock (`:593`) and posts result notifications (`:214-217`). The core does the build through `TexBuild` (`video/TexBuild.kt:9-12`; `cpp/texpack_build.cpp:32`, `:102`), which needs joey64-core's `joey64_texpack_build`. Packs play only on parallel-RDP: `if (parallel) setUpTexPack(...)` (`MainActivity.kt:3108`), through the core's `N64_RDP_TEXPACK` (`:1605`).
@@ -21,7 +21,7 @@ Nothing in `:linuxApp` probes a GPU, picks a renderer, lists display modes or ru
 
 ## Goal
 
-On a Linux handheld, Settings › Video shows every row that does something on that device and no row that does not; Auto picks a renderer from the GPU's features with no driver chain (D6); every picture setting (resolution, look, colour, sharpening, Picture pass, sides, overlays, crop, trim, zoom, integer scaling, rotation, black frames, pacing) gives the same picture as on Android; RetroArch presets, texture packs and pipeline warm-up work wherever the renderer and core can do them; and `files/video/` and the data folder's `textures/` stay byte-compatible with Android (D7).
+On a Linux handheld, Settings › Video shows every row that does something on that device and no row that does not; Auto picks a renderer from the GPU's features with no driver chain (D6), which on the ARC is parallel-RDP on PanVK once thimsy-os ships it and GLideN64 before then; every picture setting (resolution, look, colour, sharpening, Picture pass, sides, overlays, crop, trim, zoom, integer scaling, rotation, black frames, pacing) gives the same picture as on Android; RetroArch presets, texture packs and pipeline warm-up work wherever the renderer and core can do them; and `files/video/` and the data folder's `textures/` stay byte-compatible with Android (D7).
 
 ## Shared core and platform layers
 
@@ -42,12 +42,13 @@ Video is mostly shared already: `GpuRules`, `VideoSettings`, `Picture`, `Slang` 
 | Screen modes and refresh | `jvmCommonMain` `video/ScreenModes.kt` | `Display.supportedModes`, `Surface.setFrameRate` | item 3's display seam | display APIs are OS-specific |
 | Which way | `jvmCommonMain` `ScreenTurn` returning `Turn` | maps to `ActivityInfo` | maps to item 3's rotation | orientation is applied by the OS on Android, by the post pass on Linux |
 
-Shared-core share: an estimate from section 13's file list. Shared: 6 new files (`VkProbe`, `VideoCaps`, `ScreenModes`, `TexConvertRunner`, `WarmRunner`, `CoreFeatures`) and 14 moved ones, plus the `GpuRules`, `ScreenTurn` and `ScreenRefresh` changes and the host changes, roughly 3,000 lines; Android layer: `TexConvertService` and `PipelineWarmupService` slimmed to hosts, a few hundred lines; Linux layer: `LinuxGpu`, `TexConvMain`, `WarmMain`, `LinuxVideoCaps` and the librashader build script, roughly 500 lines. Roughly 80% shared.
+Shared-core share: an estimate from section 14's file list. Shared: 6 new files (`VkProbe`, `VideoCaps`, `ScreenModes`, `TexConvertRunner`, `WarmRunner`, `CoreFeatures`) and 14 moved ones, plus the `GpuRules`, `ScreenTurn` and `ScreenRefresh` changes and the host changes, roughly 3,000 lines; Android layer: `TexConvertService` and `PipelineWarmupService` slimmed to hosts, a few hundred lines; Linux layer: `LinuxGpu`, `TexConvMain`, `WarmMain`, `LinuxVideoCaps` and the librashader build script, roughly 500 lines. Roughly 80% shared.
 
 ## Scope
 
 - `GpuRules`' Linux profile and the shared Vulkan probe parser.
 - The GL probe and the GPU family on a device without Vulkan.
+- The ARC on parallel-RDP through PanVK (resolution caps, memory, warm-up, presets and packs there), with GLideN64 as Auto's fallback wherever the probe finds no usable Vulkan.
 - Which Video rows a Linux device shows (the capability flags item 8's table reads).
 - Per-platform `VideoKey.Driver` preservation.
 - Display modes, refresh choice, frame-rate vote, BFI availability, pacing Auto, Which way.
@@ -65,7 +66,7 @@ Shared-core share: an estimate from section 13's file list. Shared: 6 new files 
 - Folder picking (item 6's browser), the picked-folder seam, app dirs, image codec, bundled assets, build info: item 4.
 - In-game Picture panel and texture-pack panel drawing: item 10. Game-start wiring of the settings to native: item 9.
 - Stats overlay fields (GPU name, driver): item 10. Thermal and GPU clock: item 13.
-- Bundling the stock core and librashader in the tarball, the capability probe and tiers: item 14. Packaging Mesa or PanVK: item 15 and thimsy-os.
+- Bundling the stock core and librashader in the tarball, the capability probe and tiers: item 14. Turning on PanVK, the Vulkan loader and SDL2's Vulkan support in thimsy-os's image, and the D11 amendment: item 15 (its T3).
 - `GpuSwitches`' fetch of `drivers/switches.json`: item 12 (this item applies the kept copy).
 
 ## Proposed design
@@ -94,7 +95,9 @@ object GpuRules {
 ```
 
 - `vkSurface` is item 3's answer to "can a Vulkan swapchain be shown on this display" (SDL2 KMSDRM needs an ICD with `VK_KHR_display`, port design §7.7).
-- Then, as on Android, `gameRenderer(md5)` (`GpuRules.kt:381`) turns a parallel-RDP pick into GLideN64 for the games in its list, and a Settings pick wins: `gliden64` always; `parallel` only when `renderer` would have been able to start it (the same test as `MainActivity.kt:968`), else GLideN64 with the same log line. A synced card whose settings say parallel-RDP therefore plays GLideN64 on an ARC, as an Android device without Vulkan 1.1 does.
+- Then, as on Android, `gameRenderer(md5)` (`GpuRules.kt:381`) turns a parallel-RDP pick into GLideN64 for the games in its list, and a Settings pick wins: `gliden64` always; `parallel` only when `renderer` would have been able to start it (the same test as `MainActivity.kt:968`), else GLideN64 with the same log line. A synced card whose settings say parallel-RDP therefore plays GLideN64 on an ARC image without Vulkan, as an Android device without Vulkan 1.1 does.
+- **The ARC.** On an image with item 15's T3, PanVK reports the Mali-G52 and Auto picks parallel-RDP when it has Vulkan 1.1, `canParallel` and `vkSurface`, as Android's `autoRenderer` gives every stock Mali parallel-RDP (`GpuRules.kt:290-291`). On today's image, or where PanVK does not load on Bifrost (thimsy-os found that it refuses there, `docs/linux/overlay.md:269`; that Mesa wants an opt-in for chips it calls non-conformant is inferred) or fails `canParallel`, the first rows above give GLideN64. So nothing breaks before thimsy-os lands T3, and no Linux code names the ARC.
+- **Measured rules in place of the trial.** Linux has no trial to step down from a driver that draws badly (D6), so device checks 11 and 12 decide per game and per device: a game PanVK draws wrong or too slowly against GLideN64 goes into `gameRenderer` with its gamedb entry, as Android lists games today (`GpuRules.kt:381`); if PanVK on Bifrost turns out wrong for most games, one row in `Linux.renderer`, keyed on the probe's family and driver fields, sends Mali Bifrost on Mesa to GLideN64 until a Mesa release fixes it. Either change lands with its numbers, as Android's rules do.
 - Not called on Linux: `chain`, `autoDriver`, `carryOver`, `speedSkip`, `tested`, `gameDriver`, `failedPicks`, `beforeDriver`, `GpuOrder`, `GpuSpeed`, the trial (`GpuTrial`).
 - The renderer, Auto's pick and the rule go to the same `device` prefs keys (`renderer`, `auto_renderer`), so Settings' "Auto · GLideN64" and About read as on Android. `driver`, `driver_first`, `speed_note`, `driver_failed` are never written on Linux.
 - `platform = null` drops the `PACE_LEAD_US` and `FAST_PACE_OFF` rows (`GpuRules.kt:450-459`); every other switch applies by family as on Android. Item 3 owns pacing on KMS and may add Linux rows to the table from its own measurements.
@@ -105,10 +108,12 @@ object GpuRules {
 - **Vulkan.** `VkProbe` (new, `shared/src/jvmCommonMain/.../video/VkProbe.kt`) is `MainActivity.VkGpu` plus `parseGpu` and `PipelineWarmup.Probe` plus `parse`, moved and merged: `vendor|major.minor|storage|rangeMB|name|driver` in, `vulkan11`, `canParallel`, `adreno`, `mali` out. Android's two copies call it; behaviour is unchanged (host test pins every string format the probe has written).
 - On Linux the host's `VkContext::probe` (`cpp/vk_context.cpp:138`, item 2 builds it) opens the system loader. It skips physical devices of type `VK_PHYSICAL_DEVICE_TYPE_CPU` (lavapipe) on both platforms, with no platform macro: a CPU Vulkan cannot run parallel-RDP at speed anywhere, and Android handhelds have none (inferred; the Android emulator's SwiftShader is one, and there too it now reads as "no Vulkan"). This changes the design from a Linux-guarded skip to one shared probe. A CPU-only Vulkan reads as "no Vulkan". The string format is unchanged.
 - **GL.** New JNI `NativeBridge.probeGl(): String` returns `renderer|version|extensions` from a throwaway surfaceless context (`eglGetPlatformDisplay(EGL_PLATFORM_SURFACELESS_MESA, ...)`, ES 3.2 then 3.1 then 3.0 as `egl_context.cpp:29-33` asks). Called in game mode before the core loads, and only when there is no Vulkan device. On Android it is not called.
-- **Family.** `GpuRules.family(vendorId, name, kgsl)` already matches by name (`GpuRules.kt:45-62`): `family(0, "Mali-G52 (Panfrost)", null)` is `MALI 52`. Linux passes the Vulkan name when there is a device, else `GL_RENDERER`. So the Mali rows of `settings` (early acquire, single-threaded commands, compile thread, jump cache off) and the joey64-data switch key `mali-g52` apply on an ARC as on an RG353P.
+- **Family.** `GpuRules.family(vendorId, name, kgsl)` already matches by name (`GpuRules.kt:45-62`): `family(0, "Mali-G52 (Panfrost)", null)` is `MALI 52`. Linux passes the Vulkan name when there is a device, else `GL_RENDERER`. So the Mali rows of `settings` (early acquire, single-threaded commands, compile thread, jump cache off), on a little-core CPU Preparing graphics (`N64_RDP_PREPARE`, `GpuRules.kt:486`), and the joey64-data switch key `mali-g52` apply on an ARC as on an RG353P. With PanVK the parallel-RDP rows take effect; on GLideN64 they are read and do nothing, as on Android.
 - `ResNote.remember` gets the family key the same way.
 
-### 3. GLideN64 on Panfrost
+### 3. GLideN64 on Panfrost (the fallback path)
+
+GLideN64 is the ARC's renderer on an image without Vulkan and wherever section 1's rules send a game or the device there. It stays fully supported and tested (device checks 1 to 10).
 
 - The core must be a GLES3 build: item 14 bundles the stock core built with `GLES3=1` (the flag the Android build and thimsy-os's RetroArch core both use: `CLAUDE.md:24`; thimsy-os `linux/package/libretro-mupen64plus-next/libretro-mupen64plus-next.mk:20`), with parallel-RDP compiled in for Vulkan devices.
 - The host's context code is unchanged; item 3 gives it a GBM window surface. Panfrost on Bifrost exposes ES 3.1 (inferred from Mesa's feature list; device check 1 reads it), which is what the host's `310 es` passes need. On a driver that only reaches ES 3.0, the context is made, GLideN64 runs, and the colour, sharpening and Picture passes fail to compile: Linux then logs it once and the capability flag `glPasses` (section 4) hides Colour, Sharpening, Shader, Sides and Overlay rather than show rows that do nothing.
@@ -171,7 +176,7 @@ interface TexConvHost {
 
 ### 9. Pipeline warm-up
 
-`PipelineWarmup`'s pure parts (`key`, `doneLine`, `readFamily`, `writeWhole`, progress parsing) move to `jvmCommonMain`; `PipelineWarmupService.warm` becomes `WarmRunner` with a host for the install id, the OS build stamp (Linux: kernel release plus the Mesa version from `probeVulkan`'s driver field, replacing `Build.FINGERPRINT`), and `setenv`. Linux runs it as `joey64 --warm` and `--warm2` under the same rules: only when `VideoCaps.vulkanRenderer` and `CoreFeatures.warmup`, never with GLideN64 picked, never beside a game (the same stop file and kill as section 8), one at a time. No driver is loaded (Linux has only the system driver), so `--warm2`'s second-driver case never applies and `--warm2` exits at once ("no rule game needs another driver"). On an ARC neither runs.
+`PipelineWarmup`'s pure parts (`key`, `doneLine`, `readFamily`, `writeWhole`, progress parsing) move to `jvmCommonMain`; `PipelineWarmupService.warm` becomes `WarmRunner` with a host for the install id, the OS build stamp (Linux: kernel release plus the Mesa version from `probeVulkan`'s driver field, replacing `Build.FINGERPRINT`), and `setenv`. Linux runs it as `joey64 --warm` and `--warm2` under the same rules: only when `VideoCaps.vulkanRenderer` and `CoreFeatures.warmup`, never with GLideN64 picked, never beside a game (the same stop file and kill as section 8), one at a time. No driver is loaded (Linux has only the system driver), so `--warm2`'s second-driver case never applies and `--warm2` exits at once ("no rule game needs another driver"). On an ARC `--warm` runs only on an image with PanVK (item 15's T3) and a core that has `joey64_rdp_warmup`; on the ARC-S it is a second JVM beside the launcher under the same rule as section 8's helper (one at a time, never beside a game, item 1's constrained tier decides whether it may run at all).
 
 ### 10. Which joey64-core extensions the core has
 
@@ -188,7 +193,18 @@ interface TexConvHost {
 
 `ScreenTurn` splits: shared `ScreenTurn` returns `Turn { LANDSCAPE, PORTRAIT, FREE, UNSPECIFIED }` with today's rules (`ScreenTurn.kt:26-34`); Android maps it to `ActivityInfo` as now. Linux maps it to a rotation of the logical screen against the panel's landscape orientation: `LANDSCAPE`, `FREE` and `UNSPECIFIED` are 0 (no orientation sensor is read; `FREE` follows the device on Android, here it stays as held), `PORTRAIT` is a quarter turn (direction: Open question 4). The library's rotation is item 1/3's shell rotation in launcher mode; the game's is item 3's post-pass rotation, with the safe area and the touch transform following. The rows stay, with no Linux-only wording.
 
-### 13. Files
+### 13. The ARC on parallel-RDP
+
+What becomes reachable on the ARC when the image has PanVK, and the rule for each. Nothing here is ARC-specific code: each is the shared rule, read on a new device.
+
+- **Resolution caps.** `GpuRules.effectiveUpscale` halves the top until the upscaled RDRAM (8 MB times the factor squared) fits the probe's storage-buffer range (`GpuRules.kt:696-700`). PanVK's `maxStorageBufferRange` on the G52 is read by `VkProbe` (the 4th field) and logged; device check 13 records it and the top it gives. No Linux row is added.
+- **Memory.** Panfrost's GPU memory is system RAM, so parallel-RDP's buffers (about 83 MB, which the core's 8 MB blocks keep from holding 320-390 MB, `CLAUDE.md:125`) count against the ARC-S's 1 GB and the thimsy-os low-memory rule (00-plan `:198`). Both ARC models are under ResNote's 2.2 GB line, so Settings shows the RAM note on 4x and 8x as on Android's 2 GB devices, which ran out of memory there (`ResNote.kt:42-46`). Resolution's default stays Android's (1x). Device check 14 records RSS and free memory at 1x and 2x on the ARC-S.
+- **Pipeline warm-up.** Preparing graphics (`N64_RDP_PREPARE`) applies through `settings` on a little-core CPU, as on the RG353P; the `--warm` helper is section 9's.
+- **Texture packs.** `VideoCaps.texturePacks` becomes true on the ARC with PanVK and a core that has `joey64_texpack_build`. The replacement room is `TexPacks.bufferMb` (256 MB under 7 GB, `TexturePacks.kt:319-323`), a quarter of the ARC-S's memory; device check 15 measures it there. If it does not fit, the shared `bufferMb` gains a lower rung by total memory, which then applies to Android's 1 GB devices too.
+- **librashader.** On PanVK presets use librashader's Vulkan runtime, as on Android's parallel-RDP (the Vulkan chain, `libra.cpp:214`; the GL chain, `:340-349`, serves GLideN64), so section 7's GL check matters only for the fallback path.
+- **BFI.** The ARC's 640x480 panels have one 60 Hz mode, so Black frame insertion stays greyed "Needs a 120 Hz screen" on either renderer.
+
+### 14. Files
 
 New: `shared/.../video/{VkProbe,VideoCaps,ScreenModes,TexConvertRunner,WarmRunner}.kt`, `shared/.../CoreFeatures.kt`, `linuxApp/.../video/{LinuxGpu,TexConvMain,WarmMain,LinuxVideoCaps}.kt`, `devtools/build-librashader-linux.sh`, host `libra_egl_android.cpp` and `libra_egl_linux.cpp` (`prevMakeCurrent` split out of `libra.cpp`). Moved to `jvmCommonMain`: `LookPreview`, `GameCrop`, `GameTrim`, `ResNote`, `PictureImages`, `TexturePacks` (store), `TexArchives`, `KeptPack`, `PackMetadata`, `TexFail`, `StoreFiles`, `SlangStore`, `RaOverlayStore`, `PipelineWarmup` (pure part). Changed: `GpuRules.kt` (Linux object), `ScreenTurn.kt`, `ScreenRefresh.kt`, `MainActivity.kt` (uses `VkProbe`, `ScreenModes`), `TexConvertService.kt`, `PipelineWarmup.kt`, host `vk_context.cpp`, `libra.cpp`, `libretro_host.cpp` (`probeGl`).
 
@@ -201,11 +217,14 @@ New: `shared/.../video/{VkProbe,VideoCaps,ScreenModes,TexConvertRunner,WarmRunne
 - Item 6: folder and file browser (pack folders, preset and overlay folders), popup host (texture-pack results).
 - Item 8: the Video tab and its row table, which reads `VideoCaps`.
 - Item 13: keep-awake seam for the helper. Item 14: core build flags, librashader in the tarball, tiers, `--texconv`/`--warm` in the launch script.
-- thimsy-os: D11 (no Vulkan on RK3566, Panfrost GLES), the 1 GB ARC-S.
+- Item 15 (its T3): thimsy-os turns on PanVK, the Vulkan loader and SDL2's Vulkan support for RK3566, amending D11. The Vulkan path's device checks (11 to 16) wait for it; everything else in this item does not.
+- thimsy-os: D11 as it stands today (Vulkan off on RK3566, Panfrost GLES), which is the fallback path's case; the 1 GB ARC-S and its low-memory rule.
 
 ## Risks
 
 - **No trial on Linux (D6).** A Mesa Vulkan driver that reports the features and still draws nothing gives a black parallel-RDP game, with no automatic step-down. Mitigation: the rule line in the log and reports names the driver; Settings › Video › Renderer GLideN64 fixes it; `gameRenderer` can list games.
+- **PanVK on Bifrost.** thimsy-os found PanVK refusing to run on Bifrost (`docs/linux/overlay.md:269`), and Mesa marks it non-conformant there (inferred). It may need Mesa's opt-in to load, may lack a Vulkan 1.1 feature `canParallel` needs, or may draw some games wrong. Mitigation: the probe falls back to GLideN64 on the first two; the third has no trial on Linux, so device checks 11 and 12 list such games in `gameRenderer` before release, and Settings › Video › Renderer GLideN64 fixes any found later. If PanVK fails `canParallel` on the G52, the ARC stays on GLideN64 and this item's Vulkan checks move to the next Vulkan device.
+- **GPU memory on 1 GB.** parallel-RDP's buffers, a texture-pack room and the JVM share the ARC-S's 1 GB with no separate video memory. Mitigation: 1x by default, ResNote's RAM note, section 13's measured texture-pack room, and item 1's constrained tier; device check 14 watches for the OOM killer.
 - **Panfrost GLES.** GLideN64 on Panfrost has not run under Joey64. Edge or blending differences are possible; the stock core's GLideN64 is not joey64-core's. Device checks 2 and 3 compare pictures with an Android RG353P on GLideN64.
 - **librashader GL on Panfrost** may fail on presets that need ES 3.2 features (Open question 2).
 - **Second JVM in launcher mode.** The helper is a second JVM beside the launcher on 1 GB. Mitigation: a 96 MB heap cap, no UI classes, only while the launcher shows; item 1's measurements decide whether the constrained tier allows it at all (if not, packs convert only on request from the Video tab while the launcher waits).
@@ -215,7 +234,7 @@ New: `shared/.../video/{VkProbe,VideoCaps,ScreenModes,TexConvertRunner,WarmRunne
 
 ### Host
 
-- `shared/src/jvmTest/.../GpuRulesLinuxTest.kt`: `Linux.renderer` for no Vulkan, no surface, Vulkan 1.0, no storage, a Mali-G610 PanVK string, a Turnip string; `gameRenderer` still overrides; `Linux.settings` has no `N64_PACE_BASE_US` and keeps the Mali rows for `family(0, "Mali-G52 (Panfrost)", null)`.
+- `shared/src/jvmTest/.../GpuRulesLinuxTest.kt`: `Linux.renderer` for no Vulkan, no surface, Vulkan 1.0, no storage, a Mali-G52 PanVK string (parallel-RDP) and the same string without `canParallel` (GLideN64), a Mali-G610 PanVK string, a Turnip string; `gameRenderer` still overrides; `Linux.settings` has no `N64_PACE_BASE_US` and keeps the Mali rows for `family(0, "Mali-G52 (Panfrost)", null)`.
 - `VkProbeTest.kt`: every probe string `MainActivity.parseGpu` and `PipelineWarmup.parse` accept today parses to the same fields.
 - `ScreenModesTest.kt`: `topMode` and `gameRate` cases from `ScreenRefresh`/`topRefreshMode` (60/120, 60/144, 61 Hz, one mode, `N64_REFRESH`), `bfiModes`.
 - `ScreenTurnTest.kt` (moved): the `Turn` for every Which way / Use it for pair.
@@ -229,7 +248,7 @@ New: `shared/.../video/{VkProbe,VideoCaps,ScreenModes,TexConvertRunner,WarmRunne
 
 ### Device
 
-Linux, RG ARC-D and ARC-S with thimsy-os (Panfrost, no Vulkan):
+Linux, RG ARC-D and ARC-S with today's thimsy-os image (Panfrost, no Vulkan): the fallback path. Checks 1 to 10 run again on an image with PanVK with Settings › Video › Renderer set to GLideN64, except check 1's first line.
 
 1. First game start logs "no Vulkan driver: GLideN64", `GL_RENDERER` "Mali-G52 ...", GL ES 3.1, and the framebuffer-fetch line; Settings › Video shows "Auto · GLideN64" and no Renderer, GPU driver or parallel-RDP-only rows.
 2. Ten games from Android's RG353P list (OoT, Paper Mario, Conker, GoldenEye, Perfect Dark, SM64, Banjo-Kazooie, Mario Tennis, Pokemon Snap, DK64) start and draw; screenshots compared side by side with an Android RG353P forced to GLideN64.
@@ -238,11 +257,20 @@ Linux, RG ARC-D and ARC-S with thimsy-os (Panfrost, no Vulkan):
 5. Frame pacing Auto reads "Lowest lag on this 60 Hz screen"; BFI greyed "Needs a 120 Hz screen".
 6. Which way Portrait turns the game and, with Games and the library, the library; touch (ARC-D) lands where drawn.
 7. Settings previews (Look, Shader, Sides, Overlay, a preset's preview) show the stock pictures and the newest screenshot.
-8. Texture packs row absent with the stock core; with a joey64-core build on a Vulkan device (next list), a PNG pack converts in the helper with the launcher's percent line, the helper is gone (`pgrep`) while a game runs, and "is ready" pops up on return.
+8. Texture packs row absent with the stock core and on the fallback path; with a joey64-core build on a Vulkan device (checks 15 and 17), a PNG pack converts in the helper with the launcher's percent line, the helper is gone (`pgrep`) while a game runs, and "is ready" pops up on return.
 9. ARC-S: free memory while the helper runs and after a game start, recorded for item 1's tier table.
 10. A card from an Android device with `driver: "joey64"` and a texture-pack pick: Linux plays, edits Video, resets a game; the files still hold Android's values.
 
-Linux device with a Vulkan driver (a PanVK or Turnip image, when available): 11. Auto picks parallel-RDP; resolution 4x; BFI on a 120 Hz panel if present; pipeline warm-up runs once after import and not again; Renderer GLideN64 pick works.
+Linux, RG ARC-D and ARC-S with an image carrying item 15's T3 (PanVK): the Vulkan path, Kristopher's target.
+
+11. First game start logs the probe line (vendor, Vulkan version, storage, range, "Mali-G52 ...", the Mesa version), "system Vulkan driver ...: parallel-RDP", and the family `MALI 52`; Settings › Video shows "Auto · parallel-RDP", the Renderer row and the parallel-RDP-only rows. An image whose PanVK does not load or fails `canParallel` logs which and plays GLideN64, and the Vulkan checks stop there.
+12. Per game, confirming Auto's choice: the ten games of check 2 at capped 1x, each on parallel-RDP and on GLideN64 (Renderer picked), recording fps geomean, frames over 33 ms per minute, first-frame time cold and warm, resident memory, and pictures against Android's RG353P on parallel-RDP (`GpuRules.kt:285-289`), then the short compat list on parallel-RDP. A game slower or wrong on parallel-RDP goes into `gameRenderer` (section 1); a device-wide failure goes into the `Linux.renderer` row instead.
+13. Resolution 1x and 2x draw right; the logged storage range and the top `effectiveUpscale` gives are recorded; 4x and 8x show the RAM note.
+14. ARC-S memory: RSS, free memory and the kernel log over 30 minutes of play at 1x and at 2x, with the launcher gone (one JVM), recorded for item 1's tier table; no OOM kill at 1x.
+15. Pipeline warm-up (with a core that has it): `--warm` runs once after import and not beside a game (`pgrep`); Preparing graphics shows on a cold cache and the next start waits 0 ms. Texture packs (with a core that has them): a PNG pack converts, plays, and the replacement room's memory on the ARC-S is recorded.
+16. librashader's Vulkan runtime: zfast-crt and crt-geom draw at full speed on parallel-RDP with Colour and blurred Sides; the Picture pass, crop, zoom, integer scaling and sharpening match check 3's pictures.
+
+Linux device with another Vulkan driver (a Turnip image, when available): 17. Auto picks parallel-RDP; resolution 4x; BFI on a 120 Hz panel if present; pipeline warm-up runs once after import and not again; Renderer GLideN64 pick works.
 
 Android (Odin 2 Portal or Thor, and RG353P):
 
@@ -263,17 +291,19 @@ Android (Odin 2 Portal or Thor, and RG353P):
 - [ ] `--texconv` and `--warm` modes exist; neither process runs while a game runs (checked by `pgrep` in device check 8).
 - [ ] `CoreFeatures` gates texture packs and warm-up; with the stock core both are absent from the UI.
 - [ ] `ScreenModes` and the shared `ScreenTurn` drive Android and Linux.
-- [ ] Host tests pass; Linux device checks 1 to 10 pass on both ARC models; Android checks 1 to 5 pass.
+- [ ] Auto picks parallel-RDP on an ARC whose image has PanVK with Vulkan 1.1 and `canParallel`, and GLideN64 on one without; both are logged with the rule.
+- [ ] Host tests pass; Linux device checks 1 to 10 pass on both ARC models on today's image; checks 11 to 16 pass on both models once item 15's T3 image exists, with their numbers and any `gameRenderer` entries committed; Android checks 1 to 5 pass.
 
 ## Success criteria
 
-- An N64 game on an ARC-D or ARC-S looks the same as on an Android RG353P running GLideN64 with the same Video settings, at the same speed or better.
-- Every Video row on the ARC changes something on screen; none from the GPU driver family appears.
+- On an ARC image with PanVK, an N64 game runs on parallel-RDP by default and looks the same as on an Android RG353P with the same Video settings, at the same speed or better, or is listed with its reason where GLideN64 does better.
+- On an ARC image without Vulkan, an N64 game looks the same as on an Android RG353P running GLideN64 with the same Video settings, at the same speed or better.
+- Every Video row on the ARC changes something on screen on the renderer in use; none from the GPU driver family appears.
 - A card moved between an Android device and a Linux device keeps every Video setting, including the Android driver pick.
 
 ## Open questions
 
-1. **Vulkan on RK3566 (plan open question 2).** Options: (a) GLideN64 on the ARC; parallel-RDP wherever a Vulkan driver exists; (b) ask thimsy-os to ship PanVK so the ARC runs parallel-RDP as the RG353P does on Android. Default: (a). Recommendation: (a) for the first release, and measure (b): on a thimsy-os dev image with Mesa's PanVK enabled, record on the ARC-D and ARC-S, for the ten games of device check 2, capped 1x fps geomean, frames over 33 ms per minute, first-frame time cold and warm, resident memory, and the short compat list's pictures, against GLideN64 on the same device and Android's RG353P numbers (`GpuRules.kt:285-289`). PanVK on Bifrost reports itself non-conformant in Mesa (inferred), so the probe line and `canParallel` are recorded too; switch the default only if parallel-RDP is level or better with no picture faults.
+1. **Vulkan on RK3566 (plan open question 2).** Decided by Kristopher on 2026-12-21: (b), plan for Vulkan ("Plan for Vulkan"). The ARC's target is parallel-RDP through Mesa's PanVK, as the RG353P runs parallel-RDP on Android, once thimsy-os enables Vulkan there (item 15's T3, which amends thimsy-os D11). The option not taken was (a), GLideN64 on the ARC and parallel-RDP only where some other Vulkan driver exists. GLideN64 remains Auto's fallback wherever the probe finds no usable Vulkan, and device checks 11 to 16 confirm Auto's choice per game and device (section 1's measured rules) rather than decide whether to use Vulkan.
 2. **librashader's GL runtime on Panfrost.** Options: (a) as Android: presets run on GLideN64 through the GL runtime, verified on device; (b) presets only with parallel-RDP on Linux. Default: (a), same as Android, verified on device; if GLES fails, presets need parallel-RDP and the row says so. Recommendation: (a), since Android already runs the GL runtime on GLES 3.x and section 7's first-use check hides the choice only where it fails.
-3. **Texture packs where the session cannot use them** (the stock core, and GLideN64-only devices with any core). Options: (a) the row is hidden, as packs play on parallel-RDP with joey64-core only (`MainActivity.kt:3108`); (b) on GLideN64, hand `.hts` packs to GLideN64's own hi-res loader through the core's `txHires` options, a Linux behaviour Android does not have. Default: (a). Recommendation: (a) for parity; (b) is a feature for both platforms and would start on Android.
+3. **Texture packs where the session cannot use them** (the stock core, and GLideN64-only devices with any core; after open question 1 the ARC is expected to be such a device only on an image without Vulkan or a game sent to GLideN64). Options: (a) the row is hidden, as packs play on parallel-RDP with joey64-core only (`MainActivity.kt:3108`); (b) on GLideN64, hand `.hts` packs to GLideN64's own hi-res loader through the core's `txHires` options, a Linux behaviour Android does not have. Default: (a). Recommendation: (a) for parity; (b) is a feature for both platforms and would start on Android.
 4. **Portrait's direction with no orientation sensor.** Android's `SENSOR_PORTRAIT` picks the side by the sensor. Options: (a) a quarter turn clockwise; (b) counter-clockwise; (c) a Linux-only setting. Default: the side Android gives with the device lying flat on a landscape-native Android handheld, read on one device before implementing. Recommendation: the default, so a user who turns Portrait on in both builds holds the device the same way.

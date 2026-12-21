@@ -190,16 +190,22 @@ platform (D10), host stays in `app/src/main/cpp` (D11), no hardware floor
 The first Linux devices are thimsy-os's RG ARC-D and ARC-S (RK3566,
 Mali-G52):
 
-- Vulkan is off on RK3566 (`docs/linux/DECISIONS.md` D11;
+- Vulkan is off on RK3566 in today's image (`docs/linux/DECISIONS.md` D11;
   `linux/configs/fragments/gpu-panfrost.fragment`: "GLES, no Vulkan on
-  Bifrost"). So on these devices Joey64 renders with GLideN64 on Panfrost
-  GLES only. parallel-RDP stays designed for devices with a Vulkan driver.
-  See open question 2.
+  Bifrost"). Kristopher decided on 2026-12-21 that the design plans for
+  Vulkan there (open question 2): the target on the ARC is parallel-RDP on
+  Mesa's PanVK, as Android runs parallel-RDP on the same chip. That depends
+  on thimsy-os turning Vulkan on for RK3566, which is thimsy-os's work,
+  outside Joey64 (item 15 designs it as T3). Until then, and on any image
+  without a usable Vulkan driver, Auto falls back to GLideN64 on Panfrost
+  GLES (item 11).
 - The ARC-S has 1 GB of RAM and is a low-memory device (one app at a time
   at 1.3 GB or less). This is where item 1's measurements matter most.
 - On Android, Joey64 is installed only in the Medium and Heavy profiles
   (thimsy-os `OWNER_DECISIONS_45.md` joey64def-1); Light has no N64
-  emulator. Linux images build the light profile now. See open question 3.
+  emulator. Linux images build the light profile now. Kristopher decided on
+  2026-12-21 that the Linux light profile includes Joey64 (open question 3,
+  item 15).
 
 ## Not in scope
 
@@ -214,8 +220,8 @@ Mali-G52):
 ## Dependencies
 
 - PR #1 (`refactor/shared-architecture`): every item is based on it.
-- thimsy-os: D11 (no Vulkan on RK3566), the low-memory rule, the light
-  profile, and the SeedlessDS items #138 and #142 for the integration shape.
+- thimsy-os: D11 (no Vulkan on RK3566 today; item 15's T3 changes it so
+  the ARC can run parallel-RDP), the low-memory rule, the light profile, and the SeedlessDS items #138 and #142 for the integration shape.
 
 ## Risks
 
@@ -261,18 +267,21 @@ Each later doc repeats the question that is its own, with options.
    back to him, with the numbers. The option not taken was (b), a native
    shell like thimsy-os's SeedlessDS frontend, which would have given Linux a
    UI of its own to maintain.
-2. **Vulkan on RK3566.** thimsy-os keeps Vulkan off there (D11), so the ARC
-   gets GLideN64 only, while Android on the same chip runs parallel-RDP
-   (`GpuRules.littleCoresOnly` gives it parallel-RDP since 2026-11-22).
-   Options: (a) GLideN64 on the ARC, parallel-RDP wherever a Vulkan driver
-   exists; (b) ask thimsy-os to ship PanVK for Joey64. Default: (a).
-   Recommendation: (a) for the first release, and measure PanVK in item 11.
-3. **Which thimsy-os profile gets Joey64.** Android installs it only in
-   Medium and Heavy (joey64def-1); Linux images build light. Options:
-   (a) match Android: not in light; (b) light gets Joey64 as its N64
-   default. Default: (a), by the match-Android rule. Recommendation: (b),
-   since the light image has no other standalone N64 emulator and
-   joey64def-7 left the Linux N64 choice open. Item 15.
+2. **Vulkan on RK3566.** Decided by Kristopher on 2026-12-21: (b), plan for
+   Vulkan. thimsy-os keeps Vulkan off there today (D11), while Android on the
+   same chip runs parallel-RDP (`GpuRules.littleCoresOnly` gives it
+   parallel-RDP since 2026-11-22). The design targets parallel-RDP on PanVK
+   on the ARC (item 11), and item 15's T3 designs the thimsy-os change that
+   turns Vulkan on for RK3566. That change is thimsy-os's work and D11 is
+   thimsy-os's decision, outside Joey64. GLideN64 stays Auto's fallback
+   wherever there is no usable Vulkan driver, so the ARC runs before T3
+   lands. The option not taken was (a), GLideN64 only on the ARC.
+3. **Which thimsy-os profile gets Joey64.** Decided by Kristopher on
+   2026-12-21: (b), the light profile includes Joey64 as its N64 default.
+   Android installs it only in Medium and Heavy (joey64def-1); Linux images
+   build light, and joey64def-7 left the Linux N64 choice open. Item 15
+   records it. The option not taken was (a), matching Android by leaving
+   Joey64 out of light.
 4. **The core.** D2 bundles the stock mupen64plus-libretro-nx core, which
    loses netplay rooms as implemented and some per-game fixes; joey64-core is
    a private upstream repository. Options: (a) stock core, rows hidden where
