@@ -325,13 +325,13 @@ Each later doc repeats the question that is its own, with options.
    today (only `.github/workflows/release-discord.yml`), so item 1 adds it.
    The option not taken was (a), keeping each PR in draft until its Android
    check list passes on named hardware.
-6. **Opening the thimsy-os PRs.** Decided by Kristopher on 2026-12-21: no
-   thimsy-os PRs from this design for now. Item 15's T1, T2 and T3 stay a
-   design doc in this fork. thimsy-os's main branch is frozen, and the
-   Joey64 and SeedlessDS changes go into `linux-next`, so when they are
-   opened, T1, T2 and T3 target `linux-next`, never the frozen branch.
-   Opening them waits for Kristopher's word. The option not taken was (b),
-   opening them as drafts now.
+6. **Opening the thimsy-os PRs.** Decided by Kristopher on 2026-12-21: open
+   item 15's design in thimsy-os now, as one draft design PR against
+   `linux-next` holding only the doc ([KristopherTadlock/thimsy-os#143](https://github.com/KristopherTadlock/thimsy-os/pull/143)). thimsy-os's main branch is
+   frozen, and the Joey64 and SeedlessDS changes go into `linux-next`, so
+   T1, T2 and T3's code PRs target `linux-next` too, once the Joey64 build
+   they package exists. The option not taken was keeping the design in this
+   fork only.
 
 ## Questions inside the items
 
