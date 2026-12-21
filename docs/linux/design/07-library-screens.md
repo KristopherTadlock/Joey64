@@ -229,7 +229,7 @@ The item is about 11,600 lines of Android code. It lands as one PR (open questio
 
 ## Risks
 
-- **Size.** 11,600 lines of churn in the Android launcher is the largest change in the stack. Mitigations: verbatim moves, ports whose Android actuals call the old objects, the commit order above, and the Android check list on hardware before the PR leaves draft (plan open question 5).
+- **Size.** 11,600 lines of churn in the Android launcher is the largest change in the stack. Mitigations: verbatim moves, ports whose Android actuals call the old objects, the commit order above, CI on every commit, and the Android check list on hardware when a device is at hand (plan open question 5: CI is the merge bar).
 - **Intent equivalence.** A missed or renamed extra changes what the game screen does (a 64DD disk without its cartridge, a state not loaded, netplay without keys). The field-to-extra test and device checks 10 to 14 cover each extra.
 - **Ports that drift.** A port whose stand-in hides a row can leave the row hidden after its item lands. Each port's Linux stand-in is one class named `<Port>Unavailable`, and an acceptance test lists them; the owning item deletes its class.
 - **Scan speed on a card.** The JVM walk on exFAT over thousands of files is slower than SAF on some phones and faster on others; the scan is incremental and runs in the background with the existing progress line. Measured in device check 5.
@@ -270,7 +270,7 @@ On the RG ARC-D and ARC-S with thimsy-os (after items 3 and 9 for checks that st
 14. Move the data folder to a second folder on the card; saves follow; a read-only folder is refused.
 15. A card moved to an Android device (and back) keeps covers, saves, states, screenshots, cheats and collections' games where the files are named the same (D7).
 
-Android device checks (an Android handheld with a pad and touch, and an Android TV device) before the PR leaves draft:
+Android device checks (an Android handheld with a pad and touch, and an Android TV device), to run when a device is at hand; CI is what gates the merge (plan open question 5):
 
 1. First run from a clean install, every step, with DocumentsUI as before.
 2. The grid, letter rail, search, Show, collections, game options, Versions, Details, Box art, as before, including the held page picture when B goes back to the options (no undimmed frames).
@@ -293,7 +293,7 @@ Android device checks (an Android handheld with a pad and touch, and an Android 
 - [ ] No moved file imports `android.*`, `LocalContext` or `Intent`.
 - [ ] Every port has an Android actual over the existing object and a named Linux stand-in or actual; `UnavailablePortsTest` lists the stand-ins.
 - [ ] Host tests above pass on the JVM; the moved unit tests pass where they now live.
-- [ ] Android device checks 1 to 14 pass on named hardware, recorded in the PR.
+- [ ] CI passes on the PR; Android device checks 1 to 14 are recorded in the PR when they have been run (plan open question 5).
 - [ ] Linux device checks 1 to 7, 9, 13 to 15 pass on the ARC-D and ARC-S (where Wi-Fi is not needed); 8, 10 to 12 once items 3 and 9 land.
 
 ## Success criteria
