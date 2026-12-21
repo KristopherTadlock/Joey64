@@ -352,7 +352,7 @@ Android (a handheld and, for 4, a TV or `files/dev_tv`):
 - [ ] libvosk for Linux aarch64 is fetched by md5 and loads on the ARC (log line `VRU:` without "not loaded").
 - [ ] Every stats line either shows a measured value or is left out on the ARC-D and ARC-S.
 - [ ] Host tests above pass in the fork's CI job; Linux device checks 1 to 10 pass on the ARC-D, 1 to 8 and 10 to 11 on
-      the ARC-S; Android checks 1 to 7 pass before the PR leaves draft.
+      the ARC-S; CI passes; Android checks 1 to 7 are recorded when run (plan open question 5: CI is the merge bar).
 
 ## Success criteria
 
