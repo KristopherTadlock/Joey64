@@ -122,11 +122,21 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
             // place (NetPaused's B to the menu) keeps the window and its dim; full-screen pages keep their own.
             val popupHost = remember { com.joeysretro.joey64.launcher.components.PopupHost() }
             if (s != null) JoeyTheme(settings?.theme ?: ThemeChoice.Dark) {
+                // Item 6: traits/text entry/words for the popup host here too
+                // (item 10 owns the rest of the in-game UI move).
+                com.joeysretro.joey64.launcher.host.ScreenHost(
+                    platform = androidx.compose.runtime.remember {
+                        com.joeysretro.joey64.platform.AndroidJoeyPlatform(context)
+                    },
+                ) {
                 CompositionLocalProvider(LocalActivityResultRegistryOwner provides resultsOwner,
+                    com.joeysretro.joey64.launcher.LocalLauncherSlots provides com.joeysretro.joey64.launcher.LauncherSlots(
+                        touchEditor = { a -> com.joeysretro.joey64.launcher.screens.TouchEditor(a.portrait, a.start, a.resetTo, a.opacity, a.macros, a.inGame, a.macrosPopup, a.onDone) }),
                     com.joeysretro.joey64.launcher.components.LocalPopupHost provides popupHost,
                     com.joeysretro.joey64.launcher.components.LocalTidyNames provides (settings?.tidyNames ?: true)) {
                     PausePopup(s, title, saveSlotName, System.currentTimeMillis(), actions)
                     com.joeysretro.joey64.launcher.components.PopupHostWindow(popupHost)
+                }
                 }
             }
         }

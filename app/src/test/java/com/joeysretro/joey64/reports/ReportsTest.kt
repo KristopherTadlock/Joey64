@@ -347,7 +347,7 @@ class ReportsTest {
 
     /** The library scan (2026-11-30): counts, and what it left out as one JSON text the server checks again. */
     @Test fun libraryRecordAsSent() {
-        val result = com.joeysretro.joey64.launcher.library.LibraryScanner.Result(folders = 1, foldersSkipped = 0, files = 3, read = 0,
+        val result = com.joeysretro.joey64.launcher.library.ScanResult(folders = 1, foldersSkipped = 0, files = 3, read = 0,
             notRoms = 0, unchanged = 3, gone = 0, threads = 6, failed = 0, games = 2, listMillis = 1, readMillis = 1)
         val many = (1..40).map { "f%02d.txt".format(it) }
         val r = LibraryRecords.record(result, many + "Zelda OoT.rar", listOf("GBA"), listOf("Ocarina.z64"), emptyList())
@@ -510,7 +510,7 @@ class ReportsTest {
         // an outcome the server doesn't know isn't sent
         assertFalse(ReportJson.libraryEvent(JSONObject(r.toString()).put("outcome", "stuck"))!!.has("outcome"))
         // a finished scan that read nothing sends no time, so a quiet scan's record stays the same and isn't sent again
-        val result = com.joeysretro.joey64.launcher.library.LibraryScanner.Result(folders = 1, foldersSkipped = 0, files = 3, read = 0,
+        val result = com.joeysretro.joey64.launcher.library.ScanResult(folders = 1, foldersSkipped = 0, files = 3, read = 0,
             notRoms = 0, unchanged = 3, gone = 0, threads = 6, failed = 0, games = 2, listMillis = 1, readMillis = 1)
         assertFalse(ReportJson.libraryEvent(LibraryRecords.record(result, emptyList(), emptyList(), emptyList(), emptyList()))!!.has("outcome"))
     }

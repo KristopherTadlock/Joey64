@@ -60,7 +60,7 @@ import com.joeysretro.joey64.launcher.text.resString
 sealed interface PauseScreen {
     companion object {
         /** [Achievements.board] for the leaderboard timer: the board that's running. */
-        const val RUNNING_BOARD = -1
+        const val RUNNING_BOARD = com.joeysretro.joey64.achievements.RUNNING_BOARD
     }
     /** The menu; [from] is the row focus goes back to (the one that opened the picker). */
     data class Menu(val from: MenuRow = MenuRow.Resume) : PauseScreen
@@ -194,16 +194,6 @@ object GpuTrialCard {
  * [s] with each `<b>…</b>` part in [style] (the strings mark the bold words so a translation can move them); the tags
  * come from strings.xml, the names put in them are plain.
  */
-internal fun boldParts(s: String, style: SpanStyle): AnnotatedString = buildAnnotatedString {
-    var rest = s
-    while (true) {
-        val a = rest.indexOf("<b>"); val b = rest.indexOf("</b>", a + 3)
-        if (a < 0 || b < 0) { append(rest); break }
-        append(rest.substring(0, a))
-        withStyle(style) { append(rest.substring(a + 3, b)) }
-        rest = rest.substring(b + 4)
-    }
-}
 
 /** What the Controller disconnected popup's rows do. */
 enum class DisconnectChoice { BuiltIn, Touch, WithoutThem, Quit }

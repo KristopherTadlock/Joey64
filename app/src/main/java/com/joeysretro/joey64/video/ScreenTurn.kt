@@ -9,9 +9,9 @@ import android.content.pm.ActivityInfo
  * "both", or "library" (the library is held, games turn with the device unless a game has its own Which way).
  */
 object ScreenTurn {
-    const val GAMES = "games"
-    const val BOTH = "both"
-    const val LIBRARY = "library"
+    const val GAMES = TurnUse.GAMES
+    const val BOTH = TurnUse.BOTH
+    const val LIBRARY = TurnUse.LIBRARY
 
     /** The activity orientation for a Which way value. */
     fun of(which: String): Int = when (which) {

@@ -1,0 +1,387 @@
+package com.joeysretro.joey64.launcher.library
+
+
+import com.joeysretro.joey64.launcher.storage.RomFolderRules
+import com.joeysretro.joey64.launcher.host.JoeyPlatform
+import com.joeysretro.joey64.platform.elapsedRealtimeMs
+import java.io.File
+import kotlinx.coroutines.Job
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
+import com.joeysretro.joey64.JLog
+import com.joeysretro.joey64.launcher.data.LibraryDb
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import kotlin.coroutines.coroutineContext
+
+/**
+ * Brings the library up to date with the picked ROM folders (plan, Phase 1: Scan): lists each
+ * folder, reads and hashes only new or changed files ([ScanPlanner]), and records the result in
+ * [LibraryDb]. Folders whose permission is gone or whose card is out are skipped and keep their
+ * games.
+ */
+class LibraryScanner(private val platform: JoeyPlatform, private val db: LibraryDb) {
+
+
+    /** [onProgress] gets (files read so far, files to read) after each one. Cancellable between files. */
+    suspend fun scan(treeUris: List<String>, onProgress: (Int, Int) -> Unit = { _, _ -> }): ScanResult = withContext(Dispatchers.IO) {
+        val t0 = elapsedRealtimeMs()
+        val found = ArrayList<FoundRom>()
+        val scanned = HashSet<String>()
+        var skipped = 0
+        val known = db.knownFiles()
+        val knownGames by lazy { known.asSequence().filter { it.gameId != null }.map { it.uri }.toHashSet() }
+        val keepUnder = HashSet<String>()
+        val skips = RomFolderRules.Skips()
+        val failedNames = java.util.Collections.synchronizedList(ArrayList<String>())
+        val again = java.util.Collections.synchronizedList(ArrayList<FoundRom>())
+        for (tree in treeUris) {
+            coroutineContext.ensureActive()
+            // Permission gone, the folder isn't there (card out) or a folder in it couldn't be listed: skipped, its games kept.
+            // Each listing notes its left-out files apart; only the one used counts (0.2.11 audit low: a folder listed
+            // again counted them twice).
+            var listSkips = RomFolderRules.Skips()
+            fun list(): List<RomFile>? = if (platform.storage.readableNow(tree)) {
+                listSkips = RomFolderRules.Skips()
+                try {
+                    val keep = HashSet<String>()
+                    val treeScan = platform.storage.scanTree(tree) ?: return null
+                    RomScan.scan(treeScan, tree, keep, listSkips).also { keepUnder += keep }
+                } catch (e: Exception) { JLog.w(TAG, "can't list $tree" + "\n" + e.stackTraceToString()); null }
+            } else null
+            var files = list()
+            // A folder that had games and now lists none is read again before they count as gone: the listing of a held,
+            // readable folder once came back empty while the picker showed its 6 games (Odin 3 Portal 2026-11-14).
+            val hadGames = known.count { it.treeUri == tree && it.gameId != null }
+            for (wait in RELIST_WAITS_MS) {
+                if (files == null || hadGames == 0) break
+                val listed = if (files.any { RomFolderRules.countsForListing(it.name) { it.ref in knownGames } }) 1 else 0
+                if (!ScanPlanner.relist(listed, hadGames)) break
+                JLog.w(TAG, "$tree listed no ROMs but had $hadGames games: reading it again in $wait ms")
+                kotlinx.coroutines.delay(wait)
+                files = list()
+            }
+            if (files == null) { skipped++; continue }
+            skips.files += listSkips.files
+            skips.dirs += listSkips.dirs
+            // With opaque document IDs we cannot tell which missing rows belong to the
+            // unreadable subtree. Only prune after a complete walk. Still process found rows.
+            listSkips.includeCompleteTree(scanned, tree)
+            files.mapTo(found) { FoundRom(it.ref, tree, it.name, it.size, it.modified) }
+        }
+        // Once after the 2026-12-16 ZIP name fix: zips an older scan kept as not ROMs get another read (ZIP_REREAD_KEY).
+        val scanPrefs = platform.kv(SCAN_PREFS)
+        val rereadZips = !scanPrefs.getBoolean(ZIP_REREAD_KEY, false)
+        val plan = ScanPlanner.plan(found, known, scanned, keepUnder, rereadZips)
+        if (rereadZips) JLog.i(TAG, "looking again at the ${plan.recheck.size} zips kept as not ROMs (once, after the zip fix)")
+        val t1 = elapsedRealtimeMs()
+
+        val now = System.currentTimeMillis()
+        db.markSeen(plan.unchanged.map { it.uri }, now)
+        db.forgetFiles(plan.gone)
+
+        // The zips kept as not ROMs come after the rest: each is read whole only when its directory says java.util.zip
+        // may have missed its ROM (ArchiveReader.javaZipMayHaveMissed, 0.2.13 audit M7)
+        val toRead = plan.toRead + plan.recheck
+        val firstRecheck = plan.toRead.size
+        val rechecked = AtomicInteger()
+        val read = AtomicInteger(); val notRoms = AtomicInteger(); val failed = AtomicInteger(); val done = AtomicInteger()
+        // Several files at a time: each is inflated and hashed whole, one core's work, and the
+        // picked-folder reads wait on storage (Thor, 82 zips one at a time: 32 s, six at a time: 8.8 s).
+        val threads = readThreads()
+        val sevenZ = found.count { ArchiveReader.is7z(it.name) }
+        // For reports (2026-12-07): a scan still reading after 2 minutes keeps a "running" record every minute, and
+        // one that fails a "failed" record, so a scan that never ends shows in the reports (Retroid Pocket 2S).
+        val reporting = platform.ports.reports.on
+        val window = ScanWindow(t1)
+        fun scanRecord(outcome: String, error: String? = null) = com.joeysretro.joey64.reports.LibraryRecords.partial(
+            treeUris.size, skipped, found.size, db.gameCount(), notRoms.get(), failed.get(),
+            com.joeysretro.joey64.reports.LibraryRecords.ScanTime(outcome, read.get(), done.get(), toRead.size,
+                elapsedRealtimeMs() - t1, sevenZ, error))
+        fun step(n: Int) {
+            onProgress(n, toRead.size)
+            if (!reporting) return
+            window.progress(elapsedRealtimeMs()) {
+                com.joeysretro.joey64.reports.LibraryRecords.keep(platform.dirs, scanRecord("running"), reporting)
+            }
+        }
+        JLog.i(TAG, "reading $threads files at a time, 7z ${NativeSevenZ.permits} at a time natively, ${SevenZGate.permits} through Java (heap ${Runtime.getRuntime().maxMemory() shr 20} MB)")
+        val job = coroutineContext[Job]
+        val pool = Executors.newFixedThreadPool(threads)
+        try {
+            toRead.mapIndexed { i, f ->
+                pool.submit {
+                    if (job?.isActive == false) return@submit   // cancelled: the rest wait for the next scan
+                    if (i >= firstRecheck) {
+                        if (!mayHaveMissed(f)) { step(done.incrementAndGet()); return@submit }
+                        rechecked.incrementAndGet()
+                    }
+                    val info = try {
+                        readFile(f)
+                    } catch (e: Exception) {   // IOException, SecurityException (grant gone mid-scan)
+                        JLog.w(TAG, "can't read ${f.name}" + "\n" + e.stackTraceToString())
+                        // Read again once, alone, after the rest (below)
+                        if (ScanPlanner.readAgain(e)) { again += f; return@submit }
+                        failed.incrementAndGet()
+                        // Why, first (FileKind's tag style: a cut-off long name keeps it), for the report's record
+                        failedNames += if (e is ArchiveReader.ZipUnreadable) "[zip: ${e.reason.take(60)}] ${f.name}" else f.name
+                        // A zip neither reader can read is kept as not a ROM under its size and date, so the next scans
+                        // don't read it whole and count it failed again; a changed file is read again (0.2.13 audit M6).
+                        // Other errors (a card pulled, a grant gone) leave it to be tried again.
+                        if (e is ArchiveReader.ZipUnreadable) synchronized(db) { db.saveRead(f, null, ScanPlanner.titleOf(f.name), now) }
+                        step(done.incrementAndGet())
+                        return@submit
+                    }
+                    synchronized(db) { db.saveRead(f, info, ScanPlanner.titleOf(f.name), now) }
+                    if (info != null) read.incrementAndGet()
+                    else if (!RomFolderRules.sharedExtension(f.name)) notRoms.incrementAndGet()
+                    step(done.incrementAndGet())
+                }
+            }.forEach { it.get() }
+            // Files whose read failed get one more, one at a time, after a short wait (2026-12-10, reports 1414, 768,
+            // 1253, 1773: 3 to 47 plain .z64 files failed and the next scan read them all, so the errors don't last).
+            if (again.isNotEmpty()) {
+                JLog.i(TAG, "${again.size} file(s) couldn't be read: reading them again, one at a time")
+                kotlinx.coroutines.delay(RETRY_WAIT_MS)
+                var ok = 0
+                for (f in again.sortedBy { it.name }) {
+                    coroutineContext.ensureActive()
+                    val info = try {
+                        readFile(f)
+                    } catch (e: Exception) {
+                        JLog.w(TAG, "can't read ${f.name} again" + "\n" + e.stackTraceToString())
+                        failed.incrementAndGet()
+                        failedNames += if (e is ArchiveReader.ZipUnreadable) "[zip: ${e.reason.take(60)}] ${f.name}"
+                            else com.joeysretro.joey64.reports.LibraryRecords.readFailTag(e) + f.name
+                        if (e is ArchiveReader.ZipUnreadable) synchronized(db) { db.saveRead(f, null, ScanPlanner.titleOf(f.name), now) }
+                        step(done.incrementAndGet())
+                        continue
+                    }
+                    ok++
+                    synchronized(db) { db.saveRead(f, info, ScanPlanner.titleOf(f.name), now) }
+                    if (info != null) read.incrementAndGet()
+                    else if (!RomFolderRules.sharedExtension(f.name)) notRoms.incrementAndGet()
+                    step(done.incrementAndGet())
+                }
+                JLog.i(TAG, "read again: $ok of ${again.size}")
+            }
+        } catch (e: Throwable) {
+            window.close()
+            if (e !is kotlinx.coroutines.CancellationException && reporting) {
+                val why = com.joeysretro.joey64.reports.LibraryRecords.errorText(e)
+                try { com.joeysretro.joey64.reports.LibraryRecords.keep(platform.dirs, scanRecord("failed", why), reporting) } catch (k: Exception) { JLog.w(TAG, "reports: $k") }
+            }
+            throw e
+        } finally {
+            pool.shutdown()
+        }
+        coroutineContext.ensureActive()
+        // Done once every folder was there, or after 3 tries: a folder that stays unreachable (SD card out, grant gone)
+        // made every later scan read every not-ROM zip in full again (code review 2026-12-05 of 7d6a4cef).
+        if (rereadZips) {
+            JLog.i(TAG, "zips kept as not ROMs: ${rechecked.get()} of ${plan.recheck.size} read again")
+            val tries = scanPrefs.getInt(ZIP_REREAD_TRIES_KEY, 0) + 1
+            if (skipped == 0 || tries >= 3) {
+                scanPrefs.edit().putBoolean(ZIP_REREAD_KEY, true).remove(ZIP_REREAD_TRIES_KEY).apply()
+                if (skipped > 0) JLog.i(TAG, "zips read again ($tries scans); $skipped unreachable folder(s) keep their old reads")
+            } else scanPrefs.edit().putInt(ZIP_REREAD_TRIES_KEY, tries).apply()
+        }
+        // Header re-reads (LibrarySchema.V9): 64 bytes each, one at a time; a file that can't be read now keeps its mark.
+        var headers = 0
+        for (f in plan.headers) {
+            coroutineContext.ensureActive()
+            val got = try { readHeader(f) } catch (e: Exception) { JLog.w(TAG, "can't read the header of ${f.name}: $e"); continue }
+            db.saveHeader(f.uri, plan.gameIds.getValue(f.uri), got?.header)
+            headers++
+        }
+        // 64DD IPL dumps in the ROM folders (2026-12-09, reports 316 and 356): counted as BIOS files, not as not-ROMs,
+        // and given to the 64DD BIOS import; they stay out of the games as before.
+        val bios = biosDumps()
+        offerBios(bios)
+        val t2 = elapsedRealtimeMs()
+        ScanResult(
+            folders = treeUris.size, foldersSkipped = skipped, files = found.size, read = read.get(), notRoms = notRoms.get(),
+            unchanged = plan.unchanged.size, gone = plan.gone.size, threads = threads,
+            failed = failed.get(), headers = headers, games = db.gameCount(), listMillis = t1 - t0, readMillis = t2 - t1,
+        ).also {
+            JLog.i(TAG, "scan: $it")
+            // For reports (2026-11-30: a player's Ocarina of Time never showed and no report could say why). With
+            // Send reports off nothing is kept, so the not-ROM files aren't opened for it either (0.2.11 audit low).
+            if (it.foldersSkipped < it.folders && platform.ports.reports.on)
+                com.joeysretro.joey64.reports.LibraryRecords.keep(platform.dirs,
+                com.joeysretro.joey64.reports.LibraryRecords.record(it, skips.files, skips.dirs, notRomsTagged(), failedNames.toList(),
+                    bios = bios.size,
+                    // Only a scan that read files: a quiet one's time changes every scan, and the record would be sent again every day
+                    time = if (toRead.isEmpty()) null else com.joeysretro.joey64.reports.LibraryRecords.ScanTime("done", it.read, toRead.size, toRead.size, it.readMillis, sevenZ)), true)
+        }
+    }
+
+    /**
+     * The files kept as not N64 ROMs (read once and never again), each tagged with what its first bytes are (`FileKind`,
+     * 2026-11-30): a peek of 8 bytes each, at most [com.joeysretro.joey64.reports.LibraryRecords.MAX_NAMES] files.
+     * Logged one a line, so Share logs says it too.
+     */
+    private fun notRomsTagged(): List<String> =
+        db.notRomFiles(com.joeysretro.joey64.reports.LibraryRecords.MAX_NAMES).map { f ->
+            val kind = try {
+                platform.storage.openRead(f.uri)?.use { s ->
+                    val b = ByteArray(FileKind.PEEK)
+                    var n = 0
+                    while (n < b.size) { val r = s.read(b, n, b.size - n); if (r <= 0) break; n += r }
+                    FileKind.of(b, n, f.size)
+                }
+            } catch (e: Exception) { null }
+            FileKind.tagged(f.name, kind, f.size).also { JLog.i(TAG, "scan: not an N64 ROM: $it") }
+        }
+
+    /**
+     * The not-ROM files that are 64DD IPL dumps: 4 MiB, starting like an IPL in any byte order. A 4-byte peek of each
+     * 4 MiB not-ROM file (the IPL's size), every scan, so the count follows the folders.
+     */
+    private fun biosDumps(): List<LibraryDb.FileRow> =
+        db.notRomFilesOfSize(com.joeysretro.joey64.launcher.storage.BiosImport.IPL_SIZE).filter { f ->
+            try {
+                platform.storage.openRead(f.uri)?.use { s ->
+                    val b = ByteArray(4)
+                    var n = 0
+                    while (n < b.size) { val r = s.read(b, n, b.size - n); if (r <= 0) break; n += r }
+                    n == b.size && com.joeysretro.joey64.launcher.storage.BiosImport.isIplStart(b)
+                } ?: false
+            } catch (e: Exception) { false }
+        }
+
+    /**
+     * [dumps] not offered before (by file, size and date) go to the 64DD BIOS import, which saves an IPL it knows in
+     * bios/ unless the one there is as good ([com.joeysretro.joey64.launcher.storage.BiosImport.toWrite]); nothing is
+     * read once bios/ has the best of each. A failed save is tried again at the next scan.
+     */
+    private fun offerBios(dumps: List<LibraryDb.FileRow>) {
+        if (dumps.isEmpty()) return
+        val bios = com.joeysretro.joey64.launcher.storage.BiosImport
+        val prefs = platform.kv(SCAN_PREFS)
+        val offered = prefs.getStringSet(BIOS_OFFERED_KEY, emptySet()) ?: emptySet()
+        val byKey = dumps.associateBy { "${it.uri}|${it.size}|${it.modified}" }
+        val new = byKey.filterKeys { it !in offered }.values
+        if (new.isEmpty()) return
+        try {
+            if (bios.complete(bios.installed(platform))) JLog.i(TAG, "scan: ${new.size} 64DD IPL dump(s) in the ROM folders; bios/ already has the best of each")
+            else {
+                val got = bios.importFromLibrary(platform, new.map { com.joeysretro.joey64.launcher.storage.BiosImport.Candidate(it.uri, it.name, it.size) })
+                JLog.i(TAG, "scan: ${new.size} 64DD IPL dump(s) in the ROM folders, known: " + got.joinToString { it.label }.ifEmpty { "none" })
+            }
+            prefs.edit().putStringSet(BIOS_OFFERED_KEY, HashSet(byKey.keys)).apply()
+        } catch (e: Exception) {
+            JLog.w(TAG, "scan: can't take the 64DD BIOS from the ROM folders: $e")
+        }
+    }
+
+    /** [READ_THREADS]; debug builds: the number in `files/dev_read_threads` when there is one (for measuring). */
+    private fun readThreads(): Int {
+        if (platform.build.debug) {
+            val n = try { File(platform.dirs.files, "dev_read_threads").readText().trim().toInt() } catch (e: Exception) { 0 }
+            if (n in 1..16) return n
+        }
+        return READ_THREADS
+    }
+
+    /**
+     * The 7z [f] read by the native reader ([NativeSevenZ], each entry offered to [take]); one it can't read goes
+     * through Commons Compress ([java]) under [SevenZGate], as every 7z did before 2026-12-07.
+     */
+    private fun <T : Any> sevenZ(f: FoundRom, take: (String, java.io.InputStream) -> T?, java: (java.nio.channels.SeekableByteChannel) -> T?): T? {
+        when (val o = platform.storage.sevenZ(f.uri, take)) {
+            is NativeSevenZ.Outcome.Read -> return o.value
+            is NativeSevenZ.Outcome.Unavailable -> JLog.w(TAG, "${f.name}: the native 7z reader can't read it (${o.why}), using Commons Compress")
+        }
+        return SevenZGate.run(f.name) { platform.storage.withChannel(f.uri) { java(it) } }
+    }
+
+    /** Only the header of [f] (a 64DD disk: none). Null = no ROM in it any more. Throws when the file can't be opened. */
+    private fun readHeader(f: FoundRom): ArchiveReader.HeaderRead? {
+        if (ArchiveReader.is7z(f.name)) return sevenZ(f, ArchiveReader::headerOf) { ArchiveReader.headerIn7z(it) }
+        val input = platform.storage.openRead(f.uri) ?: throw IOException("no stream")
+        val seven = input.buffered(64 * 1024).use { s ->
+            when (ArchiveReader.kindOf(f.name, s)) {
+                ArchiveReader.Kind.ZIP -> return zipOrCompat(f, { ArchiveReader.headerInZip(s) }, ArchiveReader::headerInZipCompat)
+                ArchiveReader.Kind.SEVEN_Z -> true   // a 7z under a ROM's name: read through a channel below
+                ArchiveReader.Kind.PLAIN -> return ArchiveReader.headerOf(f.name, s)
+            }
+        }
+        return if (seven) sevenZ(f, ArchiveReader::headerOf) { ArchiveReader.headerIn7z(it) } else null
+    }
+
+    /**
+     * [first] (java.util.zip on the open stream); a zip it can't read is opened again for [again] (Commons Compress,
+     * Deflate64 and the like). When that fails too, [ArchiveReader.ZipUnreadable] goes up: the scan counts the file as
+     * failed (with the reason, for the report) and keeps it as not a ROM until its size or date changes (0.2.13 audit
+     * M6; on 2026-12-05 it was read whole again at every scan).
+     */
+    private fun <T> zipOrCompat(f: FoundRom, first: () -> T,
+                                again: (() -> java.nio.channels.SeekableByteChannel?, () -> java.io.InputStream?) -> T): T = try {
+        first()
+    } catch (e: ArchiveReader.ZipUnreadable) {
+        JLog.w(TAG, "${f.name}: java.util.zip can't read it (${e.reason}), trying Commons Compress")
+        // Through the file's descriptor (Commons' ZipFile, nothing held in memory), else a stream (0.2.13 audit S1)
+        again({ platform.storage.openChannel(f.uri) }, { platform.storage.openRead(f.uri) })
+            .also { JLog.i(TAG, "${f.name}: read by Commons Compress") }
+    }
+
+    /** [ArchiveReader.javaZipMayHaveMissed] for [f]; true when it can't be told (the zip is then read whole). */
+    private fun mayHaveMissed(f: FoundRom): Boolean = try {
+        platform.storage.openChannel(f.uri)?.let { ArchiveReader.javaZipMayHaveMissed(it) } ?: true
+    } catch (e: Exception) {   // IOException, SecurityException
+        true
+    }
+
+    /** Null = not an N64 ROM (recorded so it isn't read again). Throws when the file can't be opened or read. */
+    private fun readFile(f: FoundRom): RomInfo? {
+        if (ArchiveReader.is7z(f.name)) return sevenZ(f, { n, s -> RomReader.read(n, s) }) { ArchiveReader.read7z(it)?.info }
+        val input = platform.storage.openRead(f.uri) ?: throw IOException("no stream")
+        val seven = input.buffered(256 * 1024).use { s ->
+            when (ArchiveReader.kindOf(f.name, s)) {
+                ArchiveReader.Kind.ZIP -> return zipOrCompat(f, { ArchiveReader.readZip(s) }, ArchiveReader::readZipCompat)?.info
+                ArchiveReader.Kind.SEVEN_Z -> true   // a 7z under a ROM's name: read through a channel below
+                ArchiveReader.Kind.PLAIN -> return RomReader.read(f.name, s)
+            }
+        }
+        return if (seven) sevenZ(f, { n, s -> RomReader.read(n, s) }) { ArchiveReader.read7z(it)?.info } else null
+    }
+
+    // A failed Future.get leaves sibling reads running even after pool.shutdown().
+    // Finish any report already being saved and prevent later steps from replacing a failure.
+    class ScanWindow(private val start: Long) {
+        private var lastKept = 0L
+        private var closed = false
+
+        @Synchronized
+        fun progress(at: Long, write: () -> Unit) {
+            if (closed || at - start < RUNNING_AFTER_MS || at - lastKept < RUNNING_EVERY_MS) return
+            lastKept = at
+            write()
+        }
+
+        @Synchronized
+        fun close() { closed = true }
+    }
+
+    private companion object {
+        const val TAG = "Joey64Library"
+        /** Files read at once on a first read. Thor, 82 zips: 1 = 32.0 s, 2 = 18.5, 4 = 11.2, 6 = 8.8, 8 = 8.6. */
+        const val READ_THREADS = 6
+        /** A scan still reading this long keeps a "running" record for reports, again every [RUNNING_EVERY_MS]. */
+        const val RUNNING_AFTER_MS = 120_000L
+        const val RUNNING_EVERY_MS = 60_000L
+        /** The wait before the files whose read failed are read again (see scan). */
+        const val RETRY_WAIT_MS = 2_000L
+        const val SCAN_PREFS = "library_scan"
+        /** Set once a whole scan has read again the zips older scans kept as not ROMs (ScanPlanner.plan rereadNotRomZips). */
+        const val ZIP_REREAD_KEY = "zips_reread_20261216"
+        private const val ZIP_REREAD_TRIES_KEY = "zips_reread_20261216_tries"
+        /** The 64DD IPL dumps in the ROM folders already given to the BIOS import ("uri|size|modified"). */
+        private const val BIOS_OFFERED_KEY = "bios_offered"
+        /** A folder that had games and lists none is read again after these waits (see scan). */
+        val RELIST_WAITS_MS = longArrayOf(1000, 3000)
+    }
+}

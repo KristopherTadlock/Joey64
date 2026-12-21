@@ -254,7 +254,7 @@ class TreeSpace(
     // Listing slots must not issue a rename based only on a cached or partial directory.
     // Android external storage supports a second, independent lookup by path. Leave other
     // providers' backups in place for the existing read fallback.
-    internal fun recoverOld(dir: List<String>, name: String): Boolean {
+    override fun recoverOld(dir: List<String>, name: String): Boolean {
         if (treeUri.authority != "com.android.externalstorage.documents") return false
         val parent = dirId(dir, create = false) ?: return false
         val rows = query(parent, recovering = true) ?: return false
@@ -331,6 +331,9 @@ class TreeSpace(
      * empty made a readable folder's games all look gone (Odin 3 Portal 2026-11-14: files=0, the library said No N64 games
      * found, picking the same folder again brought all 6 back).
      */
+    override fun walkPathsOrNull(dir: List<String>, maxDepth: Int): List<Pair<List<String>, SpaceEntry>>? =
+        walkOrNull(dir, maxDepth)?.map { (path, e) -> path to e.second }
+
     fun walkOrNull(dir: List<String> = emptyList(), maxDepth: Int = 4): List<Pair<List<String>, Pair<String, SpaceEntry>>>? {
         val root = (if (dir.isEmpty()) rootDocId else dirId(dir, create = false)) ?: return null
         return TreeWalk.walk(root, dir, maxDepth, lenient = false) { id -> childrenOrNull(id)?.map { it.docId to it.entry } }
@@ -346,7 +349,7 @@ class TreeSpace(
     }
 
     /** The folders and files in [dir], or null when it couldn't be listed (unlike [list], which reads that as empty). */
-    fun listOrNull(dir: List<String>): List<SpaceEntry>? =
+    override fun listOrNull(dir: List<String>): List<SpaceEntry>? =
         dirId(dir, create = false)?.let { id -> childrenOrNull(id)?.map { it.entry } }
 
     internal companion object {

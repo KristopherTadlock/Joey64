@@ -1,5 +1,9 @@
 package com.joeysretro.joey64.video
 
+import com.joeysretro.joey64.launcher.storage.openFd
+import com.joeysretro.joey64.launcher.storage.of
+import com.joeysretro.joey64.launcher.storage.treeUri
+import com.joeysretro.joey64.launcher.storage.current
 import com.joeysretro.joey64.platform.kv
 
 import com.joeysretro.joey64.launcher.storage.TextureDestination
@@ -28,7 +32,7 @@ object TexConvert {
     val status = mutableStateOf<TexConvStatus?>(null)
 
     /** A conversion notification was tapped: the game (save name, title) whose Texture pack row Settings › Video opens on. */
-    val openPanel = mutableStateOf<Pair<String, String>?>(null)
+    val openPanel = kotlinx.coroutines.flow.MutableStateFlow<Pair<String, String>?>(null)
 
     fun refresh(context: Context) { status.value = TexConvStatus.read(TexPackStore(context)) }
 
@@ -46,7 +50,7 @@ object TexConvert {
         val db = com.joeysretro.joey64.launcher.data.LibraryDb.get(context)
         val games = try { db.libraryGames().filter { !it.packName.isNullOrEmpty() && it.hiddenAt == null }.groupBy { it.packName!!.uppercase() } }
             catch (e: Exception) { emptyMap() }
-        val launcher by lazy { com.joeysretro.joey64.launcher.library.GameLauncher(context, db) }
+        val launcher by lazy { com.joeysretro.joey64.launcher.library.GameLauncher(com.joeysretro.joey64.platform.AndroidJoeyPlatform(context), db) }
         return todo.map { p ->
             val g = games[p.packName.uppercase()]?.firstOrNull() ?: return@map TexJob(p, p.packName, null, p.shown)
             TexJob(p, g.packName!!, try { launcher.saveNameFor(g) } catch (e: Exception) { null }, g.title)

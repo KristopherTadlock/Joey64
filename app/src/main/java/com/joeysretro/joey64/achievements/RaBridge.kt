@@ -106,6 +106,7 @@ object RaBridge {
     /** Once per process, before any other call; signs in with the kept account if there is one. */
     @Synchronized
     fun init(context: Context) {
+        RaSettings.onChanged = { optionsChanged(it) }
         if (ready) return
         val app = context.applicationContext
         appContext = app

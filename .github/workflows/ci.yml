@@ -1,0 +1,84 @@
+# The fork's build and test workflow (docs/linux/design/01-shell-proof.md,
+# plan open question 5: CI is the merge bar for the Linux items).
+# Guarded to this fork: upstream has its own workflows and this one must
+# never run there if the branch is ever pushed upstream by mistake.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    if: github.repository == 'KristopherTadlock/Joey64'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21' # shipped runtime is JDK 21 (design section 7); bytecode stays 17
+
+      - name: Android SDK and NDK 27.3 (CLAUDE.md)
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK and platform
+        run: sdkmanager "ndk;27.3.13750724" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: SDL2 development files (linuxApp native shell)
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libdrm-dev libegl-dev
+
+      - name: Build Android and the Linux proof dist
+        run: bash gradlew :app:assembleDebug :linuxApp:proofDist --console=plain
+
+      - name: Unit tests (shared, app, linuxApp)
+        run: bash gradlew :shared:jvmTest :app:testDebugUnitTest :linuxApp:test --console=plain
+
+      - name: Linux shell smoke (SDL offscreen, GL and raster)
+        run: bash gradlew :linuxApp:proofSmoke --console=plain
+
+  # Linux native host (design 02 section 11, open question 1 decided: fork-only, in this
+  # workflow). Dropped from any upstream variant of the stack.
+  test:
+    if: github.repository == 'KristopherTadlock/Joey64'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: SDL2, Mesa, Vulkan headers
+        run: sudo apt-get update && sudo apt-get install -y clang ninja-build libsdl2-dev libegl-dev libgles-dev libvulkan-dev libgl1-mesa-dri libegl-mesa0
+      - name: Native host build and CTest
+        env:
+          CC: clang
+          CXX: clang++
+          CMAKE_GENERATOR: Ninja
+        run: devtools/linux/build-host.sh native
+      - name: HostLoadTest in the JVM
+        run: JOEY64_HOST_TEST_DIR="$PWD/build/linux-$(uname -m)/host" bash gradlew :linuxApp:test --tests '*HostLoadTest*' --console=plain
+
+  cross:
+    if: github.repository == 'KristopherTadlock/Joey64'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: aarch64 cross compiler (clang against the pinned sysroot; see the toolchain file)
+        run: sudo apt-get update && sudo apt-get install -y clang binutils-aarch64-linux-gnu
+      - name: Sysroot (cached by its pin)
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/sysroot-aarch64
+            build/sysroot-debs
+          key: joey64-sysroot-${{ hashFiles('devtools/linux/make_sysroot.py') }}
+      - name: Make sysroot
+        run: devtools/linux/make-sysroot.sh
+      - name: Cross build, JNI symbols and ELF check
+        run: devtools/linux/build-host.sh aarch64

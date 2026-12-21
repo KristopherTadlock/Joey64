@@ -1,6 +1,5 @@
 #include "rewind_test.h"
 #include "joeylog.h"
-#include <android/log.h>
 #include <cstdarg>
 #include <zlib.h>
 
