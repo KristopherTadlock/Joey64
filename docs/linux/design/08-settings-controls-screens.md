@@ -176,7 +176,7 @@ values stay in the files untouched (D7), so a card moved back to Android keeps t
 | Emulation › Console | Expansion Pak, Save type | Same | |
 | Emulation › Speed | Fast-forward speed and mode, Slow motion speed and mode, Rewind, Rewind back | Same | |
 | Emulation › Speed | Thermal fallback | Hidden | `thermalGovernor` false: port design §3.2; the governor is Android's AThermal (`app/src/main/cpp/thermal.h:3-12`); item 13 |
-| Emulation › Advanced | Run-ahead, Frame skip, Overclock, CPU core, VI refresh | Same | Core-dependent notes of D2 apply (item 9) |
+| Emulation › Advanced | Run-ahead, Frame skip, Overclock, CPU core, VI refresh | Same | Core-dependent rows follow `CoreFeatures` (item 11): present with joey64-core (plan open question 4), hidden only on the stock-core fallback build (item 9) |
 | Audio › Sound | Volume, Mute, Mono | Same | |
 | Audio › Sound | Play alongside other apps | Hidden | `audioFocus` false: no audio focus on Linux (port design §3.2; Android's focus request is `MainActivity.kt:5480-5499`) |
 | Audio › Fast-forward | Fast-forward sound | Same | |
