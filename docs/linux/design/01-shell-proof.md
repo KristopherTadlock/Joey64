@@ -1,7 +1,7 @@
 # Linux: the shell proof (SDL2/KMS shell, shared Compose UI on Skia GLES, measured)
 > Design only. Item 1 of 15 in the Linux port stack (docs/linux/design/00-plan.md). No code in this PR.
 
-> **Gate.** Items 3 to 10 are not implemented until this item's measurements are reported and Kristopher has answered open question 1 with them (plan, "Order reasoning"; port design §8 PR 2 step 1: "Shell proof first ... before feature work").
+> **Gate.** Items 3 to 10 are not implemented until this item's measurements are reported. Kristopher chose the shared Compose UI on 2026-12-21 (open question 1); the measurements bring that question back to him only under section 11's rule (plan, "Order reasoning"; port design §8 PR 2 step 1: "Shell proof first ... before feature work").
 
 ## Problem
 
@@ -20,7 +20,7 @@ What is already shared and can be drawn now: `JoeyTheme` (`shared/src/jvmCommonM
 
 ## Goal
 
-A `:linuxApp` module that opens one SDL2 KMSDRM window on an aarch64 handheld, renders shared Compose UI into it with Skia on GLES, moves focus with the built-in pad, presents only when something changed, and runs the launcher-to-game-mode-and-back round trip, with every port design §9 target measured on the RG ARC-S, the RG ARC-D and at least one roomier device. The result is a report that answers whether the JVM shell scales (port design §4.1) and gives Kristopher the numbers for open question 1.
+A `:linuxApp` module that opens one SDL2 KMSDRM window on an aarch64 handheld, renders shared Compose UI into it with Skia on GLES, moves focus with the built-in pad, presents only when something changed, and runs the launcher-to-game-mode-and-back round trip, with every port design §9 target measured on the RG ARC-S, the RG ARC-D and at least one roomier device. The result is a report that answers whether the JVM shell scales (port design §4.1) and confirms Kristopher's 2026-12-21 choice of the shared Compose UI with numbers, or brings it back to him under section 11's rule.
 
 ## Shared core and platform layers
 
@@ -289,11 +289,11 @@ All under `linuxApp/src/test/kotlin/com/joeysretro/joey64/linux/`, run by `./gra
 ## Success criteria
 
 - The shared Compose UI runs on an aarch64 KMS handheld with no compositor, smoothly enough to judge, from the same `:shared` code Android ships.
-- Kristopher can answer open question 1 from measured numbers on the actual 1 GB and 2 GB devices, not estimates.
+- Kristopher's choice of the shared Compose UI (open question 1) is confirmed, or reopened, by measured numbers on the actual 1 GB and 2 GB devices, not estimates.
 - Items 3 to 10 start from a shell whose threading, presentation and JVM configuration are already settled.
 
 ## Open questions
 
-1. **JVM shell or native shell on 1 GB** (plan question 1). Options: (a) the JVM shell as decided (D3, D12), with this item's measurements and section 11's rule deciding whether a fallback is weighed; (b) a native shell for Joey64 now, as thimsy-os chose for SeedlessDS (ImGui), which drops the shared Compose UI on Linux; (c) the port design's partial fallback (§5): JVM launcher, native game mode. Default: (a). Recommendation: (a), since it is already decided and keeps one UI for both platforms; this item produces the numbers that would justify (b) or (c).
+1. **JVM shell or native shell on 1 GB** (plan question 1). Decided by Kristopher on 2026-12-21: (a), the JVM shell as decided (D3, D12), running the shared Compose UI on every Linux device including the 1 GB ARC-S. This item's measurements still run first, and section 11's rule is the only thing that brings the question back to him: if the ARC-S fails or two classes fail, the report gives him the numbers and the native options the port design names (§5). The options not taken were (b), a native shell like thimsy-os's SeedlessDS frontend, and (c), a JVM launcher with a native game mode.
 2. **The measurement devices** (port design §10.2: "Which handhelds form the §9 measurement range"). Options: (a) ARC-S and ARC-D plus one roomier aarch64 handheld Kristopher names (for example an RK3588 or Snapdragon device), plus cgroup-limited runs on the ARC-D; (b) the two ARC models and the cgroup runs only. Default: (a), as port design §9 asks for "smallest-RAM device available, a mid-range device, a roomy device". Recommendation: (a); without a roomy point the curve has no top, and section 11's "two classes fail" test needs at least three points.
 3. **Logical UI size on Linux panels.** Android takes density from the firmware's display configuration, which Linux has no equivalent of. Options: (a) `max(1.0, shortSidePx / 480)`, so 640x480 is 640x480 dp and 16:9 panels are about 853x480 dp; (b) density from the panel's physical size (DRM connector millimetres) bucketed as Android does; (c) always 1.0. Default: (a), because it gives the densities Android's own 4:3 handhelds run at (640x480 at 1x, 1280x960 at 2x, `ScreenLayoutTest.kt:31`) and the mockups' 832-wide frame on 16:9. Recommendation: (a); physical sizes are often missing or wrong on handheld panels, and device check 11 compares with Android on the same device.
