@@ -1,12 +1,8 @@
 package com.joeysretro.joey64.launcher.screens
 
-import com.joeysretro.joey64.launcher.storage.treeUri
-import com.joeysretro.joey64.launcher.storage.current
 import com.joeysretro.joey64.launcher.files.rememberFolderPicker
 
 import com.joeysretro.joey64.Str
-import com.joeysretro.joey64.R
-import android.net.Uri
 import com.joeysretro.joey64.launcher.components.PlatformBackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -16,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
 import androidx.compose.ui.text.style.TextAlign
@@ -35,8 +30,6 @@ import com.joeysretro.joey64.launcher.components.SetupSmall
 import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.storage.DataFolderMove
 import com.joeysretro.joey64.launcher.storage.FolderName
-import com.joeysretro.joey64.launcher.storage.FolderNames
-import androidx.core.net.toUri
 import com.joeysretro.joey64.launcher.text.resString
 
 /**
@@ -53,10 +46,10 @@ import com.joeysretro.joey64.launcher.text.resString
  */
 @Composable
 fun DataFolderStep(debugOnly: Boolean = false, current: String? = null, onBack: (() -> Unit)? = null, onDone: () -> Unit) {
-    val context = LocalContext.current
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     val landing = LocalFocusLanding.current
     // null: the question; else the folder in use (screen 4). Come back to with a folder already picked ([current]), screen 4 shows it.
-    var using by remember { mutableStateOf<FolderName?>(current?.let { t -> try { FolderNames.of(context, t.toUri()) } catch (e: Exception) { null } }) }
+    var using by remember { mutableStateOf<FolderName?>(current?.let { t -> try { platform.storage.folderName(t) } catch (e: Exception) { null } }) }
     var inPlay by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     // The move runs on its own (code audit 3, M5), so leaving this page doesn't cut it off; its outcome comes back here.
@@ -69,7 +62,7 @@ fun DataFolderStep(debugOnly: Boolean = false, current: String? = null, onBack: 
         inPlay = o is DataFolderMove.Outcome.InPlay
         if (o is DataFolderMove.Outcome.Failed || inPlay) failed = true else {
             failed = false
-            using = done.tree?.let { t -> try { FolderNames.of(context, t.toUri()) } catch (e: Exception) { null } } ?: FolderName(pickedName, emptyList())
+            using = done.tree?.let { t -> try { platform.storage.folderName(t) } catch (e: Exception) { null } } ?: FolderName(pickedName, emptyList())
         }
         JLog.i("Joey64Setup", "first run: data folder " + when (o) {
             is DataFolderMove.Outcome.InPlay -> "game still open"
@@ -82,16 +75,16 @@ fun DataFolderStep(debugOnly: Boolean = false, current: String? = null, onBack: 
     }
 
     val picker = rememberFolderPicker(needWrite = true) { ref ->
-        val uri = ref?.value?.toUri()
+        val uri = ref?.value
         if (uri == null) { landing?.arm(); return@rememberFolderPicker }
         if (debugOnly) {
-            using = try { FolderNames.of(context, uri) } catch (e: Exception) { FolderName(pickedName, emptyList()) }
+            using = try { platform.storage.folderName(uri) } catch (e: Exception) { FolderName(pickedName, emptyList()) }
             failed = false; landing?.arm(); return@rememberFolderPicker
         }
-        DataFolderMove.start(com.joeysretro.joey64.platform.AndroidJoeyPlatform(context), uri.toString())
+        DataFolderMove.start(platform, uri)
     }
     val choose = {
-        val tree = if (debugOnly) current else com.joeysretro.joey64.launcher.storage.DataFolders.treeUri(context) ?: current
+        val tree = if (debugOnly) current else com.joeysretro.joey64.launcher.storage.DataFolders.treeUri(platform) ?: current
         picker.launch(tree)
     }
     // Back (2026-11-29): to the ROMs step; from "Couldn't use that folder" to the question; not while moving.

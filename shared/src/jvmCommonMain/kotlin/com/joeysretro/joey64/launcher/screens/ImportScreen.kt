@@ -8,7 +8,6 @@ import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.text.resString
 import com.joeysretro.joey64.launcher.text.resPlural
 import com.joeysretro.joey64.launcher.text.rememberWords
-import android.text.format.DateFormat
 import com.joeysretro.joey64.launcher.components.PlatformBackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -22,7 +21,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import com.joeysretro.joey64.launcher.text.resPainter
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -77,8 +75,8 @@ fun ImportScreen(model: ImportModel, dataFolder: String?, debugOnly: Boolean = f
     val words = rememberWords()
     val landing = LocalFocusLanding.current
     val picker = rememberFolderPicker(needWrite = false) { ref ->
-        val uri = ref?.value?.let { android.net.Uri.parse(it) }
-        if (uri == null) landing?.arm() else model.look(uri.toString(), dataFolder)
+        val uri = ref?.value
+        if (uri == null) landing?.arm() else model.look(uri, dataFolder)
     }
     // The SHOW broadcast's copy (debug builds): looks only, so choosing a folder just closes it.
     // The offer lands on the button pressed last: From M64Plus FZ when back from its pages ([fromFz]), else From RetroArch.
@@ -204,13 +202,13 @@ private data class Asking(val index: Int, val useTheirs: Set<RaFile>)
 /** "Super Mario 64 (USA) already has a save in Joey64": keep which, one clash at a time. */
 @Composable
 private fun ClashPopup(clash: RaClash, index: Int, total: Int, onCancel: () -> Unit, onAnswer: (useTheirs: Boolean, forRest: Boolean) -> Unit) {
-    val context = LocalContext.current
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     val kind = clash.file.kind
     val others = total - index - 1
     var forRest by remember { mutableStateOf(false) }
     val now = System.currentTimeMillis()
     val zone = ZoneId.systemDefault()
-    val h24 = DateFormat.is24HourFormat(context)
+    val h24 = platform.ports.device.is24Hour()
     val theirsNewer = clash.file.modified > clash.ours.modified
     val oursNewer = clash.ours.modified > clash.file.modified
     val words = rememberWords()

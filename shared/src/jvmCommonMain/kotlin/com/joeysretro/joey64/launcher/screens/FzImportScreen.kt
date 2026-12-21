@@ -8,7 +8,6 @@ import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.text.resString
 import com.joeysretro.joey64.launcher.text.rememberWords
 import com.joeysretro.joey64.launcher.text.Words
-import android.text.format.DateFormat
 import com.joeysretro.joey64.launcher.components.PlatformBackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,7 +27,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import com.joeysretro.joey64.launcher.text.resPainter
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -81,8 +79,8 @@ fun FzImportScreen(model: FzImportModel, dataFolder: String?, firstRun: Boolean,
     val step by model.step.collectAsStateWithLifecycle()
     val landing = LocalFocusLanding.current
     val picker = rememberFolderPicker(needWrite = false) { ref ->
-        val uri = ref?.value?.let { android.net.Uri.parse(it) }
-        if (uri == null) landing?.arm() else model.look(uri.toString(), dataFolder)
+        val uri = ref?.value
+        if (uri == null) landing?.arm() else model.look(uri, dataFolder)
     }
     val choose = { if (debugOnly) onDone() else picker.launch(model.pickerStart()) }
     PlatformBackHandler(enabled = step is FzStep.Offer || step is FzStep.Found) { if (step is FzStep.Offer) onBack() else model.back() }
@@ -230,13 +228,13 @@ private data class FzAsking(val index: Int, val useFz: Set<FzItem>)
 /** "Conker's Bad Fur Day (Europe) already has a save in Joey64": keep which, one clash at a time; focus on the newer. */
 @Composable
 private fun FzClashPopup(clash: FzClash, index: Int, total: Int, onCancel: () -> Unit, onAnswer: (useFz: Boolean, forRest: Boolean) -> Unit) {
-    val context = LocalContext.current
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     val kind = clash.item.kind
     val others = total - index - 1
     var forRest by remember { mutableStateOf(false) }
     val now = System.currentTimeMillis()
     val zone = ZoneId.systemDefault()
-    val h24 = DateFormat.is24HourFormat(context)
+    val h24 = platform.ports.device.is24Hour()
     val fzNewer = clash.item.modified > clash.ours.modified
     val oursNewer = clash.ours.modified > clash.item.modified
     val played = clash.playedSeconds

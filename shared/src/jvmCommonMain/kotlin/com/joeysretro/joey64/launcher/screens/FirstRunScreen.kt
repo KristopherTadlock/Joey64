@@ -4,8 +4,6 @@ import com.joeysretro.joey64.launcher.files.rememberFolderPicker
 
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
-import com.joeysretro.joey64.R
-import android.net.Uri
 import com.joeysretro.joey64.launcher.components.PlatformBackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,7 +24,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.launcher.FolderLook
 import com.joeysretro.joey64.launcher.LibraryModel
@@ -41,7 +38,6 @@ import com.joeysretro.joey64.launcher.components.SetupHeading
 import com.joeysretro.joey64.launcher.components.SetupPage
 import com.joeysretro.joey64.launcher.components.SetupSmall
 import com.joeysretro.joey64.launcher.components.initialFocus
-import com.joeysretro.joey64.launcher.storage.RomFolders
 import kotlinx.coroutines.launch
 import com.joeysretro.joey64.launcher.text.resString
 import com.joeysretro.joey64.launcher.text.resPlural
@@ -61,7 +57,7 @@ import com.joeysretro.joey64.launcher.text.resPlural
  */
 @Composable
 fun FirstRunScreen(model: LibraryModel, initial: List<String> = emptyList(), onUse: (List<String>) -> Unit) {
-    val context = LocalContext.current
+    val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
     val scope = rememberCoroutineScope()
     val landing = LocalFocusLanding.current
     val picked = remember { mutableStateListOf<FolderLook>() }
@@ -84,7 +80,7 @@ fun FirstRunScreen(model: LibraryModel, initial: List<String> = emptyList(), onU
             landing?.arm()
         }
     }
-    val choose = { picker.launch(RomFolders.initialPickerUri(context).toString()) }
+    val choose = { picker.launch(platform.ports.pickerStarts.romsStart()) }
     // Back from the data folder step (2026-11-29): the folders already in use, as picked.
     androidx.compose.runtime.LaunchedEffect(Unit) {
         if (initial.isEmpty()) return@LaunchedEffect

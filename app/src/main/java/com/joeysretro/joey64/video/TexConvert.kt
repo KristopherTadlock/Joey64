@@ -32,7 +32,7 @@ object TexConvert {
     val status = mutableStateOf<TexConvStatus?>(null)
 
     /** A conversion notification was tapped: the game (save name, title) whose Texture pack row Settings › Video opens on. */
-    val openPanel = mutableStateOf<Pair<String, String>?>(null)
+    val openPanel = kotlinx.coroutines.flow.MutableStateFlow<Pair<String, String>?>(null)
 
     fun refresh(context: Context) { status.value = TexConvStatus.read(TexPackStore(context)) }
 

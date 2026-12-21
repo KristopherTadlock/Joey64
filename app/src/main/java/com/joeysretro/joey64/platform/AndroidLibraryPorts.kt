@@ -116,6 +116,23 @@ private fun buildAndroidLibraryPorts(app: Context): LibraryPorts {
                     }
                 }
             }
+            private val _signIn = MutableStateFlow<Achievements.SignInState>(Achievements.SignInState.Idle)
+            override val signInState: StateFlow<Achievements.SignInState> = _signIn
+            init {
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+                    RaBridge.signInState.collect { now ->
+                        _signIn.value = when (now) {
+                            RaBridge.SignInState.Idle -> Achievements.SignInState.Idle
+                            RaBridge.SignInState.Busy -> Achievements.SignInState.Busy
+                            RaBridge.SignInState.Wrong -> Achievements.SignInState.Wrong
+                            is RaBridge.SignInState.Failed -> Achievements.SignInState.Failed(now.message)
+                        }
+                    }
+                }
+            }
+            override fun signIn(user: String, password: String) = RaBridge.signIn(user, password)
+            override fun cancelSignIn() = RaBridge.cancelSignIn()
+            override fun clearSignInError() = RaBridge.clearSignInError()
             override val hardcoreWanted: Boolean get() = RaHardcore.wanted(app)
             override val hardcoreOn: Boolean get() = RaHardcore.on()
             override fun refreshSetList(): Boolean = RaGameList.refreshIfOld(app, RaBridge.agent)
@@ -268,6 +285,8 @@ private fun buildAndroidLibraryPorts(app: Context): LibraryPorts {
         saveManager = { _, name -> com.joeysretro.joey64.saves.SaveManager(app, name) },
         settingsMoved = { old, onLoading -> SettingsMirror.moved(app, old, onLoading) },
         driversMoved = { com.joeysretro.joey64.video.DriverMirror.sync(app) },
+        reopenSettings = { com.joeysretro.joey64.launcher.text.AppLanguage.takeReopen(app) },
+        texOpen = com.joeysretro.joey64.video.TexConvert.openPanel,
     )
 }
 

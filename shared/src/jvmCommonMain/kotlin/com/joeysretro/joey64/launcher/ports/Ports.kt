@@ -75,6 +75,16 @@ object PickerStartsUnavailable : PickerStarts {
 interface Achievements {
     data class Account(val display: String, val score: Int? = null, val softcore: Int? = null, val avatar: File? = null)
     val account: StateFlow<Account?>
+    sealed interface SignInState {
+        data object Idle : SignInState
+        data object Busy : SignInState
+        data object Wrong : SignInState
+        data class Failed(val message: String) : SignInState
+    }
+    val signInState: StateFlow<SignInState> get() = MutableStateFlow(SignInState.Idle)
+    fun signIn(user: String, password: String) {}
+    fun cancelSignIn() {}
+    fun clearSignInError() {}
     val hardcoreWanted: Boolean get() = false
     val hardcoreOn: Boolean get() = false
     fun setHardcore(on: Boolean) {}
@@ -304,6 +314,11 @@ class LibraryPorts(
     val settingsMoved: suspend (oldTree: String?, onLoading: () -> Unit) -> Unit = { _, _ -> },
     /** Added GPU drivers follow a data-folder move (Android: DriverMirror.sync). */
     val driversMoved: suspend () -> Unit = {},
+    /** True once after a language pick restarted the launcher (Android: AppLanguage.takeReopen). */
+    val reopenSettings: () -> Boolean = { false },
+    /** A texture-pack notification's game to open in Settings (Android: TexConvert.openPanel). */
+    val texOpen: kotlinx.coroutines.flow.MutableStateFlow<Pair<String, String>?> =
+        kotlinx.coroutines.flow.MutableStateFlow(null),
 ) {
     companion object {
         /** The Linux stand-ins still in place, by name: an item that lands its actual deletes one (and this list shrinks). */

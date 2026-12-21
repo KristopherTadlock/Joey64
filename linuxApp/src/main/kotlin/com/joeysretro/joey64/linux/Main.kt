@@ -227,14 +227,19 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
                         viewModelStoreOwner = screenViewModels,
                         onRootBack = { /* library root: B does nothing, as on Android */ },
                     ) {
-                    ProofApp(games, fonts, state,
-                        onPlay = { game ->
-                            switchTo(RunContract.MODE_GAME, mapOf(
-                                RunContract.EXTRA_ROM_PATH to (game.coverFile?.path ?: ""),
-                                RunContract.EXTRA_TITLE to game.title,
-                            ))
-                        },
-                        onBack = { /* library root: B does nothing, as on Android */ })
+                    // Item 7c: the real shared launcher (library, first
+                    // run, imports) with null slots; Settings/Controls/
+                    // Netplay places hide until items 8/12, and game
+                    // start is items 3+9 (NoGameStarter logs).
+                    val model = com.joeysretro.joey64.launcher.host.joeyViewModel { platform, saved ->
+                        com.joeysretro.joey64.launcher.LibraryModel(platform, saved) }
+                    val importModel = com.joeysretro.joey64.launcher.host.joeyViewModel { platform, _ ->
+                        com.joeysretro.joey64.launcher.ImportModel(platform) }
+                    val fzModel = com.joeysretro.joey64.launcher.host.joeyViewModel { platform, _ ->
+                        com.joeysretro.joey64.launcher.FzImportModel(platform) }
+                    val updates = com.joeysretro.joey64.launcher.host.joeyViewModel { platform, _ ->
+                        com.joeysretro.joey64.launcher.update.UpdateModel(platform) }
+                    com.joeysretro.joey64.launcher.LauncherApp(model, importModel, fzModel, updates)
                     }
                 }
                 screenLifecycle.presented()
