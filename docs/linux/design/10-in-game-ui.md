@@ -251,7 +251,7 @@ Linux (RG ARC-D and ARC-S, thimsy-os):
 9. ARC-S: no touch layer, no Touch controls row.
 10. Overlay cost: with nothing shown, the game's frame time equals a build with the overlay off; game-mode process memory with the pause menu open stays within item 1's budget.
 
-Android check list (an Adreno device, Thor or Odin 2 Portal, and a Mali device), after each step of section 11:
+Android check list (an Adreno device, Thor or Odin 2 Portal, and a Mali device), run when a device is at hand, ideally after each step of section 11 (CI is what gates the merge, plan open question 5):
 
 1. Pause menu, every card and page, with pad and with touch; Back and B behave as before.
 2. Pop-ups and badges at each place; they cannot be touched or focused; a tap on one opens Achievements.
@@ -268,7 +268,7 @@ Android check list (an Adreno device, Thor or Odin 2 Portal, and a Mali device),
 - [ ] `InGameLayers` and `InGameTouch` are in `jvmCommonMain`; Android's `dispatchTouchEvent` keeps only the lid filter and the event conversion.
 - [ ] Linux shows every layer through item 3's overlay texture in the z-order of section 3, with no render and no upload while nothing is shown.
 - [ ] Pad input goes to the scene only while a screen is up; touch reaches the touch controls only on a device with a touchscreen.
-- [ ] Host tests above pass; Linux device checks 1-10 pass (8 on the ARC-D, 9 on the ARC-S); the Android check list passes on both named devices.
+- [ ] Host tests above pass; Linux device checks 1-10 pass (8 on the ARC-D, 9 on the ARC-S); CI passes on the PR; the Android check list's results are recorded when it has been run (plan open question 5).
 
 ## Success criteria
 
@@ -279,4 +279,4 @@ Android check list (an Adreno device, Thor or Odin 2 Portal, and a Mali device),
 ## Open questions
 
 1. **Android's Canvas-drawn views.** Options: (a) the stats panel, net chip and touch controls are drawn by the shared Compose code on both platforms; (b) Android keeps `StatsView`, `ChipView` and `TouchDraw`, and Linux gets Compose versions written to match. Default: (b), Android's drawing as it is. Recommendation: (a), one drawing for both platforms, checked by Android checks 4 and 6 (Kristopher's rule of 2026-12-21: keep reusable code in a shared core).
-2. **Android device checks before merge** (the plan's Open question 5, as it applies here). Options: (a) this item's PR stays draft until its Android check list passes on the two named devices after each step; (b) merge on host tests. Default: (a). Recommendation: (a), because the pause menu and pop-ups are seen in every play.
+2. **Android device checks before merge** (the plan's open question 5, as it applies here). Decided by Kristopher on 2026-12-21 for the whole plan: (b), CI is enough; the PR leaves draft once CI passes, and the Android check list is run when a device is at hand. The option not taken was (a), draft until the list passes on the two named devices after each step.

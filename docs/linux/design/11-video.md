@@ -292,7 +292,7 @@ Android (Odin 2 Portal or Thor, and RG353P):
 - [ ] `CoreFeatures` gates texture packs and warm-up; with joey64-core both are offered as on Android, and on the stock-core fallback build both are absent from the UI.
 - [ ] `ScreenModes` and the shared `ScreenTurn` drive Android and Linux.
 - [ ] Auto picks parallel-RDP on an ARC whose image has PanVK with Vulkan 1.1 and `canParallel`, and GLideN64 on one without; both are logged with the rule.
-- [ ] Host tests pass; Linux device checks 1 to 10 pass on both ARC models on today's image; checks 11 to 16 pass on both models once item 15's T3 image exists, with their numbers and any `gameRenderer` entries committed; Android checks 1 to 5 pass.
+- [ ] Host tests pass; Linux device checks 1 to 10 pass on both ARC models on today's image; checks 11 to 16 pass on both models once item 15's T3 image exists, with their numbers and any `gameRenderer` entries committed; CI passes; Android checks 1 to 5 are recorded when run (plan open question 5: CI is the merge bar).
 
 ## Success criteria
 

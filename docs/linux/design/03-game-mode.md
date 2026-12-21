@@ -304,7 +304,7 @@ Added to item 1's report (`docs/linux/measurements/`) on the same devices, with 
 - [ ] `GameLifecycle` implements section 9's table, SIGTERM and master loss, and does each state's work only through `GameLifecycleHooks` (no pause, save or resume logic of its own in `:linuxApp`).
 - [ ] `StartRequest` holds only the envelope; the `extras` names are Android's and, once item 9 lands, are read and written only by `GameLaunch`.
 - [ ] `egl_context.cpp` and `egl_context_sdl.cpp` take their EGL attributes and ES versions from `egl_config.h`; Android's chosen config and context version are unchanged (Android check 1's log lines).
-- [ ] Host tests pass; Linux device checks 1 to 14 pass on both ARC models on the GLES path, and 15 on both models once item 15's T3 image exists; Android checks 1 to 5 pass.
+- [ ] Host tests pass; Linux device checks 1 to 14 pass on both ARC models on the GLES path, and 15 on both models once item 15's T3 image exists; CI passes; Android checks 1 to 5 are recorded when run (plan open question 5: CI is the merge bar).
 - [ ] G1 to G7 are in the measurements report, with any missed target stated with its number and tuning.
 
 ## Success criteria

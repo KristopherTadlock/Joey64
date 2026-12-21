@@ -62,7 +62,7 @@ item is shaped by it:
   runs the same code, rather than writing a Linux copy. Where an Android
   component draws with Views or Canvas and Linux needs a Compose version,
   the recommendation is that Android switches to the shared Compose one,
-  with Android device checks (open question 5).
+  with CI as the bar for merging (open question 5).
 - **Each doc shows the split.** Every item has a "Shared core and platform
   layers" section: a table of each piece, what is shared, what each
   platform layer holds, and why that part cannot be shared.
@@ -120,8 +120,9 @@ previous item's branch, and its doc is `docs/linux/design/NN-name.md`.
 Order reasoning: item 1 decides whether the JVM shell scales (port design
 §4.1), so nothing is built on it before it passes. Items 2 to 5 are
 platform plumbing that adds files and changes no shared behaviour. Items 6
-to 10 move Android code into `:shared`, which changes the Android build and
-so carries an Android device check list each. Items 11 to 13 fill in
+to 10 move Android code into `:shared`, which changes the Android build, so
+each carries an Android check list, run by hand when a device is at hand;
+CI is what gates them (open question 5). Items 11 to 13 fill in
 feature rows. Items 14 and 15 ship it.
 
 ## Parity map
@@ -233,7 +234,10 @@ Mali-G52):
   moves. Each branch holds one new file, so a rebase cannot conflict.
 - **Android churn.** Items 6 to 10 move screens and game logic into
   `:shared`; PR 1 held them back because they "cannot be verified without a
-  device". Each of those items lists the Android device checks it owes.
+  device". Kristopher decided that CI is enough to merge them (question 5),
+  so a regression CI cannot see (focus, drawing, timing on hardware) can
+  land; each item still lists Android device checks to run when a device
+  is at hand, and its host tests are written to catch what they can.
 - **The JVM on 1 GB.** If item 1 shows the shell cannot scale to the ARC-S,
   Kristopher's 2026-12-21 choice (question 1) comes back to him
   with the numbers, and items 6 to 10 may change shape.
@@ -313,12 +317,21 @@ Each later doc repeats the question that is its own, with options.
    for a joey64-core commit that does not build on Linux, and `CoreFeatures` (item 11, section 10) keeps the
    fallback safe by hiding the rows the core lacks. The option not taken was
    (a), the stock core as the shipped core with those rows hidden.
-5. **Android device checks.** Items 6 to 10 change the Android build. Options:
-   (a) each of those PRs stays draft until its Android check list passes on
-   named hardware; (b) merge on host tests alone. Default: (a).
-6. **Opening the thimsy-os PRs.** Item 15 designs them here. Options:
-   (a) keep the design in this fork until Kristopher says to open them in
-   thimsy-os; (b) open them now. Default: (a).
+5. **Android device checks.** Decided by Kristopher on 2026-12-21: (b), CI is
+   enough. Items 6 to 10 change the Android build; each PR can leave draft
+   once CI (the fork's workflow, which builds `:app` and `:linuxApp` and runs the `:shared`, `:app` and `:linuxApp` unit tests) passes, without waiting for an Android device. The
+   Android check lists stay in those docs as checks to run when a device is
+   at hand, not as a merge gate. The fork has no build or test workflow
+   today (only `.github/workflows/release-discord.yml`), so item 1 adds it.
+   The option not taken was (a), keeping each PR in draft until its Android
+   check list passes on named hardware.
+6. **Opening the thimsy-os PRs.** Decided by Kristopher on 2026-12-21: no
+   thimsy-os PRs from this design for now. Item 15's T1, T2 and T3 stay a
+   design doc in this fork. thimsy-os's main branch is frozen, and the
+   Joey64 and SeedlessDS changes go into `linux-next`, so when they are
+   opened, T1, T2 and T3 target `linux-next`, never the frozen branch.
+   Opening them waits for Kristopher's word. The option not taken was (b),
+   opening them as drafts now.
 
 ## Questions inside the items
 
