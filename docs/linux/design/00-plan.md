@@ -168,7 +168,8 @@ in the inventory, has one owning item:
 ## Decisions carried forward
 
 The port design's D1 to D12 (resolved 2026-12-19) hold for every item:
-handhelds first (D1), any core by path with a stock core bundled (D2),
+handhelds first (D1), any core by path (D2; the bundled core is planned
+as joey64-core since open question 4, which amends D2's stock core),
 Compose composited over the game (D3), `strings.xml` canonical (D4), Linux
 parity exceptions (D6), identical data-folder layout with per-platform
 folder references (D7), nothing sent upstream until Kristopher says so
@@ -220,6 +221,9 @@ Mali-G52):
 ## Dependencies
 
 - PR #1 (`refactor/shared-architecture`): every item is based on it.
+- joey64-core's public repository (JoeysRetroHandhelds/joey64-core, GPLv2
+  or later) at the commit Android records, and a first Linux build of it
+  (item 14). The design contacts no one (D8).
 - thimsy-os: D11 (no Vulkan on RK3566 today; item 15's T3 changes it so
   the ARC can run parallel-RDP), the low-memory rule, the light profile, and the SeedlessDS items #138 and #142 for the integration shape.
 
@@ -233,6 +237,15 @@ Mali-G52):
 - **The JVM on 1 GB.** If item 1 shows the shell cannot scale to the ARC-S,
   Kristopher's 2026-12-21 choice (question 1) comes back to him
   with the numbers, and items 6 to 10 may change shape.
+- **joey64-core does not build for Linux.** No Linux build of joey64-core
+  has been tried yet. Its README documents only Android's ndk-build, though
+  the upstream Makefile it keeps still has the Linux and aarch64 targets, and
+  some ARM fast paths may be switched on only under Android (inferred). If
+  the build cannot be made to work, Linux ships the stock core's fallback
+  build: `CoreFeatures` hides the rows it lacks (netplay rooms,
+  texture packs, warm-up), games run slower on the ARC (no RSP JIT, smart
+  sync or repeat frames), parallel-RDP holds more GPU memory (64 MB blocks)
+  and the per-game fixes are missing.
 
 ## Testing
 
@@ -282,11 +295,24 @@ Each later doc repeats the question that is its own, with options.
    build light, and joey64def-7 left the Linux N64 choice open. Item 15
    records it. The option not taken was (a), matching Android by leaving
    Joey64 out of light.
-4. **The core.** D2 bundles the stock mupen64plus-libretro-nx core, which
-   loses netplay rooms as implemented and some per-game fixes; joey64-core is
-   a private upstream repository. Options: (a) stock core, rows hidden where
-   it lacks a feature; (b) ask upstream for a Linux joey64-core build.
-   Default: (a). Recommendation: (a); (b) needs upstream contact (D8).
+4. **The core.** Decided by Kristopher on 2026-12-21: (b), joey64-core.
+   The Linux build is planned on joey64-core, the same core Android bundles,
+   built for aarch64 glibc with `GLES3=1` and parallel-RDP from the commit
+   Android's `core-version.txt` records (item 14). Linux therefore gets
+   netplay rooms, the RSP JIT, smart sync, repeat frames, the scanout timing,
+   8 MB GPU memory blocks, texture-pack building, pipeline warm-up and the
+   per-game fixes, and Android's `GpuRules` and gamedb carry over unchanged.
+   This amends the port design's D2 for the bundled core; D2's "any core by
+   path" stays. joey64-core's source is public on GitHub
+   (JoeysRetroHandhelds/joey64-core, whose `main` is the commit Android
+   ships), and its GPLv2-or-later licence lets the fork build and ship it on
+   Linux as long as the tarball offers its source, so no agreement is needed
+   and the design contacts no one (D8). Joey64's own notes still call the
+   repository private; if it goes private, the fork keeps the source it
+   ships. The stock mupen64plus-libretro-nx core is a fallback build only,
+   for a joey64-core commit that does not build on Linux, and `CoreFeatures` (item 11, section 10) keeps the
+   fallback safe by hiding the rows the core lacks. The option not taken was
+   (a), the stock core as the shipped core with those rows hidden.
 5. **Android device checks.** Items 6 to 10 change the Android build. Options:
    (a) each of those PRs stays draft until its Android check list passes on
    named hardware; (b) merge on host tests alone. Default: (a).
