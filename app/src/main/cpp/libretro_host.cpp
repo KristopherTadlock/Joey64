@@ -2,7 +2,6 @@
 // provide a GLES3 or Vulkan HW render context, and run retro_run on a dedicated thread.
 #include "joeylog.h"
 #include "host_events.h"
-#include <adrenotools/driver.h>
 #include "perf_hint.h"
 #include "gpu_clock_pin.h"
 #include "gpu_counters.h"
@@ -16,9 +15,12 @@
 #include "save_writer.h"
 #include <jni.h>
 #include <dlfcn.h>
-#include <android/log.h>
 #include <cstdlib>
+#if defined(__ANDROID__)
 #include <android/native_window_jni.h>
+#endif
+#include "host_window.h"
+#include "host_platform.h"
 #include <algorithm>
 #include <cmath>
 #include <atomic>
@@ -52,7 +54,9 @@
 #include "achievements.h"
 #include "netplay_server.h"
 #include "upnp.h"
+#if defined(__ANDROID__)
 #include <sys/system_properties.h>
+#endif
 #include "hitch_monitor.h"
 
 // In a netplay room every player's game must take the same inputs at the same input count, so anything that
@@ -77,9 +81,14 @@ static std::string g_npRoster;
 // The name the others see: N64_NETPLAY_NAME, else the device model (Build.MODEL's ro.product.model).
 static std::string npName() {
     if (const char* n = getenv("N64_NETPLAY_NAME")) if (*n) return cutUtf8(n, 40);
+#if defined(__ANDROID__)
     char m[PROP_VALUE_MAX] = "";
     __system_property_get("ro.product.model", m);
     return *m ? cutUtf8(m, 40) : "Player";
+#else
+    const std::string m = hostDeviceModel();
+    return m.empty() ? "Player" : cutUtf8(m.c_str(), 40);
+#endif
 }
 // A Java string from bytes that should be UTF-8 but may not be (a room's player names, a preset's text, librashader's
 // errors, a driver's name): through UTF-16 (utf16.h), since NewStringUTF takes only modified UTF-8 (code audit 3, M14).
@@ -313,7 +322,7 @@ AudioOut g_audio;
 // and told inactive in slow motion.
 retro_audio_buffer_status_callback_t g_audioStatusCb = nullptr;
 std::mutex g_surfaceMutex;
-ANativeWindow* g_pendingWindow = nullptr;
+HostWindow* g_pendingWindow = nullptr;
 std::atomic<bool> g_surfaceChanged{false};
 std::atomic<bool> g_surfaceResized{false};
 // setSurface(null) waits (bounded) until the emulation thread has let go of the old window (code audit 3, p5 L2):
@@ -1660,6 +1669,15 @@ static void crashInstall() {
     static bool done = false;
     if (done) return;
     done = true;
+#if !defined(__ANDROID__)
+    // HotSpot uses SIGSEGV for its own null checks and safepoint polls; only libjsig's signal
+    // chaining passes us the faults that are really ours (design section 7). Without it the flush
+    // would run, and spend its once-per-process flag, on the JVM's first harmless fault.
+    if (!dlsym(RTLD_DEFAULT, "JVM_begin_signal_setting")) {
+        LOGE("crash flush off: no libjsig (LD_PRELOAD=<jre>/lib/libjsig.so)");
+        return;
+    }
+#endif
     for (int sig : kCrashSignals) {
         struct sigaction sa = {};
         sa.sa_sigaction = crashHandler;
@@ -3338,13 +3356,16 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
     return JNI_TRUE;
 }
 
-JNIEXPORT void JNICALL JNI(setSurface)(JNIEnv* env, jobject, jobject surface) {
+namespace {
+// The window the game draws to (Android: from the Surface; Linux: a HostWindow handle from item 3,
+// or the offscreen window in tests). Takes the reference. [waitLetGo]: setSurface(null)'s contract.
+static void setPendingWindow(HostWindow* win, bool waitLetGo) {
     uint64_t asked;
     g_vk.wantSize(0, 0); // a new window: its surfaceChanged gives the size
     {
         std::lock_guard<std::mutex> lk(g_surfaceMutex);
-        if (g_pendingWindow) ANativeWindow_release(g_pendingWindow);
-        g_pendingWindow = surface ? ANativeWindow_fromSurface(env, surface) : nullptr;
+        if (g_pendingWindow) hostWindowRelease(g_pendingWindow);
+        g_pendingWindow = win;
         g_surfaceChanged = true;
         asked = ++g_surfaceAsked;
     }
@@ -3355,11 +3376,29 @@ JNIEXPORT void JNICALL JNI(setSurface)(JNIEnv* env, jobject, jobject surface) {
     // go of it at its next pass, between frames or at once while paused; this waits for that, at most 500 ms, so a
     // stuck thread can't hold the main thread (code audit 3, p5 L2). No game running, or a GPU that stopped answering
     // (nothing is drawn): nothing to wait for.
-    if (surface || !g_running || !g_thread.joinable() || (g_vulkan && g_vk.lost())) return;
+    if (!waitLetGo || !g_running || !g_thread.joinable() || (g_vulkan && g_vk.lost())) return;
     std::unique_lock<std::mutex> lk(g_surfaceMutex);
     if (!g_surfaceCv.wait_for(lk, std::chrono::milliseconds(500), [&] { return g_surfaceDone >= asked; }))
         LOGI("surface: the game hadn't let go of the window after 500 ms");
 }
+} // namespace
+
+#if defined(__ANDROID__)
+JNIEXPORT void JNICALL JNI(setSurface)(JNIEnv* env, jobject, jobject surface) {
+    setPendingWindow(surface ? ANativeWindow_fromSurface(env, surface) : nullptr, surface == nullptr);
+}
+#else
+JNIEXPORT void JNICALL JNI(setSurfaceHandle)(JNIEnv*, jobject, jlong handle) {
+    setPendingWindow(reinterpret_cast<HostWindow*>((intptr_t)handle), handle == 0);
+}
+#if defined(JOEY64_HOST_TEST_HOOKS)
+// Test-only (design section 10): an offscreen EGL pbuffer window as a handle for setSurfaceHandle.
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_joeysretro_joey64_linux_HostTestHooks_offscreenSurface(JNIEnv*, jclass, jint w, jint h) {
+    return (jlong)(intptr_t)hostWindowOffscreen(w, h);
+}
+#endif
+#endif
 
 JNIEXPORT void JNICALL JNI(surfaceResized)(JNIEnv*, jobject, jint w, jint h) { g_vk.wantSize(w, h); g_surfaceResized = true; }
 
@@ -3971,7 +4010,13 @@ JNIEXPORT void JNICALL JNI(start)(JNIEnv* env, jobject) {
         char name[16] = {};
         pthread_getname_np(pthread_self(), name, sizeof(name));
         JavaVMAttachArgs args{JNI_VERSION_1_6, name[0] ? name : nullptr, nullptr};
+#if defined(__ANDROID__)
         bool attached = vm && vm->AttachCurrentThread(&threadEnv, &args) == JNI_OK;
+#else
+        // As daemon: HotSpot's DestroyJavaVM waits for attached non-daemon threads, so a shell
+        // whose main returns would hang on a running game (design section 7).
+        bool attached = vm && vm->AttachCurrentThreadAsDaemon(reinterpret_cast<void**>(&threadEnv), &args) == JNI_OK;
+#endif
         runLoop();
         if (attached) vm->DetachCurrentThread();
         hitch::threadEnd();
