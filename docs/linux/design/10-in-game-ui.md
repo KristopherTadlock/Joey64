@@ -176,7 +176,7 @@ Menu rows, in Android's order (`PauseScreens.kt:400-455`):
 | Hardcore | when RetroAchievements offers it (item 12) |
 | Achievements | when the game has a set (`RaBridge.gameInfo`, `PauseScreens.kt:446`; through item 9's `RaInGame`) |
 | Reset | same; greyed in a room |
-| Quit to library / Quit and exit, or Leave the room | same labels (`QuitTo`); no rooms with the stock core (D2) |
+| Quit to library / Quit and exit, or Leave the room | same labels (`QuitTo`); rooms follow `CoreFeatures.netplay`: Leave the room shows with joey64-core (plan open question 4), never on the stock-core fallback build |
 
 Cards and pages (`PauseScreen` subtypes): Picker and SlotGrid (`:71`, `:492`), Restart now/later, Hardcore and fresh variants (`:88`, `:461-485`), HardcoreOn (`:138`, `:339-350`), GameSettings (`:86`, `InGameGameSettings` `GameSettingsScreen.kt:79`), Paks (`:78`, `PaksPopup.kt:73`), Cheats (`:84`, `CheatsScreen.kt:112`), Achievements (`:83`, `AchievementsScreen.kt:145`), SignIn (`:92`, `RaTab.kt:342`, text through item 6's keyboard), Disconnected (`:97`, `:607`), NewPad (`:101`, `NewControllerPopup.kt:45`), NoSpace (`:103`, `:357-365`), PickStart (`:109`, `LibraryScreen.kt:747`), NetPaused, NetOutOfStep, NetLeft (`:115-119`, `:759`), Preparing (`:135`, `:700`): all shown on Linux as on Android. GpuTry and GpuNone (`:125-128`) stay in the shared file because they are pure UI, and Linux never shows them (D6); a host test holds that.
 
