@@ -202,8 +202,9 @@ class InGameSceneUpdateTest {
         h.model.screen = PauseScreen.NewPad(card)
         fun turns(n: Int) = repeat(n) { h.nowMs += 17; h.tick() }
         fun press(code: Int) {
+            val since = h.nowMs
             for (down in listOf(true, false)) {
-                h.scene.padEvent(PadKeyEvent(device = 1, code = code, down = down, downTime = h.nowMs, time = h.nowMs))
+                h.scene.padEvent(PadKeyEvent(device = 1, code = code, down = down, downTime = since, time = h.nowMs))
                 turns(3)
             }
         }
