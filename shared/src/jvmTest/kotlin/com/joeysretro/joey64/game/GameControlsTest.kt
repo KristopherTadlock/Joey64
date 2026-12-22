@@ -62,7 +62,7 @@ class GameControlsTest {
     private var shown = true
     private lateinit var store: ControlsStore
 
-    private fun pad(id: Int, external: Boolean = true) = PadInfo(id, "pad-$id", "Pad $id", 0x1234, id, external, false, true,
+    private fun pad(id: Int, external: Boolean = true) = PadInfo(id, "pad-$id", "Pad $id", 0x7e57, id, external, false, true,
         { codes -> BooleanArray(codes.size) { true } },
         setOf(PadAxis.X, PadAxis.Y, PadAxis.Z, PadAxis.RZ, PadAxis.LTRIGGER, PadAxis.RTRIGGER, PadAxis.HAT_X, PadAxis.HAT_Y), true)
 
@@ -209,7 +209,7 @@ class GameControlsTest {
         assertEquals(0 to 0, stick(1))
         assertEquals(bit(N64Button.A), held(0))
         // The same pad back under a new id is the same player.
-        here += PadInfo(9, "pad-2", "Pad 2", 0x1234, 2, true, false, true, { codes -> BooleanArray(codes.size) { true } }, setOf(PadAxis.X), true)
+        here += PadInfo(9, "pad-2", "Pad 2", 0x7e57, 2, true, false, true, { codes -> BooleanArray(codes.size) { true } }, setOf(PadAxis.X), true)
         c.press(9, PadKey.BUTTON_A)
         assertEquals(bit(N64Button.A), held(1))
     }

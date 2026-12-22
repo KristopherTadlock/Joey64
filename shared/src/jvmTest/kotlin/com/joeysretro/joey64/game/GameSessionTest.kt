@@ -20,7 +20,7 @@ class FakeGameHost(private val answers: Map<String, Any?> = emptyMap()) {
     val host: GameHost = Proxy.newProxyInstance(
         javaClass.classLoader, arrayOf(GameHost::class.java),
     ) { _, m, args ->
-        calls += m.name + (args?.joinToString(",", "(", ")") { it.toString() } ?: "()")
+        calls += m.name + (args?.joinToString(",", "(", ")") { a: Any? -> "$a" } ?: "()")
         answers[m.name] ?: when (m.returnType) {
             Boolean::class.javaPrimitiveType -> true
             Int::class.javaPrimitiveType -> 0
