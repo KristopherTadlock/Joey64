@@ -106,9 +106,21 @@ def nano_starts_a_game_the_first_time():
         T.wait('one press more than the state had', lambda: nano.save().presses == 2)
         # Another controller is player 2 and never player 1.
         with mirror() as two:
-            T.wait('the second controller', lambda: 'given to player 2' in nano.output() or two.press(P.B))
+            # Joey64 asks which player a new controller is, as on Android. Down, A: Player 2.
+            T.wait('the card', lambda: 'asking which player' in nano.output())
+            T.stopped(nano)
+            two.push(P.HAT_Y, 1)
+            two.press(P.A)
+            T.wait('the answer', lambda: 'is player 2' in nano.output(), 10)
             two.press(P.A)
             T.wait('its press', lambda: nano.save().seen[1] != 0)
+            two.send(P.KEY, P.A, 0)
+        # It went while it was a player: the game waits, and goes on without it. Down, A.
+        T.wait('it leaving', lambda: 'disconnected, the game waits for it' in nano.output())
+        T.stopped(nano)
+        pad.push(P.HAT_Y, 1)
+        pad.press(P.A)
+        T.moving(nano)
         assert nano.save().presses == 2
         pic = T.picture_of(nano, 'states/play test.state*.png')
         fn.press(P.F8)

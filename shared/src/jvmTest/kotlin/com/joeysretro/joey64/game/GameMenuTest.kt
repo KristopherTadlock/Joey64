@@ -183,7 +183,7 @@ class GameMenuTest {
         play.controls.padConnected(2)
         val card = assertIs<PauseScreen.NewPad>(ui.screen).card
         assertEquals("Pad 2", card.pad.name)
-        assertEquals(1, card.focus)
+        assertEquals(0, card.focus)
         assertTrue(paused)
         menu.newPadPick(1)
         assertNull(ui.screen)

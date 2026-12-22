@@ -420,12 +420,13 @@ def a_second_controller_joins_and_leaves():
         play.start(play.rom('play test.z64'))
         wait('first save', play.save)
         with second() as two:
-            # A card asks which player it is, over the paused game; A takes what it offers.
-            wait('the card', lambda: 'asking which player (focus Player 2)' in play.output())
+            # A card asks which player it is, over the paused game. Down, A: Player 2.
+            wait('the card', lambda: 'asking which player' in play.output())
             stopped(play)
             time.sleep(0.5)
+            two.push(P.HAT_Y, 1)
             two.press(P.A)
-            wait('the answer', lambda: 'is player 2' in play.output())
+            wait('the answer', lambda: 'Test second controller is player 2' in play.output(), 10)
             moving(play)
             two.press(P.X)
             wait('its press as player 2', lambda: play.save().seen[1] != 0)
