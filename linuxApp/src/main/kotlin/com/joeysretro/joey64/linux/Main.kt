@@ -361,7 +361,7 @@ private fun runShell(mode: String, args: Array<String> = emptyArray(),
                 Sdl.wake()
             }, log = { log(it) })
             // SIGTERM/SIGINT: background (no quit save), teardown, exit 0 --
-            // inside the supervisor's 5-second grace (design 03 section 8).
+            // inside the supervisor's close grace (12 s) (design 03 section 8).
             for (signal in listOf("TERM", "INT")) {
                 runCatching {
                     sun.misc.Signal.handle(sun.misc.Signal(signal)) {
