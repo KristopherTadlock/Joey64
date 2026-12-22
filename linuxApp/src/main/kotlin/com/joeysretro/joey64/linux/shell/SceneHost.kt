@@ -6,11 +6,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.PlatformContext
 import androidx.compose.ui.platform.PlatformScreenReader
 import androidx.compose.ui.platform.WindowInfo
@@ -100,6 +103,8 @@ class SceneHost(
         },
     )
 
+    private var focus: FocusManager? = null
+
     fun setContent(content: @Composable () -> Unit) {
         scene.setContent {
             CompositionLocalProvider(
@@ -107,6 +112,7 @@ class SceneHost(
                 LocalKeySender provides { code -> sendPadKey(code, down = true); sendPadKey(code, down = false) },
                 LocalLeaveTouchMode provides { leaveTouchMode() },
             ) {
+                focus = LocalFocusManager.current
                 content()
             }
         }
@@ -134,8 +140,20 @@ class SceneHost(
         scene.render(canvas, nanoTime)
     }
 
-    fun sendKey(key: Key, down: Boolean): Boolean =
-        scene.sendKeyEvent(KeyEvent(key, if (down) KeyEventType.KeyDown else KeyEventType.KeyUp))
+    /** A direction nothing took moves the focus, which on Android the view does; Compose for desktop knows only Tab. */
+    fun sendKey(key: Key, down: Boolean): Boolean {
+        if (scene.sendKeyEvent(KeyEvent(key, if (down) KeyEventType.KeyDown else KeyEventType.KeyUp))) return true
+        val to = when (key) {
+            Key.DirectionUp -> FocusDirection.Up
+            Key.DirectionDown -> FocusDirection.Down
+            Key.DirectionLeft -> FocusDirection.Left
+            Key.DirectionRight -> FocusDirection.Right
+            else -> return false
+        }
+        if (!down) return false
+        currentInputMode = InputMode.Keyboard
+        return focus?.moveFocus(to) == true
+    }
 
     /** A shared PadKey code into the scene, through the Compose key mapping. */
     fun sendPadKey(padKey: Int, down: Boolean): Boolean {

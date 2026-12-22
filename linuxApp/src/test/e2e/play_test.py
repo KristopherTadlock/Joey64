@@ -555,6 +555,18 @@ def the_library_starts_a_game_and_is_there_after_it():
         wait('the game in the library', listed)
         time.sleep(3)
         screen.sketch()
+        pad.press(P.B)  # "Help make Joey64 better?": no
+        time.sleep(1)
+        # Up to the tabs and down again, on the game: the D-pad moves in the library.
+        game = screen.shot()
+        pad.push(P.HAT_Y, -1)
+        time.sleep(0.5)
+        screen.sketch()
+        assert differs(game, screen.shot()) > 1000, 'the D-pad moves nothing'
+        for _ in range(3):
+            pad.push(P.HAT_Y, 1)
+        time.sleep(0.5)
+        screen.sketch()
         pad.press(P.A)
         try:
             games(1)
