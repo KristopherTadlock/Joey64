@@ -17,6 +17,8 @@ interface FileSpace {
     /** The entries directly inside [dir], or an empty list when it doesn't exist. */
     fun list(dir: List<String>): List<SpaceEntry>
     fun exists(path: List<String>): Boolean
+    /** [list], or null when the folder couldn't be read (a picked tree gone). */
+    fun listOrNull(dir: List<String>): List<SpaceEntry>? = list(dir)
     /** Metadata for a named file, including providers that cannot enumerate a folder. */
     fun entry(path: List<String>): SpaceEntry? =
         if (path.isEmpty()) null else list(path.dropLast(1)).firstOrNull { it.name == path.last() }
@@ -43,6 +45,10 @@ interface FileSpace {
         go(dir, 1)
         return out
     }
+
+    /** [walkPaths], or null when a folder couldn't be listed (a picked tree gone, a card out). */
+    fun walkPathsOrNull(dir: List<String> = emptyList(), maxDepth: Int = 4): List<Pair<List<String>, SpaceEntry>>? =
+        walkPaths(dir, maxDepth)
 
     /** Puts a cut-off write's `.old` copy of [name] in [dir] back under its name. */
     fun recoverOld(dir: List<String>, name: String): Boolean = rename(dir + "$name.old", name)

@@ -163,8 +163,6 @@ fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: FzImport
             // L1 / R1 move along the bar on every page under it (2026-11-11, option 1); popups, the pause menu
             // and the picture viewer are their own windows and keep L1 / R1 for themselves.
             val hiddenPlaces = buildSet {
-                if (slots.settings == null) add(RailPlace.Settings)
-                if (slots.controls == null) add(RailPlace.Controls)
                 if (slots.netplayPage == null) add(RailPlace.Netplay)
             }
             val barPlaces = RailPlace.entries.filter { (it != RailPlace.Achievements || raAccount != null) && it != RailPlace.Search && it !in hiddenPlaces }
@@ -313,22 +311,25 @@ fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: FzImport
                                 }
                                 place == RailPlace.Achievements -> com.joeysretro.joey64.launcher.screens.AchievementsScreen(onHints = { settingsHints = it }) { backFromPage() }
                                 place == RailPlace.Settings -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalTabsTakePageKeys provides true) {
-                                    slots.settings?.invoke(LauncherSlots.SettingsArgs(updates, model, { settingsHints = it },
-                                        onImport = { importModel.restart(); settingsTab = com.joeysretro.joey64.launcher.screens.SettingsTab.Saves; importRow = "import"; importAgain = true },
-                                        onFzImport = { fzModel.restart(); settingsTab = com.joeysretro.joey64.launcher.screens.SettingsTab.Saves; importRow = "fzimport"; fzAgain = true },
-                                        startTab = settingsTab,
-                                        startRow = if (settingsTab == com.joeysretro.joey64.launcher.screens.SettingsTab.Saves) importRow else if (texGame != null) "tex" else null,
-                                        startTarget = texGame, startSeek = settingsSeek) {
-                                        if (settingsFromControls) { controlsBack.armed = true; place = RailPlace.Controls } else backFromPage()
-                                        texGame = null
-                                        if (place != RailPlace.Settings) settingsTab = com.joeysretro.joey64.launcher.screens.SettingsTab.entries.first()
-                                    })
+                                    androidx.compose.runtime.key(texGame, settingsSeek) {
+                                        com.joeysretro.joey64.launcher.screens.SettingsScreen(updates, model, onHints = { settingsHints = it },
+                                            onImport = { importModel.restart(); settingsTab = com.joeysretro.joey64.launcher.screens.SettingsTab.Saves; importRow = "import"; importAgain = true },
+                                            onFzImport = { fzModel.restart(); settingsTab = com.joeysretro.joey64.launcher.screens.SettingsTab.Saves; importRow = "fzimport"; fzAgain = true },
+                                            startTab = settingsTab,
+                                            startRow = if (settingsTab == com.joeysretro.joey64.launcher.screens.SettingsTab.Saves) importRow else if (texGame != null) "tex" else null,
+                                            startTarget = texGame, startSeek = settingsSeek) {
+                                            if (settingsFromControls) { controlsBack.armed = true; place = RailPlace.Controls } else backFromPage()
+                                            texGame = null
+                                            if (place != RailPlace.Settings) settingsTab = com.joeysretro.joey64.launcher.screens.SettingsTab.entries.first()
+                                        }
+                                    }
                                 }
                                 place == RailPlace.Controls -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalTabsTakePageKeys provides true) {
-                                    slots.controls?.invoke(LauncherSlots.ControlsArgs({ settingsHints = it }, { tab, label ->
-                                        com.joeysretro.joey64.JLog.i("Joey64Settings", "search from Controls: to ${'$'}{tab.name} › $label")
-                                        settingsTab = tab; settingsSeek = label; place = RailPlace.Settings; settingsFromControls = true
-                                    }, controlsBack) { backFromPage() })
+                                    com.joeysretro.joey64.launcher.screens.ControlsScreen(onHints = { settingsHints = it },
+                                        onSearchPick = { row ->
+                                            com.joeysretro.joey64.JLog.i("Joey64Settings", "search from Controls: to ${'$'}{row.tab.name} › ${'$'}{row.label}")
+                                            settingsTab = row.tab; settingsSeek = row.label; place = RailPlace.Settings; settingsFromControls = true
+                                        }, back = controlsBack) { backFromPage() }
                                 }
                                 // Search is part of the Library (2026-11-12, not on the bar): B goes back to what opened
                                 // it, the Search chip or the tile Y was pressed on (A8).
@@ -396,7 +397,7 @@ fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: FzImport
             if (home) updates.prompt.collectAsStateWithLifecycle().value?.let { UpdatePopup(it, updates) }
             com.joeysretro.joey64.launcher.screens.NeedsControllerPopup(model)
             // A controller that connects: which player it is (approved newpad3 mockup 2026-11-17).
-            slots.newControllerHost?.invoke(home && s?.setupDone == true && place != RailPlace.Controls && gameSettingsFor == null)
+            com.joeysretro.joey64.launcher.screens.NewControllerHost(home && s?.setupDone == true && place != RailPlace.Controls && gameSettingsFor == null)
             // Netplay: a game's options › Netplay, and the room screens wherever a room was opened or joined.
             if (home) slots.netplayPopups?.invoke(model)
             // A netplay start that couldn't read its file says so on the Netplay page too (the library and Search draw their own).

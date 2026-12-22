@@ -75,6 +75,11 @@ private fun buildAndroidLibraryPorts(app: Context): LibraryPorts {
                 val m = Build.MODEL.orEmpty(); val maker = Build.MANUFACTURER.orEmpty()
                 return if (m.startsWith(maker, ignoreCase = true) || maker.isBlank()) m else "$maker $m"
             }
+            override fun system(): String = "${model()} · Android ${Build.VERSION.RELEASE}"
+            override fun detail(): String {
+                val soc = if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL?.takeIf { it.isNotBlank() && it != Build.MODEL } else null
+                return listOfNotNull(model(), soc, "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}).").joinToString(" · ")
+            }
             override fun is24Hour(): Boolean = DateFormat.is24HourFormat(app)
             override fun closedAtAfter(savedAt: Long): Long? =
                 if (Build.VERSION.SDK_INT < 30) null else try {
@@ -83,6 +88,10 @@ private fun buildAndroidLibraryPorts(app: Context): LibraryPorts {
                         ?.map { it.timestamp }?.filter { it >= savedAt }?.minOrNull()
                 } catch (e: Exception) { null }
             override fun controllerConnected(): Boolean = Tv.controllerConnected(app)
+            override fun totalMemBytes(): Long = try {
+                val am = app.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+                android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.totalMem
+            } catch (e: Exception) { 0 }
         },
         pickerStarts = object : PickerStarts {
             override fun romsStart(): String = RomFolders.initialPickerUri(app).toString()
@@ -96,6 +105,15 @@ private fun buildAndroidLibraryPorts(app: Context): LibraryPorts {
                     RomFolders.EXTERNAL_STORAGE,
                     com.joeysretro.joey64.launcher.storage.RomFolderRules.PRIMARY + ":M64Plus",
                 ).toString()
+            override fun gbGamesStart(romFolders: List<String>): String? {
+                val docId = romFolders.firstOrNull()?.let {
+                    try { android.provider.DocumentsContract.getTreeDocumentId(android.net.Uri.parse(it)) } catch (e: Exception) { null } }
+                if (docId != null && docId.contains('/')) return android.provider.DocumentsContract.buildDocumentUri(
+                    RomFolders.EXTERNAL_STORAGE, docId.substringBeforeLast('/')).toString()
+                return RomFolders.initialPickerUri(app).toString()
+            }
+            override fun gbSavesStart(): String = android.provider.DocumentsContract.buildDocumentUri(
+                RomFolders.EXTERNAL_STORAGE, "primary:RetroArch/saves").toString()
             override fun ancestorStart(ref: String, folders: List<String>): String? {
                 val uri = android.net.Uri.parse(ref)
                 val docId = android.provider.DocumentsContract.getTreeDocumentId(uri)
@@ -112,7 +130,7 @@ private fun buildAndroidLibraryPorts(app: Context): LibraryPorts {
             init {
                 kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
                     RaBridge.account.collect { now ->
-                        _account.value = now?.let { Achievements.Account(it.display, it.score, it.softcore, it.avatar) }
+                        _account.value = now?.let { Achievements.Account(it.display, it.score, it.softcore, it.avatar, it.user) }
                     }
                 }
             }
@@ -133,6 +151,18 @@ private fun buildAndroidLibraryPorts(app: Context): LibraryPorts {
             override fun signIn(user: String, password: String) = RaBridge.signIn(user, password)
             override fun cancelSignIn() = RaBridge.cancelSignIn()
             override fun clearSignInError() = RaBridge.clearSignInError()
+            override fun signOut() = RaBridge.signOut()
+            override val proxyHost: StateFlow<String?> get() = RaBridge.proxyHost
+            override fun unsentCount(): Int = RaBridge.unsentCount()
+            override fun recheckProxy() = RaBridge.recheckProxy()
+            override val hardcoreAvailable: Boolean get() = RaHardcore.available(app)
+            override fun playUnlockSound(choice: com.joeysretro.joey64.achievements.UnlockSoundChoice, volume: Int) =
+                com.joeysretro.joey64.achievements.UnlockSound.play(app, choice, volume)
+            override fun stopUnlockSound() = com.joeysretro.joey64.achievements.UnlockSound.stop()
+            override fun hasOwnUnlockSound(): Boolean =
+                com.joeysretro.joey64.achievements.UnlockSound.ownFile(app).isFile
+            override fun importOwnUnlockSound(ref: String): String? =
+                com.joeysretro.joey64.achievements.UnlockSound.importOwn(app, android.net.Uri.parse(ref))
             override val hardcoreWanted: Boolean get() = RaHardcore.wanted(app)
             override val hardcoreOn: Boolean get() = RaHardcore.on()
             override fun refreshSetList(): Boolean = RaGameList.refreshIfOld(app, RaBridge.agent)
@@ -201,6 +231,8 @@ private fun buildAndroidLibraryPorts(app: Context): LibraryPorts {
             override fun answer(ask: StateRequestsPort.Ask, answer: StateRequestsPort.Answer, saveName: String?) =
                 StateRequests.answer(app, ask(ask), StateRequests.Answer.valueOf(answer.name), saveName)
             override suspend fun uploadMaybeSend() { StateUpload.maybeSend(app) }
+            override fun askingOn(): Boolean = StateRequests.asking(app)
+            override fun setAsking(on: Boolean) = StateRequests.setAsking(app, on)
         },
         reports = object : ReportsPort {
             override val on: Boolean get() = ReportPrefs.on(app)
@@ -211,10 +243,12 @@ private fun buildAndroidLibraryPorts(app: Context): LibraryPorts {
             override val lastSentAt: Long get() = ReportPrefs.lastSentAt(app)
             override val sentDayLabel: String? get() = ReportPrefs.sentDayLabel(ReportPrefs.lastSentDay(app))
             override val shownId: String get() = ReportPrefs.shownId(app)
+            override fun newId() = ReportPrefs.newId(app)
         },
         cheatDownloads = object : CheatDownloads {
             override val available: Boolean = true
             override fun extrasByKey(): Map<String, Set<String>> = CheatLists(app).extrasByKey()
+            override fun extrasCounts(): Pair<Int, Int>? = CheatLists(app).extrasCounts()
             override suspend fun prefetch(keys: Collection<List<String>>) = CheatLists(app).prefetch(keys)
             override suspend fun sourcesForGame(keys: List<String>, download: Boolean): Map<String, List<Cheat>>? =
                 CheatLists(app).sourcesForGame(keys, download)
@@ -245,6 +279,8 @@ private fun buildAndroidLibraryPorts(app: Context): LibraryPorts {
             override suspend fun download(
                 release: com.joeysretro.joey64.launcher.update.Releases.Release, onBytes: (Long) -> Unit,
             ): java.io.File = com.joeysretro.joey64.launcher.update.AppUpdates.download(app, release, onBytes)
+            override fun notes(version: String): String? =
+                com.joeysretro.joey64.launcher.update.AppUpdates.notes(app, version)
             override fun canInstall(): Boolean = com.joeysretro.joey64.launcher.update.AppUpdates.canInstall(app)
             override fun openInstallSetting() = com.joeysretro.joey64.launcher.update.AppUpdates.openInstallSetting(app)
             override fun openInstaller(apk: java.io.File): Boolean =
@@ -257,6 +293,14 @@ private fun buildAndroidLibraryPorts(app: Context): LibraryPorts {
                 try { com.joeysretro.joey64.video.PipelineRecords.prefetch(app, headerKeys) }
                 catch (e: Exception) { com.joeysretro.joey64.JLog.w("Joey64Warm", "pipeline records: $e") }
                 com.joeysretro.joey64.video.PipelineWarmup.kick(app, md5s)
+            }
+            override fun applyLibraryTurn() {
+                // The launcher activity applies it on resume/start; a live change
+                // is picked up there. Direct: broadcast through the activity if present.
+                com.joeysretro.joey64.launcher.LauncherActivity.applyTurnNow()
+            }
+            override fun askNotifications() {
+                com.joeysretro.joey64.launcher.LauncherActivity.askNotificationsNow()
             }
             override fun refreshGpuData() {
                 com.joeysretro.joey64.GpuOrder.refresh(app)
@@ -281,12 +325,35 @@ private fun buildAndroidLibraryPorts(app: Context): LibraryPorts {
         settingsBroughtIn = SettingsMirror.broughtIn,
         pushAllSaves = { SrmSync.pushAll(app) },
         forgetSaveSync = { SrmSync.forget(app) },
-        paksLabel = { name -> com.joeysretro.joey64.launcher.screens.paksLabel(app, name) },
+        paksLabel = { name -> com.joeysretro.joey64.launcher.screens.paksLabel(AndroidJoeyPlatform(app), name) },
         saveManager = { _, name -> com.joeysretro.joey64.saves.SaveManager(app, name) },
         settingsMoved = { old, onLoading -> SettingsMirror.moved(app, old, onLoading) },
         driversMoved = { com.joeysretro.joey64.video.DriverMirror.sync(app) },
         reopenSettings = { com.joeysretro.joey64.launcher.text.AppLanguage.takeReopen(app) },
         texOpen = com.joeysretro.joey64.video.TexConvert.openPanel,
+        tex = object : com.joeysretro.joey64.launcher.ports.TexConversion {
+            private val _status = MutableStateFlow<com.joeysretro.joey64.video.TexConvStatus?>(null)
+            override val status: StateFlow<com.joeysretro.joey64.video.TexConvStatus?> = _status
+            init {
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+                    androidx.compose.runtime.snapshotFlow { com.joeysretro.joey64.video.TexConvert.status.value }
+                        .collect { _status.value = it }
+                }
+            }
+            override fun refresh() = com.joeysretro.joey64.video.TexConvert.refresh(app)
+            override fun kick() = com.joeysretro.joey64.video.TexConvert.kick(app)
+            override fun stopFor(packId: String) = com.joeysretro.joey64.video.TexConvert.stopFor(app, packId)
+            override fun shouldAsk(): Boolean = com.joeysretro.joey64.video.TexConvert.shouldAsk(app)
+            override fun asked() = com.joeysretro.joey64.video.TexConvert.asked(app)
+        },
+        onDriverAdded = { com.joeysretro.joey64.video.DriverMirror.syncSoon(app) },
+        onDriverRemoved = { name -> com.joeysretro.joey64.video.DriverMirror.removed(app, name) },
+        onTexPackRemoved = { id ->
+            try {
+                app.getSystemService(android.app.NotificationManager::class.java)
+                    ?.cancel(com.joeysretro.joey64.video.TexConvertService.resultId(id))
+            } catch (e: Exception) {}
+        },
     )
 }
 

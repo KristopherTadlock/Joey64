@@ -35,11 +35,17 @@ interface LibraryDeviceInfo {
     /** The user-set device name, or null (the netplay name falls to the model, as on Android without one). */
     fun deviceName(): String?
     fun model(): String
+    /** About › Device's value: model and system ("AYN Thor · Android 13", "… · Debian 12"). */
+    fun system(): String = model()
+    /** About › Device's panel line, and Copy device info's Device line. */
+    fun detail(): String = model() + "."
     fun is24Hour(): Boolean
     /** When the process last closed at/after [savedAt] (Android's exit records), for the recovery card; null: unknown. */
     fun closedAtAfter(savedAt: Long): Long? = null
     /** A controller to play with is connected (a TV's remote isn't one). */
     fun controllerConnected(): Boolean = false
+    /** Total RAM in bytes for the resolution note (Android ActivityManager; Linux /proc/meminfo), 0 unknown. */
+    fun totalMemBytes(): Long = 0
 }
 
 /** 24-hour from the locale's time pattern (Linux's rule; Android asks DateFormat). */
@@ -56,6 +62,14 @@ interface PickerStarts {
     fun retroArchStart(): String?
     /** The M64Plus FZ import's start. */
     fun fzStart(): String?
+    /** Where Choose your Game Boy folder opens: above the first ROM folder, else the ROM picker's start. */
+    fun gbGamesStart(romFolders: List<String>): String? {
+        val first = romFolders.firstOrNull() ?: return romsStart()
+        val parent = first.trim('/').substringBeforeLast('/', "")
+        return if (parent.isEmpty()) romsStart() else "/$parent"
+    }
+    /** Where Choose your saves folder opens: RetroArch's saves folder. */
+    fun gbSavesStart(): String? = retroArchStart()?.let { "$it/saves" }
     /** The folder holding [ref]'s first [folders] segment (RetroArch's saves/states pick opens at its parent). */
     fun ancestorStart(ref: String, folders: List<String>): String? {
         val parts = ref.trim('/').split('/').filter { it.isNotEmpty() }
@@ -73,7 +87,7 @@ object PickerStartsUnavailable : PickerStarts {
 
 /** RetroAchievements (item 12 on Linux). Signed out hides the Achievements place and its filter, as on Android. */
 interface Achievements {
-    data class Account(val display: String, val score: Int? = null, val softcore: Int? = null, val avatar: File? = null)
+    data class Account(val display: String, val score: Int? = null, val softcore: Int? = null, val avatar: File? = null, val user: String = display)
     val account: StateFlow<Account?>
     sealed interface SignInState {
         data object Idle : SignInState
@@ -85,6 +99,19 @@ interface Achievements {
     fun signIn(user: String, password: String) {}
     fun cancelSignIn() {}
     fun clearSignInError() {}
+    fun signOut() {}
+    /** RAOfflineProxy's address while it runs (Android only; caps.raOfflineProxy gates its choice). */
+    val proxyHost: StateFlow<String?> get() = MutableStateFlow(null)
+    fun unsentCount(): Int = 0
+    fun recheckProxy() {}
+    /** Hardcore can be picked (approved, or a debug dev switch). */
+    val hardcoreAvailable: Boolean get() = false
+    fun playUnlockSound(choice: com.joeysretro.joey64.achievements.UnlockSoundChoice, volume: Int) {}
+    fun stopUnlockSound() {}
+    /** Whether the user's own unlock sound file is there. */
+    fun hasOwnUnlockSound(): Boolean = false
+    /** Copies the picked file in as the own sound; null when it went in, else the line to show. Blocks. */
+    fun importOwnUnlockSound(ref: String): String? = null
     val hardcoreWanted: Boolean get() = false
     val hardcoreOn: Boolean get() = false
     fun setHardcore(on: Boolean) {}
@@ -203,6 +230,9 @@ interface StateRequestsPort {
     fun sweep() {}
     fun answer(ask: Ask, answer: Answer, saveName: String?) {}
     suspend fun uploadMaybeSend() {}
+    /** About › Ask for save states is on. */
+    fun askingOn(): Boolean = false
+    fun setAsking(on: Boolean) {}
 }
 
 object StateRequestsUnavailable : StateRequestsPort
@@ -217,6 +247,7 @@ interface ReportsPort {
     val lastSentAt: Long get() = 0
     val sentDayLabel: String? get() = null
     val shownId: String get() = ""
+    fun newId() {}
 }
 
 object ReportsUnavailable : ReportsPort
@@ -226,6 +257,8 @@ interface CheatDownloads {
     val available: Boolean get() = false
     /** Which games have widescreen/60 fps codes, by header key, from the kept index. */
     fun extrasByKey(): Map<String, Set<String>> = emptyMap()
+    /** How many games the kept lists have widescreen / 60 fps codes for; null when no index is kept. */
+    fun extrasCounts(): Pair<Int, Int>? = null
     suspend fun prefetch(keys: Collection<List<String>>) {}
     suspend fun sourcesForGame(keys: List<String>, download: Boolean): Map<String, List<Cheat>>? = null
     sealed interface Outcome {
@@ -258,6 +291,8 @@ interface AppUpdater {
     fun setTesting(on: Boolean) {}
     suspend fun download(release: com.joeysretro.joey64.launcher.update.Releases.Release, onBytes: (Long) -> Unit): File =
         throw java.io.IOException("no updater")
+    /** The installed version's release notes, kept when it was downloaded. */
+    fun notes(version: String): String? = null
     fun canInstall(): Boolean = false
     fun openInstallSetting() {}
     fun openInstaller(apk: File): Boolean = false
@@ -271,6 +306,10 @@ interface VideoHooks {
     fun onLauncherResume() {}
     fun onLauncherStart() {}
     fun libraryOrientation(): Int? = null
+    /** All games' Screen orientation changed: turn the library now (Android: LauncherActivity.applyTurn; item 13 on Linux). */
+    fun applyLibraryTurn() {}
+    /** Ask for the notification permission (texture-pack conversion); the answer is the system's. */
+    fun askNotifications() {}
     /** The library's pipeline warm-up kick (Android: PipelineRecords/PipelineWarmup). Blocks: call off the main thread. */
     fun warmPipelines(headerKeys: List<String?>, md5s: List<String>?) {}
     /** The per-GPU data refresh on resume (Android: GpuOrder/GpuSwitches). Blocks. */
@@ -286,6 +325,24 @@ interface VideoHooks {
 
 object VideoHooksUnavailable : VideoHooks
 
+/**
+ * Texture-pack conversion (item 11 on Linux): the background converter's
+ * status and kicks for Settings › Video. Android delegates TexConvert;
+ * Linux reads the status file and its kick is a named stand-in until
+ * item 11's converter lands (packs still add and list).
+ */
+interface TexConversion {
+    val status: StateFlow<com.joeysretro.joey64.video.TexConvStatus?> get() = MutableStateFlow(null)
+    fun refresh() {}
+    fun kick() {}
+    fun stopFor(packId: String) {}
+    /** The notification question may be asked now (caps.notificationAsk gates it first). */
+    fun shouldAsk(): Boolean = false
+    fun asked() {}
+}
+
+object TexConversionUnavailable : TexConversion
+
 /** The ports one platform hands the library. Android builds its own in :app; Linux takes the stand-ins until their items land. */
 class LibraryPorts(
     val network: NetworkState = NetworkStateUnavailable,
@@ -299,6 +356,12 @@ class LibraryPorts(
     val cheatDownloads: CheatDownloads = CheatDownloadsUnavailable,
     val updater: AppUpdater = AppUpdaterUnavailable,
     val video: VideoHooks = VideoHooksUnavailable,
+    val tex: TexConversion = TexConversionUnavailable,
+    /** A user driver was added/removed: mirror it to/from the data folder (Android: DriverMirror). */
+    val onDriverAdded: () -> Unit = {},
+    val onDriverRemoved: (String) -> Unit = {},
+    /** A texture pack was removed: cancel its result notification (Android). */
+    val onTexPackRemoved: (String) -> Unit = {},
     /** Bumped when a bring-in replaced the library lists (Android: SettingsMirror.broughtIn). */
     val settingsBroughtIn: StateFlow<Int> = MutableStateFlow(0),
     /** Pushes every picked-folder working copy back (Android: SrmSync.pushAll). Blocks. */
@@ -326,7 +389,7 @@ class LibraryPorts(
             "NetworkStateUnavailable", "PickerStartsUnavailable", "AchievementsUnavailable",
             "NetplayUnavailable", "VoiceUnavailable", "StateRequestsUnavailable",
             "ReportsUnavailable", "CheatDownloadsUnavailable", "AppUpdaterUnavailable",
-            "VideoHooksUnavailable",
+            "VideoHooksUnavailable", "TexConversionUnavailable",
         )
     }
 }

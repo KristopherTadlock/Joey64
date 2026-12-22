@@ -9,7 +9,24 @@ import java.io.File
 object DeviceInfoLinux : LibraryDeviceInfo {
     override fun deviceName(): String? = null
     override fun model(): String = linuxModel()
+    override fun system(): String = osReleaseName()?.let { "${model()} · $it" } ?: model()
+    override fun detail(): String {
+        val kernel = try { File("/proc/sys/kernel/osrelease").readText().trim().takeIf { it.isNotEmpty() } } catch (e: Exception) { null }
+        return listOfNotNull(model(), osReleaseName(), kernel?.let { "Linux $it." } ?: "Linux.").joinToString(" · ")
+    }
     override fun is24Hour(): Boolean = localeIs24Hour()
+    override fun totalMemBytes(): Long = try {
+        File("/proc/meminfo").readLines().firstOrNull { it.startsWith("MemTotal:") }
+            ?.filter { it.isDigit() }?.toLongOrNull()?.times(1024) ?: 0
+    } catch (e: Exception) { 0 }
+    /** /etc/os-release's PRETTY_NAME (else NAME + VERSION_ID), or null. */
+    private fun osReleaseName(): String? = try {
+        val fields = File("/etc/os-release").readLines().mapNotNull { line ->
+            val at = line.indexOf('='); if (at <= 0) null else line.take(at) to line.drop(at + 1).trim().trim('"')
+        }.toMap()
+        fields["PRETTY_NAME"]?.takeIf { it.isNotBlank() }
+            ?: listOfNotNull(fields["NAME"], fields["VERSION_ID"]).joinToString(" ").takeIf { it.isNotBlank() }
+    } catch (e: Exception) { null }
 }
 
 /**

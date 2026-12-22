@@ -3,7 +3,7 @@ package com.joeysretro.joey64.launcher.components
 import com.joeysretro.joey64.DrawableId
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Str
-import com.joeysretro.joey64.launcher.host.LocalUiTraits
+import com.joeysretro.joey64.platform.LocalPlatformCaps
 import com.joeysretro.joey64.launcher.keyboard.LocalTextEntry
 import com.joeysretro.joey64.launcher.layout.RemoteKeys
 import com.joeysretro.joey64.launcher.layout.TV_SAFE_ENDS
@@ -239,7 +239,7 @@ private fun PopupFrame(entries: List<PopupEntry>) {
         val c = JoeyTheme.colors
         // Its own window: laid out at the launcher's debug size too, and measured for its own
         // ScreenLayout (in a game, the game's window provides none: its pages were always two columns).
-        val isTv = LocalUiTraits.current.isTv
+        val isTv = LocalPlatformCaps.current.tv
         val sidePanel = ts.sidePanel
         val bare = ts.bare
         val latestTop by rememberUpdatedState(top)
@@ -345,7 +345,7 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
     val bare = sp.bare
     // The keyboard opens over this window/layer, not the activity's.
     val atTop = sp.atTop || (sp.riseWithKeyboard && LocalTextEntry.current?.keyboardUp?.value == true)
-    val isTv = LocalUiTraits.current.isTv
+    val isTv = LocalPlatformCaps.current.tv
     val okHold = remember { RemoteKeys.OkHold() }
     // Each popup puts focus back on show (a popup in the shared window after a tap on the one under it, F2).
     val inputMode = LocalInputModeManager.current
@@ -528,7 +528,7 @@ val LocalPopupBack = androidx.compose.runtime.compositionLocalOf<(() -> Unit)?> 
 fun PopupBackButton(modifier: Modifier = Modifier) {
     val back = LocalPopupBack.current ?: return
     // Touch only: without a touchscreen (a TV, a controller-only box) there's nothing to tap, so no back arrow (2026-11-11).
-    if (!LocalUiTraits.current.hasTouch) return
+    if (!LocalPlatformCaps.current.touchscreen) return
     val c = JoeyTheme.colors
     val backWord = com.joeysretro.joey64.launcher.text.resString(com.joeysretro.joey64.Str.hint_back)
     Box(modifier.size(30.dp).background(c.chip, androidx.compose.foundation.shape.CircleShape)

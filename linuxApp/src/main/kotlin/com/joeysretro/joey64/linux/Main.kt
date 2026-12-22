@@ -186,6 +186,8 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
         val screenTextEntry = com.joeysretro.joey64.launcher.keyboard.SharedTextEntry()
         val screenLifecycle = com.joeysretro.joey64.launcher.host.ShellLifecycleOwner()
         val screenViewModels = com.joeysretro.joey64.launcher.host.ScreenViewModelStoreOwner()
+        // Item 8: one connected-pads feed for the platform's caps and the evdev reader.
+        val connectedPads = ConnectedPads()
         val screenRouter = com.joeysretro.joey64.launcher.host.ScreenKeyRouter(
             keyboard = { screenTextEntry },
             backDispatcher = { com.joeysretro.joey64.launcher.host.BackDispatchers.top },
@@ -218,7 +220,7 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
                 // keyboard, browser) around the launcher composition.
                 SavedStateFile.readAndDelete()
                 screenLifecycle.create()
-                val screenPlatform = LinuxJoeyPlatform()
+                val screenPlatform = LinuxJoeyPlatform(connectedPads)
                 sceneHost.setContent {
                     com.joeysretro.joey64.launcher.host.ScreenHost(
                         platform = screenPlatform,
@@ -227,9 +229,8 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
                         viewModelStoreOwner = screenViewModels,
                         onRootBack = { /* library root: B does nothing, as on Android */ },
                     ) {
-                    // Item 7c: the real shared launcher (library, first
-                    // run, imports) with null slots; Settings/Controls/
-                    // Netplay places hide until items 8/12, and game
+                    // The real shared launcher; Settings/Controls are
+                    // shared (item 8), Netplay hides until item 12, and game
                     // start is items 3+9 (NoGameStarter logs).
                     val model = com.joeysretro.joey64.launcher.host.joeyViewModel { platform, saved ->
                         com.joeysretro.joey64.launcher.LibraryModel(platform, saved) }
@@ -250,7 +251,6 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
         // thread -> registry -> shared UiInput -> scene. SDL is video only;
         // its input events are drained and ignored in shell_jni.c.
         val inputScheduler = ShellScheduler()
-        val connectedPads = ConnectedPads()
         val padRules = PadRules({ connectedPads.devices.value })
         val lidTouch = LidTouch()
         var evdevDevices: EvdevDevices? = null
@@ -268,6 +268,10 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
         )
         // Item 6 sections 2.5/6.4: keyboard first, raw codes in popup layers.
         uiInput.hooks.register(key = { e -> screenRouter.hook(e) { sceneHost.sendPadEvent(it) } })
+        // Item 8: a capture popup sees input before the router (hooks run reverse-registration).
+        uiInput.hooks.register(
+            key = { e -> com.joeysretro.joey64.launcher.controls.CaptureHooks.hooks.key(e) },
+            motion = { e -> com.joeysretro.joey64.launcher.controls.CaptureHooks.hooks.motion(e) })
         val devices = EvdevDevices(
             scheduler = inputScheduler,
             display = { Triple(panelW, panelH, display.rotation) },
