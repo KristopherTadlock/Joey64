@@ -140,7 +140,8 @@ def nano_opens_the_library():
     """No file: Joey64's own library, which lists the ROMs folder the seed named."""
     with built_in(), keys(), Nano() as nano:
         report = nano.home + '/report.txt'
-        nano.start(running=False, JOEY64_RENDER='gl', JOEY64_PROOF_FRAMES='300', JOEY64_PROOF_TIMEOUT_MS='30000',
+        # It draws only when something changes: Down is held, and it leaves by itself after so many pictures.
+        nano.start(running=False, JOEY64_PROOF_FRAMES='120', JOEY64_PROOF_SCROLL='1', JOEY64_PROOF_TIMEOUT_MS='30000',
                    JOEY64_REPORT=report)
         used = T.Memory(nano)
         assert nano.ends(90) == 0, 'exit %s' % nano.proc.returncode

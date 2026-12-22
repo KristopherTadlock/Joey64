@@ -16,9 +16,16 @@ What it relies on, and the tests that hold it:
 - the command line and exit codes (`joey64_run_test.sh`, `CliTest`):
   closing is SIGTERM, up to 12 s to save, then exit 0, or 137 when the
   save had to be cut short;
-- the app root, `$JOEY64_HOME` or `$HOME/.local/share/joey64`;
+- the app root, `$JOEY64_HOME` or `$HOME/.local/share/joey64`, with the
+  cache in `$JOEY64_HOME/cache` when that is set;
+- a read-only install that any user may run, whatever its files' times;
 - the formats a first-run seed writes. `first-run/` and `fixtures/` are
   test data for that: `ThimsyOsKitTest` and
   `devtools/test_thimsy_os_kit.py` run that seed and read it back with
   Joey64's own code. If a format changes here, thimsy-os's
   `mods/joey64/seed.sh` changes with the next pinned release.
+
+`linuxApp/src/test/e2e/thimsy_test.py` holds all of it at once: the
+tarball workflow starts the release through #143's own launcher, seed and
+definition. The changes #143 still needs for that are listed in
+`linuxApp/src/test/e2e/thimsy/README.md`.

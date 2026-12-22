@@ -19,7 +19,13 @@ tag `v<version>`.
 runners at each push to `linux/**`, then unpacks the result on an
 aarch64 runner and starts it (`devtools/linux/verify_tarball.py`: both
 archives, `--version`, `--probe`, every library, the library screen
-offscreen). Its run page has the tarball as an artifact and its sizes.
+offscreen). Then it installs the `.tar.gz` as a Thimsy image has it
+(`linuxApp/src/test/e2e/thimsy/image.sh`: read-only in `/usr/lib/joey64`,
+`/usr/bin/joey64`, a user of its own, a FAT games drive) and plays the
+homebrew game with it: `thimsy_test.py` as Nano starts it, on the
+runner's own KMS display and inside a memory limit, and all of
+`play_test.py`. Its run page has the tarball as an artifact, its sizes
+and the measurements.
 
 ## Prerequisites
 
@@ -131,6 +137,25 @@ trimmed as a pure headless image would be; the allowlist check in
 and `libjsound` are pruned from the image (headless KMSDRM; audio is
 SDL's).
 
+## Start time and memory
+
+Measured by the tarball workflow on GitHub's aarch64 runner, 2026-12-22:
+4 server cores, software GL, the 1 GB devices' JVM settings. A handheld's
+A55 cores are several times slower and its GPU's memory is counted
+elsewhere, so these say what changed from one commit to the next, not
+what a handheld does; that is device check work.
+
+| What | Measured |
+|---|---|
+| First start ever, first-run seed included, nothing cached: to the first picture | 4.2 s |
+| Start to the first picture of a game: fresh home, then again | 1.7 s, then 1.4 s |
+| SIGTERM to exit, everything saved | 1.1 to 1.7 s (12 s allowed) |
+| Memory in a game, PSS; of it Joey64's own written pages | 340 MiB; 237 MiB |
+| Memory in the library, PSS: first start, later starts | 390 MiB, 290 MiB |
+
+The Thimsy run is inside a 600 MiB limit without swap (`MemoryMax`, page
+cache included).
+
 ## Host tests
 
 ```
@@ -139,8 +164,9 @@ python3 devtools/test_check_linux_deps.py
 # supervisor: host-compile linuxApp/src/main/cpp/joey64_run.c and run
 # linuxApp/src/test/cpp/joey64_run_test.sh <binary> (also a CTest test)
 # the whole program with the real core, playing a game made on the spot
-# (needs /dev/uinput; ci.yml's "Real game" job sets a dist up for it)
-python3 linuxApp/src/test/e2e/play_test.py <dist>
+# (needs /dev/uinput; ci.yml's "Real game" job sets a dist up for it);
+# <program> is an installed one's bin/joey64
+python3 linuxApp/src/test/e2e/play_test.py <dist or program>
 ```
 
 ## Releasing
@@ -163,13 +189,16 @@ by SHA-256. No upstream contact: the fork's releases only.
 - No base CDS archive is in the tarball: cross jlink cannot run the
   target `java`. Without one the JVM cannot write the per-mode archives
   the supervisor asks for (`-XX:+AutoCreateSharedArchive`), so every
-  start loads its classes the slow way.
+  start loads its classes the slow way. Measured on the aarch64 runner
+  (a start of 1.3 s): 1.2 s with a base archive (`java -Xshare:dump`,
+  13 MB), 1.0 s with the per-mode one too, which the first quit then
+  writes (0.1 to 0.5 s there). Left out until a device says what that
+  first quit costs an A55 against the 12 s a close may take.
 - No device checks yet (RG ARC-S / ARC-D): `docs/linux/parity-checklist.md`
   is host evidence only.
-- Linux game mode is still the proof scene: a frontend start validates
-  the core, records recently played and maps exit codes, but real
-  Continue-on-Play / play-time / in-game UI wiring through the item 9
-  session controller is owed, as is library game start.
+- `joey64 <game>` plays; Joey64's own library cannot start a game yet,
+  and the in-game menu is not there: a frontend's menu, the hotkeys and
+  SIGTERM are what a player has.
 - The probe does not itself open the display; a fatal display result is
   classified from SDL's open failure in `Main.kt`, and the on-panel
   fatal message is not implemented (stderr/log/console instead).
