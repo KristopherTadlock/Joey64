@@ -1,4 +1,3 @@
-import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -45,54 +44,46 @@ val copyCoreVersion by tasks.registering(Copy::class) {
 // a clean checkout packed an APK that runs no game, and a hand-copied core named the wrong commit in About, the reports
 // and the source offer. Fails on a missing file or one whose md5 isn't the one core-version.txt or
 // devtools/drivers/bundled.json records; librashader and libc++_shared only have to be there. Runs before preReleaseBuild.
-val checkBundledFiles by tasks.registering {
+// Item 14 section 5: the check itself is buildSrc's BundledFileCheck, shared with :linuxApp's
+// checkLinuxBundledFiles; this is Android's configuration of it, with the same inputs and messages.
+val checkBundledFiles by tasks.registering(BundledFileCheck::class) {
     val jni = file("src/main/jniLibs/arm64-v8a")
     val drivers = file("src/main/assets/drivers")
     val coreVersion = rootProject.file("core-version.txt")
     val bundledJson = rootProject.file("devtools/drivers/bundled.json")
-    doLast {
-        fun md5(f: File): String {
-            val md = MessageDigest.getInstance("MD5")
-            f.inputStream().use { i ->
-                val buf = ByteArray(1 shl 16)
-                while (true) { val n = i.read(buf); if (n < 0) break; md.update(buf, 0, n) }
-            }
-            return md.digest().joinToString("") { "%02x".format(it) }
-        }
-        val problems = mutableListOf<String>()
-        fun expect(f: File, want: String?, from: String) {
-            if (!f.isFile) { problems += "missing: $f"; return }
-            if (want == null) { problems += "$from has no md5 for ${f.name}"; return }
-            val got = md5(f)
-            if (got != want.lowercase()) problems += "$f: md5 $got, $from says $want"
-        }
-        val core = File(jni, "libjoey64_libretro_android.so")
-        expect(core, Regex("(?m)^md5: *([0-9a-fA-F]{32})").find(coreVersion.readText())?.groupValues?.get(1), "core-version.txt")
-        // Netplay needs the core's netplay branch: the app offers rooms with any core, and a core without it ignores
-        // N64_NETPLAY, so no game ever reaches the room (rel1 in 0.1.0.1, Thor and a friend's handheld, 2026-11-11). The
-        // lobby's one-time keys need N64_NETPLAY_KEY too (core 60065cb): without it every joiner is turned away.
-        if (core.isFile) {
-            val text = String(core.readBytes(), Charsets.ISO_8859_1)
-            for (env in listOf("N64_NETPLAY", "N64_NETPLAY_KEY"))
-                if (!Regex("\\b$env\\b").containsMatchIn(text)) problems += "$core: the core doesn't read $env (no netplay: bundle a core with the netplay branch)"
-        }
-        @Suppress("UNCHECKED_CAST")
-        val list = (groovy.json.JsonSlurper().parse(bundledJson) as Map<String, Any?>)["drivers"] as List<Map<String, Any?>>
-        for (d in list) expect(File(drivers, d["file"] as String), d["md5"] as String?, "bundled.json")
-        // Anything else in assets/drivers would ship too: drivers taken out stayed in untracked trees (purple19/, turnipz/,
-        // ~26 MB, 0.2.16 audit B2). Only bundled.json's files may be there.
-        val listed = list.map { (it["file"] as String).replace('\\', '/') }.toSet()
-        drivers.walkTopDown().filter { it.isFile }.forEach { f ->
-            val rel = f.relativeTo(drivers).invariantSeparatorsPath
-            if (rel !in listed) problems += "not in bundled.json, would ship: $f (move it out of assets/drivers)"
+    val core = File(jni, "libjoey64_libretro_android.so")
+    @Suppress("UNCHECKED_CAST")
+    // Missing records must fail in the check with its message, not at
+    // configuration time for every Gradle invocation.
+    val list = if (bundledJson.isFile)
+        (groovy.json.JsonSlurper().parse(bundledJson) as Map<String, Any?>)["drivers"] as List<Map<String, Any?>>
+        else emptyList()
+    val coreMd5 = if (coreVersion.isFile)
+        Regex("(?m)^md5: *([0-9a-fA-F]{32})").find(coreVersion.readText())?.groupValues?.get(1)
+        else null
+    md5Checks.set(buildList {
+        add("${coreVersion.absolutePath}||presence")
+        add("${bundledJson.absolutePath}||presence")
+        add("${core.absolutePath}|${coreMd5 ?: "?"}|core-version.txt")
+        for (d in list) {
+            val f = File(drivers, d["file"] as String)
+            add("${f.absolutePath}|${(d["md5"] as String?) ?: "?"}|bundled.json")
         }
         for (name in listOf("liblibrashader_capi.so", "libc++_shared.so"))
-            if (!File(jni, name).isFile) problems += "missing: ${File(jni, name)}"
+            add("${File(jni, name).absolutePath}||presence")
         // vosk's speech library for Hey You, Pikachu! (devtools/fetch-vosk.sh): the 16 KB-aligned one from vosk-android 0.3.75
-        expect(File(jni, "libvosk.so"), "9e6ec65afe9e87c6d9b36ab15fd40146", "fetch-vosk.sh")
-        if (problems.isNotEmpty()) throw GradleException("Release check:\n  " + problems.joinToString("\n  "))
-        logger.lifecycle("Release check: the core and ${list.size} drivers are the recorded ones")
-    }
+        add("${File(jni, "libvosk.so").absolutePath}|9e6ec65afe9e87c6d9b36ab15fd40146|fetch-vosk.sh")
+    })
+    coreFile.set(core)
+    // Netplay needs the core's netplay branch: the app offers rooms with any core, and a core without it ignores
+    // N64_NETPLAY, so no game ever reaches the room (rel1 in 0.1.0.1, Thor and a friend's handheld, 2026-11-11). The
+    // lobby's one-time keys need N64_NETPLAY_KEY too (core 60065cb): without it every joiner is turned away.
+    requireNetplay.set(true)
+    listedOnlyDir.set(drivers)
+    // Anything else in assets/drivers would ship too: drivers taken out stayed in untracked trees (purple19/, turnipz/,
+    // ~26 MB, 0.2.16 audit B2). Only bundled.json's files may be there.
+    listedOnlyNames.set(list.map { (it["file"] as String).replace('\\', '/') })
+    successMessage.set("Release check: the core and ${list.size} drivers are the recorded ones")
 }
 
 android {

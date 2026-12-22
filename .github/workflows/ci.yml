@@ -35,6 +35,11 @@ jobs:
       - name: Unit tests (shared, app, linuxApp)
         run: bash gradlew :shared:jvmTest :app:testDebugUnitTest :linuxApp:test --console=plain
 
+      - name: Linux packaging checks (deps checker, buildSrc release check)
+        run: |
+          python3 devtools/test_check_linux_deps.py
+          bash gradlew -p buildSrc test --console=plain
+
       - name: Linux shell smoke (SDL offscreen, GL and raster)
         run: bash gradlew :linuxApp:proofSmoke --console=plain
 

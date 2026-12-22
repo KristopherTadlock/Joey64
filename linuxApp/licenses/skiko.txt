@@ -1,0 +1,8 @@
+Skiko - https://github.com/JetBrains/skiko
+Skia - https://skia.org
+
+Joey64 for Linux draws its shared Compose UI through Skiko, JetBrains'
+Kotlin bindings for Skia. Skiko is licensed under the Apache License,
+Version 2.0 (apache-2.0.txt, after this notice). Skia is licensed under
+the BSD 3-Clause licence; its copyright notices are in the Skiko
+distribution and at https://skia.org/docs/user/modules/canvaskit/.

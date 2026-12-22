@@ -1,0 +1,7 @@
+SQLite JDBC - https://github.com/xerial/sqlite-jdbc
+SQLite - https://www.sqlite.org
+
+Joey64 for Linux reads its library database through the Xerial SQLite
+JDBC driver, licensed under the Apache License, Version 2.0
+(apache-2.0.txt, after this notice). The SQLite library it bundles is in
+the public domain: "The author disclaims copyright to this source code."

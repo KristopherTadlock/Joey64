@@ -4,7 +4,13 @@
 # Needs: a librashader checkout (default C:/GithubProjects/librashader, v0.12.1), Rust stable with the
 # x86_64-pc-windows-gnu host and the aarch64-linux-android target (rustup in ~/.rustup, cargo in ~/.cargo), NDK 27.3.
 # Usage: devtools/build-librashader.sh [librashader dir]
+# TARGET=linux-aarch64 builds the Linux library instead (item 14 section 5:
+# one script per component, a target each; the Linux build itself is
+# devtools/linux/build-librashader.sh).
 set -e
+if [ "$TARGET" = "linux-aarch64" ]; then
+    exec sh "$(dirname "$0")/linux/build-librashader.sh" "$@"
+fi
 SRC="${1:-C:/GithubProjects/librashader}"
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 SDK="${ANDROID_HOME:-C:/Users/$USERNAME/AppData/Local/Android/Sdk}"

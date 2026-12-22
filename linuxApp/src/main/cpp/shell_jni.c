@@ -321,6 +321,27 @@ JNIEXPORT void JNICALL JNI_FN(setEnv)(JNIEnv *env, jobject thiz, jstring key, js
     if (k) (*env)->ReleaseStringUTFChars(env, key, k);
 }
 
+/* Item 14 section 6: capability-probe facts that need no window: the SDL
+ * video drivers compiled in, whether the Vulkan loader dlopens, and the
+ * SDL version. Format: drivers=a,b;vulkanLoader=0|1;sdl=x.y.z */
+JNIEXPORT jstring JNICALL JNI_FN(probeFacts)(JNIEnv *env, jobject thiz) {
+    (void)thiz;
+    char buf[1024];
+    int n = snprintf(buf, sizeof buf, "drivers=");
+    int count = SDL_GetNumVideoDrivers();
+    for (int i = 0; i < count && n < (int)sizeof buf - 64; i++) {
+        const char *driver = SDL_GetVideoDriver(i);
+        if (driver) n += snprintf(buf + n, sizeof buf - n, "%s%s", i ? "," : "", driver);
+    }
+    void *vulkan = dlopen("libvulkan.so.1", RTLD_LAZY | RTLD_LOCAL);
+    if (vulkan) dlclose(vulkan);
+    SDL_version version;
+    SDL_GetVersion(&version);
+    snprintf(buf + n, sizeof buf - n, ";vulkanLoader=%d;sdl=%d.%d.%d",
+             vulkan ? 1 : 0, version.major, version.minor, version.patch);
+    return (*env)->NewStringUTF(env, buf);
+}
+
 JNIEXPORT jint JNICALL JNI_FN(refreshHz)(JNIEnv *env, jobject thiz) {
     (void)env; (void)thiz;
     SDL_DisplayMode mode;
@@ -406,7 +427,7 @@ JNIEXPORT jboolean JNICALL JNI_FN(vulkanSurface)(JNIEnv *env, jobject thiz) {
  * 0/90/180/270, or -1 when unknown (desktop drivers, no property). */
 JNIEXPORT jint JNICALL JNI_FN(panelRotation)(JNIEnv *env, jobject thiz) {
     (void)env; (void)thiz;
-#if defined(SDL_VIDEO_DRIVER_KMSDRM)
+#if defined(SDL_VIDEO_DRIVER_KMSDRM) && SDL_VERSION_ATLEAST(2, 26, 0)
     if (!g_window) return -1;
     SDL_SysWMinfo info;
     SDL_VERSION(&info.version);
@@ -702,7 +723,7 @@ JNIEXPORT void JNICALL JNI_FN(close)(JNIEnv *env, jobject thiz) {
 JNIEXPORT jstring JNICALL JNI_FN(displayConnector)(JNIEnv *env, jobject thiz,
                                                    jint width, jint height) {
     (void)thiz;
-#if defined(SDL_VIDEO_DRIVER_KMSDRM)
+#if defined(SDL_VIDEO_DRIVER_KMSDRM) && SDL_VERSION_ATLEAST(2, 26, 0)
     if (!g_window) return NULL;
     SDL_SysWMinfo info;
     SDL_VERSION(&info.version);

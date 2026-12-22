@@ -59,6 +59,8 @@ class LinuxJoeyPlatform(
                 error("unreachable")
             }
         }
+    /** Item 14 section 9: the Linux tarball's licence list. */
+    override val licences get() = LINUX_OSS_ENTRIES
     /** Item 13: the system services, built by the shell at start. */
     override val system: com.joeysretro.joey64.platform.SystemServices?
         get() = LinuxSystemServicesHolder.services

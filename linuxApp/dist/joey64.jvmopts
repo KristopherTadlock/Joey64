@@ -1,8 +1,10 @@
 # JVM options per tier (design section 7). The supervisor picks the tier
 # from MemTotal and passes [common] plus that tier's section.
 # ${CACHE} is $XDG_CACHE_HOME/joey64 (else ~/.cache/joey64); ${APP} is the
-# install root. Tier values are starting points tuned by the measurements;
-# item 14 turns the tier into a product feature.
+# install root; ${MODE}/${VERSION} name the per-mode CDS archive (item 14
+# section 5: launcher and game load different classes, and the version in
+# the name invalidates the archive on update). Tier thresholds are item
+# 14 section 7's; the values are item 1's measurements.
 [common]
 -XX:+UseSerialGC
 -XX:TieredStopAtLevel=1
@@ -11,7 +13,7 @@
 -Djava.awt.headless=true
 -Xshare:auto
 -XX:+AutoCreateSharedArchive
--XX:SharedArchiveFile=${CACHE}/joey64.jsa
+-XX:SharedArchiveFile=${CACHE}/joey64-${VERSION}-${MODE}.jsa
 
 [constrained]
 -Xmx128m

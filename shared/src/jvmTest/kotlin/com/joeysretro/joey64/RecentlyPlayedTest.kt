@@ -3,7 +3,6 @@ package com.joeysretro.joey64
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class RecentlyPlayedTest {
@@ -45,10 +44,16 @@ class RecentlyPlayedTest {
         assertEquals(1, JSONArray(RecentlyPlayed.merge("{not json", entry("a", 1))).length())
     }
 
-    @Test fun pathsFromDocumentIds() {
-        assertEquals("/storage/emulated/0/ROMs/n64/x.z64", RecentlyPlayed.pathFromDocumentId("primary:ROMs/n64/x.z64"))
-        assertEquals("/storage/6439-6232/ROMs/n64/x.zip", RecentlyPlayed.pathFromDocumentId("6439-6232:ROMs/n64/x.zip"))
-        assertNull(RecentlyPlayed.pathFromDocumentId("msf:1234"))
-        assertNull(RecentlyPlayed.pathFromDocumentId("raw"))
+    @Test fun aFileEntryRoundTripsThroughRecord() {
+        val dir = java.nio.file.Files.createTempDirectory("recent").toFile()
+        val rom = java.io.File(dir, "Game One.z64")
+        val entry = RecentlyPlayed.entryForFile(rom, at = 7)
+        assertEquals("file://" + rom.absolutePath.replace(" ", "%20"), entry.uri)
+        assertEquals(rom.absolutePath, java.net.URI(entry.uri).path)
+        assertEquals(true, RecentlyPlayed.record(dir, entry))
+        val o = JSONArray(java.io.File(dir, "recent.json").readText()).getJSONObject(0)
+        assertEquals("Game One", o.getString("saveName"))
+        assertEquals(rom.absolutePath, o.getString("path"))
+        assertEquals(false, java.io.File(dir, "recent.json.part").exists())
     }
 }

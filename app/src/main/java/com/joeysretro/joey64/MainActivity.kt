@@ -3235,7 +3235,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             } catch (e: Exception) { JLog.e(TAG, "pause menu: can't read the library: $e"); null }
             if (title != null && givenTitle == null) runOnUiThread { overlay?.title = title }
             recent = recentEntry(saveName, title)
-            recent?.let { RecentlyPlayed.record(this, it) }
+            recent?.let { RecentPaths.record(this, it) }
         }
         when (val which = startLoad()) {
             null -> {}
@@ -3275,7 +3275,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val i = intent ?: return null
         val uri = launcherString(EXTRA_SOURCE_URI) ?: i.data?.toString() ?: return null
         val file = launcherString(EXTRA_SOURCE_NAME) ?: i.data?.let { displayName(it) } ?: saveName
-        val path = try { RecentlyPlayed.pathOf(Uri.parse(uri)) } catch (e: Exception) { "" }
+        val path = try { RecentPaths.pathOf(Uri.parse(uri)) } catch (e: Exception) { "" }
         return RecentlyPlayed.Entry(title ?: saveName, file, uri, path, saveName, System.currentTimeMillis())
     }
 
@@ -4453,7 +4453,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 val keep = savesOpts.quitSaves
                 GameStates.writeLater(st.saveName) { if (st.writeQuit(shot, keep)) st.clearRecovery() }
             } else if (stuckMs <= STUCK_MS && !roomPlay) st.clearRecovery()
-            recent?.let { RecentlyPlayed.record(this, it.copy(lastPlayed = System.currentTimeMillis())) }
+            recent?.let { RecentPaths.record(this, it.copy(lastPlayed = System.currentTimeMillis())) }
             // Quit to: the library (or the frontend that started the game), or out of Joey64 altogether:
             // every screen of ours in this task closes, so Android shows the frontend or home screen.
             runOnUiThread { if (hotkeys.quitTo == QuitTo.Exit) finishAffinity() else finish() }
