@@ -1,0 +1,19 @@
+config BR2_PACKAGE_JOEY64
+	bool "joey64"
+	depends on BR2_aarch64
+	depends on BR2_TOOLCHAIN_USES_GLIBC
+	depends on BR2_PACKAGE_HAS_LIBEGL
+	depends on BR2_PACKAGE_HAS_LIBGLES
+	depends on BR2_PACKAGE_THIMSY_SDL2
+	select BR2_PACKAGE_ALSA_LIB
+	help
+	  Joey64, the Nintendo 64 and 64DD emulator, as the fork's
+	  pinned Linux tarball (item 15 section 2): bin/joey64, a
+	  jlink-trimmed JRE under /usr/lib/joey64/jre, the bundled
+	  core and share/joey64. Nothing is compiled; thimsy-os
+	  carries no Joey64 source. The tarball uses the system
+	  libSDL2 (Thimsy's, hook linked) and the system EGL/GLES;
+	  Vulkan is used only when the image provides it (T3).
+
+	  Joey64 for Linux, built from the KristopherTadlock fork;
+	  not an official Joey64 release.

@@ -1,0 +1,7 @@
+# features/joey64.fragment (item 15 sections 2 and 4): Joey64 in every
+# tier (one superset image per device, D12). No devices block in the
+# definitions: Joey64 is the n64/n64dd default on every device, the
+# 1 GB ARC-S and the light profile included (open question 1, decided
+# (b)); retroarch.json's n64 default line is removed when this lands
+# and mupen64plus_next stays a pick.
+BR2_PACKAGE_JOEY64=y

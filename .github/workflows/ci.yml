@@ -38,6 +38,7 @@ jobs:
       - name: Linux packaging checks (deps checker, buildSrc release check)
         run: |
           python3 devtools/test_check_linux_deps.py
+          python3 devtools/test_thimsy_os_kit.py
           bash gradlew -p buildSrc test --console=plain
 
       - name: Linux shell smoke (SDL offscreen, GL and raster)
