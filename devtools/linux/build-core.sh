@@ -34,6 +34,9 @@ if [ "$HAVE" != "$WANT" ] && [ -z "$JOEY64_CORE_ANY_COMMIT" ]; then
     exit 1
 fi
 BRANCH=$(sed -n 's/^branch: //p' "$HERE/core-version.txt")
+# The core's own time for __DATE__ and __TIME__: the same source gives the same bytes in any commit of Joey64.
+SOURCE_DATE_EPOCH=$(git -C "$CORE" log -1 --format=%ct)
+export SOURCE_DATE_EPOCH
 
 cd "$CORE"
 make -j"${JOBS:-2}" platform=unix ARCH=aarch64 WITH_DYNAREC=aarch64 \

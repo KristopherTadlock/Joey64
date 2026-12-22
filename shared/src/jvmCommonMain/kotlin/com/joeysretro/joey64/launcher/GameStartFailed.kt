@@ -32,6 +32,8 @@ object GameStartFailed {
         Refused(com.joeysretro.joey64.Str.problem_why_refused),
         Stopped(com.joeysretro.joey64.Str.problem_why_stopped),
         Playing(com.joeysretro.joey64.Str.problem_why_playing),
+        /** Linux: the library couldn't write down for the game's process what to start. */
+        NoSpace(com.joeysretro.joey64.Str.ingame_nospace_title),
     }
     /** Only for the generic shutdown case. Disk, network and GPU errors have their own paths.
      * Compare with the counter before this start, as the host may have run another game. */

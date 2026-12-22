@@ -195,6 +195,12 @@ class PadRoster(
         return Gone.Pause(p, name)
     }
 
+    /** The game waits for [p]'s controller, which wasn't here when it started; -1: for no one. */
+    fun waitFor(p: Int) { waitingPlayer = p }
+
+    /** [identity] was put aside with Not now in this play. */
+    fun isNotNow(identity: String) = identity in notNowThisPlay
+
     /** The next queued disconnect to ask about, skipping players since provided for. */
     fun nextGone(): Gone.Pause? {
         while (goneQueue.isNotEmpty()) {

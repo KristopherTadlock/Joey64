@@ -7,9 +7,11 @@ import com.joeysretro.joey64.launcher.ports.OssEntry
  * Item 14 section 9: what the Linux tarball ships that isn't Joey64's own,
  * for Settings > About > Open-source licences. Android's list minus the
  * Android-only pieces (bundled Turnip/PanVK drivers, malisx2,
- * libadrenotools, libc++, AndroidX, the Snapdragon/FidelityFX passes),
+ * libadrenotools, libc++, the Snapdragon/FidelityFX passes),
  * plus the Linux runtime pieces (OpenJDK, Skiko/Skia, Compose
- * Multiplatform, sqlite-jdbc, SDL2 from the system). The texts are in
+ * Multiplatform, sqlite-jdbc and SLF4J, org.json, SDL2 from the system).
+ * JAR_LICENCES in build.gradle.kts has the text of every jar shipped,
+ * and the tarball's check stops at one it doesn't know. The texts are in
  * share/joey64/assets/licenses (and share/joey64/licenses), staged
  * from app assets plus linuxApp/licenses (the Linux-only texts, which
  * the APK does not ship); the JDK's own
@@ -59,6 +61,14 @@ val LINUX_OSS_ENTRIES = listOf(
     OssEntry("App", "Kotlin, Compose Multiplatform, kotlinx", "Apache 2.0", "Apache 2.0",
         "kotlinlang.org", listOf("compose-multiplatform.txt", "apache-2.0.txt"),
         Str.licences_note_compose),
+    OssEntry("App", "AndroidX", "Apache 2.0", "Apache 2.0", "developer.android.com/jetpack",
+        listOf("androidx.txt", "apache-2.0.txt")),
+    OssEntry("App", "Protocol Buffers", "BSD 3-Clause", "BSD 3-Clause",
+        "github.com/protocolbuffers/protobuf", listOf("protobuf.txt")),
+    OssEntry("App", "JSON in Java", "Public domain", "Public domain", "github.com/stleary/JSON-java",
+        listOf("org-json.txt")),
+    OssEntry("App", "Okio, JSpecify", "Apache 2.0", "Apache 2.0", "github.com/square/okio",
+        listOf("okio.txt", "apache-2.0.txt")),
     OssEntry("App", "Skiko and Skia", "Apache 2.0 / BSD 3-Clause",
         "Apache 2.0 and BSD 3-Clause", "github.com/JetBrains/skiko",
         listOf("skiko.txt", "apache-2.0.txt")),
@@ -67,6 +77,7 @@ val LINUX_OSS_ENTRIES = listOf(
     OssEntry("App", "SQLite JDBC and SQLite", "Apache 2.0 / public domain",
         "Apache 2.0; SQLite is public domain", "github.com/xerial/sqlite-jdbc",
         listOf("sqlite-jdbc.txt", "apache-2.0.txt")),
+    OssEntry("App", "SLF4J", "MIT", "MIT", "slf4j.org", listOf("slf4j.txt")),
     OssEntry("App", "SDL2 (from the system)", "zlib", "zlib licence", "libsdl.org",
         listOf("sdl2.txt", "zlib.txt")),
     OssEntry("App", "Commons Compress", "Apache 2.0", "Apache 2.0",

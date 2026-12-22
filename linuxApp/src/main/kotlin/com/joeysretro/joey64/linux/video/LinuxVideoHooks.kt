@@ -23,6 +23,8 @@ import java.io.File
  * by VideoCaps/CoreFeatures, and stopped before every game.
  */
 class LinuxVideoHooks(private val platform: () -> JoeyPlatform) : VideoHooks {
+    override val gameRunning: Boolean get() = com.joeysretro.joey64.linux.LinuxShell.gameRunning
+
     override fun onLauncherStart() {
         val p = platform()
         LinuxGpu.updateDisplayModes(gameMode = false)
@@ -98,6 +100,7 @@ class LinuxVideoHooks(private val platform: () -> JoeyPlatform) : VideoHooks {
             if (!caps.vulkanRenderer || !probe.core.warmup) return
             val video = VideoStore(File(p.dirs.files, "video"), preservePlatformOwned = true).forGame(null)
             if (video[VideoKey.Renderer] == "gliden64") return
+            if (probe.trial?.avoids(picked = video[VideoKey.Renderer] == "parallel") == true) return
             if (HelperProcess.lockHeld(WarmMain.lockFile(p.dirs.files))) return
             if (p is com.joeysretro.joey64.linux.LinuxJoeyPlatform && WarmMain.done(p.dirs.files, p, probe)) return
             HelperProcess.spawn("--warm", heapMb = 128)

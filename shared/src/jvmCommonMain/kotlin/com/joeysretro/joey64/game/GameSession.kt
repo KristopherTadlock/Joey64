@@ -46,13 +46,16 @@ class GameSession(
         fun launch(env: GameEnv, options: CoreOptions): Boolean
         fun started()
         fun pause(paused: Boolean)
+        /** Back on the screen, and the game stays stopped: by its own menu or the Pause hotkey. */
+        fun shownPaused() {}
         fun releaseInputs() {}
         fun stopRecoveryTick() {}
         /** On the state thread: take/write the quit save per [QuitRules.QuitSave]; returns shot taken. */
         fun quitSave(save: QuitRules.QuitSave): Boolean = false
         fun recordRecentlyPlayed() {}
         fun saveRecovery(why: String): Boolean = false
-        fun pushSaveRam() {}
+        /** The data folder's copy of the save RAM; [last]: nothing comes after it, so it is waited for. */
+        fun pushSaveRam(last: Boolean = false) {}
         fun recordSession() {}
         /** Stops the host; false when the core didn't stop or the save RAM's last write failed. */
         fun stopHost(): Boolean = true
@@ -65,6 +68,8 @@ class GameSession(
         fun pauseHeld(): Boolean = false
         fun saveOnQuit(): Boolean = true
         fun startLoadFailed(): Boolean = false
+        /** The GPU stopped answering: said for [GPU_LOST_CLOSE_MS], then the play closes. */
+        fun gpuLost() {}
     }
 
     enum class Phase { New, Reserving, WaitingSurface, PickingStart, Preparing, Running, Quitting, Ended }
@@ -78,6 +83,9 @@ class GameSession(
     var menuHeld = false
     var pauseHotkeyHeld = false
     var keepRecovery = false
+        private set
+    /** NativeBridge.coreShutDown's code when the core stopped by itself; 0: it didn't. */
+    var stopCode = 0
         private set
 
     val env = GameEnv(hooks.envSink, log)
@@ -230,7 +238,7 @@ class GameSession(
         checkThread()
         if (!started || quitting) return
         if (!work.menuOpen() && !work.pauseHeld() && !pauseHotkeyHeld && !menuHeld) work.pause(false)
-        else host.showAgain()
+        else { work.shownPaused(); host.showAgain() }
     }
 
     private var ended = false
@@ -251,7 +259,7 @@ class GameSession(
         step("the session's record") { work.recordSession(); true }
         var stopped = true
         if (started) step("stopping the game") { stopped = false; stopped = work.stopHost(); stopped }
-        step("the data folder's save") { work.pushSaveRam(); true }
+        step("the data folder's save") { work.pushSaveRam(last = true); true }
         step("the states") { work.awaitWrites() }
         step("the folder") { work.releaseFolder(); true }
         if (!stopped) hooks.exit.endProcess()
@@ -270,6 +278,7 @@ class GameSession(
      */
     fun coreShutDown(code: Int) {
         if (code == 0 || quitting) return
+        stopCode = code
         quitting = true
         keepRecovery = true
         phase = Phase.Quitting
@@ -278,7 +287,7 @@ class GameSession(
         log("the core stopped by itself: code $code")
         val end = if (host.framesDrawn() == 0) SessionEnd.Failed("stopped: $code") else SessionEnd.Stopped(code)
         if (code == GPU_LOST) {
-            hooks.ui.popup("gpulost", "GPU lost", "")
+            work.gpuLost()
             hooks.ticker.after(GPU_LOST_CLOSE_MS) { hooks.exit.close(end) }
         } else hooks.exit.close(end)
     }

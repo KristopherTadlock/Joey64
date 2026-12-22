@@ -172,6 +172,9 @@ class LinuxSystemEvents(
         if (value != 0) emitScreenOff() else emitScreenOn()
     }
 
+    /** A ScreenOff came to nothing, the device stayed awake: the next press of the key is news again. */
+    fun stillAwake() { screenOff = false }
+
     private fun emitScreenOff() {
         if (screenOff) return
         screenOff = true

@@ -51,6 +51,13 @@ class Pad:
             self.send(KEY, c, 0)
         time.sleep(hold)
 
+    def push(self, axis, value, hold=0.12):
+        """An axis there and back."""
+        self.send(ABS, axis, value)
+        time.sleep(hold)
+        self.send(ABS, axis, 0)
+        time.sleep(hold)
+
     def close(self):
         if self.fd >= 0:
             fcntl.ioctl(self.fd, UI_DEV_DESTROY)

@@ -550,7 +550,7 @@ val linuxDist by tasks.registering {
         // Licences: the Linux components' texts (Android-only ones stay out).
         val licences = File(share, "licenses").apply { mkdirs() }
         val androidOnlyLicences = setOf("libadrenotools.txt", "malisx2.txt",
-            "llvm-libcxx.txt", "androidx.txt", "sgsr.txt", "amd-fidelityfx.txt",
+            "llvm-libcxx.txt", "sgsr.txt", "amd-fidelityfx.txt",
             "mesa.txt")
         File(appAssets, "licenses").listFiles().orEmpty()
             .filter { it.isFile && it.name !in androidOnlyLicences }
@@ -663,11 +663,62 @@ LGPL component, at its exact revision:
   in jre/legal/.
 - librashader v0.12.1 (MPL-2.0): https://github.com/SnowflakePowered/librashader
 - Vosk 0.3.45 linux-aarch64 (Apache-2.0): https://github.com/alphacep/vosk-api
-- Skiko/Skia, Compose Multiplatform, Kotlin, kotlinx, sqlite-jdbc,
-  Commons Compress, XZ for Java: the versions in gradle/libs.versions.toml
+- Skiko/Skia, Compose Multiplatform, Kotlin, kotlinx, AndroidX and its
+  protobuf-lite, Okio, sqlite-jdbc, SLF4J, org.json, Commons Compress,
+  XZ for Java: the versions in gradle/libs.versions.toml
   of the Joey64 commit above; notices in share/joey64/licenses/.
 - SDL2 (zlib) is the system's, not bundled: https://www.libsdl.org
 """.trimIndent() + "\n"
+}
+
+// The licence text of every jar in lib/app, by how its name starts. A jar
+// that is new with some update of a library is not in it, and stops the build.
+val JAR_LICENCES = mapOf(
+    "linuxApp" to "joey64.txt",
+    "shared" to "joey64.txt",
+    "kotlin-" to "compose-multiplatform.txt",
+    "kotlinx-" to "compose-multiplatform.txt",
+    "atomicfu" to "compose-multiplatform.txt",
+    "annotations-" to "compose-multiplatform.txt", // org.jetbrains:annotations
+    "animation-" to "compose-multiplatform.txt",
+    "desktop-jvm-" to "compose-multiplatform.txt",
+    "foundation-" to "compose-multiplatform.txt",
+    "library-desktop-" to "compose-multiplatform.txt", // its components-resources
+    "material" to "compose-multiplatform.txt",
+    "runtime-" to "compose-multiplatform.txt",
+    "ui-" to "compose-multiplatform.txt",
+    "skiko-" to "skiko.txt",
+    "datastore-preferences-external-protobuf-" to "protobuf.txt",
+    "annotation-" to "androidx.txt",
+    "collection-" to "androidx.txt",
+    "core-common-" to "androidx.txt",
+    "datastore-" to "androidx.txt",
+    "lifecycle-" to "androidx.txt",
+    "savedstate-" to "androidx.txt",
+    "jspecify-" to "okio.txt",
+    "okio-" to "okio.txt",
+    "json-" to "org-json.txt",
+    "sqlite-jdbc-" to "sqlite-jdbc.txt",
+    "slf4j-api-" to "slf4j.txt",
+    "commons-" to "apache-commons.txt",
+    "xz-" to "xz-java.txt",
+)
+
+val checkJarLicences by tasks.registering {
+    description = "Every jar the tarball ships has its licence text beside it"
+    dependsOn(linuxDist)
+    doLast {
+        val dist = linuxDistDir.get().asFile
+        val wrong = File(dist, "lib/app").listFiles().orEmpty().map { it.name }.sorted().mapNotNull { jar ->
+            val text = JAR_LICENCES.entries.firstOrNull { jar.startsWith(it.key) }?.value
+            when {
+                text == null -> "$jar: no licence known"
+                !File(dist, "share/joey64/licenses/$text").isFile -> "$jar: no $text"
+                else -> null
+            }
+        }
+        check(wrong.isEmpty()) { "JAR_LICENCES (linuxApp/build.gradle.kts):\n" + wrong.joinToString("\n") }
+    }
 }
 
 // The Linux release check: buildSrc's BundledFileCheck configured for the
@@ -682,7 +733,7 @@ val checkLinuxDeps by tasks.registering(Exec::class) {
 
 val checkLinuxBundledFiles by tasks.registering(BundledFileCheck::class) {
     description = "Release check for the staged Linux tarball tree"
-    dependsOn(linuxDist, checkLinuxDeps)
+    dependsOn(linuxDist, checkLinuxDeps, checkJarLicences)
     val dist = linuxDistDir.get().asFile
     val coreRecord = rootProject.file("core-version-linux.txt")
     val coreMd5 = if (coreRecord.isFile)
@@ -723,6 +774,7 @@ val checkLinuxBundledFiles by tasks.registering(BundledFileCheck::class) {
     // own JOEY64_LICENCE entry).
     licenceFiles.set(listOf(
         "joey64.txt", "gpl-3.0.txt",
+        "androidx.txt",
         "apache-2.0.txt",
         "apache-commons.txt",
         "ares.txt",
@@ -744,9 +796,12 @@ val checkLinuxBundledFiles by tasks.registering(BundledFileCheck::class) {
         "mpl-2.0.txt",
         "mupen64plus.txt",
         "noto-cjk.txt",
+        "okio.txt",
         "openjdk.txt",
+        "org-json.txt",
         "parallel-rdp.txt",
         "parallel-rsp.txt",
+        "protobuf.txt",
         "rcheevos.txt",
         "retroarch-autoconfig.txt",
         "rmg.txt",
@@ -755,6 +810,7 @@ val checkLinuxBundledFiles by tasks.registering(BundledFileCheck::class) {
         "sdl-gamecontrollerdb.txt",
         "sdl2.txt",
         "skiko.txt",
+        "slf4j.txt",
         "sqlite-jdbc.txt",
         "tabler-icons.txt",
         "vosk.txt",

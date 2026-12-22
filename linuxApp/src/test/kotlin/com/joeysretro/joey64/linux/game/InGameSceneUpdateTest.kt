@@ -1,5 +1,9 @@
 package com.joeysretro.joey64.linux.game
 
+import com.joeysretro.joey64.controls.ConnectSettings
+import com.joeysretro.joey64.controls.ControlsSet
+import com.joeysretro.joey64.controls.DeviceChoice
+import com.joeysretro.joey64.controls.NewPadCard
 import com.joeysretro.joey64.game.Ticker
 import com.joeysretro.joey64.launcher.ingame.InGamePopup
 import com.joeysretro.joey64.launcher.ingame.InGameUiModel
@@ -17,7 +21,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-private class FakeActions : PauseActions {
+internal class FakeActions : PauseActions {
+    val picked = ArrayList<Int>()
+    override fun newPadPick(player: Int) { picked += player }
     override fun resume() {}
     override fun openSave() {}
     override fun openLoad() {}
@@ -65,12 +71,13 @@ class InGameSceneUpdateTest {
         }
         val model = InGameUiModel(clock = { nowMs }, ticker = ticker, allowGpuTrial = false)
         val bridge = FakeBridge(display.logicalWidth, display.logicalHeight)
+        internal val actions = FakeActions()
         val scene = InGameScene(
             display = display,
             dispatcher = dispatcher,
             platform = null,
             model = model,
-            actions = FakeActions(),
+            actions = actions,
             refreshHz = 60,
             hasTouchscreen = { false },
             clockMs = { nowMs },
@@ -186,6 +193,25 @@ class InGameSceneUpdateTest {
         assertTrue(h.scene.padEvent(down))
         h.model.screen = null
         assertFalse(h.scene.padEvent(down))
+        h.scene.close()
+    }
+
+    @Test fun `the first press in a card moves in it`() {
+        val h = Harness()
+        val card = NewPadCard(ControlsSet.defaults(), DeviceChoice.Pad("pad", "Pad"), seen = false, layout = null, settings = ConnectSettings())
+        h.model.screen = PauseScreen.NewPad(card)
+        fun turns(n: Int) = repeat(n) { h.nowMs += 17; h.tick() }
+        fun press(code: Int) {
+            val since = h.nowMs
+            for (down in listOf(true, false)) {
+                h.scene.padEvent(PadKeyEvent(device = 1, code = code, down = down, downTime = since, time = h.nowMs))
+                turns(3)
+            }
+        }
+        turns(60)
+        press(PadKey.DPAD_DOWN)
+        press(PadKey.BUTTON_A)
+        assertEquals(listOf(1), h.actions.picked)
         h.scene.close()
     }
 

@@ -1,0 +1,8 @@
+Okio - https://github.com/square/okio
+Copyright 2013 Square, Inc.
+
+JSpecify annotations - https://jspecify.dev
+Copyright 2018-2024 The JSpecify Authors.
+
+Both are licensed under the Apache License, Version 2.0 (apache-2.0.txt,
+after this notice).

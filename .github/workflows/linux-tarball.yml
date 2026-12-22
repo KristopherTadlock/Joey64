@@ -86,8 +86,6 @@ jobs:
           else
             JOBS=$(nproc) devtools/linux/build-core.sh
           fi
-          git diff --exit-code core-version-linux.txt ||
-            echo "::warning::this core's bytes are not the ones core-version-linux.txt records; the tarball carries its own record (above)"
         env:
           CORE: ${{ github.workspace }}/build/src/joey64-core
           CACHED: ${{ steps.core-cache.outputs.cache-hit }}
@@ -96,6 +94,11 @@ jobs:
         with:
           path: build/src/joey64-core/joey64_libretro.so
           key: ${{ steps.core-cache.outputs.cache-primary-key }}
+      # After the cache, so that committing the new record doesn't cost another build.
+      - name: The core is the recorded one
+        run: |
+          git diff --exit-code core-version-linux.txt || {
+            echo "::error::this core's bytes are not the ones core-version-linux.txt records. Meant to change? Commit the record above."; exit 1; }
 
       - name: Built librashader (cached by commit and recipe)
         id: shader-cache
@@ -196,10 +199,12 @@ jobs:
       - name: Every play test, on the installed copy
         run: |
           set -o pipefail
+          # Only now: the starts above are on a machine without Vulkan.
+          sudo apt-get install -y mesa-vulkan-drivers libvulkan-dev xvfb
           sudo sysctl -q vm.drop_caches=3
           $AS_NANO /opt/joey64-e2e/play_test.py /usr/bin/joey64 | tee play.log
         if: ${{ !cancelled() }}
-        timeout-minutes: 15
+        timeout-minutes: 25
       - name: What it took
         if: ${{ !cancelled() }}
         run: grep -hs '^MEASURED ' thimsy.log play.log | sed 's/^MEASURED /- /' | tee -a "$GITHUB_STEP_SUMMARY"

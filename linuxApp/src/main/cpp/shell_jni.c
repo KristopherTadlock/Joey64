@@ -90,6 +90,12 @@ GLFN(void, glDisable, (GLenum));
 GLFN(void, glGetIntegerv, (GLenum, GLint *));
 GLFN(const unsigned char *, glGetString, (GLenum));
 GLFN(void, glReadPixels, (GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void *));
+GLFN(void, glActiveTexture, (GLenum));
+GLFN(void, glBindBuffer, (GLenum, GLuint));
+GLFN(void, glColorMask, (GLboolean, GLboolean, GLboolean, GLboolean));
+/* GLES 3: absent on a GLES 2 driver, which then has nothing of theirs bound. */
+GLFN(void, glBindVertexArray, (GLuint));
+GLFN(void, glBindSampler, (GLuint, GLuint));
 #undef GLFN
 
 static int load_gl(void) {
@@ -109,8 +115,10 @@ static int load_gl(void) {
     LOAD(glDisableVertexAttribArray); LOAD(glVertexAttribPointer);
     LOAD(glDrawArrays); LOAD(glViewport); LOAD(glClearColor);
     LOAD(glClear); LOAD(glDisable); LOAD(glGetIntegerv); LOAD(glGetString);
-    LOAD(glReadPixels);
+    LOAD(glReadPixels); LOAD(glActiveTexture); LOAD(glBindBuffer); LOAD(glColorMask);
 #undef LOAD
+    p_glBindVertexArray = (glBindVertexArray_fn)gl_proc("glBindVertexArray");
+    p_glBindSampler = (glBindSampler_fn)gl_proc("glBindSampler");
     return 1;
 }
 
@@ -556,6 +564,14 @@ static void draw_quad(GLuint texture, int rotation, int flip_y) {
     p_glDisable(GL_DEPTH_TEST);
     p_glDisable(GL_STENCIL_TEST);
     p_glDisable(GL_SCISSOR_TEST);
+    /* What Skia leaves bound: with its vertex buffer or array the corners below
+     * are read from there, and a turned panel stays black. */
+    p_glDisable(0x0B44); /* GL_CULL_FACE */
+    p_glColorMask(1, 1, 1, 1);
+    if (p_glBindVertexArray) p_glBindVertexArray(0);
+    p_glBindBuffer(GL_ARRAY_BUFFER, 0);
+    p_glActiveTexture(0x84C0); /* GL_TEXTURE0 */
+    if (p_glBindSampler) p_glBindSampler(0, 0);
     p_glClearColor(0.f, 0.f, 0.f, 1.f);
     p_glClear(GL_COLOR_BUFFER_BIT);
     p_glUseProgram(g_quad_program);
@@ -674,6 +690,7 @@ JNIEXPORT void JNICALL JNI_FN(close)(JNIEnv *env, jobject thiz) {
     /* Teardown order (design section 9): context, window (SDL restores
      * the CRTC and drops DRM master), SDL_Quit. Skia is already closed. */
     if (g_raster_texture) { p_glDeleteTextures(1, &g_raster_texture); g_raster_texture = 0; }
+    g_quad_program = 0; /* goes with its context; a second window of this process makes its own */
     if (g_context) { SDL_GL_DeleteContext(g_context); g_context = NULL; }
     if (g_window) { SDL_DestroyWindow(g_window); g_window = NULL; }
     SDL_Quit();

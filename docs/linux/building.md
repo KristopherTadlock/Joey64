@@ -147,14 +147,31 @@ what a handheld does; that is device check work.
 
 | What | Measured |
 |---|---|
-| First start ever, first-run seed included, nothing cached: to the first picture | 4.2 s |
-| Start to the first picture of a game: fresh home, then again | 1.7 s, then 1.4 s |
-| SIGTERM to exit, everything saved | 1.1 to 1.7 s (12 s allowed) |
-| Memory in a game, PSS; of it Joey64's own written pages | 340 MiB; 237 MiB |
-| Memory in the library, PSS: first start, later starts | 390 MiB, 290 MiB |
+| First start ever, first-run seed included, nothing cached: to the first picture | 3.0 to 4.3 s |
+| Start to the first picture of a game: fresh home, then again | 1.7 s, then 1.3 to 1.7 s |
+| SIGTERM to exit, everything saved | 0.9 to 1.7 s (12 s allowed) |
+| Memory in a game, PSS; of it Joey64's own written pages | 361 to 367 MiB; 263 MiB |
+| Memory in the library, PSS: first start, later starts | 390 MiB, 290 to 320 MiB |
 
 The Thimsy run is inside a 600 MiB limit without swap (`MemoryMax`, page
 cache included).
+
+## Vulkan
+
+A game plays with parallel-RDP when the probe finds a device that can run
+it and the game's setting allows it, else with GLideN64. Mesa's PanVK
+shows a Mali-G52 (RK3566) only when `PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1`
+is in the environment. Joey64 never sets that: the launcher of an image
+that has tried it does, and without it these devices play with GLideN64.
+
+A driver that says it can't (no window for it, no device or swapchain when
+a game starts, which goes on with GLideN64 at once) is left alone until it
+changes, by name or version. A start that ended without a picture, by a
+crash or a cut of the power, makes the next one GLideN64's; Vulkan then
+has a second try, and is left alone if that ends so too. Picking
+parallel-RDP in Settings is one more try. The record is `vk_trial` in
+`shared_prefs/device.xml` (`VulkanTrial.kt`). CPU drivers (lavapipe) do not count as devices;
+`JOEY64_CPU_VULKAN=1` counts them, for the tests.
 
 ## Host tests
 
@@ -168,6 +185,17 @@ python3 devtools/test_check_linux_deps.py
 # <program> is an installed one's bin/joey64
 python3 linuxApp/src/test/e2e/play_test.py <dist or program>
 ```
+
+`play_test.py` plays on software GL without a screen, and on an Xvfb
+screen where what is seen matters: it reads the pixels. It covers the
+save and the states, the file types, Continue on Play's question, a
+second controller coming and going, the pause menu over the game with a
+state saved from it, all of it the right way up on a turned panel with
+GL and with Vulkan, fast-forward and the stats hotkey, the library
+starting a game and being there again after it, parallel-RDP on
+lavapipe, four ways for Vulkan to fail, a save that cannot be written, a
+crash and the exit codes. With `JOEY64_SHOTS=<folder>` it keeps pictures
+of the screens; the CI run has them as `play-screens`.
 
 ## Releasing
 
@@ -196,9 +224,12 @@ by SHA-256. No upstream contact: the fork's releases only.
   first quit costs an A55 against the 12 s a close may take.
 - No device checks yet (RG ARC-S / ARC-D): `docs/linux/parity-checklist.md`
   is host evidence only.
-- `joey64 <game>` plays; Joey64's own library cannot start a game yet,
-  and the in-game menu is not there: a frontend's menu, the hotkeys and
-  SIGTERM are what a player has.
+- Netplay, RetroAchievements, texture packs, 64DD disks, the VRU and
+  cheats run the shared code Android runs, wired to the session here, but
+  no test plays them on Linux: the test game has none of them, and
+  RetroAchievements and netplay need an account or a second player.
+- PanVK on a Mali-G52 has not been tried (see "Vulkan"): not whether it
+  offers Vulkan 1.1 there, and not whether parallel-RDP runs on it.
 - The probe does not itself open the display; a fatal display result is
   classified from SDL's open failure in `Main.kt`, and the on-panel
   fatal message is not implemented (stderr/log/console instead).

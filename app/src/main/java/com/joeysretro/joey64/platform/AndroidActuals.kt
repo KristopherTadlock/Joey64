@@ -55,7 +55,7 @@ class AndroidStorage(context: Context) : Storage {
         return tree.documentUri(docId).toString()
     }
     override fun place(ref: String?): Place {
-        val p = com.joeysretro.joey64.saves.NoSpace.placeOf(app, ref?.toUri())
+        val p = com.joeysretro.joey64.saves.SavePlace.placeOf(app, ref?.toUri())
         return Place(p.name, p.free, p.kind.name)
     }
     override fun walkTree(ref: String, maxDepth: Int): List<TreeEntry>? = try {

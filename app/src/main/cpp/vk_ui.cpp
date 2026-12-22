@@ -382,14 +382,16 @@ bool VkUi::recordUi(VkCommandBuffer cmd, uint32_t frame, VkFramebuffer fb, VkExt
     if (!imageReady_) return false;
     // 1:1 at the logical size is NEAREST; a half-size tier layer is LINEAR.
     const bool linear = lw != (int)extent.width || lh != (int)extent.height;
-    draw(cmd, frame, 0, fb, extent, image_.view, linear, 0, true, true);
+    // The layer's first row is the top, and so is Vulkan's: nothing to flip (GL's is the bottom).
+    draw(cmd, frame, 0, fb, extent, image_.view, linear, 0, false, true);
     return true;
 }
 
 bool VkUi::recordTurn(VkCommandBuffer cmd, uint32_t frame, VkFramebuffer fb, VkExtent2D extent,
                       VkFormat format, VkImageView srcView, int rotation) {
     if (!ensurePipeline(format) || !srcView) return false;
-    draw(cmd, frame, 1, fb, extent, srcView, false, rotation, false, false);
+    // The shader turns as GL sees it, y upwards; with Vulkan's y downwards the same turn goes the other way.
+    draw(cmd, frame, 1, fb, extent, srcView, false, (360 - rotation) % 360, false, false);
     return true;
 }
 

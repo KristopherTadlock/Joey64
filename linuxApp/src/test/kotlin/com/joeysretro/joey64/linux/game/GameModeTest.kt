@@ -272,6 +272,20 @@ class GameModeSequencerTest {
         assertEquals("the last save may be missing", result?.why)
     }
 
+    /** The game's place is saved by then: a full disk may cost the restart, not the clean end. */
+    @Test
+    fun `a disk with no room for the contract files still ends clean`() {
+        fun end(exit: GameModeSequencer.Exit, returnTo: RunContract.ReturnTo = RunContract.ReturnTo.LIBRARY): Int {
+            val full = Files.createTempFile("joey64-seq-test", "").toFile() // no folder can be made in it
+            return GameModeSequencer(object : GameModeSequencer.Hooks { override fun sessionEnd() = true }, cacheDir = full).teardown(exit,
+                next = RunContract.Next(RunContract.MODE_GAME, RunContract.Kind.SETTINGS, returnTo),
+                result = RunContract.Result(RunContract.Ended.QUIT, framesDrawn = 9))
+        }
+        assertEquals(RunContract.EXIT_START_LAUNCHER, end(GameModeSequencer.Exit.QUIT_TO_LIBRARY))
+        assertEquals(RunContract.EXIT_START_LAUNCHER, end(GameModeSequencer.Exit.RESTART_GAME))
+        assertEquals(RunContract.EXIT_LEAVE, end(GameModeSequencer.Exit.RESTART_GAME, RunContract.ReturnTo.FRONTEND))
+    }
+
     @Test
     fun `restart writes next and exits 12, a failing step does not skip the rest`() {
         val dir = Files.createTempDirectory("joey64-seq-test").toFile()

@@ -22,7 +22,7 @@ import java.nio.file.attribute.PosixFilePermissions
  * item 3's game-mode edges. Exits are item 3's exit codes / re-exec
  * (through [onClose]/[onRestart] the game mode owns), env goes through
  * item 1's JNI shim, GPU is item 11's Linux profile (no trial, D6), the UI
- * is item 10's shared model (hosted by InGameScene, not in the game yet);
+ * is item 10's shared model (hosted by InGameHost);
  * system hooks are item 13's Linux actuals (keep-awake, stats, the
  * no-microphone pop-up).
  */
@@ -52,16 +52,17 @@ class LinuxGameShell(
         } catch (e: Exception) { log("keep awake: $e") }
     }
 
+    /** Item 13 section 5: the opt-in volume keys show Joey64's pop-up. */
+    fun showVolume(percent: Int) {
+        val words = com.joeysretro.joey64.launcher.text.JvmWords
+        ui?.showPopup(com.joeysretro.joey64.launcher.ingame.InGamePopup(
+            "volume", com.joeysretro.joey64.launcher.ingame.InGamePopup.Kind.Volume,
+            words.get(com.joeysretro.joey64.Str.ingame_volume_label),
+            words.get(com.joeysretro.joey64.Str.ingame_percent, percent),
+            "", bar = percent / 100f))
+    }
+
     fun hooks(): GameHooks {
-        // Item 13 section 5: the opt-in volume keys show Joey64's pop-up.
-        com.joeysretro.joey64.linux.system.LinuxSystem.controls?.onVolume = { percent ->
-            val words = com.joeysretro.joey64.launcher.text.JvmWords
-            ui?.showPopup(com.joeysretro.joey64.launcher.ingame.InGamePopup(
-                "volume", com.joeysretro.joey64.launcher.ingame.InGamePopup.Kind.Volume,
-                words.get(com.joeysretro.joey64.Str.ingame_volume_label),
-                words.get(com.joeysretro.joey64.Str.ingame_percent, percent),
-                "", bar = percent / 100f))
-        }
         return GameHooks(
             exit = object : SessionExit {
                 override fun close(end: SessionEnd) = onClose(end)

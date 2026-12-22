@@ -50,10 +50,10 @@ class Nano(T.Play):
                 **SCREEN, 'LIBGL_ALWAYS_SOFTWARE': '1', 'SDL_AUDIODRIVER': 'disk', 'SDL_DISKAUDIOFILE': self.sound,
                 'JOEY64_MEMINFO': '/run/thimsy/meminfo', **LAUNCH['env'], **more}
 
-    def play(self, rom):
+    def play(self, rom, **more):
         argv = [a.replace('{file.path}', rom) for a in LAUNCH['argv']]
         assert argv[0] == T.PROGRAM, argv
-        return self.start(*argv[1:])
+        return self.start(*argv[1:], **more)
 
     def srm(self, name='play test.srm'):
         """The copy the core writes; the card's follows it (SrmSync)."""
@@ -106,9 +106,21 @@ def nano_starts_a_game_the_first_time():
         T.wait('one press more than the state had', lambda: nano.save().presses == 2)
         # Another controller is player 2 and never player 1.
         with mirror() as two:
-            T.wait('the second controller', lambda: 'given to player 2' in nano.output() or two.press(P.B))
+            # Joey64 asks which player a new controller is, as on Android. Down, A: Player 2.
+            T.wait('the card', lambda: 'asking which player' in nano.output())
+            T.stopped(nano)
+            two.push(P.HAT_Y, 1)
+            two.press(P.A)
+            T.wait('the answer', lambda: 'is player 2' in nano.output(), 10)
             two.press(P.A)
             T.wait('its press', lambda: nano.save().seen[1] != 0)
+            two.send(P.KEY, P.A, 0)
+        # It went while it was a player: the game waits, and goes on without it. Down, A.
+        T.wait('it leaving', lambda: 'disconnected, the game waits for it' in nano.output())
+        T.stopped(nano)
+        pad.push(P.HAT_Y, 1)
+        pad.press(P.A)
+        T.moving(nano)
         assert nano.save().presses == 2
         pic = T.picture_of(nano, 'states/play test.state*.png')
         fn.press(P.F8)
@@ -124,8 +136,19 @@ def nano_starts_it_again_and_closes_it():
     """The save is found, the seed says nothing, and Close Game (the definition's signal and time) loses nothing."""
     with built_in() as pad, keys(), Nano() as nano:
         before = nano.on_card().presses
-        nano.play(ROMS + '/play test.z64')
+        # Quit left a quit save, and Continue on Play is at Ask, as on Android: A, its first answer.
+        nano.play(ROMS + '/play test.z64', running=False)
+        T.wait('the question', lambda: 'first frame presented' in nano.output())
+        time.sleep(1)
+        pad.press(P.A)
+        T.wait('running game', lambda: 'game: running' in nano.output())
         assert 'first-run questions' not in nano.output()
+        # Player 2's controller, of the last play, isn't there, and the game says so before it starts. Down, A: without it.
+        T.wait('the card', lambda: "isn't connected at the start" in nano.output())
+        time.sleep(1.5)
+        pad.push(P.HAT_Y, 1)
+        pad.press(P.A)
+        T.wait('100 pictures', lambda: nano.drawn() >= 100)
         pad.press(P.A)
         T.wait('one more press on the old save', lambda: nano.save().presses == before + 1)
         pad.press(P.A)

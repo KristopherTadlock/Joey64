@@ -745,6 +745,7 @@ void noteDrawn() {
 }
 // The core asked to shut down (RETRO_ENVIRONMENT_SHUTDOWN): it could not start the game; MainActivity polls it.
 std::atomic<bool> g_coreShutDown{false};
+bool g_vulkanFailed = false; // loadGame: VkContext::init gave no device
 // The core said it could not load the 64DD IPL (its region's file, else IPL.n64, is missing): why a disk didn't start,
 // as against a disk or disk save it could not read.
 std::atomic<bool> g_ddIplMissing{false};
@@ -4027,7 +4028,8 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
         if (!g_hwRequested || g_hw.context_type != RETRO_HW_CONTEXT_VULKAN) {
             LOGE("core did not request a Vulkan context"); return failed();
         }
-        if (!g_vk.init(g_negotiation)) return failed();
+        g_vulkanFailed = !g_vk.init(g_negotiation);
+        if (g_vulkanFailed) return failed();
         applySurfaceIfChanged();
         if (g_hw.context_reset) g_hw.context_reset();
     } else {
@@ -4120,6 +4122,8 @@ JNIEXPORT void JNICALL JNI(corePrepareSkip)(JNIEnv*, jobject) {
 JNIEXPORT jint JNICALL JNI(swapchainFails)(JNIEnv*, jobject) {
     return g_vulkan ? (jint)g_vk.swapchainFails() : 0;
 }
+
+JNIEXPORT jboolean JNICALL JNI(vulkanFailed)(JNIEnv*, jobject) { return g_vulkanFailed ? JNI_TRUE : JNI_FALSE; }
 
 // Paused: draws the last picture again with the display settings as they are now. Does nothing if running.
 JNIEXPORT void JNICALL JNI(showAgain)(JNIEnv*, jobject) {

@@ -6,8 +6,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.window.Dialog
@@ -15,6 +17,12 @@ import androidx.compose.ui.window.DialogProperties
 import com.joeysretro.joey64.launcher.host.BackDispatcher
 import com.joeysretro.joey64.launcher.host.BackDispatchers
 import com.joeysretro.joey64.launcher.host.LocalBackDispatcher
+
+/** Each popup window's own focus, the last one on top: Compose has no way to ask a scene for its top layer's. UI thread. */
+object PopupFocus {
+    internal val managers = ArrayList<FocusManager>()
+    val top: FocusManager? get() = managers.lastOrNull()
+}
 
 /**
  * Item 6 section 2.3: a Compose Multiplatform Dialog layer of the one
@@ -41,10 +49,13 @@ actual fun PopupWindow(onDismissRequest: () -> Unit, blur: Boolean, content: @Co
         val currentDismiss = androidx.compose.runtime.rememberUpdatedState(onDismissRequest)
         val backDispatcher = remember { BackDispatcher { currentDismiss.value() } }
         val inputMode = LocalInputModeManager.current
+        val focus = LocalFocusManager.current
         DisposableEffect(backDispatcher) {
             PressedFocus.popupWindows++
             BackDispatchers.push(backDispatcher)
+            PopupFocus.managers += focus
             onDispose {
+                PopupFocus.managers -= focus
                 PressedFocus.popupWindows--
                 BackDispatchers.pop(backDispatcher)
             }

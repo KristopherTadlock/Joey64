@@ -199,6 +199,8 @@ object NativeBridge : com.joeysretro.joey64.host.GameHost {
     override external fun corePrepareSkip()
     /** Vulkan: failed swapchain creates in a row, 0 once one is made (and on GLES). The run loop tries every 250 ms. */
     override external fun swapchainFails(): Int
+    /** The last loadGame failed because Vulkan gave no device (not the game's fault); Linux plays on GLideN64 then. */
+    external fun vulkanFailed(): Boolean
     /** Times the game turned the Voice Recognition Unit's microphone on this play (vru.cpp). */
     override external fun vruMicAsks(): Int
 

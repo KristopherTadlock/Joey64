@@ -38,18 +38,22 @@ class GamePlayTest {
     private val fake = FakeGameHost(answers)
     private val ticker = FakeTicker()
     private var open: GamePlay? = null
+    private val now = Executor { it.run() }
+    /** The state thread of the next play. */
+    private var states = now
+    private var onTrial = false
 
     @After fun close() { open?.releaseFolder() }
 
     private fun play(rom: File, launch: GameLaunch = GameLaunch(rom = rom.absolutePath, outsideStart = true)): GamePlay {
         open?.releaseFolder()
-        val now = Executor { it.run() }
         val p = GamePlay(platform, launch, fake.host, object : GamePlay.Shell {
             override fun core(): File? = null
             override fun screen() = 640 to 480
             override fun post(run: () -> Unit) = run()
             override fun quit() {}
-        }, ticker, now, now)
+            override fun rendererOnTrial() = onTrial
+        }, ticker, states, now)
         open = p
         assertTrue(p.reserve())
         p.stores()
@@ -151,6 +155,49 @@ class GamePlayTest {
         assertEquals(1, statesLoaded())
     }
 
+    private fun leftWithARecoveryState() {
+        answers["saveState"] = byteArrayOf(9)
+        running().let { assertTrue(it.saveRecovery("background")); it.stopHost(); it.awaitWrites() }
+        assertNotNull(recovery())
+    }
+
+    @Test fun aStartEndedBeforeItsStateIsLoadedDoesNotUseUpTheRecoveryState() {
+        leftWithARecoveryState()
+        play(game()) // closed here, still preparing
+        running()
+        assertEquals(1, statesLoaded())
+    }
+
+    @Test fun aGameThatPlaysOnFromItsRecoveryStateMayComeBackToIt() {
+        leftWithARecoveryState()
+        running().let { ticker.pass(30_000); it.stopHost() } // no picture yet
+        running().stopHost()
+        assertEquals(1, statesLoaded(), "no picture came of it")
+        platform.kv("states").edit().remove("recovery_try/Game").commit()
+        running()
+        ticker.pass(9_000)
+        answers["framesDrawn"] = 500
+        ticker.pass(12_000)
+        running() // the power went off meanwhile
+        assertEquals(3, statesLoaded())
+    }
+
+    @Test fun aRendererThatShowsNothingDoesNotUseUpTheRecoveryState() {
+        leftWithARecoveryState()
+        onTrial = true
+        val first = running() // and the driver takes the process with it
+        assertEquals(1, statesLoaded())
+        val again = running()
+        assertEquals(2, statesLoaded())
+        // The other renderer starts from the same place, not asked for it again.
+        assertEquals(GameLaunch.STATE_RECOVERY, first.again().loadState)
+        assertFalse(first.again().outsideStart)
+        onTrial = false
+        again.rendererWorks()
+        running() // it did show something, and went down all the same
+        assertEquals(2, statesLoaded())
+    }
+
     // ---- never lose a save ----
 
     @Test fun aCleanEndIsClean() {
@@ -178,6 +225,41 @@ class GamePlayTest {
         assertFalse(p.awaitWrites())
         answers["saveState"] = byteArrayOf(1)
         assertTrue(p.saveRecovery("background"))
+        assertTrue(p.awaitWrites())
+    }
+
+    private fun slowStates(ms: Long) {
+        val thread = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it).apply { isDaemon = true } }
+        states = Executor { job -> thread.execute { Thread.sleep(ms); job.run() } }
+    }
+
+    @Test fun aRecoveryStateThatComesLateCounts() {
+        slowStates(2_500)
+        val p = running()
+        answers["framesRun"] = 1000
+        answers["saveState"] = byteArrayOf(1)
+        assertFalse(p.saveRecovery("background"), "the player doesn't wait for it")
+        assertTrue(p.stopHost())
+        assertTrue(p.awaitWrites(), "the end does")
+        assertNotNull(recovery())
+    }
+
+    @Test fun aCloseByTheSystemWaitsForTheRecoveryStateWhileItMay() {
+        slowStates(2_500)
+        val p = running()
+        answers["framesRun"] = 1000
+        answers["saveState"] = byteArrayOf(1)
+        p.closeWithin(20_000)
+        assertTrue(p.saveRecovery("background"))
+    }
+
+    @Test fun aQuitSaveMakesUpForARecoveryStateThatFailed() {
+        val p = running()
+        answers["framesRun"] = 1000
+        assertFalse(p.saveRecovery("background"))
+        answers["saveState"] = byteArrayOf(5)
+        assertTrue(p.quitSave(QuitRules.QuitSave.Take))
+        assertTrue(p.stopHost())
         assertTrue(p.awaitWrites())
     }
 
@@ -227,6 +309,26 @@ class GamePlayTest {
         p.pushSaveRam()
         assertTrue(p.awaitWrites())
         assertEquals("played on", theirs.readText())
+    }
+
+    /** A 64DD disk's copy takes longer than a player looking on would wait. */
+    @Test fun theLastCopyToAPickedFolderIsWaitedForUntilTheSystemsTimeIsUp() {
+        val card = tmp.newFolder("card")
+        assertTrue(DataFolders.set(platform, card.absolutePath) { SrmSync.forget(platform::kv) })
+        val theirs = File(card, "saves/Game.srm")
+        val work = File(files, "saves/Game.srm")
+        slowStates(2_500)
+        val p = running()
+        work.parentFile.mkdirs(); work.writeText("played on"); work.setLastModified(3_000_000)
+        assertTrue(p.stopHost())
+        p.pushSaveRam()
+        assertFalse(theirs.isFile)
+        p.pushSaveRam(last = true)
+        assertEquals("played on", theirs.readText())
+        slowStates(60_000)
+        val t0 = System.nanoTime()
+        running().run { closeWithin(1_000); pushSaveRam(last = true) }
+        assertTrue(System.nanoTime() - t0 < 10_000_000_000L)
     }
 
     /** A failed write is tried again by the host; the play only asks how it stands. */

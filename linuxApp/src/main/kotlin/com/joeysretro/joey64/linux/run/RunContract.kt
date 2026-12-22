@@ -4,6 +4,7 @@ import com.joeysretro.joey64.platform.JvmAppDirs
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 
 /**
  * The re-exec contract (design 03 section 1, completing item 1's
@@ -39,6 +40,9 @@ object RunContract {
     const val EXIT_ALREADY_RUNNING = 4
 
     const val VERSION = 1
+
+    /** [Result.why] of a disk that needs a development IPL, not its region's. */
+    const val WHY_DEVELOPMENT = "Development"
 
     /** Why game mode is being (re)started: next.json's `kind`. */
     enum class Kind(val wire: String) {
@@ -145,7 +149,7 @@ object RunContract {
             out.write(text.toByteArray(Charsets.UTF_8))
             out.channel.force(true)
         }
-        check(tmp.renameTo(file)) { "could not rename ${tmp.path} over ${file.name}" }
+        if (!tmp.renameTo(file)) throw IOException("could not rename ${tmp.path} over ${file.name}")
     }
 
     fun writeNext(next: Next, cache: File = cacheDir()) {

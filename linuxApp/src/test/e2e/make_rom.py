@@ -14,8 +14,13 @@ The save, big-endian words: "JY64", times player 1 pressed A, times the game
 was started with this save, player 1's last stick position that wasn't the
 middle (x and y, a byte each), then for each player every button ever seen.
 
+A file whose name begins with "rdp" is the same game with its picture drawn by
+the RDP: rectangles, none of them with any blue in it, one of which moves. What
+is on the screen with blue in it is then not the game's.
+
     make_rom.py OUT.z64 [OUT.n64 OUT.v64 OUT.zip]
 """
+import os
 import struct
 import sys
 import zipfile
@@ -24,6 +29,7 @@ ZERO, V0, T0, T1, T2, T3, T4, T5, T6, T7 = 0, 2, 8, 9, 10, 11, 12, 13, 14, 15
 S0, S1, S2, S3, S4, S5, S6, S7, T8, T9 = 16, 17, 18, 19, 20, 21, 22, 23, 24, 25
 
 PICTURE, SOUND, SAVE, JOY = 0x100000, 0x180000, 0x200000, 0x210000
+LISTS, LIST_SIZE = 0x8000, 0x400  # in the program's 64 KiB, which start at 0x1000
 MAGIC = 0x4A593634
 ROM_SIZE = 0x200000
 
@@ -78,7 +84,29 @@ def boot():
     return a.bytes()
 
 
-def program():
+def colour(red, green):
+    """5 bits each, no blue; two pixels of it."""
+    return (red << 11 | green << 6 | 1) * 0x10001
+
+
+def display_list(step):
+    """RDP commands: eight stripes over the whole picture, and a square that is somewhere else at each [step]."""
+    w = [0xEF300000, 0,                                # fill mode
+         0xED000000, 320 * 4 << 12 | 240 * 4,          # scissor
+         0xFF000000 | 2 << 19 | 319, PICTURE]          # 16-bit colour image
+
+    def fill(x0, y0, x1, y1, c):
+        w.extend((0xF7000000, c, 0xF6000000 | (x1 - 1) * 4 << 12 | (y1 - 1) * 4, x0 * 4 << 12 | y0 * 4, 0xE7000000, 0))
+    for i in range(8):
+        fill(40 * i, 0, 40 * i + 40, 240, colour(4 * i, 31 - 4 * i))
+    fill(40 + 60 * step, 40, 80 + 60 * step, 80, colour(31, 31))  # above the middle: which way is up shows
+    w += (0xE9000000, 0)                               # sync full
+    out = struct.pack('>%dI' % len(w), *w)
+    assert len(out) <= LIST_SIZE
+    return out
+
+
+def program(rdp=False):
     a = Asm(0x80001000)
     a.li(S0, 0xA4400000)  # VI
     a.li(S1, 0xA4500000)  # AI
@@ -180,6 +208,19 @@ def program():
     a.addiu(S7, ZERO, 0)
     a.label('kept')
 
+    if rdp:
+        # The list for this quarter of a second.
+        a.li(T1, 0xA4100000)
+        a.srl(T2, S4, 4); a.andi(T2, T2, 3); a.sll(T2, T2, 10)
+        a.li(T0, 0x1000 + LISTS); a.addu(T2, T2, T0)
+        a.addiu(T0, ZERO, 0x15); a.sw(T0, 0x0C, T1)  # from RDRAM; not frozen, not flushing
+        a.sw(T2, 0x00, T1)
+        a.addiu(T2, T2, len(display_list(0))); a.sw(T2, 0x04, T1)
+        a.beq(ZERO, ZERO, 'frame')
+        code = a.bytes()
+        assert len(code) <= LISTS
+        return code.ljust(LISTS, b'\0') + b''.join(display_list(i).ljust(LIST_SIZE, b'\0') for i in range(4))
+
     # Bars, moving with the frame and changing with every press of A.
     a.li(T0, 0xA0000000 | PICTURE); a.li(T1, 0xA0000000 | PICTURE + 320 * 240 * 2)
     a.li(T3, 0x00420842)
@@ -192,13 +233,13 @@ def program():
     return a.bytes()
 
 
-def rom():
+def rom(rdp=False):
     head = struct.pack('>IIIIIII', 0x80371240, 0xF, 0x80001000, 0x1444, 0x4A6F6579, 0x36342045, 0) + b'\0' * 4
     head += b'JOEY64 PLAY TEST    ' + b'\0' * 7 + b'X' + b'ED' + b'E' + b'\x30'  # homebrew header: SRAM
     assert len(head) == 0x40
     b = boot()
     assert len(b) <= 0xFC0
-    p = program()
+    p = program(rdp)
     assert len(p) <= 0x10000
     out = (head + b).ljust(0x1000, b'\0') + p
     return out.ljust(ROM_SIZE, b'\0')
@@ -213,8 +254,8 @@ def swapped(data, n):
 
 
 def main(paths):
-    z64 = rom()
     for path in paths:
+        z64 = rom(os.path.basename(path).startswith('rdp'))
         if path.endswith('.zip'):
             with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
                 z.writestr('readme.txt', 'Not a game.')

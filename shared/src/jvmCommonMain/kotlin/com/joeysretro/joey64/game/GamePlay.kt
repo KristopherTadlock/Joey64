@@ -2,8 +2,10 @@ package com.joeysretro.joey64.game
 
 import com.joeysretro.joey64.DiskFixes
 import com.joeysretro.joey64.JLog
+import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.RecentlyPlayed
 import com.joeysretro.joey64.RomFiles
+import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.achievements.RaBridge
 import com.joeysretro.joey64.achievements.RaCache
 import com.joeysretro.joey64.achievements.RaHardcore
@@ -18,6 +20,7 @@ import com.joeysretro.joey64.controls.GameBoyFiles
 import com.joeysretro.joey64.controls.HotkeyAction
 import com.joeysretro.joey64.controls.Pak
 import com.joeysretro.joey64.controls.PakDb
+import com.joeysretro.joey64.controls.PakSummary
 import com.joeysretro.joey64.controls.Vibrators
 import com.joeysretro.joey64.emulation.CountPerOpOne
 import com.joeysretro.joey64.emulation.EmuApply
@@ -27,8 +30,10 @@ import com.joeysretro.joey64.emulation.EmuStore
 import com.joeysretro.joey64.emulation.ExpansionPak
 import com.joeysretro.joey64.emulation.PakPlay
 import com.joeysretro.joey64.host.GameHost
-import com.joeysretro.joey64.launcher.alwaysSlot
 import com.joeysretro.joey64.launcher.host.JoeyPlatform
+import com.joeysretro.joey64.launcher.ingame.InGamePopup
+import com.joeysretro.joey64.launcher.ingame.InGameUiModel
+import com.joeysretro.joey64.launcher.ingame.PauseActions
 import com.joeysretro.joey64.launcher.library.RomByteOrder
 import com.joeysretro.joey64.launcher.library.RomHeader
 import com.joeysretro.joey64.launcher.library.RomReader
@@ -37,12 +42,15 @@ import com.joeysretro.joey64.launcher.storage.DataFolderMove
 import com.joeysretro.joey64.launcher.storage.DataFolders
 import com.joeysretro.joey64.launcher.storage.SaveNames
 import com.joeysretro.joey64.launcher.storage.SrmSync
+import com.joeysretro.joey64.netplay.NetplayWords
+import com.joeysretro.joey64.netplay.RollbackCap
 import com.joeysretro.joey64.netplay.RoomCodes
 import com.joeysretro.joey64.platform.OnlineEnv
-import com.joeysretro.joey64.saves.ContinueOnPlay
+import com.joeysretro.joey64.saves.NoSpace
 import com.joeysretro.joey64.saves.SaveBackups
 import com.joeysretro.joey64.saves.SavesOptions
 import com.joeysretro.joey64.saves.SavesStore
+import com.joeysretro.joey64.states.FramePicture
 import com.joeysretro.joey64.states.GameStates
 import com.joeysretro.joey64.states.StateSlots
 import com.joeysretro.joey64.video.ExtrasOn
@@ -51,8 +59,11 @@ import com.joeysretro.joey64.video.GameExtras
 import com.joeysretro.joey64.video.GameTrim
 import com.joeysretro.joey64.video.PictureStore
 import com.joeysretro.joey64.video.SlangStore
+import com.joeysretro.joey64.video.TexPacks
 import com.joeysretro.joey64.video.VideoApply
+import com.joeysretro.joey64.video.VideoChoices
 import com.joeysretro.joey64.video.VideoKey
+import com.joeysretro.joey64.video.VideoSettings
 import com.joeysretro.joey64.video.VideoStore
 import com.joeysretro.joey64.voice.SpeechModels
 import java.io.File
@@ -60,6 +71,7 @@ import java.io.IOException
 import java.util.concurrent.Executor
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /**
  * What a play does between the shell and the host: MainActivity's start,
@@ -72,16 +84,18 @@ import java.util.concurrent.TimeUnit
  * splits it. Methods that answer whether something was saved wait for it.
  */
 class GamePlay(
-    private val platform: JoeyPlatform,
-    private val launch: GameLaunch,
-    private val host: GameHost,
-    private val shell: Shell,
-    private val ticker: Ticker,
+    internal val platform: JoeyPlatform,
+    internal val launch: GameLaunch,
+    internal val host: GameHost,
+    internal val shell: Shell,
+    internal val ticker: Ticker,
     private val states: Executor,
     io: Executor,
     vibrators: Vibrators? = null,
     /** RetroAchievements and the cheat lists; null plays without either. */
-    private val online: OnlineEnv? = null,
+    internal val online: OnlineEnv? = null,
+    /** What is drawn over the game; null: nothing can be, and the game plays with no menu, pop-up or card. */
+    ui: InGameUiModel? = null,
 ) : GameSession.Work {
     /** What only the shell knows. */
     interface Shell {
@@ -90,54 +104,99 @@ class GamePlay(
         fun screen(): Pair<Int, Int>
         /** Runs [run] on the session thread. */
         fun post(run: () -> Unit)
-        /** The Quit hotkey. */
+        /** The Quit hotkey, or the menu's row. */
         fun quit()
+        /** The play goes on in a new one ([next]): a setting that is read only at the start, or Hardcore. */
+        fun restart(next: GameLaunch) {}
+        /** The renderer hasn't shown a picture yet and may be what ends the process ([rendererWorks] says when it has). */
+        fun rendererOnTrial(): Boolean = false
+        fun about(): About = About()
     }
+
+    /** The device, for the stats overlay. */
+    data class About(val device: String = "", val driver: String = "", val density: Float = 1f)
 
     /** Why the game didn't start, for the shell's message; null while it may. */
     var refused: String? = null
         private set
+    /** GameStartFailed's reason for [refused], when it has one of its own. */
+    var refusedNeed: Need? = null
+        private set
+    enum class Need { Bios, Cart, Unreadable }
+    /** The core's code for a room that ended under the play (GameStartFailed.netEnded); 0: none did. */
+    var netEnded = 0
+        internal set
 
     private val files = platform.dirs.files
     private val cache = platform.dirs.cache
     private val saves = File(files, "saves")
-    private val room = launch.trusted && (launch.netplayHost != null || launch.netplayJoin != null)
-    /** The save's name: the launcher's, else the ROM file's without its extension, as RetroArch names saves. */
-    val saveName: String = (launch.saveName?.takeIf { it.isNotEmpty() } ?: launch.sourceName?.let(GameStates::saveNameOf)
-        ?: (launch.romPath ?: launch.rom)?.let { GameStates.saveNameOf(File(it).name) }).orEmpty()
-        .replace('/', '_').replace('\\', '_').let { if (it == "." || it == "..") "_" else it }
+    internal val room = launch.trusted && (launch.netplayHost != null || launch.netplayJoin != null)
+    val saveName: String = saveNameOf(launch)
     /** The MD5 the launcher gave, before the ROM is read. */
     val knownMd5 = launch.md5?.takeIf { it.isNotEmpty() } ?: launch.knownMd5?.takeIf { it.isNotEmpty() }
 
     private var emu = EmuSettings.DEFAULTS
     private var opts = SavesOptions()
-    private var audioAtStart: AudioSettings? = null
+    internal var audioAtStart: AudioSettings? = null
+        private set
     private var reserved = false
-    private var gone = false
+    internal var gone = false
+        private set
+    /** Off the screen (the session's pause); the menu's and the Pause hotkey's are their own. */
     private var paused = false
-    private var quitting = false
+    internal var quitting = false
+        private set
     private var running = false
+    /** A game is up and stays: what is over it may pause it. */
+    internal val playing: Boolean get() = running && !quitting && !gone
+    internal val savesOptions: SavesOptions get() = opts
+    internal val emuAtStart: EmuSettings get() = emu
+    internal var videoAtStart = VideoSettings.DEFAULTS
+        private set
+    /** The shader took the source size at the start, so the game draws at 1x. */
+    internal var nativeAtStart = false
+        private set
 
     /** The game's MD5 (.z64 order), known once it was read. */
     var md5: String? = knownMd5
         private set
 
-    val picture: GamePicture = GamePicture(platform, host, io, shell::post, shell::screen, { gone }, { listOfNotNull(saveName, launch.title) })
+    internal val pops = GamePops(platform.words, ui, host, ticker, { controls.hotkeys })
+    internal val controlsStore = ControlsStore(File(files, "controls"))
+    val picture: GamePicture = GamePicture(platform, host, io, shell::post, shell::screen, { gone }, { listOfNotNull(saveName, launch.title) }).also { it.pops = pops }
     val controls: GameControls = GameControls(
-        host, ControlsStore(File(files, "controls")), platform.padRules, platform.connectedPads::byId,
+        host, controlsStore, platform.padRules, platform.connectedPads::byId,
         { platform.connectedPads.pads() }, platform.kv("sticks"), ticker,
         object : GameControls.Play {
             override fun inGame() = running
             override fun quitting() = quitting
             override fun shown() = !paused
-            /** No pause menu yet: its button stops the game and lets it go on. */
-            override fun openMenu() = controls.togglePause()
+            override fun menuOpen() = menu?.isOpen == true
+            /** With no menu to show, its button stops the game and lets it go on. */
+            override fun openMenu() { menu?.open() ?: controls.togglePause() }
             override fun hotkey(action: HotkeyAction) = this@GamePlay.hotkey(action)
             override fun volume(step: Int) = stepVolume(step)
-            override fun refused(action: HotkeyAction) { JLog.i(TAG, "$action: off in Hardcore") }
+            override fun refused(action: HotkeyAction) { JLog.i(TAG, "$action: off in Hardcore"); pops.hardcoreRefused(action) }
+            override fun macroRefused() = pops.hardcoreRefused(Str.ingame_hardcore_off_macros)
+            override fun blocked(action: HotkeyAction) = menu?.blocked(action) ?: (NetplayWords.blockedLine(action) != null)
+            override fun pauseHeldBack(retry: () -> Unit) = menu?.heldBack(retry) == true
+            override fun room() = room
+            override fun devStart() = launch.dev != null
         },
         vibrators, log = { JLog.i(TAG, it) },
     )
+    private val menuModel = ui
+    private val menu: GameMenu? = ui?.let { GameMenu(this, it) }
+    /** The rows of what is over the game, for the shell that draws it. */
+    val actions: PauseActions? get() = menu
+    init { controls.shows = pops; controls.cards = menu?.cards }
+
+    override fun menuOpen() = menu?.isOpen == true
+    /** Back, and a frontend's own way to the menu. */
+    fun openMenu() { menu?.open() }
+    fun openTap(t: InGameUiModel.Tap) { menu?.openTap(t) }
+    /** The fingers on the screen turned out to be the closing lid's. */
+    fun touchTakenBack() { menu?.touchTakenBack() }
 
     // ---- before the core ---------------------------------------------------------------------------------
 
@@ -152,6 +211,7 @@ class GamePlay(
         val video = File(files, "video")
         emu = EmuStore(File(files, "emulation"), video).forGame(saveName)
         picture.video = VideoStore(video).forGame(saveName)
+        videoAtStart = picture.video
         opts = SavesStore(File(files, SavesStore.DIR)).read()
     }
 
@@ -173,8 +233,8 @@ class GamePlay(
         platform.kv("device").edit().putString("renderer", if (parallel) "parallel" else "gliden64")
             .putBoolean("smoother", env.view("N64_SMOOTHER") == "1").apply()
         val video = picture.video
-        val slang1x = parallel && !room && video.int(VideoKey.Resolution) > 1 &&
-            SlangStore(platform).wantsNative(video[VideoKey.Shader], PictureStore(File(files, "video")))
+        val slang1x = parallel && !room && video.int(VideoKey.Resolution) > 1 && shaderNative(video)
+        nativeAtStart = slang1x
         if (slang1x) JLog.i(TAG, "shader: ${video[VideoKey.Shader]} takes the source size, so the game draws at native 1x for it")
         val apply = VideoApply.of(video, parallel)
         options.setAll(apply.coreOptions, native1x = slang1x)
@@ -186,6 +246,9 @@ class GamePlay(
         this.options = options
     }
     private var options: CoreOptions? = null
+
+    /** [v]'s shader takes the source size: the game has to draw at native 1x for it. */
+    internal fun shaderNative(v: VideoSettings) = SlangStore(platform).wantsNative(v[VideoKey.Shader], PictureStore(File(files, "video")))
 
     override fun loadCore(): Boolean {
         val core = shell.core() ?: run { refused = "no core in this install"; return false }
@@ -202,32 +265,19 @@ class GamePlay(
     private var outsideLoad: String? = null
 
     /**
-     * Settings › Saves › Continue on Play for a start from another app. Ask has no pop-up to ask with yet, so it goes on
-     * from what the pop-up would have picked first: the state Continue from names.
+     * Settings › Saves › Continue on Play for a start from another app. Ask is asked by the shell before the play is made
+     * ([StartPick]); one that couldn't ask goes on from what the question would have had first.
      */
     override fun outsideStart(answer: (Boolean) -> Unit) {
-        if (launch.loadState == null && !room && saveName.isNotEmpty()) outsideLoad = try { pickState() }
+        if (launch.loadState == null && !room && !launch.hardcorePlay && saveName.isNotEmpty()) outsideLoad = try { StartPick.goOn(platform, opts, saveName, newStates()) }
             catch (e: Exception) { JLog.e(TAG, "Continue on Play: this game's states can't be read: $e"); null }
+        picked = true
         answer(true)
     }
+    private var picked = false
 
-    private fun pickState(): String? {
-        if (opts.continueOnPlay == ContinueOnPlay.Never) { JLog.i(TAG, "Continue on Play: Never, a fresh start"); return null }
-        val all = newStates().slotFiles()
-        val slot = alwaysSlot(all, opts.continueFrom)
-        val slotAt = slot?.let { n -> all.firstOrNull { it.slot == n }?.savedAt } ?: 0L
-        // A recovery state means the last play didn't end with a quit (power off, a crash, a stop by the system). It's
-        // offered once: one that brings the game down with it would otherwise start it that way every time.
-        val rec = GameStates.Recovery.find(platform.dirs, saveName)
-        val tried = platform.kv("states").getLong("recovery_try/$saveName", 0L)
-        if (rec != null && rec.savedAt > slotAt && rec.savedAt != tried) {
-            platform.kv("states").edit().putLong("recovery_try/$saveName", rec.savedAt).commit()
-            JLog.i(TAG, "Continue on Play: the last play didn't end with a quit, going on from its recovery state")
-            return GameLaunch.STATE_RECOVERY
-        }
-        JLog.i(TAG, "Continue on Play: ${opts.continueOnPlay}, ${if (slot == null) "no state, a fresh start" else "slot $slot"}")
-        return when (slot) { null -> null; StateSlots.AUTO -> GameLaunch.STATE_AUTO; else -> GameLaunch.STATE_SLOT + slot }
-    }
+    /** This start once more, on another renderer: from the same place, not asked or picked for again. */
+    fun again(): GameLaunch = if (picked && launch.outsideStart) launch.copy(loadState = askedLoad(), outsideStart = false) else launch
 
     private fun askedLoad(): String? = launch.loadState ?: outsideLoad
 
@@ -242,23 +292,38 @@ class GamePlay(
     private class Prepared(val rom: String, val disk: Boolean, val ddCart: String?, val header: RomHeader?,
                            val extras: ExtrasOn, val tpak: List<Pair<String, String>>?, val cheats: List<String>)
     private var prepared: Prepared? = null
+    /** What the start has to say, shown once the game is up. */
+    private val startPops = ArrayList<InGamePopup>()
+    /** The game's file as the core reads it, for a restart. */
+    private var romRead: String? = null
+    internal var cheatKeys: List<String> = emptyList()
+        private set
+    private var extrasOn = ExtrasOn.NONE
+    internal val fpsCode: Boolean get() = extrasOn.fps
 
     override fun prepare() {
         prepared = try { prepareGame() } catch (e: Exception) {
             JLog.e(TAG, "the game can't be got ready: " + e.stackTraceToString())
             refused = refused ?: "its file can't be read (${e.message ?: e.javaClass.simpleName})"
+            refusedNeed = refusedNeed ?: Need.Unreadable
             null
         }
     }
 
     private fun prepareGame(): Prepared? {
         online?.let { RaHardcore.startPlay(it, casualState = startLoad() != null, netplay = room, asked = launch.hardcorePlay) }
-        if (hardcoreFresh()) JLog.i(TAG, "Hardcore: ${askedLoad()} not loaded, the game starts fresh")
-        var rom = resolveRom() ?: run { refused = refused ?: "no N64 game in it"; return null }
+        if (hardcoreFresh()) {
+            JLog.i(TAG, "Hardcore: ${askedLoad()} not loaded, the game starts fresh")
+            startPops += InGamePopup("hcfresh", InGamePopup.Kind.Hardcore, pops.word(Str.ingame_hardcore_label), pops.word(Str.ingame_hardcore_continue_fresh),
+                pops.word(Str.ingame_hardcore_saves_load))
+        }
+        if (launch.wasHardcore) startPops += InGamePopup("hardcore", InGamePopup.Kind.HardcoreOff, pops.word(Str.ingame_hardcore_off_label),
+            pops.word(Str.ingame_hardcore_off_casual), pops.word(Str.ingame_hardcore_off_restart))
+        var rom = resolveRom() ?: run { refused = refused ?: "no N64 game in it"; refusedNeed = Need.Unreadable; return null }
         val disk = RomFiles.isDiskName(rom)
         if (disk) BiosSync.refresh(platform)
         val cart = if (disk) resolveDdCart() else null
-        if (disk && cart == null && launch.ddCart != null) { refused = "the disk's cartridge didn't unpack"; return null }
+        if (disk && cart == null && launch.ddCart != null) { refused = "the disk's cartridge didn't unpack"; refusedNeed = Need.Cart; return null }
         // A picked data folder's save RAM comes into files/saves, where the core reads it; then a copy of it is kept.
         SrmSync.pull(platform, saveName)
         SaveBackups.maybeBackUp(DataFolders.current(platform).space, saveName, opts.backups, opts.backupsKeep)
@@ -276,7 +341,9 @@ class GamePlay(
         md5 = knownMd5 ?: diskMd5 ?: File(rom).inputStream().buffered(256 * 1024).use {
             if (disk) RomReader.readDisk(it)?.md5 else RomReader.read(it)?.md5
         }
+        romRead = rom
         val header = readHeader(if (disk) cart.orEmpty() else rom)
+        cheatKeys = listKeys(header)
         val cheats = if (saveName.isEmpty()) emptyList() else GameCheats(saveName, DataFolders.current(platform).space).read().codeLines()
         return Prepared(rom, disk, cart, header, extras(header), if (disk) null else transferPak(), cheats)
     }
@@ -378,6 +445,9 @@ class GamePlay(
         // RetroAchievements hashes a disk as the whole file: the dump's MD5, before any DiskFixes bytes.
         host.setDiskHash(if (p.disk) md5 ?: "" else "")
         host.setTransferPak(Array(4) { p.tpak?.get(it)?.first ?: "" }, Array(4) { p.tpak?.get(it)?.second ?: "" })
+        gameEnv = env
+        extrasOn = p.extras
+        transferAtStart = if (p.disk) null else controlsStore.forGame(saveName).players.map { PakSummary.transferKey(it) }
         controls.begin(saveName, md5, platform.assets, options)
         applyCheats(p, hc)
         audioAtStart = applyAudio()
@@ -393,7 +463,18 @@ class GamePlay(
 
         emulationOptions(options, code, hc, p.extras.fps)
         online?.let { RaBridge.init(it); RaBridge.gameStarting() }
+        val pack = if (picture.parallel && platform.caps.video.texturePacks) p.header?.packName?.takeIf { it.isNotEmpty() }?.let {
+            try { GameTexPack.setUp(platform, it, videoAtStart[VideoKey.TexPack]) } catch (e: Exception) { JLog.e(TAG, "texture packs: ${e.stackTraceToString()}"); null }
+        } else null
+        pack?.let { startPops += it.pop }
+        packPicture = pack?.picture
+        val memMb = platform.ports.device.totalMemBytes() shr 20
         env.apply(GameEnv.phase2(launch.dev?.env, GameEnv.Phase2(
+            texPackDir = pack?.dir?.path, texPackWarm = pack?.warm?.path, texPackMb = pack?.dir?.let { TexPacks.bufferMb(memMb) },
+            room = room, netplayGateway = if (room) online?.network?.gateway() else null,
+            // How many inputs ahead this device can guess: the room picks rollback or its shared delay from it.
+            rollbackCap = if (room) RollbackCap.of(memMb, RollbackCap.maxCpuMhz(), platform.kv("device").getString("gpu_family", null)) else null,
+            stateRingDir = md5?.takeIf { launch.stateRing && !room }?.let { File(files, "states/ring/$it").path },
             gameCode = code?.takeIf { p.header.codeFromTable },
             drcList = blockList(p.header).path,
             mouse = PakDb.mouse(md5),
@@ -405,13 +486,42 @@ class GamePlay(
         return false
     }
 
+    /** Where a picture of the game with its texture pack goes, a minute in; null: it has one, or no pack. */
+    private var packPicture: File? = null
+    private fun takePackPicture() {
+        val to = packPicture ?: return
+        if (paused || controls.paused || menuOpen()) { once("packshot", PACK_SHOT_AGAIN_MS) { takePackPicture() }; return }
+        packPicture = null
+        onStates {
+            val png = host.captureFrame(1_500)?.let { FramePicture.encodePng(it, 640) } ?: return@onStates
+            to.parentFile?.mkdirs()
+            File(to.path + ".part").let { it.writeBytes(png); it.renameTo(to) }
+        }
+    }
+
+    private var gameEnv: GameEnv? = null
+    internal fun envView(key: String): String? = gameEnv?.view(key)
+    /** Each player's Transfer Pak as the game started with it. */
+    internal var transferAtStart: List<String>? = null
+        private set
+
     private fun applyCheats(p: Prepared, hc: Boolean) {
         if (saveName.isEmpty()) return
         host.setHardcoreCodes(listOfNotNull(p.extras.widescreenLine).toTypedArray())
-        if (room) { JLog.i(TAG, "cheats: ${p.cheats.size} left on, not used in a netplay room"); return }
+        if (room) {
+            JLog.i(TAG, "cheats: ${p.cheats.size} left on, not used in a netplay room")
+            if (RoomCodes.says(true, p.cheats, videoAtStart[VideoKey.Widescreen], videoAtStart[VideoKey.Fps]))
+                startPops += InGamePopup("npcodes", InGamePopup.Kind.NetBlocked, pops.word(Str.ingame_netplay_room_label), pops.word(Str.ingame_netplay_codes_off),
+                    pops.word(Str.ingame_netplay_same_game))
+            return
+        }
         if (hc) {
             p.extras.widescreenLine?.let { host.addCheat(it) }
-            if (p.cheats.isNotEmpty()) JLog.i(TAG, "cheats: ${p.cheats.size} left on, not used in Hardcore")
+            if (p.cheats.isNotEmpty()) {
+                JLog.i(TAG, "cheats: ${p.cheats.size} left on, not used in Hardcore")
+                startPops += InGamePopup("hccheats", InGamePopup.Kind.Hardcore, pops.word(Str.ingame_hardcore_label),
+                    platform.words.plural(Plurals.ingame_hardcore_cheats_off, p.cheats.size, p.cheats.size), pops.word(Str.ingame_hardcore_cheats_casual))
+            }
             return
         }
         val lines = RoomCodes.lines(false, p.cheats, p.extras.codeLines)
@@ -423,6 +533,13 @@ class GamePlay(
     private fun emulationOptions(options: CoreOptions, code: String?, hc: Boolean, fps: Boolean) {
         val hangs = CountPerOpOne.hangs(code)
         val needed = ExpansionPak.needed(code)
+        pakNeeded = needed
+        // Hardcore plays run at Normal speed whatever Overclock says, and with Auto VI refresh.
+        val drops = EmuApply.hardcoreDrops(emu)
+        fasterThanN64 = !hc && (drops && !hangs || emu[EmuKey.ViRefresh].toIntOrNull() != null && !room)
+        overclockSetAside = drops && (hc || hangs)
+        if (drops && hc) startPops += InGamePopup("hcoverclock", InGamePopup.Kind.Hardcore, pops.word(Str.ingame_hardcore_label),
+            pops.word(Str.ingame_hardcore_overclock_off), pops.word(Str.ingame_hardcore_overclock_line))
         val off = emu[EmuKey.ExpansionPak] == "off" && !needed
         val fromState = startLoad() != null
         // A start from a state of an 8 MB play keeps 8 MB though the setting is Off (PakPlay).
@@ -444,6 +561,14 @@ class GamePlay(
         JLog.i(TAG, "emulation ($code): ${apply.coreOptions}")
     }
 
+    internal var pakNeeded = false
+        private set
+    /** Overclocked, or with a VI refresh of its own: Hardcore turned on needs a new start. */
+    internal var fasterThanN64 = false
+        private set
+    internal var overclockSetAside = false
+        private set
+
     /** The recompiler's block list, one file a game, started from the shipped one. */
     private fun blockList(h: RomHeader?): File {
         val list = File(File(files, "blocklists").apply { mkdirs() }, "$saveName.txt")
@@ -460,6 +585,7 @@ class GamePlay(
     // ---- running -------------------------------------------------------------------------------------------
 
     private var st: GameStates? = null
+    internal val gameStates: GameStates? get() = st
     @Volatile private var startLoadFailed = false
     private var raCache: RaCache? = null
     private val timers = HashMap<String, Ticker.Handle>()
@@ -479,17 +605,22 @@ class GamePlay(
         }
         online?.let { env -> raCache = RaCache(env).also { RaBridge.listeners += it } }
         every("saveram", SAVE_RAM_POLL_MS) { checkSaveRam() }
-        if (saveName.isEmpty()) return
-        val states = newStates()
-        st = states
+        if (saveName.isNotEmpty()) st = newStates()
+        menu?.begin(online, startPops)
+        startPops.clear()
+        if (packPicture != null) once("packshot", PACK_SHOT_MS) { takePackPicture() }
+        val states = st ?: return
         startLoad()?.let { which ->
             onStates {
+                val recovery = which == GameLaunch.STATE_RECOVERY
+                if (recovery) recoveryTry()
                 startLoadFailed = !when {
                     which == GameLaunch.STATE_AUTO -> states.load(StateSlots.AUTO)
-                    which == GameLaunch.STATE_RECOVERY -> states.loadRecovery()
+                    recovery -> states.loadRecovery()
                     else -> which.removePrefix(GameLaunch.STATE_SLOT).toIntOrNull()?.let { states.load(it) } ?: false
                 }
                 if (startLoadFailed) JLog.e(TAG, "states: $which didn't load, the game started from power-on")
+                else if (recovery) { val from = host.framesDrawn(); shell.post { recoveryPlays(from) } }
             }
         }
         onStates { recordRecent() }
@@ -497,15 +628,44 @@ class GamePlay(
         if (room) return
         val minutes = opts.recoveryMinutes
         if (minutes > 0) every("recovery", minutes * 60_000L) {
-            if (!paused && !controls.paused && !quitting) onStates { states.saveRecovery("periodic") }
+            if (!paused && !controls.paused && !menuOpen() && !quitting) onStates { keepRecovery(states, "periodic") }
         } else onStates { states.clearRecovery() }
+    }
+
+    // A recovery state is offered once if the game goes down with it (StartPick.recoveryTried). What a renderer that never
+    // showed a picture takes down is not the state's doing: its turn is only written once the renderer has shown one.
+    private val tryLock = Any()
+    private var tryDue = 0L
+    private fun recoveryTry() {
+        val at = StartPick.recoveryAt(platform, saveName)
+        synchronized(tryLock) {
+            val open = shell.rendererOnTrial()
+            tryDue = if (open) at else 0L
+            if (!open) StartPick.recoveryTried(platform, saveName, at)
+        }
+    }
+
+    /** Any thread: the renderer has shown a picture. */
+    fun rendererWorks() = synchronized(tryLock) { StartPick.recoveryTried(platform, saveName, tryDue); tryDue = 0L }
+
+    /** Pictures for a while since the state went in, [from] on: it is good. */
+    private fun recoveryPlays(from: Int) {
+        if (gone || quitting) return
+        once("recoverygood", RECOVERY_GOOD_MS) {
+            if (host.framesDrawn() - from >= RECOVERY_GOOD_FRAMES) synchronized(tryLock) { tryDue = 0L; StartPick.recoveryGood(platform, saveName) }
+            else recoveryPlays(from)
+        }
     }
 
     private fun every(name: String, ms: Long, run: () -> Unit) {
         timers[name] = ticker.after(ms) { if (!gone) { every(name, ms, run); run() } }
     }
 
-    private fun onStates(job: () -> Unit) = states.execute {
+    private fun once(name: String, ms: Long, run: () -> Unit) {
+        timers[name] = ticker.after(ms) { if (!gone) run() }
+    }
+
+    internal fun onStates(job: () -> Unit) = states.execute {
         try { job() } catch (e: Exception) { JLog.e(TAG, "states: " + e.stackTraceToString()) }
     }
 
@@ -519,14 +679,28 @@ class GamePlay(
     private var saveRamWarned = false
     private fun checkSaveRam() {
         val failed = host.saveRamFailed()
-        if (failed != 0L && !saveRamWarned) JLog.e(TAG, "saves: the game's save can't be written now ($failed bytes needed); trying again")
-        saveRamWarned = failed != 0L
+        if (failed == 0L) { saveRamWarned = false; return }
+        if (saveRamWarned || menuOpen()) return
+        JLog.e(TAG, "saves: the game's save can't be written now ($failed bytes needed); trying again")
+        saveRamWarned = true
+        menu?.noSpace(NoSpace.What.GameSave, failed)
     }
 
     override fun pause(paused: Boolean) {
         this.paused = paused
         host.pause(paused)
         if (!paused) controls.rumbleChanged(host.rumble())
+        menu?.shown(!paused)
+    }
+    /** Back on the screen with the menu open, or stopped by the Pause hotkey: closing that is what lets it go on. */
+    override fun gpuLost() = pops.pop("gpulost", InGamePopup.Kind.Problem, pops.word(Str.ingame_gpu_lost_label), pops.word(Str.ingame_gpu_lost),
+        pops.word(Str.ingame_gpu_lost_line))
+    override fun shownPaused() { paused = false; menu?.shown(true) }
+    /** The menu closed: the game goes on, unless it's off the screen or ending. */
+    internal fun goOn() {
+        if (paused || quitting) return
+        host.pause(false)
+        controls.rumbleChanged(host.rumble())
     }
     override fun pauseHeld() = controls.paused
     override fun releaseInputs() = controls.hidden()
@@ -535,29 +709,40 @@ class GamePlay(
 
     // ---- the ending ----------------------------------------------------------------------------------------
 
-    /** A state that had to be written and wasn't: this play didn't end clean. */
+    /** A state that had to be written and isn't on disk (yet): a play that ends so didn't end clean. */
     @Volatile private var stateLost = false
+
+    /** nanoTime by which the process has to be gone; null: nothing presses. */
+    @Volatile private var goneBy: Long? = null
+    /** The system closes Joey64 and gives it [ms] for everything: what has to be written may take most of that. */
+    fun closeWithin(ms: Long) { if (goneBy == null) goneBy = System.nanoTime() + ms * 1_000_000L }
+    /** What is left of that; null: nothing presses. */
+    private fun msLeft(): Long? = goneBy?.let { (it - System.nanoTime()) / 1_000_000L }
+    /** How long a recovery state is waited for: what comes after it in a close by the system still needs its time. */
+    private fun recoveryWait() = maxOf(RECOVERY_WAIT_MS, (msLeft() ?: 0L) - AFTER_RECOVERY_MS)
 
     override fun saveRecovery(why: String): Boolean {
         val states = st ?: return false
         if (opts.recoveryMinutes <= 0 || startLoadFailed || room) return false
-        val ok = waitStates(RECOVERY_WAIT_MS, false) { states.saveRecovery(why) }
-        // In its first moments a game has no state to give, and nothing to lose either.
-        if (ok) stateLost = false else if (host.framesRun() > STATE_FRAMES) stateLost = true
-        return ok
+        // Lost until it's in: one that comes later than it is waited for counts all the same. In its first moments a game
+        // has no state to give, and nothing to lose either.
+        if (host.framesRun() > STATE_FRAMES) stateLost = true
+        return waitStates(recoveryWait(), false) { keepRecovery(states, why) }
     }
+    private fun keepRecovery(states: GameStates, why: String) = states.saveRecovery(why).also { if (it) stateLost = false }
 
     override fun quitSave(save: QuitRules.QuitSave): Boolean {
         quitting = true
         raCache?.keepNow()
         val states = st ?: return false
+        if (save == QuitRules.QuitSave.SaveOnQuitOff) stateLost = false // no place is wanted kept
         if (save != QuitRules.QuitSave.Take) { JLog.i(TAG, "states: no quit save ($save)"); return false }
         val shot = waitStates(QUIT_WAIT_MS, null) { states.takeQuit() }
             ?: run { stateLost = host.framesRun() > STATE_FRAMES; return false }
         val keep = opts.quitSaves
         GameStates.writeLater(saveName) {
             quitUnwritten = true // until it's in, whatever goes wrong on the way
-            if (states.writeQuit(shot, keep)) { quitUnwritten = false; states.clearRecovery() }
+            if (states.writeQuit(shot, keep)) { quitUnwritten = false; stateLost = false; states.clearRecovery() }
             else { JLog.e(TAG, "states: the quit save couldn't be written, the recovery state is kept") }
         }
         return true
@@ -566,26 +751,47 @@ class GamePlay(
 
     override fun recordRecentlyPlayed() = onStates { recordRecent() }
     private fun recordRecent() {
-        val file = File(launch.rom ?: return)
+        val file = File(launch.rom ?: launch.sourceUri ?: return)
         RecentlyPlayed.record(files, RecentlyPlayed.entryForFile(file, launch.title))
     }
 
     override fun stopRecoveryTick() { timers.remove("recovery")?.cancel() }
     override fun clearRecovery() { st?.clearRecovery() }
 
-    /** The data folder's copy of the save RAM. One that can't be written now goes out at the next start (SrmSync). */
-    override fun pushSaveRam() {
-        if (saveName.isNotEmpty() && running) waitStates(PUSH_WAIT_MS, false) { SrmSync.push(platform, saveName); true }
+    /**
+     * The data folder's copy of the save RAM. One that can't be written now goes out at the next start (SrmSync). The
+     * [last] is waited for (a 64DD disk's is 65 MB, read back after): the process ends after it, and a copy cut off leaves
+     * the card with the save from before.
+     */
+    override fun pushSaveRam(last: Boolean) {
+        if (saveName.isEmpty() || !running) return
+        if (!last) { waitStates(PUSH_WAIT_MS, false) { SrmSync.push(platform, saveName); true }; return }
+        val push = FutureTask { SrmSync.push(platform, saveName) }
+        states.execute(push)
+        val until = nowMs() + LAST_PUSH_WAIT_MS
+        while (true) {
+            // In short looks: the system may ask for the close only now.
+            val ms = minOf(until - nowMs(), msLeft() ?: Long.MAX_VALUE, 200L)
+            if (ms <= 0) break
+            try { push.get(ms, TimeUnit.MILLISECONDS); return } catch (e: TimeoutException) { continue }
+            catch (e: Exception) { JLog.e(TAG, "saves: the data folder's copy: $e"); return }
+        }
+        JLog.e(TAG, "saves: the data folder's copy isn't finished; it goes out at the next start")
     }
 
     /** Stops the game. True when the core ended by itself and the save RAM's last write is on disk. */
     override fun stopHost(): Boolean {
         quitting = true
+        menu?.end()
         for (t in timers.values) t.cancel()
         timers.clear()
         // A quit save that didn't get written: while the game is still there, its place is kept as a recovery state.
         if (!GameStates.awaitWrites(saveName, WRITE_WAIT_MS)) quitUnwritten = true
-        if (quitUnwritten) st?.let { s -> if (!waitStates(RECOVERY_WAIT_MS, false) { s.saveRecovery("the quit save wasn't written") }) stateLost = true }
+        if (quitUnwritten) st?.let { s ->
+            stateLost = true
+            waitStates(recoveryWait(), false) { keepRecovery(s, "the quit save wasn't written") }
+        }
+        if (host.framesDrawn() == 0) host.corePrepareSkip() // or the core first builds all of the game's pipelines
         val stopped = host.stop()
         RaHardcore.gameEnded()
         val unsaved = host.saveRamFailed()
@@ -596,6 +802,8 @@ class GamePlay(
 
     override fun awaitWrites(): Boolean {
         val ok = GameStates.awaitWrites(saveName, WRITE_WAIT_MS)
+        // A recovery state still on its way in: nothing else is as recent.
+        if (stateLost && running) waitStates((msLeft() ?: LATE_STATE_MS).coerceAtLeast(0L), false) { true }
         GameStates.stopCommits()
         return ok && !stateLost && !quitUnwritten
     }
@@ -624,7 +832,7 @@ class GamePlay(
 
     // ---- hotkeys -------------------------------------------------------------------------------------------
 
-    private fun hotkey(action: HotkeyAction) {
+    internal fun hotkey(action: HotkeyAction) {
         when (action) {
             HotkeyAction.Save -> save()
             HotkeyAction.Load -> load()
@@ -635,44 +843,118 @@ class GamePlay(
             HotkeyAction.UpscaleDown -> stepUpscale(-1)
             HotkeyAction.NextShader -> picture.nextShader()
             HotkeyAction.ShaderToggle -> picture.toggleShader()
-            HotkeyAction.Screenshot -> st?.let { s -> onStates { JLog.i(TAG, "screenshot: ${s.screenshot() ?: "not saved"}") } }
-            HotkeyAction.UndoLoad -> if (!RaHardcore.on()) st?.let { s -> controls.letGoHeld(); onStates { JLog.i(TAG, "undo load: ${s.undoLoad() ?: "nothing to undo"}") } }
-            HotkeyAction.UndoSave -> st?.let { s -> onStates { JLog.i(TAG, "undo save: ${s.undoSave()?.slot ?: "nothing to undo"}") } }
-            HotkeyAction.Reset -> onStates { if (!host.resetGame(STATE_TIMEOUT_MS)) JLog.e(TAG, "reset wasn't served") }
+            HotkeyAction.Screenshot -> screenshot()
+            HotkeyAction.UndoLoad -> undoLoad()
+            HotkeyAction.UndoSave -> undoSave()
+            HotkeyAction.Reset -> reset()
             HotkeyAction.Quit -> shell.quit()
-            else -> JLog.i(TAG, "$action: has nothing to show on this device yet")
+            HotkeyAction.Stats -> menu?.stepStats()
+            HotkeyAction.Achievements -> menu?.openAchievementsHotkey()
+            else -> JLog.i(TAG, "$action: has nothing to show on this device")
         }
     }
 
     private val slotKey = "slot/$saveName"
-    private fun currentSlot() = platform.kv("states").getInt(slotKey, 1).coerceIn(1, StateSlots.SLOT_MAX)
+    internal fun currentSlot() = platform.kv("states").getInt(slotKey, 1).coerceIn(1, StateSlots.SLOT_MAX)
     private fun setCurrentSlot(slot: Int) {
-        if (slot in 1..StateSlots.SLOT_MAX) platform.kv("states").edit().putInt(slotKey, slot).apply()
+        if (slot !in 1..StateSlots.SLOT_MAX) return
+        platform.kv("states").edit().putInt(slotKey, slot).apply()
+        menuModel?.saveSlotName = pops.slotName(slot)
     }
 
+    /** A state was saved, or loaded, by hand in this play: what Undo says when there is nothing left to undo. */
+    private var savedByHand = false
+    private var loadedByHand = false
+
     private fun save() {
-        val s = st ?: return
         controls.letGoHeld()
-        val slot = currentSlot()
-        onStates {
-            // Increment save state automatically: to the slot after the newest, which becomes the one in use.
-            val to = if (opts.increment) s.incrementSlot() else slot
-            val ok = s.save(to)
-            if (ok && opts.increment) { s.trimSlots(opts.incrementKeep, to); shell.post { setCurrentSlot(to) } }
-            JLog.i(TAG, "save hotkey: slot $to ${if (ok) "saved" else "NOT saved"}")
+        if (opts.increment) saveIncrement() else saveTo(currentSlot())
+    }
+
+    /** To the slot after the newest, which becomes the one in use. [taken]: the game may go on; always called before the word on it. */
+    internal fun saveIncrement(taken: () -> Unit = {}) {
+        val s = st ?: return taken()
+        onStates { save(s, s.incrementSlot(), taken) }
+    }
+
+    /** Any thread: [taken] comes from the state thread. */
+    internal fun saveTo(slot: Int, taken: () -> Unit = {}) {
+        val s = st ?: return taken()
+        onStates { save(s, slot, taken) }
+    }
+
+    private fun save(s: GameStates, slot: Int, taken: () -> Unit) {
+        val ok = try { s.save(slot, taken) } finally { taken() }
+        val inc = opts.increment
+        if (ok && inc) s.trimSlots(opts.incrementKeep, slot)
+        JLog.i(TAG, "save state: slot $slot ${if (ok) "saved" else "NOT saved"}")
+        shell.post {
+            if (ok) { savedByHand = true; setCurrentSlot(slot); pops.saved(slot, twoLines = inc) }
+            else if (menu?.noSpace(NoSpace.What.State, s.failedNeed, pops.slotName(slot)) != true) pops.notSaved(slot)
         }
     }
 
     private fun load() {
-        val s = st ?: return
-        if (RaHardcore.on()) { JLog.i(TAG, "load: off in Hardcore"); return }
+        if (st == null) return
+        if (RaHardcore.on()) { JLog.i(TAG, "load: off in Hardcore"); pops.hardcoreRefused(Str.ingame_hardcore_off_load); return }
         controls.letGoHeld()
-        val slot = currentSlot()
+        loadFrom(currentSlot(), inMenu = false)
+    }
+
+    internal fun loadFrom(slot: Int, taken: () -> Unit = {}, inMenu: Boolean = true) {
+        val s = st ?: return taken()
         onStates {
-            val ok = s.savedAt(slot) != null && s.load(slot, undoable = true)
+            val at = s.savedAt(slot)
+            if (at == null) {
+                taken()
+                JLog.i(TAG, "load state: slot $slot is empty")
+                shell.post { pops.empty(slot) }
+                return@onStates
+            }
+            val ok = try { s.load(slot, undoable = true) } finally { taken() }
+            // Loaded by hand: the game is somewhere real again, so quitting writes the auto slot.
             if (ok) startLoadFailed = false
-            JLog.i(TAG, "load hotkey: slot $slot ${if (ok) "loaded" else "not loaded (empty or unreadable)"}")
+            JLog.i(TAG, "load state: slot $slot ${if (ok) "loaded" else "not loaded"}")
+            shell.post {
+                if (ok) { loadedByHand = true; if (inMenu) setCurrentSlot(slot); pops.loaded(slot, at) } else pops.notLoaded(slot)
+            }
         }
+    }
+
+    private fun undoLoad() {
+        val s = st ?: return
+        if (RaHardcore.on()) { pops.hardcoreRefused(Str.ingame_hardcore_off_undo_load); return }
+        controls.letGoHeld()
+        onStates {
+            val slot = s.undoLoad()
+            JLog.i(TAG, "undo load: ${slot ?: "nothing to undo"}")
+            shell.post { pops.undoLoad(slot, loadedByHand) }
+        }
+    }
+
+    private fun undoSave() {
+        val s = st ?: return
+        onStates {
+            val u = s.undoSave()
+            JLog.i(TAG, "undo save: ${u?.slot ?: "nothing to undo"}")
+            shell.post { pops.undoSave(u?.slot, u?.savedAt, savedByHand) }
+        }
+    }
+
+    private fun screenshot() {
+        val s = st ?: return
+        onStates {
+            val name = s.screenshot()
+            JLog.i(TAG, "screenshot: ${name ?: "not saved"}")
+            shell.post { if (name != null || menu?.noSpace(NoSpace.What.Screenshot, s.failedNeed) != true) pops.screenshot(name != null) }
+        }
+    }
+
+    /** The console's reset button, between frames; [after]: before the word on it. */
+    internal fun reset(after: () -> Unit = {}) = onStates {
+        val ok = host.resetGame(STATE_TIMEOUT_MS)
+        if (!ok) JLog.e(TAG, "reset wasn't served")
+        shell.post { after(); pops.reset(ok) }
     }
 
     private fun stepSlot(by: Int) {
@@ -681,8 +963,73 @@ class GamePlay(
         onStates {
             val top = maxOf(StateSlots.COUNT, s.usedSlots().lastOrNull() ?: 0, from)
             val slot = (from - 1 + by).mod(top) + 1
-            shell.post { setCurrentSlot(slot); JLog.i(TAG, "slot $slot") }
+            val at = s.savedAt(slot)
+            shell.post { setCurrentSlot(slot); JLog.i(TAG, "slot $slot"); pops.slot(slot, at) }
         }
+    }
+
+    // ---- changed over the paused game ----------------------------------------------------------------------
+
+    internal fun videoNow(): VideoSettings = VideoStore(File(files, "video")).forGame(saveName)
+    internal fun emuNow(): EmuSettings = EmuStore(File(files, "emulation"), File(files, "video")).forGame(saveName)
+    internal fun audioNow(): AudioSettings = audioStore().forGame(saveName)
+
+    /**
+     * Back from Game settings: what can change while the game runs does now; the rows read only at the start keep the
+     * values the game started with until it starts again.
+     */
+    internal fun applySettings() {
+        val was = VideoApply.of(picture.video, picture.parallel).coreOptions
+        val next = VideoSettings(videoNow().values.filterKeys { it !in VideoKey.AT_START } + videoAtStart.values.filterKeys { it in VideoKey.AT_START })
+        picture.video = next
+        picture.applyDisplay()
+        picture.apply()
+        val changed = VideoApply.of(next, picture.parallel).coreOptions.filter { (k, v) -> was[k] != v && launch.dev?.opts?.contains("$k=") != true }
+        for ((k, v) in changed) options?.set(k, v)
+        if (changed.isNotEmpty()) JLog.i(TAG, "game settings: core options now $changed")
+        applyAudio()
+    }
+
+    /** The cheats left on, to the core between frames: the page's last change is written first, then read. */
+    internal fun sendCheats() = onStates {
+        GameCheats.awaitWrites()
+        if (RaHardcore.on()) { JLog.i(TAG, "cheats: not changed in Hardcore"); return@onStates }
+        if (room) return@onStates
+        // The widescreen and 60 fps codes the game started with stay with the cheats.
+        val lines = GameCheats(saveName, DataFolders.current(platform).space).read().codeLines() + extrasOn.codeLines
+        host.setCheats(lines.toTypedArray())
+        JLog.i(TAG, "cheats: ${lines.size} on")
+    }
+
+    /**
+     * Restart now, for a setting read only at the start: the game's place is kept as the recovery state, which the new
+     * play loads; [fresh] starts it from the beginning instead.
+     */
+    internal fun restartForSettings(fresh: Boolean) {
+        val rom = romRead ?: return
+        if (!playing) return
+        quitting = true
+        host.pause(true)
+        stopRecoveryTick()
+        val hardcore = RaHardcore.on()
+        onStates {
+            val saved = RestartRules.savesForRestart(fresh, startLoadFailed, room) && st?.saveRecovery("restart") == true
+            JLog.i(TAG, "game settings: restarting, ${if (fresh) "fresh" else if (saved) "its place kept" else "its place NOT kept"}")
+            shell.post { shell.restart(RestartRules.forSettings(launch, rom, saveName, md5, fresh, saved, hardcore,
+                sourceUri = launch.sourceUri ?: launch.rom, sourceName = launch.sourceName ?: launch.rom?.let { File(it).name })) }
+        }
+    }
+
+    /** Hardcore turned on in a play faster than an N64: the core takes its speed only at a start. */
+    internal fun restartInHardcore() {
+        val rom = romRead ?: return
+        if (!playing) return
+        quitting = true
+        host.pause(true)
+        stopRecoveryTick()
+        JLog.i(TAG, "Hardcore turned on in an overclocked play: the game starts again at Normal speed")
+        shell.restart(RestartRules.inHardcore(launch, rom, saveName, md5,
+            sourceUri = launch.sourceUri ?: launch.rom, sourceName = launch.sourceName ?: launch.rom?.let { File(it).name }))
     }
 
     private fun audioStore() = AudioStore(File(files, "audio"))
@@ -700,6 +1047,7 @@ class GamePlay(
         val own = store.game(saveName)?.takeIf { it.containsKey(AudioKey.Volume) }
         val now = store.forGame(saveName).volume
         val next = (if (step > 0) (now / 5 + 1) * 5 else ((now + 4) / 5 - 1) * 5).coerceIn(0, 100)
+        pops.volume(next, thisGame = own != null)
         if (next == now) return
         if (own != null) store.saveGame(saveName, own + (AudioKey.Volume to next.toString()))
         else store.saveAll(store.all() + (AudioKey.Volume to next.toString()))
@@ -713,35 +1061,54 @@ class GamePlay(
         store.saveAll(store.all() + (AudioKey.Mute to if (muted) "on" else "off"))
         applyAudio()
         JLog.i(TAG, "mute hotkey: sound ${if (muted) "off" else "on"}")
+        pops.mute(muted)
     }
 
     /** Resolution one step up or down for this play: parallel-RDP reads it between frames, GLideN64 only at start. */
     private fun stepUpscale(step: Int) {
         val now = picture.upscale
         val options = options
-        if (!picture.parallel || now == null || options == null) { JLog.i(TAG, "upscale hotkey: GLideN64 reads its resolution at the start only"); return }
+        if (!picture.parallel || now == null || options == null) { JLog.i(TAG, "upscale hotkey: GLideN64 reads its resolution at the start only"); pops.resolutionFixed(); return }
         val list = CoreOptions.UPSCALES
         val top = list.indexOf(options.capUpscaling(CoreOptions.UPSCALE_KEY, list.last()))
-        val next = list.getOrNull(list.indexOf(now).coerceAtLeast(0) + step)?.takeIf { list.indexOf(it) <= top } ?: return
+        val next = list.getOrNull(list.indexOf(now).coerceAtLeast(0) + step)?.takeIf { list.indexOf(it) <= top }
+            ?: return pops.resolutionEnd(highest = step > 0)
         picture.upscale = next
         options.set(CoreOptions.UPSCALE_KEY, next)
         picture.apply() // Auto follows the resolution
         JLog.i(TAG, "upscale hotkey: $now -> $next for this play")
+        pops.resolution(next, VideoChoices.label(platform.words, VideoKey.Resolution, videoAtStart[VideoKey.Resolution]))
     }
 
     private fun nowMs() = System.nanoTime() / 1_000_000L
 
     companion object {
+        /** The save's name: the launcher's, else the ROM file's without its extension, as RetroArch names saves. */
+        fun saveNameOf(launch: GameLaunch): String = (launch.saveName?.takeIf { it.isNotEmpty() } ?: launch.sourceName?.let(GameStates::saveNameOf)
+            ?: (launch.romPath ?: launch.rom)?.let { GameStates.saveNameOf(File(it).name) }).orEmpty()
+            .replace('/', '_').replace('\\', '_').let { if (it == "." || it == "..") "_" else it }
+
         private const val TAG = "Joey64Play"
+        private const val PACK_SHOT_MS = 60_000L
+        private const val PACK_SHOT_AGAIN_MS = 15_000L
         private const val COUNT_PER_OP = "mupen64plus-CountPerOp"
         private const val SRM_PUSH_MS = 30_000L
         private const val SAVE_RAM_POLL_MS = 3_000L
         private const val STATE_TIMEOUT_MS = 10_000
         /** Frames before a game can be asked for a state (the host's own readiness comes well inside it). */
         private const val STATE_FRAMES = 300
-        // A stop by the system gives five seconds for all of these together, the host's own stop included.
+        /** A recovery state is good after this long and this many pictures. */
+        private const val RECOVERY_GOOD_MS = 10_000L
+        private const val RECOVERY_GOOD_FRAMES = 60
+        // With the player looking on. A close by the system may take all it gives ([closeWithin]) but what comes after:
+        // the folder's copy, the host's stop (3 s at most) and its last write.
         private const val RECOVERY_WAIT_MS = 2_000L
+        private const val AFTER_RECOVERY_MS = 4_500L
         private const val PUSH_WAIT_MS = 1_500L
+        /** A state still being written when everything else is done. */
+        private const val LATE_STATE_MS = 10_000L
+        /** Nothing but the next close waits behind it, and only a folder that hangs takes this long. */
+        private const val LAST_PUSH_WAIT_MS = 60_000L
         private const val QUIT_WAIT_MS = 11_000L
         private const val WRITE_WAIT_MS = 20_000L
     }

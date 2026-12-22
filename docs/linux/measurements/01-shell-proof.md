@@ -49,7 +49,7 @@ Other host checks:
   (composition, cover decode, focus animation), then no frames for
   the remaining 8–15 s. Invalidation-driven presentation works.
 - **Rotation:** `JOEY64_ROTATION=90` renders the logical 480x640 UI
-  through the offscreen FBO and rotated quad; frame check non-empty,
+  through the offscreen FBO and rotated quad; frame check non-empty (of the FBO; the window itself stayed black until 2026-12-22),
   focus moves. The quad's direction on a real portrait panel is a
   device check.
 - **Stub libraries:** with `JOEY64_FORCE_STUBS=gl` the GL run works

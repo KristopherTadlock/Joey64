@@ -37,9 +37,12 @@ object LinuxGpu {
         val core: CoreFeatures,
         val corePath: String?,
         val librashaderLoads: Boolean,
+        /** How the starts on this Vulkan driver ended; null without one. */
+        val trial: VulkanTrial? = null,
     ) {
-        val auto: GpuRules.Pick<String> get() = GpuRules.Linux.renderer(vk, vkSurface, family)
-        val vulkanRenderer: Boolean get() = auto.value == "parallel"
+        val auto: GpuRules.Pick<String> get() = GpuRules.Linux.renderer(vk, vkSurface, family, trial?.avoids(picked = false) == true)
+        /** Whether it can be asked for at all, whatever became of it: Settings keeps its row. */
+        val vulkanRenderer: Boolean get() = GpuRules.Linux.renderer(vk, vkSurface, family).value == "parallel"
     }
 
     @Volatile private var cached: Probe? = null
@@ -99,7 +102,7 @@ object LinuxGpu {
         var libraLoads = false
         if (ensureHost(dirs)) {
             vk = VkProbe.parse(runCatching { NativeBridge.probeVulkan(false) }.getOrDefault(""))
-            if (vk == null) {
+            if (vk == null || !surface || !vk.canParallel || VulkanTrial(device, driverKey(vk)).avoids(picked = false)) {
                 gl = GlProbe.parse(runCatching { NativeBridge.probeGl() }.getOrDefault(""))
                 if (gl != null) JLog.i(TAG, "GL_RENDERER ${gl.renderer}, GL ES ${gl.esMajor}.${gl.esMinor}" +
                     ", framebuffer fetch ${if (gl.framebufferFetch) "yes" else "no"}")
@@ -111,7 +114,8 @@ object LinuxGpu {
         val core = coreFile(dirs)
         val features = core?.let { CoreFeatures.read(it, File(dirs.files, "core-features.json")) }
             ?: CoreFeatures.NONE
-        val probe = Probe(vk, gl, surface, family, features, core?.absolutePath, libraLoads)
+        val probe = Probe(vk, gl, surface, family, features, core?.absolutePath, libraLoads,
+            vk?.let { VulkanTrial(device, driverKey(it)) })
         val auto = probe.auto
         JLog.i(TAG, "gpu: ${vk?.let { "${it.name} Vulkan ${it.major}.${it.minor} driver ${it.driver} rangeMB ${it.storageRangeMb}" }
             ?: gl?.renderer ?: "unknown"}, family ${GpuRules.familyKey(family)}, vkSurface $surface: ${auto.rule}")
@@ -125,6 +129,8 @@ object LinuxGpu {
         return probe
     }
 
+    private fun driverKey(vk: VkProbe) = "${vk.name}|${vk.major}.${vk.minor}|${vk.driver}"
+
     /** The probe if this process already ran it (no GPU API touched). */
     fun cachedProbe(): Probe? = cached
 
@@ -132,15 +138,18 @@ object LinuxGpu {
      * The renderer a game starts with (section 1): Auto, the per-game rule,
      * then a Settings pick. Writes `renderer`/`auto_renderer` as Android's
      * game screen does; [settingsPick] is VideoKey.Renderer ("auto" = none).
+     * The game's start is on [VulkanTrial]'s record from here on.
      */
     fun resolveRenderer(dirs: AppDirs, device: KeyValueStore, settingsPick: String?,
                         md5: String?, vkSurface: Boolean? = null): GpuRules.Pick<String> {
         val probe = probe(dirs, device, vkSurface)
+        val picked = settingsPick == "parallel"
         val pick = GpuRules.Linux.resolve(probe.vk, probe.vkSurface, probe.family,
-            settingsPick?.takeIf { it != "auto" && it.isNotEmpty() }, md5)
+            settingsPick?.takeIf { it != "auto" && it.isNotEmpty() }, md5, probe.trial?.avoids(picked) == true)
+        val auto = probe.auto.value // what this start makes of the driver is not known yet
+        probe.trial?.starts(pick.value == "parallel", picked)
         JLog.i(TAG, "renderer: ${pick.value} (${pick.rule})")
-        device.edit().putString("renderer", pick.value)
-            .putString("auto_renderer", probe.auto.value).apply()
+        device.edit().putString("renderer", pick.value).putString("auto_renderer", auto).apply()
         return pick
     }
 

@@ -48,7 +48,8 @@ object LinuxVideoCaps {
         // device whose GL path failed (the row says "Needs parallel-RDP
         // here"). Run it once, on first use, when librashader loads.
         val slangGl = device.getString("slang_gl", null)?.let { it == "ok" }
-            ?: if (probe.librashaderLoads) LinuxGpu.slangGlCheck(dirs, device) else null
+            // Beside a running game it waits for the library, or the next start: it compiles for a second.
+            ?: if (probe.librashaderLoads && !com.joeysretro.joey64.linux.LinuxShell.gameRunning) LinuxGpu.slangGlCheck(dirs, device) else null
         val caps = VideoCaps.of(probe.vk, probe.vkSurface, probe.gl, slangGl,
             probe.core, probe.librashaderLoads)
         cached = caps

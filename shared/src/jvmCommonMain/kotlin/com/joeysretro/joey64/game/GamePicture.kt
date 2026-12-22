@@ -46,6 +46,9 @@ class GamePicture(
     /** parallel-RDP's Resolution in this play ("2x"); null on GLideN64. */
     var upscale: String? = null
 
+    /** What the player is told; null while nothing can be shown. */
+    internal var pops: GamePops? = null
+
     private var playShader: String? = null
     private var shaderOff = false
     private val imageKeys = arrayOfNulls<String>(2)
@@ -70,7 +73,7 @@ class GamePicture(
         return Picture.autoSharp(res, screen().let { minOf(it.first, it.second) })
     }
 
-    fun apply() {
+    fun apply(video: VideoSettings = this.video) {
         val s = playShader?.let { VideoSettings(video.values + (VideoKey.Shader to it)) } ?: video
         val pictures = store
         val setup = if (shaderOff) ShaderSetup(emptyList()) else Picture.setup(s, pictures::preset, autoSharp(s))
@@ -83,6 +86,16 @@ class GamePicture(
         JLog.i(TAG, "picture: ${setup.stack.size} shaders, scale ${setup.scale}, sides ${n.sides}, overlay ${n.overlay}%, colour-blind ${n.colourBlind}")
     }
 
+    /** The Shader value in use, this play's Next shader included; null: switched off by its hotkey. */
+    val shader: String? get() = if (shaderOff) null else playShader ?: video[VideoKey.Shader]
+
+    /** The pause menu's Picture panel changed something: its pick replaces this play's Next shader and Shader on/off. */
+    fun picked(v: VideoSettings) {
+        playShader = null
+        shaderOff = false
+        apply(v)
+    }
+
     /** Next shader (hotkey): Auto, None, the built-ins, then the presets, for this play. */
     fun nextShader() {
         val list = Picture.cycle(store.presets().map { it.name }, video[VideoKey.Shader])
@@ -91,6 +104,7 @@ class GamePicture(
         shaderOff = false
         apply()
         JLog.i(TAG, "next shader hotkey: $playShader for this play")
+        pops?.nextShader(Picture.valueLabel(platform.words, list[(list.indexOf(now) + 1).mod(list.size)]), (list.indexOf(now) + 1).mod(list.size), list.size)
     }
 
     /** Shader on/off (hotkey): no shader for this play, and back. */
@@ -98,6 +112,7 @@ class GamePicture(
         shaderOff = !shaderOff
         apply()
         JLog.i(TAG, "shader hotkey: ${if (shaderOff) "off" else "on"} for this play")
+        pops?.shaderSwitched(shader?.let { Picture.valueLabel(platform.words, it) })
     }
 
     /** A sides (0) or overlay (1) image to the host, read on [io] when it changed. */
@@ -128,7 +143,11 @@ class GamePicture(
             RaOverlay.isOverlay(sel) -> sel
             RaOverlay.isMatch(sel) -> overlays.matchFor(names())
             else -> null
-        } ?: run { raKey = null; raUse = null; return null }
+        } ?: run {
+            if (raKey != NO_OVERLAY) pops?.noOverlay(Picture.SIDES_OTHER.firstOrNull { it.value == s[VideoKey.SidesRaOther] }?.label(platform.words))
+            raKey = NO_OVERLAY; raUse = null
+            return null
+        }
         val (sw, sh) = screen()
         val portrait = sh > sw
         val place = overlays.place(value)
@@ -141,7 +160,7 @@ class GamePicture(
             val spot = place ?: img?.let { overlays.holeOf(it) }?.let { (hole, iw, ih) -> hole?.let { RaOverlay.placeIn(it, iw, ih, sw, sh) } }
             post {
                 if (gone() || raKey != key) return@post
-                if (img == null) { JLog.e(TAG, "RetroArch overlay ${RaOverlay.name(value)}: ${err ?: "its image isn't there"}"); if (err == null) overlays.fail(value, "its image isn't there"); return@post }
+                if (img == null) { JLog.e(TAG, "RetroArch overlay ${RaOverlay.name(value)}: ${err ?: "its image isn't there"}"); if (err == null) overlays.fail(value, "its image isn't there"); pops?.overlayFailed(RaOverlay.name(value)); return@post }
                 JLog.i(TAG, "RetroArch overlay ${RaOverlay.name(value)}: ${img.name}, game at ${spot ?: "the middle"}")
                 raUse = Picture.RaUse(img.path, spot)
                 apply()
@@ -199,7 +218,11 @@ class GamePicture(
     private fun slangFailed(value: String, message: String) {
         JLog.e(TAG, "RetroArch preset $value didn't load: $message")
         SlangStore(platform).fail(value, message)
+        pops?.shaderFailed(Slang.name(value), Slang.plainError(platform.words, message))
     }
 
-    private companion object { const val TAG = "Joey64Video" }
+    private companion object {
+        const val TAG = "Joey64Video"
+        const val NO_OVERLAY = "none"
+    }
 }
