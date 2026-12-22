@@ -195,9 +195,10 @@ jobs:
         run: devtools/linux/build-host.sh native
       - name: Dist with the host and the core in it
         run: |
-          # The arm runner has no Android SDK. Nothing Android is built here, but configuring :app looks for its folder.
+          # The arm runner has no Android SDK. Nothing Android is built here: :app stays out (on demand), and :shared only
+          # wants the folder to exist.
           export ANDROID_HOME="$RUNNER_TEMP/no-android-sdk"; mkdir -p "$ANDROID_HOME"
-          bash gradlew :linuxApp:proofDist --console=plain
+          bash gradlew --configure-on-demand :linuxApp:proofDist --console=plain
           D=linuxApp/build/proof; H=build/linux-$(uname -m)/host
           cp "$H/libjoey64host.so" "$H/libjoey64sevenz.so" "$D/lib/native/"
           mkdir -p "$D/lib/core" && cp build/core/joey64_libretro.so "$D/lib/core/"
