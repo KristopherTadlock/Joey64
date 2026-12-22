@@ -215,3 +215,9 @@ configurations.matching {
         force("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.0")
     }
 }
+
+// As the handheld runs (linuxApp/dist/joey64.jvmopts): code that reaches for AWT's screen must
+// fail in the tests on a developer's desktop too, not only on the device.
+tasks.withType<Test>().matching { it.name == "jvmTest" }.configureEach {
+    systemProperty("java.awt.headless", "true")
+}
