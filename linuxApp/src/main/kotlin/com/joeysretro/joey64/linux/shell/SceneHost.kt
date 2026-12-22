@@ -32,6 +32,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import com.joeysretro.joey64.launcher.components.LocalKeySender
 import com.joeysretro.joey64.launcher.components.LocalLeaveTouchMode
 import com.joeysretro.joey64.launcher.components.LocalWindowToken
+import com.joeysretro.joey64.launcher.components.PopupFocus
 import com.joeysretro.joey64.platform.PointerAction
 import com.joeysretro.joey64.platform.PointerEvent
 import kotlinx.coroutines.CoroutineScope
@@ -152,7 +153,7 @@ class SceneHost(
         }
         if (!down) return false
         currentInputMode = InputMode.Keyboard
-        return focus?.moveFocus(to) == true
+        return (PopupFocus.top ?: focus)?.moveFocus(to) == true
     }
 
     /** A shared PadKey code into the scene, through the Compose key mapping. */

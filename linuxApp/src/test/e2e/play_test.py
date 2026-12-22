@@ -394,6 +394,7 @@ def the_save_is_there_the_next_time():
         assert play.close()[0] == 0
         play.start(play.rom('play test.z64'))
         assert 'going on from its recovery state' in play.output()
+        wait('its state', lambda: 'load recovery state: done' in play.output())
         pad.press(P.A)
         presses(play, 2)
         # Select + Start: quit. The quit save is a state with a picture, and the recovery state goes.
@@ -452,12 +453,6 @@ def a_second_controller_joins_and_leaves():
             time.sleep(0.5)
             screen.sketch()
             two.push(P.HAT_Y, 1)
-            time.sleep(0.3)
-            screen.sketch()
-            pad.push(P.HAT_Y, 1)
-            time.sleep(0.3)
-            screen.sketch()
-            two.push(P.LY, 32767)
             time.sleep(0.3)
             screen.sketch()
             two.press(P.A)
