@@ -3,9 +3,11 @@
 
     thimsy_test.py /usr/share/thimsy/joey64/joey64-run      (as the user nano, with an empty environment)
 
-The launcher, the first-run seed and the emulator definition are thimsy-os's own files (thimsy/README.md). Only the
-devices are stood in for: SDL's offscreen screen and a sound file, and thimsy-padd's three kinds of device from
-/dev/uinput. The home is /storage and the games drive a FAT partition, so what is checked is where things really go.
+The launcher, the first-run seed and the emulator definition are thimsy-os's own files (thimsy/README.md). The screen is
+the machine's own through SDL's KMSDRM driver, as on a device, with Mesa's software GL (GitHub's aarch64 runners have a
+virtual one; without any it is SDL's offscreen driver, and the run says so). The sound goes to a file, and the devices
+are thimsy-padd's three kinds, made with /dev/uinput. The home is /storage and the games drive a FAT partition, so
+what is checked is where things really go. The whole run is expected inside a memory limit (systemd-run).
 """
 import glob
 import json
@@ -29,14 +31,23 @@ with open(HERE + '/thimsy/joey64.json') as f:
 HOME = LAUNCH['env']['JOEY64_HOME']
 
 
+def lit(status):
+    with open(status) as f:
+        return f.read().strip() == 'connected'
+
+
+KMS = any(map(lit, glob.glob('/sys/class/drm/card*-*/status')))
+SCREEN = {'SDL_VIDEODRIVER': 'kmsdrm'} if KMS else {
+    'SDL_VIDEODRIVER': 'offscreen', 'JOEY64_ALLOW_DESKTOP': '1', 'JOEY64_WINDOW': '640x480'}
+
+
 class Nano(T.Play):
     """The one home the device has. [play] is argv and environment from the definition."""
     def env(self, **more):
         # What Nano's stage gives a game (its Launcher and Emulators), but for the screen and the sound.
         return {'PATH': '/usr/bin:/usr/sbin:/bin:/sbin', 'LANG': 'en_US.UTF-8', 'LANGUAGE': 'en_US', 'USER': 'nano',
                 'SDL_JOYSTICK_HIDAPI': '0', 'SDL_GAMECONTROLLER_USE_BUTTON_LABELS': '0',
-                'SDL_VIDEODRIVER': 'offscreen', 'LIBGL_ALWAYS_SOFTWARE': '1', 'JOEY64_ALLOW_DESKTOP': '1',
-                'JOEY64_WINDOW': '640x480', 'SDL_AUDIODRIVER': 'disk', 'SDL_DISKAUDIOFILE': self.sound,
+                **SCREEN, 'LIBGL_ALWAYS_SOFTWARE': '1', 'SDL_AUDIODRIVER': 'disk', 'SDL_DISKAUDIOFILE': self.sound,
                 'JOEY64_MEMINFO': '/run/thimsy/meminfo', **LAUNCH['env'], **more}
 
     def play(self, rom):
@@ -47,6 +58,9 @@ class Nano(T.Play):
     def srm(self, name='play test.srm'):
         """The copy the core writes; the card's follows it (SrmSync)."""
         return HOME + '/files/saves/' + name
+
+    def files(self, name):
+        return glob.glob(DATA + '/' + name)
 
     def on_card(self):
         return self.save(path=DATA + '/saves/play test.srm')
@@ -76,6 +90,7 @@ def nano_starts_a_game_the_first_time():
         assert "joey64-run: answering Joey64's first-run questions" in out
         assert out.count('joey64-run: ') == 1, 'the seed had more to say'
         assert 'tier constrained' in out
+        assert 'driver=%s ' % ('KMSDRM' if KMS else 'offscreen') in out
         T.wait('the first save', nano.save)
         pad.press(P.A)
         T.wait('A in the game', lambda: nano.save().presses == 1)
@@ -91,13 +106,17 @@ def nano_starts_a_game_the_first_time():
         T.wait('one press more than the state had', lambda: nano.save().presses == 2)
         # Another controller is player 2 and never player 1.
         with mirror() as two:
-            T.wait('the second controller', lambda: 'given to player 2' in nano.output())
+            T.wait('the second controller', lambda: 'given to player 2' in nano.output() or two.press(P.B))
             two.press(P.A)
             T.wait('its press', lambda: nano.save().seen[1] != 0)
         assert nano.save().presses == 2
+        pic = T.picture_of(nano, 'states/play test.state*.png')
         fn.press(P.F8)
         assert nano.ends() == 0, 'exit %s for Quit' % nano.proc.returncode
         assert nano.on_card().presses == 2, 'the card does not have the save'
+        took = re.search(r'first picture (\d+) ms', nano.output()).group(1)
+        T.measured('screen: %s, state picture %s' % ('KMSDRM' if KMS else 'none on this runner, SDL offscreen', pic))
+        T.measured('first start ever, seed included, to the first picture: %.1f s' % (int(took) / 1000))
 
 
 @T.test
@@ -141,16 +160,31 @@ def nano_opens_the_library():
 
 @T.test
 def it_wrote_where_it_may():
-    """Joey64's home, its folder on the card, and nothing else of the device's."""
+    """Joey64's home, its folder on the card and Mesa's shader cache, and nothing else of the device's."""
     mine = [p for p in subprocess.run(['find', '/storage', '-type', 'f'], capture_output=True, text=True).stdout.splitlines()
-            if not p.startswith((HOME + '/', DATA + '/'))]
+            if not p.startswith((HOME + '/', DATA + '/', '/storage/.cache/mesa_shader_cache/'))]
     assert mine == [ROMS + '/play test.z64'], mine
     assert os.path.isfile(HOME + '/files/logs/exits.json') and os.path.isdir(HOME + '/cache/run')
     with open(HOME + '/files/logs/exits.json') as f:
         exits = json.load(f)
     assert len(exits) >= 3 and all(e.get('logName') for e in exits), exits
     size = sum(os.path.getsize(p) for p in glob.glob(HOME + '/**', recursive=True) if os.path.isfile(p))
-    T.measured('written to the data partition by three starts: %.1f MiB' % (size / 2**20))
+    T.measured('Joey64\'s home after three starts: %.1f MiB' % (size / 2**20))
+
+
+@T.test
+def all_of_it_fits_in_the_limit():
+    """Every start above ran inside the memory limit this script was given, and nothing was killed for it."""
+    with open('/proc/self/cgroup') as f:
+        group = '/sys/fs/cgroup' + f.read().strip().split('::', 1)[1]
+
+    def read(name):
+        with open(group + '/memory.' + name) as f:
+            return f.read()
+    assert read('max').strip() != 'max', 'no memory limit on ' + group
+    assert re.search(r'^oom_kill 0$', read('events'), re.M), read('events')
+    T.measured('memory limit for all of the above, page cache included: %d MiB, most used %d MiB, nothing killed' % (
+        int(read('max')) >> 20, int(read('peak')) >> 20))
 
 
 if __name__ == '__main__':

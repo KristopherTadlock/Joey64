@@ -363,7 +363,7 @@ def the_exit_code_says_why_nothing_started():
             assert play.ends(60) == code, '%s: exit %s, not %d' % (name, play.proc.returncode, code)
             assert says in play.output(), '%s: it did not say "%s"' % (name, says)
         game = play.rom('play test.z64')
-        play.start(game, running=False, SDL_VIDEODRIVER='kmsdrm')
+        play.start(game, running=False, SDL_VIDEODRIVER='x11', DISPLAY='')
         assert play.ends(60) == 5, 'exit %s with no screen' % play.proc.returncode
         play.start(game)
         first, log = play.proc, play.logfile
