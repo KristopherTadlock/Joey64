@@ -41,4 +41,4 @@ RG ARC-S / RG ARC-D checks are owed for every row.
 | Frontend launches (`joey64 <rom>`) | 14 | same | host test CliTest + joey64_run_test.sh; device check owed; real session/Continue-on-Play wiring owed (game mode is still the proof scene) | none yet (ARC-S/ARC-D owed) |
 | Battery, brightness, volume, suspend, lid, Wi-Fi state, thermal stats | 13 | same | host tests item 13; device check owed | none yet (ARC-S/ARC-D owed) |
 | Packaging, capability probe, tiers | 14 | same | host test ProbeTest, CliTest, check-linux-deps test, supervisor test; tarball check; device check owed | none yet (ARC-S/ARC-D owed) |
-| thimsy-os package and Nano integration | 15 | Linux way: item 15, not in this item | not done: item 15 owns it; no evidence yet | none yet (ARC-S/ARC-D owed) |
+| thimsy-os package and Nano integration | 15 | Linux way: Joey64-side kit prepared (definitions, hotkey profiles, first-run seed, Buildroot templates, pin script in docs/linux/thimsy-os/); thimsy-os T1/T2/T3 not started | devtools/test_thimsy_os_kit.py + ThimsyOsKitTest pass; no thimsy-os branch, no device checks | none yet (ARC-S/ARC-D owed) |

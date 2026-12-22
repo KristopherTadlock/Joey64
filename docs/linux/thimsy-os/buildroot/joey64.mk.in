@@ -1,0 +1,57 @@
+################################################################################
+#
+# joey64
+#
+# Template: devtools/linux/pin-thimsy-os.py fills @VERSION@, @SITE@ and
+# @ACTUAL_SOURCE_*@ from a fork release and writes the real joey64.mk
+# beside a joey64.hash pinning the tarball by SHA-256. Do not copy this
+# file into thimsy-os with the placeholders still in it; the pin script
+# refuses to emit one that still has them.
+#
+# Item 15 section 2: the package downloads the fork's release tarball
+# pinned by SHA-256, as Android pins the APK (joey64-3), rather than
+# building from source (open question 3, decided). No marker file and
+# no launch flag: Joey64's own update check stays on in the image
+# (item 12 open question 3, decided); it never replaces files under
+# /usr/lib/joey64, and the image keeps the pinned version until this
+# pin moves.
+#
+################################################################################
+
+JOEY64_VERSION = @VERSION@
+JOEY64_SITE = @SITE@
+JOEY64_SOURCE = joey64-$(JOEY64_VERSION)-linux-aarch64.tar.zst
+# The fork's source archive at the tarball's commit (share/joey64/
+# SOURCE.txt in the tarball names it), so legal-info keeps the
+# corresponding source. The bundled core's source archive is attached
+# to the same release and named in SOURCE.txt separately.
+JOEY64_ACTUAL_SOURCE_TARBALL = @ACTUAL_SOURCE_TARBALL@
+JOEY64_ACTUAL_SOURCE_SITE = @ACTUAL_SOURCE_SITE@
+JOEY64_LICENSE = GPL-3.0-or-later (Joey64), GPL-2.0-or-later (mupen64plus core), GPL-2.0 with Classpath-exception-2.0 (JRE), Apache-2.0 (Compose, Kotlin, Skiko, vosk, sqlite-jdbc), MPL-2.0 (librashader), BSD-3-Clause (Skia, miniupnpc, libnatpmp), MIT and others
+JOEY64_LICENSE_FILES = share/joey64/licenses
+# Nothing is compiled; the JRE is the tarball's (open question 4,
+# decided), so no Buildroot openjdk.
+JOEY64_DEPENDENCIES =
+
+define JOEY64_INSTALL_TARGET_CMDS
+	mkdir -p $(TARGET_DIR)/usr/lib/joey64
+	$(TAR) --zstd -xf $(JOEY64_DL_DIR)/$(JOEY64_SOURCE) \
+		-C $(TARGET_DIR)/usr/lib/joey64 --strip-components=1
+	ln -sf /usr/lib/joey64/bin/joey64 $(TARGET_DIR)/usr/bin/joey64
+	$(INSTALL) -D -m 0755 $(JOEY64_PKGDIR)/first-run.sh \
+		$(TARGET_DIR)/usr/share/thimsy/joey64/first-run.sh
+	$(INSTALL) -D -m 0644 $(JOEY64_PKGDIR)/seed.sh \
+		$(TARGET_DIR)/usr/share/thimsy/joey64/seed.sh
+endef
+
+# Post-install: every ELF in the tree needs only libraries in the tree
+# or in $(TARGET_DIR) (the same rule as the fork's
+# devtools/check-linux-deps.py against share/joey64/REQUIREMENTS).
+# thimsy-os wires its own checker here; the requirement is that an
+# unmet DT_NEEDED fails the image build, not the first boot.
+define JOEY64_CHECK_DEPS
+	$(JOEY64_PKGDIR)/check-deps.sh $(TARGET_DIR)/usr/lib/joey64 $(TARGET_DIR)
+endef
+JOEY64_POST_INSTALL_TARGET_HOOKS += JOEY64_CHECK_DEPS
+
+$(eval $(generic-package))
