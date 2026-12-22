@@ -1,12 +1,7 @@
 package com.joeysretro.joey64
 
 import android.app.Activity
-import android.app.ActivityManager
-import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
 import android.graphics.PixelFormat
-import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -26,8 +21,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.joeysretro.joey64.launcher.ingame.StatsFrame
 import com.joeysretro.joey64.launcher.ingame.StatsPanel
-import java.io.File
-import java.io.RandomAccessFile
 
 /**
  * Settings › On screen › Stats over the game (approved Stats overlay mockup, 2026-11-07): a
@@ -57,7 +50,6 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
     private var added = false
     private var settings = OnScreen()
     private var lastFrames = 0; private var lastDrawn = 0; private var lastTime = 0L
-    private var lastCpu: LongArray? = null
     private val times = FloatArray(128)
 
     private fun versionName() = try { activity.packageManager.getPackageInfo(activity.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
@@ -119,7 +111,8 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
             // Kept while hidden too, so the hotkey turning the stats on shows today's speeds at once ([apply]).
             lastVps = vps; lastFps = fps; lastSpeed = speed; lastTarget = target; measured = true
             // Read every tick, shown or not: it needs the reading before, so a layout that adds CPU has it at once (B5).
-            cpuBusy = cpu()
+            lastReadings = statsSources.read(wantLoad = true, wantRam = StatsLine.Ram in settings.lines)
+            cpuBusy = lastReadings.cpuBusy
             if (added) {
                 // N64_BENCH: the dev counter as before (emulated frames, frames drawn, speed).
                 if (settings.stats == StatsMode.Off) frame = StatsFrame(
@@ -141,6 +134,11 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
     private var lastVps = 0.0; private var lastFps = 0.0; private var lastSpeed = 0.0; private var lastTarget = 0.0
     private var measured = false
     private var cpuBusy: Int? = null
+    // Item 13: the readings come through the system-service seams
+    // (ProcStats CPU/GPU, ActivityManager RAM, the battery intent).
+    private val statsSources = com.joeysretro.joey64.platform.AndroidStatsSources(activity)
+    private val powerInfo = com.joeysretro.joey64.platform.AndroidPowerInfo(activity)
+    private var lastReadings = com.joeysretro.joey64.platform.StatsReadings()
 
     /** The rows for the settings in use, from the last speeds measured and fresh readings of the rest. */
     private fun render() {
@@ -152,11 +150,13 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
         var bars: FloatArray? = null
         if (StatsLine.Graph in lines) { bars = FloatArray(span); count = NativeBridge.frameTimes(bars) }
         val summary = bars?.let { StatsText.frameSummary(it, count) }
-        val bat = if (StatsLine.Battery in lines) battery() else null to null
-        val mem = ram()
+        val bat = if (StatsLine.Battery in lines) powerInfo.battery() else null
+        val mem = lastReadings.let {
+            if (it.ramUsedGb != null && it.ramTotalGb != null) it.ramUsedGb to it.ramTotalGb else null
+        }
         val s = StatsSample(fps = fps, vps = vps, speed = speed, frameMs = summary?.first, slowestMs = summary?.second,
-            cpu = if (StatsLine.Load in lines) cpuBusy else null, gpu = if (StatsLine.Load in lines) gpu() else null,
-            battery = bat.first, heatC = bat.second, ramUsedGb = mem?.first, ramTotalGb = mem?.second,
+            cpu = if (StatsLine.Load in lines) cpuBusy else null, gpu = if (StatsLine.Load in lines) lastReadings.gpuBusy else null,
+            battery = bat?.percent, heatC = bat?.tempC, ramUsedGb = mem?.first, ramTotalGb = mem?.second,
             device = device, driver = driver, renderer = renderer, app = app,
             game = if (StatsLine.Game in lines) game() else emptyList())
         val words = com.joeysretro.joey64.launcher.text.ContextWords(activity)
@@ -180,37 +180,4 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
         )
     }
 
-    // ---- readings ---------------------------------------------------------------------------
-
-    private fun cpu(): Int? {
-        val line = try { RandomAccessFile("/proc/stat", "r").use { it.readLine() } } catch (e: Exception) { null }
-        val cur = StatsText.parseCpuLine(line) ?: return null
-        val busy = lastCpu?.let { StatsText.cpuBusy(it, cur) }
-        lastCpu = cur
-        return busy
-    }
-
-    /** Adreno (kgsl, read on the Thor); the Mali path is the common one, not checked on a device yet. */
-    private fun gpu(): Int? = GPU_FILES.firstNotNullOfOrNull { f ->
-        try { if (File(f).canRead()) StatsText.parsePercent(File(f).readText()) else null } catch (e: Exception) { null }
-    }
-
-    private fun battery(): Pair<Int?, Double?> {
-        val i: Intent = activity.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null to null
-        val level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1); val scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
-        val temp = i.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
-        return (if (level >= 0 && scale > 0) level * 100 / scale else null) to (if (temp != Int.MIN_VALUE) temp / 10.0 else null)
-    }
-
-    private fun ram(): Pair<Double, Double>? {
-        if (StatsLine.Ram !in settings.lines) return null
-        val am = activity.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        val mi = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
-        val gb = 1024.0 * 1024 * 1024
-        return (mi.totalMem - mi.availMem) / gb to mi.totalMem / gb
-    }
-
-    private companion object {
-        val GPU_FILES = listOf("/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage", "/sys/kernel/gpu/gpu_busy")
-    }
 }

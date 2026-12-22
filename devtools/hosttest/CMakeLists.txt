@@ -88,3 +88,8 @@ add_test(NAME play_effect_test COMMAND play_effect_test
          ${CMAKE_CURRENT_SOURCE_DIR}/fixtures
          ${CMAKE_CURRENT_SOURCE_DIR}/../../app/src/main/res/raw/unlock_chime.wav)
 set_tests_properties(play_effect_test PROPERTIES ENVIRONMENT "SDL_AUDIODRIVER=dummy")
+
+# Item 13 section 6: thermal zones -> status mapping.
+add_executable(thermal_zones_test thermal_zones_test.cpp ${CPP}/thermal_zones.cpp)
+target_include_directories(thermal_zones_test PRIVATE ${CPP})
+add_test(NAME thermal_zones_test COMMAND thermal_zones_test)

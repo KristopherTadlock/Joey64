@@ -2,7 +2,6 @@ package com.joeysretro.joey64.launcher.theme
 
 import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.Str
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
@@ -68,11 +67,23 @@ object JoeyTheme {
         @Composable @ReadOnlyComposable get() = LocalJoeySpacing.current
 }
 
+/**
+ * Item 13 section 8: Match system's dark answer. Android provides
+ * isSystemInDarkTheme() (the expect actual below, so nothing changes
+ * there); Linux provides Dark, as a KMS shell has no system theme.
+ * ScreenHost may override it from JoeyPlatform.system.theme.
+ */
+val LocalSystemTheme = staticCompositionLocalOf<Boolean?> { null }
+
+/** The platform's own Match-system answer when no provider overrides it. */
+@Composable
+expect fun platformSystemDark(): Boolean
+
 @Composable
 fun isDark(choice: ThemeChoice): Boolean = when (choice) {
     ThemeChoice.Dark -> true
     ThemeChoice.Light -> false
-    ThemeChoice.MatchSystem -> isSystemInDarkTheme()
+    ThemeChoice.MatchSystem -> LocalSystemTheme.current ?: platformSystemDark()
 }
 
 /**

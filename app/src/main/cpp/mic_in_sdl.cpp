@@ -21,6 +21,10 @@ bool micOpen(int wantRate, int /*preset*/, void (*frames)(const int16_t*, int), 
         LOGW("VRU: SDL audio init failed: %s", SDL_GetError());
         return false;
     }
+    if (SDL_GetNumAudioDevices(1) <= 0) {
+        LOGW("VRU: no capture device, so nothing is heard");
+        return false;
+    }
     SDL_AudioSpec want{}, have{};
     want.freq = wantRate;
     want.format = AUDIO_S16SYS;

@@ -3166,6 +3166,10 @@
     <string name="ingame_mic_pikachu">Pikachu can\'t hear you</string>
     <string name="ingame_mic_game">The game can\'t hear you</string>
     <string name="ingame_mic_allow">Allow it in Android\'s settings › Apps › Joey64 › Permissions</string>
+    <!-- Linux has no permission to grant: the device simply has no microphone (item 13). -->
+    <string name="ingame_mic_none_label">No microphone</string>
+    <string name="ingame_mic_none_pikachu">Pikachu can\'t hear you: this device has no microphone.</string>
+    <string name="ingame_mic_none_game">The game can\'t hear you: this device has no microphone.</string>
 
     <!-- In game: texture packs at game start. -->
     <string name="ingame_texpack_label">Texture pack</string>

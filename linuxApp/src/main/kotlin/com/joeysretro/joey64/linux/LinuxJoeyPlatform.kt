@@ -17,8 +17,8 @@ import java.io.File
 /**
  * Item 6 section 4.5: Linux's JoeyPlatform, built by :linuxApp from item
  * 4's actuals. The caps' touchscreen and device motor come from item 5's
- * device list ([connectedPads]); tv and screenTurn stay false until
- * item 13's docked-display signal.
+ * device list ([connectedPads]); tv and screenTurn come from item 13's
+ * display state, decided at shell start.
  */
 class LinuxJoeyPlatform(
     connectedPads: com.joeysretro.joey64.controls.ConnectedPads =
@@ -39,6 +39,12 @@ class LinuxJoeyPlatform(
                     touchscreen = devices.any {
                         it.deviceClass == com.joeysretro.joey64.controls.PadClass.TOUCHSCREEN },
                     deviceMotor = devices.any { it.vibrator && !it.external },
+                    // Item 13 sections 9-10: docked is TV; the internal
+                    // panel can turn, an external display cannot.
+                    tv = com.joeysretro.joey64.linux.system.LinuxSystem.display.external,
+                    screenTurn = com.joeysretro.joey64.linux.system.LinuxSystem.display.let {
+                        it.canTurn && !it.external
+                    },
                     // Item 11 section 4: probed once per process (the
                     // launcher probes before the first game).
                     video = com.joeysretro.joey64.linux.video.LinuxVideoCaps.caps(dirs, kv("device")))
@@ -53,11 +59,25 @@ class LinuxJoeyPlatform(
                 error("unreachable")
             }
         }
-    /** Item 7/11/12: device, picker, video and the online ports are real; voice is item 13's. */
+    /** Item 13: the system services, built by the shell at start. */
+    override val system: com.joeysretro.joey64.platform.SystemServices?
+        get() = LinuxSystemServicesHolder.services
+
+    /** Item 13 section 7: Linux's language actual (POSIX Match system). */
+    override val language: com.joeysretro.joey64.launcher.ports.AppLanguageService =
+        LinuxSystemServicesHolder.language(this)
+
+    /** Item 7/11/12/13: device, picker, video, online and voice ports are real. */
     override val libraryDb: com.joeysretro.joey64.launcher.data.LibraryDb
         get() = LinuxLibraryDb.get()
     override val ports: LibraryPorts = LibraryPorts(
         network = LinuxOnline.env().network,
+        // Item 13 section 2: the shared speech models/popups.
+        voice = com.joeysretro.joey64.voice.SharedVoice(dirs.files, build.debug),
+        // Item 13 section 7: after a language pick the rebuilt scene
+        // opens on Settings, as Android's recreate does.
+        reopenSettings = { (language as? com.joeysretro.joey64.linux.system.LinuxAppLanguage)
+            ?.rules?.takeReopen() ?: false },
         device = DeviceInfoLinux,
         pickerStarts = PickerStartsLinux { StorageRoots.roots(dataFolder = null) },
         paksLabel = { name -> com.joeysretro.joey64.launcher.screens.paksLabel(this, name) },

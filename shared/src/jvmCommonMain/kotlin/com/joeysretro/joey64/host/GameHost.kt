@@ -65,6 +65,12 @@ interface GameHost {
     fun corePrepareSkip()
     fun swapchainFails(): Int
     fun vruMicAsks(): Int
+    /** Item 13: capture-device open failures (Linux's "No microphone" pop-up). */
+    fun vruMicFailed(): Int = 0
+    /** Item 13 section 6: hottest thermal zone in Celsius (Linux; NaN unknown/Android). */
+    fun thermalHottestC(): Double = Double.NaN
+    /** Thermal status on AThermal's scale, -1 unknown. */
+    fun thermalStatus(): Int = -1
     fun setOption(key: String, value: String)
     fun setOptionsLive(keys: Array<String>, values: Array<String>)
     fun addCheat(code: String)

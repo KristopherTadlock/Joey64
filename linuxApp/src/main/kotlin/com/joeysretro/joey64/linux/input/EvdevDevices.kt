@@ -36,7 +36,7 @@ class EvdevDevices(
         fun pointer(e: PointerEvent) {}
         /** Volume/power/home/sleep keys: delivered, item 13 acts on them. */
         fun systemKey(e: PadKeyEvent) {}
-        /** EV_SW switches (lid): delivered, item 13 acts on them. */
+        /** EV_SW switches (lid): item 13 turns them into ScreenOff/ScreenOn. */
         fun switch(device: Int, code: Int, value: Int) {}
     }
 
@@ -343,7 +343,8 @@ class EvdevDevices(
     companion object {
         private const val TAG = "Joey64Input"
         private val TRIGGER_AXES = setOf(PadAxis.LTRIGGER, PadAxis.RTRIGGER, PadAxis.GAS, PadAxis.BRAKE)
-        // Volume/power/sleep/home are system keys even on a merged pad node (item 13 acts).
-        private val SYSTEM_CODES = setOf(3, 24, 25, 26, 164, 223, 224)
+        // Volume/power/sleep/home/brightness are system keys even on a
+        // merged pad node (item 13 acts; Android codes, brightness 220/221).
+        private val SYSTEM_CODES = setOf(3, 24, 25, 26, 164, 220, 221, 223, 224)
     }
 }

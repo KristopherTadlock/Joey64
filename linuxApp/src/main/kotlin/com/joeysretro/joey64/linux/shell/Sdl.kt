@@ -94,6 +94,24 @@ object Sdl {
 
     /** Teardown in design section 9's order: context, window, SDL_Quit. */
     external fun close()
+
+    /**
+     * Item 13 section 9: the DRM connector driving the drawable
+     * ("HDMI-A-1", "eDP-1"), or null when it cannot be told.
+     */
+    external fun displayConnector(width: Int, height: Int): String?
+
+    /**
+     * Item 13 section 5, opt-in only (JOEY64_SYSTEM_KEYS=joey64): step the
+     * ALSA Master by [deltaPercent] of its range; new percent, or -1.
+     */
+    external fun alsaStepVolume(deltaPercent: Int): Int
+
+    /** Item 13 section 4: start logind's PrepareForSleep watch (sd-bus). */
+    external fun prepareForSleepStart(): Boolean
+
+    /** -1 unavailable, 0 no event, 1 about to sleep, 2 resumed. */
+    external fun prepareForSleepPoll(): Int
 }
 
 object EventKind {

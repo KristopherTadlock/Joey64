@@ -29,23 +29,20 @@ import java.util.Locale
  */
 object AppLanguage {
     private val ENGLISH: Locale = Locale.ENGLISH
-    private const val PREFS = "language"
-    private const val KEY = "tag"
-    private const val REOPEN = "reopen_settings"
+
+    // Item 13 section 7: the rules are shared (LanguageRules); this object
+    // keeps only LocaleManager, the configuration overrides, recreate()
+    // and its resources cache.
+    private fun rules(context: Context) = LanguageRules(available()) { context.kv(LanguageRules.PREFS) }
 
     /** The translations in this build (values-xx folders with lang_translated true), as language tags. */
     fun available(): List<String> = com.joeysretro.joey64.BuildConfig.TRANSLATIONS.split(',').filter { it.isNotEmpty() }
 
     /** The Language setting's choices: Match system (""), English, then each translation. */
-    fun choices(): List<String> = listOf("", "en") + available()
+    fun choices(): List<String> = LanguageRules(available()) { error("no store") }.choices()
 
     /** A language's name written in itself; "" is the caller's own Match system words. */
-    fun name(tag: String): String = when (tag) {
-        "en" -> "English"
-        "zh-CN" -> "简体中文"
-        "zh-TW" -> "繁體中文"
-        else -> Locale.forLanguageTag(tag).let { l -> l.getDisplayName(l).replaceFirstChar { it.titlecase(l) } }
-    }
+    fun name(tag: String): String = LanguageRules.languageNameOf(tag)
 
     /** The language picked in Settings, "" for Match system. */
     fun chosen(context: Context): String {
@@ -53,7 +50,7 @@ object AppLanguage {
             val list = context.getSystemService(LocaleManager::class.java)?.applicationLocales ?: return ""
             return if (list.isEmpty) "" else list[0].toLanguageTag()
         }
-        return context.kv(PREFS).getString(KEY, "") ?: ""
+        return rules(context).storedTag()
     }
 
     /**
@@ -61,7 +58,7 @@ object AppLanguage {
      * recreated here (the game screen and other screens take it when they next open).
      */
     fun choose(activity: Activity, tag: String) {
-        activity.kv(PREFS).edit().putString(KEY, tag).putBoolean(REOPEN, true).commit()
+        rules(activity).storeChoice(tag)
         cache = null
         if (Build.VERSION.SDK_INT >= 33) {
             activity.getSystemService(LocaleManager::class.java)?.applicationLocales =
@@ -75,35 +72,27 @@ object AppLanguage {
      * restart that follows a restore. A tag this build has no translation for is left alone.
      */
     fun restore(context: Context, tag: String) {
-        if (tag.isNotEmpty() && tag != "en" && tag !in available()) return
-        if (tag == chosen(context)) return
-        context.kv(PREFS).edit().putString(KEY, tag).commit()
+        rules(context).restoreTag(tag, chosen(context)) ?: return
         cache = null
         if (Build.VERSION.SDK_INT >= 33) context.getSystemService(LocaleManager::class.java)?.applicationLocales =
             if (tag.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
     }
 
     /** True once after [choose]: the launcher that starts again in the new language opens on Settings, where it was. */
-    fun takeReopen(context: Context): Boolean {
-        val p = context.kv(PREFS)
-        if (!p.getBoolean(REOPEN, false)) return false
-        p.edit().putBoolean(REOPEN, false).apply()
-        return true
-    }
+    fun takeReopen(context: Context): Boolean = rules(context).takeReopen()
 
     /** Before Android 13: the picked language's locale, when it's English or a translation this build has. */
     private fun pickedOld(base: Context): Locale? {
         if (Build.VERSION.SDK_INT >= 33) return null
-        val tag = base.kv(PREFS).getString(KEY, "") ?: ""
+        val tag = rules(base).storedTag()
         return if (tag == "en" || tag in available()) Locale.forLanguageTag(tag) else null
     }
 
     /** True when [res] (resolved for [conf]) has no translation for the language in use, which isn't English. */
     fun needsEnglish(conf: Configuration, res: Resources): Boolean {
         val loc = conf.locales.takeIf { !it.isEmpty }?.get(0) ?: return false
-        if (loc.language == "en") return false
-        if (loc.country == "XA" || loc.country == "XB") return false
-        return !res.getBoolean(R.bool.lang_translated)
+        return LanguageRules(available()) { error("no store") }
+            .needsEnglish(loc.language, loc.country, res.getBoolean(R.bool.lang_translated))
     }
 
     /** An override that only sets the locale (every other field left undefined, so it follows the device). */
@@ -130,13 +119,11 @@ object AppLanguage {
         val device = base.resources.configuration.locales.toLanguageTags()
         val used = activity.resources.configuration.locales.toLanguageTags()
         val english = needsEnglish(base.resources.configuration, base.resources)
-        val picked = chosen(base).ifEmpty { "match system" }
         val sample = if (com.joeysretro.joey64.BuildConfig.DEBUG)
             ", sample \"" + activity.resources.pluralText(Plurals.ra_pop_points, 21, 21) + "\"" +
                 (if (english) " (device rules: \"" + base.resources.pluralText(Plurals.ra_pop_points, 21, 21) + "\")" else "")
         else ""
-        return "language: $device, setting $picked, text in $used" +
-            (if (english) " (no translation: English plurals and digits)" else "") + sample
+        return rules(base).logLine(device, chosen(base), used, english, sample)
     }
 
     @Volatile private var cache: Triple<LocaleList, LocaleList, Resources>? = null

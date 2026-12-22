@@ -3024,8 +3024,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // downloaded (voice/SpeechModels.kt); vru.cpp reads it the first time the game listens. --es env N64_VRU_MODEL wins.
         if (devString("env")?.contains("N64_VRU_MODEL=") != true) {
             val speech = com.joeysretro.joey64.voice.SpeechModels.forCode(code)
-            if (speech != null && com.joeysretro.joey64.voice.SpeechModels.ready(this, speech)) {
-                android.system.Os.setenv("N64_VRU_MODEL", com.joeysretro.joey64.voice.SpeechModels.dir(this, speech).path, true)
+            if (speech != null && com.joeysretro.joey64.voice.SpeechModels.ready(filesDir, speech)) {
+                android.system.Os.setenv("N64_VRU_MODEL", com.joeysretro.joey64.voice.SpeechModels.dir(filesDir, speech).path, true)
                 JLog.i(TAG, "voice: ${speech.name} speech model")
             } else {
                 android.system.Os.unsetenv("N64_VRU_MODEL")

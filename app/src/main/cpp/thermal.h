@@ -13,12 +13,16 @@
 namespace Thermal {
 // Reads status and headroom (at most once a second, the platform's limit) and updates the governor.
 void update();
-// ", thermal <status>, headroom <h>[, ff <n>x]" for the stats line; "" when the API is missing.
+// ", thermal <status>, headroom <h>[, ff <n>x]" (Android) or ", thermal <status>, <C> C" (Linux zones)
+// for the stats line; "" when unmeasured.
 std::string text();
 // Fast-forward speed to use now: 4 unless the governor has lowered it.
 int fastForwardSpeed();
 // The last readings (-1 / NaN when unknown) and how many times the governor lowered the speed (Send reports).
 int status();
 float headroom();
+// Item 13 section 6: the hottest thermal zone in Celsius on Linux (NaN on
+// Android / when unmeasured), for the Kotlin ThermalInfo actual.
+double hottestC();
 int governorDrops();
 }

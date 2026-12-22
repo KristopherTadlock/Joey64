@@ -78,6 +78,8 @@ interface JoeyPlatform {
     val installedAt: Long get() = 0L
     /** A short system toast (Android Toast; Linux: the shell's toast, item 13 — silent until then). */
     fun toast(text: String) {}
+    /** Item 13: battery/thermal/stats/network/keep-awake/events/displays/theme/mic; null keeps platform defaults. */
+    val system: com.joeysretro.joey64.platform.SystemServices? get() = null
 }
 
 /** A [JoeyPlatform] over item 4's installed [PlatformParts]; the parts both shells already build. */
@@ -86,7 +88,8 @@ open class PartsJoeyPlatform(
     override val words: Words,
     private val kvFactory: (String) -> KeyValueStore,
     override val games: GameStarter = NoGameStarter,
-    open override val ports: LibraryPorts = LibraryPorts(device = FixedDeviceInfo("Linux handheld")),
+    open override val ports: LibraryPorts = LibraryPorts(device = FixedDeviceInfo("Linux handheld"),
+        voice = com.joeysretro.joey64.voice.SharedVoice(parts.dirs.files, parts.buildInfo.debug)),
     capsFlow: StateFlow<PlatformCaps>? = null,
     override val connectedPads: ConnectedPads = ConnectedPads(),
 ) : JoeyPlatform {
@@ -98,7 +101,7 @@ open class PartsJoeyPlatform(
     }
     override val capsFlow: StateFlow<PlatformCaps> get() = capsOverride ?: ownCaps
     private val capsOverride: StateFlow<PlatformCaps>? = capsFlow
-    override val language: AppLanguageService by lazy { StoredLanguage(kvFactory, parts.buildInfo.translations) }
+    open override val language: AppLanguageService by lazy { StoredLanguage(kvFactory, parts.buildInfo.translations) }
     override val licences: List<OssEntry> = emptyList()
     override val padRules: PadRules by lazy { PadRules({ connectedPads.devices.value }) }
     override val dirs: AppDirs get() = parts.dirs

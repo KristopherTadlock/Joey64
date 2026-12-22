@@ -202,6 +202,15 @@ object NativeBridge : com.joeysretro.joey64.host.GameHost {
     /** Times the game turned the Voice Recognition Unit's microphone on this play (vru.cpp). */
     override external fun vruMicAsks(): Int
 
+    /** Times opening the capture device failed this play (item 13: no microphone). */
+    override external fun vruMicFailed(): Int
+
+    /** Hottest thermal zone in Celsius (item 13 section 6; NaN on Android/unknown). */
+    override external fun thermalHottestC(): Double
+
+    /** Thermal status on AThermal's scale (item 13 section 6), -1 unknown. */
+    override external fun thermalStatus(): Int
+
     /** Before loadGame: override a core option (M3's profile DB will call this). */
     override external fun setOption(key: String, value: String)
 

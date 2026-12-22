@@ -36,6 +36,7 @@ class AndroidJoeyPlatform(
     override val capsFlow: kotlinx.coroutines.flow.StateFlow<PlatformCaps>
         get() { ownCaps.value = androidPlatformCaps(context); return ownCaps }
     override val language = AndroidLanguage(context)
+    override val system = androidSystemServices(context)
     override val licences get() = OSS_ENTRIES
     override val padRules: com.joeysretro.joey64.controls.PadRules by lazy {
         com.joeysretro.joey64.controls.PadRules(

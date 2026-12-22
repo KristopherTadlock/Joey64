@@ -2,7 +2,6 @@ package com.joeysretro.joey64.launcher.ports
 
 import com.joeysretro.joey64.StrId
 import com.joeysretro.joey64.platform.KeyValueStore
-import java.util.Locale
 
 /**
  * Item 8 section 5: the seams Settings defines and later items fill.
@@ -24,32 +23,33 @@ interface AppLanguageService {
     fun name(tag: String): String = languageName(tag)
 }
 
-/** A language's name in itself, as AppLanguage.name has always given it. */
-fun languageName(tag: String): String = when (tag) {
-    "en" -> "English"
-    "zh-CN" -> "简体中文"
-    "zh-TW" -> "繁體中文"
-    else -> Locale.forLanguageTag(tag).let { l -> l.getDisplayName(l).replaceFirstChar { it.titlecase(l) } }
-}
+/** A language's name in itself (LanguageRules, item 13 section 7). */
+fun languageName(tag: String): String =
+    com.joeysretro.joey64.launcher.text.LanguageRules.languageNameOf(tag)
 
 /**
- * Linux until item 13: the tag is stored in the `language` prefs under
- * `tag` (the same file and key Android uses below API 33), taking effect
- * at the next start.
+ * The stored-language service over [LanguageRules] (item 13 section 7):
+ * the tag lives in the `language` prefs under `tag` (the same file and key
+ * Android uses below API 33). [onApply] is the platform's apply step
+ * (Linux: Locale.setDefault + scene rebuild); without one the choice takes
+ * effect at the next start.
  */
-class StoredLanguage(
-    private val kv: (String) -> KeyValueStore,
-    private val translations: List<String>,
+open class StoredLanguage(
+    kv: (String) -> KeyValueStore,
+    translations: List<String>,
+    private val onApply: (String) -> Unit = {},
 ) : AppLanguageService {
-    override fun choices(): List<String> = listOf("", "en") + translations
-    override fun chosen(): String = kv("language").getString("tag", "") ?: ""
+    val rules = com.joeysretro.joey64.launcher.text.LanguageRules(translations) {
+        kv(com.joeysretro.joey64.launcher.text.LanguageRules.PREFS)
+    }
+    override fun choices(): List<String> = rules.choices()
+    override fun chosen(): String = rules.storedTag()
     override fun choose(tag: String) {
-        kv("language").edit().putString("tag", tag).putBoolean("reopen_settings", true).commit()
+        rules.storeChoice(tag)
+        onApply(tag)
     }
     override fun restore(tag: String) {
-        if (tag.isNotEmpty() && tag != "en" && tag !in translations) return
-        if (tag == chosen()) return
-        kv("language").edit().putString("tag", tag).commit()
+        rules.restoreTag(tag, chosen())?.let(onApply)
     }
 }
 

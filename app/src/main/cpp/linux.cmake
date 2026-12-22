@@ -22,6 +22,7 @@ add_library(joey64host SHARED
     gpu_clock_pin.cpp
     gpu_counters.cpp
     thermal.cpp
+    thermal_zones.cpp
     joeylog.cpp
     vk_context.cpp
     vk_post.cpp
@@ -44,8 +45,9 @@ add_library(joey64host SHARED
     mic_in_sdl.cpp
     host_platform_linux.cpp
     host_glibc_compat.cpp)
-# perf_hint/thermal/gpu_clock_pin/gpu_counters build unchanged: their dlopen("libandroid.so") or
-# open("/dev/kgsl-3d0") fails on Linux and each already does nothing then.
+# perf_hint/gpu_clock_pin/gpu_counters build unchanged: their dlopen("libandroid.so") or
+# open("/dev/kgsl-3d0") fails on Linux and each already does nothing then. Thermal reads the
+# kernel zones on Linux (item 13 section 6, thermal_zones.cpp).
 
 # JNI headers from the build JDK (headers only, no libjvm link).
 if(NOT JOEY64_JNI_INCLUDE)

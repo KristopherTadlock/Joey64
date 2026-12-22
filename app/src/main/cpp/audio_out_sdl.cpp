@@ -27,8 +27,9 @@ public:
         want.freq = 48000;   // asked; the device's answer is the rate, as AAudio's native rate is
         want.format = AUDIO_F32SYS;
         want.channels = 2;
-        // Starting values, measured on the ARC in device check 4: Low 256, Auto/Safe 512.
-        want.samples = out_.latencyMode() == 1 ? 256 : 512;
+        // Item 13 section 1 starting values (device check 2 measures
+        // underruns per mode on the ARC): Low 256, Auto 512, Safe 1024.
+        want.samples = out_.latencyMode() == 1 ? 256 : out_.latencyMode() == 2 ? 1024 : 512;
         want.callback = &SdlBackend::cb;
         want.userdata = this;
         dev_ = SDL_OpenAudioDevice(nullptr, 0, &want, &have, SDL_AUDIO_ALLOW_FREQUENCY_CHANGE);

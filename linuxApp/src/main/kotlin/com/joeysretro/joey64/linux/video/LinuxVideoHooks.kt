@@ -41,16 +41,31 @@ class LinuxVideoHooks(private val platform: () -> JoeyPlatform) : VideoHooks {
             .apply { isDaemon = true; start() }
     }
 
-    /** Library rotation (section 12): item 3's shell rotation reads this. */
+    /**
+     * Library rotation (item 11 section 12, item 13 section 10): Which way
+     * Landscape/Portrait is itself; Auto (and the library following the
+     * device) reads the IIO accelerometer where present, else Landscape.
+     * An external display never turns. Main applies this at shell start.
+     */
     override fun libraryOrientation(): Int {
+        val display = com.joeysretro.joey64.linux.system.LinuxSystem.display
+        if (display.external || !display.canTurn) return 0
         val p = platform()
         val store = VideoStore(File(p.dirs.files, "video"), preservePlatformOwned = true)
-        val turn = ScreenTurn.library(store.all())
-        return ScreenTurn.linuxRotation(turn)
+        return when (ScreenTurn.library(store.all())) {
+            ScreenTurn.Turn.PORTRAIT -> ScreenTurn.PORTRAIT_DEGREES
+            ScreenTurn.Turn.LANDSCAPE -> 0
+            ScreenTurn.Turn.FREE, ScreenTurn.Turn.UNSPECIFIED ->
+                if (com.joeysretro.joey64.linux.system.IioAccelerometer().portrait())
+                    ScreenTurn.PORTRAIT_DEGREES else 0
+        }
     }
 
     override fun applyLibraryTurn() {
-        JLog.i(TAG, "library turn: ${libraryOrientation()} degrees (item 3 applies it)")
+        // The shell's display geometry is decided at start (item 13 open
+        // question 4's rule for displays); a Which-way change applies at
+        // the next launcher start.
+        JLog.i(TAG, "library turn: ${libraryOrientation()} degrees at next launcher start")
     }
 
     /** The library import step's warm-up kick (blocks: called off the main thread). */

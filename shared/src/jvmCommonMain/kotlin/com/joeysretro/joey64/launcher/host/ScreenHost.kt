@@ -194,6 +194,10 @@ fun ScreenHost(
         LocalTextEntry provides textEntry,
         LocalPickerHost provides pickerHost,
         LocalWords provides platform.words,
+        // Item 13 section 8: Match system from the platform's SystemTheme
+        // (null: the platform default — Android's isSystemInDarkTheme, Dark on Linux).
+        com.joeysretro.joey64.launcher.theme.LocalSystemTheme provides
+            platform.system?.theme?.isDark(),
     ) {
         val withLifecycle: @Composable () -> Unit = {
             if (lifecycleOwner != null) {

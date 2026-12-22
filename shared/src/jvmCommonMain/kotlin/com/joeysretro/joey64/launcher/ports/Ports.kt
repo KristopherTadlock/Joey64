@@ -202,7 +202,7 @@ interface Netplay {
 
 object NetplayUnavailable : Netplay
 
-/** The VRU speech model (item 13 on Linux): no VRU support, so a VRU game starts without the model ask. */
+/** The VRU speech model (item 13): SharedVoice over the shared SpeechModels, both platforms. */
 interface Voice {
     /** One model, mirroring SpeechModels.Model. */
     data class Model(val lang: String, val name: String, val file: String, val md5: String?, val bytes: Long,
@@ -226,7 +226,6 @@ interface Voice {
     fun remove(m: Model) {}
 }
 
-object VoiceUnavailable : Voice
 
 /** State requests (item 12 on Linux): nothing asked. Types mirror StateRequests'. */
 interface StateRequestsPort {
@@ -366,7 +365,7 @@ class LibraryPorts(
     val pickerStarts: PickerStarts = PickerStartsUnavailable,
     val achievements: Achievements = AchievementsUnavailable,
     val netplay: Netplay = NetplayUnavailable,
-    val voice: Voice = VoiceUnavailable,
+    val voice: Voice,
     val stateRequests: StateRequestsPort = StateRequestsUnavailable,
     val reports: ReportsPort = ReportsUnavailable,
     val cheatDownloads: CheatDownloads = CheatDownloadsUnavailable,
@@ -401,9 +400,7 @@ class LibraryPorts(
 ) {
     companion object {
         /** The Linux stand-ins still in place, by name: an item that lands its actual deletes one (and this list shrinks). */
-        val UNAVAILABLE = listOf(
-            "VoiceUnavailable",
-        )
+        val UNAVAILABLE = emptyList<String>()
     }
 }
 
