@@ -115,6 +115,9 @@ enum class VideoKey(val key: String, private val base: String) {
         /** A Frame pacing value with Auto resolved. */
         fun pacing(value: String): String = if (value == "auto") pacingAuto else value
         fun of(key: String) = entries.firstOrNull { it.key == key }
+        /** Per-platform values (D7, item 11 section 5): Android's driver pick. Linux never writes
+         *  it; a Linux edit, Reset or Copy keeps the entry it did not set, verbatim. */
+        val PLATFORM_OWNED = setOf(Driver)
         /** The rows the N64 video filters' Look preset sets. */
         val LOOK_KEYS = listOf(ViAa, ViBilinear, DitherFilter, Divot, GammaDither)
         /** Rows that only do something when the game is drawn above Native (1x). */
@@ -393,7 +396,11 @@ data class VideoApply(
  * (only the keys changed for that game). Both the launcher and the game screen read it. Written
  * whole (`.part`, then renamed), as Controls is.
  */
-class VideoStore(private val dir: File) {
+class VideoStore(private val dir: File,
+                 /** Linux (item 11 section 5): [VideoKey.PLATFORM_OWNED] entries already in a file
+                  *  survive every save verbatim (including legacy driver ids `canonical` would map),
+                  *  and a save never writes one of its own. Android writes its driver pick as before. */
+                 private val preservePlatformOwned: Boolean = false) {
 
     private val allFile = File(dir, "all.json")
     private val games = File(dir, "games")
@@ -401,8 +408,24 @@ class VideoStore(private val dir: File) {
     fun all(): Map<VideoKey, String> = read(allFile) ?: emptyMap()
     fun saveAll(m: Map<VideoKey, String>) = write(allFile, m)
     fun game(saveName: String): Map<VideoKey, String>? = read(gameFile(saveName))
-    fun saveGame(saveName: String, m: Map<VideoKey, String>) { if (m.isEmpty()) removeGame(saveName) else write(gameFile(saveName), m) }
-    fun removeGame(saveName: String) { gameFile(saveName).delete() }
+    fun saveGame(saveName: String, m: Map<VideoKey, String>) {
+        val kept = if (preservePlatformOwned) rawPlatformOwned(gameFile(saveName)) else emptyMap()
+        if (m.isEmpty() && kept.isEmpty()) removeGame(saveName) else write(gameFile(saveName), m)
+    }
+    fun removeGame(saveName: String) {
+        // A Linux Reset keeps the platform-owned entry it did not set (section 5).
+        val kept = if (preservePlatformOwned) rawPlatformOwned(gameFile(saveName)) else emptyMap()
+        if (kept.isEmpty()) gameFile(saveName).delete() else write(gameFile(saveName), emptyMap())
+    }
+
+    /** The platform-owned entries in [f] exactly as written (no canonicalisation). */
+    private fun rawPlatformOwned(f: File): Map<VideoKey, String> {
+        if (!f.isFile) return emptyMap()
+        return try {
+            val o = JSONObject(f.readText())
+            VideoKey.PLATFORM_OWNED.mapNotNull { k -> o.optString(k.key).takeIf { it.isNotEmpty() }?.let { k to it } }.toMap()
+        } catch (e: Exception) { emptyMap() }
+    }
     fun gamesWithOwn(): List<String> = games.listFiles { f -> f.isFile && f.name.endsWith(".json") }
         ?.map { it.name.removeSuffix(".json") }?.sorted() ?: emptyList()
     fun forGame(saveName: String?): VideoSettings = VideoSettings.resolve(all(), saveName?.takeIf { it.isNotEmpty() }?.let { game(it) })
@@ -415,10 +438,13 @@ class VideoStore(private val dir: File) {
     }
 
     private fun write(f: File, m: Map<VideoKey, String>) {
+        // Linux never writes a platform-owned value: the file's own entry (read
+        // raw, before the overwrite) is the one that stays.
+        val out = if (preservePlatformOwned) m.filterKeys { it !in VideoKey.PLATFORM_OWNED } + rawPlatformOwned(f) else m
         try {
             f.parentFile?.mkdirs()
             val part = File(f.parentFile, f.name + ".part")
-            part.writeText(VideoSettings.toJson(m).toString(1))
+            part.writeText(VideoSettings.toJson(out).toString(1))
             if (!part.renameTo(f)) { f.delete(); if (!part.renameTo(f)) throw java.io.IOException("can't rename ${part.name}") }
         } catch (e: Exception) {
             JLog.e(TAG, "can't write ${f.name}: $e")
@@ -427,3 +453,8 @@ class VideoStore(private val dir: File) {
 
     private companion object { const val TAG = "Joey64Video" }
 }
+
+/** The store for [platform]: on Linux it preserves Android's platform-owned entries (section 5). */
+fun VideoStore(platform: com.joeysretro.joey64.launcher.host.JoeyPlatform): VideoStore =
+    VideoStore(File(platform.dirs.files, "video"),
+        preservePlatformOwned = platform.caps.kind == com.joeysretro.joey64.platform.PlatformKind.Linux)

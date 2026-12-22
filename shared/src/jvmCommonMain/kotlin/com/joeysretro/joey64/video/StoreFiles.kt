@@ -27,7 +27,7 @@ object StoreFiles {
         return saved
     }
 
-    internal fun selectFolder(target: String, held: () -> Boolean, take: () -> Unit,
+    fun selectFolder(target: String, held: () -> Boolean, take: () -> Unit,
                              save: () -> Unit, selected: () -> String?, onAcquired: () -> Unit = {}): Boolean {
         try {
             if (!held()) {
@@ -70,7 +70,7 @@ object StoreFiles {
 
 // A failed refresh must leave the last offline copy playable. Finish relinking
 // before publishing and close the provider stream before committing the new file.
-internal fun copyPickedAsset(out: File, rel: String, prepare: (File) -> Unit = {},
+fun copyPickedAsset(out: File, rel: String, prepare: (File) -> Unit = {},
                              open: () -> java.io.InputStream?): Boolean {
     return try {
         val parent = requireNotNull(out.parentFile)

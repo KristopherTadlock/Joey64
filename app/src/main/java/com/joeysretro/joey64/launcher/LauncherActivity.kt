@@ -4,6 +4,7 @@ import com.joeysretro.joey64.states.commitAllLater
 import com.joeysretro.joey64.launcher.components.PlatformBackHandler
 
 import com.joeysretro.joey64.platform.kv
+import com.joeysretro.joey64.video.toActivityInfo
 
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Str
@@ -229,7 +230,7 @@ class LauncherActivity : ComponentActivity() {
     // goes on, and PNG packs still to convert start (a pack that waited for room is tried again).
     /** Screen orientation's Use it for (orient mockup 2026-12-07): the library held one way, or turning with the device. */
     fun applyTurn() {
-        requestedOrientation = com.joeysretro.joey64.video.ScreenTurn.library(com.joeysretro.joey64.video.VideoStore(java.io.File(filesDir, "video")).all())
+        requestedOrientation = com.joeysretro.joey64.video.ScreenTurn.library(com.joeysretro.joey64.video.VideoStore(java.io.File(filesDir, "video")).all()).let { it.toActivityInfo() }
     }
 
     override fun onResume() {

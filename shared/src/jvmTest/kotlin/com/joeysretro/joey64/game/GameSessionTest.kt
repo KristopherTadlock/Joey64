@@ -205,7 +205,7 @@ class SessionTest {
     @Test fun failedLoadCoreClosesFailed() {
         val h = Harness(); h.loadCoreOk = false
         h.session.begin()
-        assertEquals(listOf(SessionEnd.Failed("load")), h.ends)
+        assertEquals(listOf<SessionEnd>(SessionEnd.Failed("load")), h.ends)
     }
 
     @Test fun quitRulesAndEnd() {
@@ -217,7 +217,7 @@ class SessionTest {
         val h = Harness()
         h.session.begin(); h.session.surfaceReady(true)
         h.session.quit(QuitTo.Exit)
-        assertEquals(listOf(SessionEnd.Exit), h.ends)
+        assertEquals(listOf<SessionEnd>(SessionEnd.Exit), h.ends)
     }
 
     @Test fun lifecycleHiddenShown() {

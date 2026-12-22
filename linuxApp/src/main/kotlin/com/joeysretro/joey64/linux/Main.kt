@@ -53,6 +53,22 @@ import kotlin.system.exitProcess
  * file carries the extras. Never two JVMs resident.
  */
 fun main(args: Array<String>) {
+    // Item 11 sections 8-9: helper modes never open SDL/Compose/Skia.
+    val helper = args.firstOrNull { it in setOf("--texconv", "--warm", "--warm2") }
+    if (helper != null) {
+        val code = try {
+            when (helper) {
+                "--texconv" -> com.joeysretro.joey64.linux.video.TexConvMain.run(args)
+                "--warm" -> com.joeysretro.joey64.linux.video.WarmMain.run(args, second = false)
+                else -> com.joeysretro.joey64.linux.video.WarmMain.run(args, second = true)
+            }
+        } catch (t: Throwable) {
+            System.err.println("joey64: $helper failed: ${t.message}")
+            t.printStackTrace()
+            1
+        }
+        exitProcess(code)
+    }
     val mode = args.firstOrNull { it.startsWith("--mode=") }?.substringAfter('=')
         ?: RunContract.MODE_LAUNCHER
     val exitCode = try {
@@ -98,6 +114,10 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
             "logical=${display.logicalWidth}x${display.logicalHeight} " +
             "(${display.widthDp.toInt()}x${display.heightDp.toInt()}dp) render=${if (raster) "raster" else "gl"}")
         Sdl.setSwapInterval(1)
+        // Item 11 section 11: modes/refresh/BFI from item 3's seam; game
+        // mode also asks for the top mode.
+        com.joeysretro.joey64.linux.video.LinuxGpu.updateDisplayModes(
+            gameMode = mode == RunContract.MODE_GAME)
 
         val skia = SkiaTarget(display, raster).also { it.open() }
         target = skia
@@ -457,6 +477,14 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
         if (maxFrames > 0 && !nonEmpty) {
             System.err.println("joey64: proof run drew an empty frame")
             exitCode = 1
+        }
+        // Item 11 sections 8-9: no helper beside a game. Before the
+        // supervisor re-execs into game mode, stop --texconv/--warm
+        // (stop file, wait for the lock, SIGKILL).
+        if (exitCode == RunContract.EXIT_START_GAME || exitCode == RunContract.EXIT_RESTART_GAME) {
+            LinuxShell.dirs?.let {
+                com.joeysretro.joey64.linux.video.LinuxVideoHooks.stopHelpersForGame(it.files)
+            }
         }
         return exitCode
     } finally {

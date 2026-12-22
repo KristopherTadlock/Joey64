@@ -120,7 +120,7 @@ object UserDrivers {
     private data class Ok(val md5: String)
 
     /** The checks, in the order the card names them; unpacks into [tmp]. Returns [Ok] or a [Result.Bad]. */
-    internal fun check(words: Words, name: String, size: Long, input: java.io.InputStream, tmp: File, sdk: Int): Any {
+    fun check(words: Words, name: String, size: Long, input: java.io.InputStream, tmp: File, sdk: Int): Any {
         if (!name.endsWith(".zip", ignoreCase = true)) return Result.Bad(name, words.get(Str.driver_check_not_zip, name))
         if (size > MAX_ZIP) return Result.Bad(name, words.get(Str.driver_check_too_big))
         tmp.mkdirs()
@@ -166,14 +166,14 @@ object UserDrivers {
     }
 
     /** What a library named like a system driver is kept as ([clashes]). */
-    internal const val RENAMED = "vulkan.joey64user.so"
+    const val RENAMED = "vulkan.joey64user.so"
 
     /** File names Android's Vulkan loader gives system drivers: a copy under one of these loads the system driver. */
-    internal fun clashes(lib: String) = lib != RENAMED && lib.equals("libvulkan.so", ignoreCase = true) ||
+    fun clashes(lib: String) = lib != RENAMED && lib.equals("libvulkan.so", ignoreCase = true) ||
         lib != RENAMED && Regex("""vulkan\.[A-Za-z0-9_-]+\.so""", RegexOption.IGNORE_CASE).matches(lib)
 
     /** A name that would land outside the driver's folder. */
-    internal fun unsafe(n: String) = n.startsWith("/") || n.startsWith("\\") || '\\' in n || n.split('/').any { it == ".." } || ':' in n
+    fun unsafe(n: String) = n.startsWith("/") || n.startsWith("\\") || '\\' in n || n.split('/').any { it == ".." } || ':' in n
 
     private fun md5(f: File): String {
         val md = MessageDigest.getInstance("MD5")
@@ -185,7 +185,7 @@ object UserDrivers {
     fun remove(platform: JoeyPlatform, d: UserDriver) {
         d.dir.deleteRecursively()
         platform.ports.onDriverRemoved(d.dir.name)
-        val store = VideoStore(java.io.File(platform.dirs.files, "video"))
+        val store = VideoStore(platform)
         val all = store.all()
         if (all[VideoKey.Driver] == d.value) store.saveAll(all - VideoKey.Driver)
         for (g in store.gamesWithOwn()) {

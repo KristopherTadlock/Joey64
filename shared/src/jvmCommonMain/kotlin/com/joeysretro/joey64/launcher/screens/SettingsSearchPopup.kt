@@ -49,7 +49,7 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTa
     val firstResult = remember { FocusRequester() }
     // The values as they are now, read once as it opens.
     val values = remember {
-        val video = com.joeysretro.joey64.video.VideoStore(java.io.File(platform.dirs.files, "video")).let { s ->
+        val video = com.joeysretro.joey64.video.VideoStore(platform).let { s ->
             com.joeysretro.joey64.video.VideoSettings.resolve(s.all(), gameSave?.let { s.game(it) }) }
         val emu = com.joeysretro.joey64.emulation.EmuStore(java.io.File(platform.dirs.files, "emulation"), java.io.File(platform.dirs.files, "video")).let { s ->
             com.joeysretro.joey64.emulation.EmuSettings.resolve(s.all(), gameSave?.let { s.game(it) }) }

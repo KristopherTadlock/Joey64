@@ -27,6 +27,9 @@ public:
     bool hasWindow() const { return window_ != EGL_NO_SURFACE; }
     // GL_RENDERER and GL_VERSION as init() read them, "renderer|version"; "" before the first init.
     static std::string glInfo();
+    // Item 11 section 2 (Linux only; Android never calls it and gets ""):
+    // "renderer|version|extensions" from a throwaway surfaceless context.
+    static std::string probeGl();
 
 private:
     static std::mutex& glInfoLock();

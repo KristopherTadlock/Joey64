@@ -11,8 +11,8 @@ fun SaveManager(context: Context, saveName: String): SaveManager = SaveManager(
         push = { SrmSync.push(context, it) },
         forgetFile = { SrmSync.forgetFile(context, it) },
         picks = { name ->
-            val players = ControlsStore(context).forGame(name).players
-            GameBoyFiles.copyNames(players, GameBoyFiles.keptTags(context)).mapIndexedNotNull { index, path ->
+            val players = ControlsStore(java.io.File(context.filesDir, "controls")).forGame(name).players
+            GameBoyFiles.copyNames(players, GameBoyFiles.keptTags(AndroidJoeyPlatform(context))).mapIndexedNotNull { index, path ->
                 path?.let { TransferBackups.Pick(it, players[index].gbSave?.uri ?: "new") }
             }
         },

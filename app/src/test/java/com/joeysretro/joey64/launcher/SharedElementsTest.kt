@@ -59,7 +59,7 @@ class SharedElementsTest {
     // Item 10: the stats, chip and touch drawings are shared Compose (StatsPanel, NetChipView,
     // TouchPainter); only the held picture's draw listener remains outside.
     private val overlaysOutside = mapOf(
-        "video/PictureImages.kt" to "draws the Joey64 frame picture, not UI",
+        "video/PictureImagesAndroid.kt" to "draws the Joey64 frame picture, not UI",
         "HeldPicture.kt" to "the game's own picture held over a start from a state, not UI (its onDraw is a draw listener)",
     )
 

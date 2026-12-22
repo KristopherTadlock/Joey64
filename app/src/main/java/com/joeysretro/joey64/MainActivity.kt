@@ -1,6 +1,8 @@
 package com.joeysretro.joey64
 
 import com.joeysretro.joey64.platform.kv
+import com.joeysretro.joey64.video.prepare
+import com.joeysretro.joey64.video.toActivityInfo
 
 import com.joeysretro.joey64.launcher.data.get
 
@@ -283,7 +285,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val cpuinfo = try { File("/proc/cpuinfo").readText() } catch (e: Exception) { null }
         applyGpuSettings(GpuSwitches.apply(GpuRules.settings(gpuFamily, GpuRules.littleCoresOnly(cpuinfo),
             GammaOsNano.prop("ro.board.platform"), com.joeysretro.joey64.video.VideoKey.refreshRate, wantedUpscale(),
-            GpuRules.equalCores(cpuinfo)), GpuSwitches.cached(this), gpuFamily))
+            GpuRules.equalCores(cpuinfo)), GpuSwitchesAndroid.cached(this), gpuFamily))
         // Settings › Emulation's Overclock popup says what Auto gives here: smoother timing on this device or not.
         this.kv("device").edit().putBoolean("smoother", android.system.Os.getenv("N64_SMOOTHER") == "1").apply()
         // Settings › Video: resolution and the N64 video filters (core options), the picture's shape, integer
@@ -683,31 +685,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     // A driver dropped into <external files>/drivers/ (or files/drivers/) overrides the choice.
     // Dev: --es driver system|turnip
 
-    // storage16: 16-bit and 8-bit storage buffers (1 both, 0 not both, -1 not asked: before Vulkan 1.1). parallel-RDP runs
-    // without them (the core's 32-bit fallback, 2026-11-21), so any Vulkan 1.1 GPU that was asked can run it (canParallel).
-    private class VkGpu(val vendor: Int, val major: Int, val minor: Int, val storage16: Int, val name: String, val driver: String = "",
-                        /** maxStorageBufferRange in MB (0: not known). */ val storageRangeMb: Int = 0) {
-        val vulkan11 get() = major > 1 || (major == 1 && minor >= 1)
-        val canParallel get() = vulkan11 && storage16 >= 0
-        val adreno get() = vendor == 0x5143
-        val mali get() = vendor == 0x13B5
-        override fun toString() = "$name (Vulkan $major.$minor)"
-    }
-
-    private fun parseGpu(s: String): VkGpu? {
-        // vendor|major.minor|16+8-bit storage|maxStorageBufferRange MB|name|driver
-        val p = s.split('|', limit = 6).takeIf { it.size >= 5 } ?: return null
-        val v = p[1].split('.').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 } ?: return null
-        return VkGpu(p[0].toIntOrNull() ?: return null, v[0], v[1], p[2].toIntOrNull() ?: -1, p[4], p.getOrNull(5).orEmpty(), p[3].toIntOrNull() ?: 0)
-    }
+    // The probe string and its parser are shared (video/VkProbe.kt, item 11 section 2).
 
     /** Picks and installs the Vulkan driver; returns the renderer, "parallel" or "gliden64". */
     private fun setupGpu(): String {
-        val system = parseGpu(NativeBridge.probeVulkan(false))
+        val system = com.joeysretro.joey64.video.VkProbe.parse(NativeBridge.probeVulkan(false))
         val kgsl = kgslModel()
         val systemFamily = GpuRules.family(system?.vendor ?: 0, system?.name.orEmpty(), kgsl)
         // For Settings › Video › Resolution's note (the launcher doesn't open Vulkan).
-        if (systemFamily.vendor != GpuRules.Vendor.OTHER) com.joeysretro.joey64.video.ResNote.remember(this, GpuRules.familyKey(systemFamily))
+        if (systemFamily.vendor != GpuRules.Vendor.OTHER) com.joeysretro.joey64.video.ResNote.remember(com.joeysretro.joey64.platform.AndroidJoeyPlatform(this), GpuRules.familyKey(systemFamily))
         gpuFamilyKey = if (systemFamily.vendor != GpuRules.Vendor.OTHER) GpuRules.familyKey(systemFamily) else null
         val upscale = wantedUpscale()
         val auto = GpuRules.autoDriver(systemFamily, upscale)
@@ -717,7 +703,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             try { android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE) } catch (e: Exception) { 4096L }, cpuLse)
         if (!cpuLse) JLog.i(TAG, "CPU: no LSE atomics (ARMv8.0), drivers that need them are left out")
         // A driver the user added (queue 5k) is "user:<key>"; one that isn't there any more runs as Auto.
-        val userPick = com.joeysretro.joey64.video.UserDrivers.byValue(this, video[com.joeysretro.joey64.video.VideoKey.Driver])
+        val userPick = com.joeysretro.joey64.video.UserDrivers.byValue(com.joeysretro.joey64.platform.AndroidJoeyPlatform(this), video[com.joeysretro.joey64.video.VideoKey.Driver])
         val videoDriver = when (val v = video[com.joeysretro.joey64.video.VideoKey.Driver]) {
             "auto", null, "" -> null
             "bundled" -> auto.value.id.takeIf { auto.value != GpuRules.Driver.SYSTEM } ?: "turnip"
@@ -803,11 +789,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (dev == null && trialOn && !trialPick!!.good && level < chain.value.size && stepDriver.asset != null && lib == null) {
             trialFailNow("not in this build"); return "gliden64"
         }
-        var custom: VkGpu? = null
+        var custom: com.joeysretro.joey64.video.VkProbe? = null
         if (lib != null) {
             val tmp = File(cacheDir, "gpu_tmp").apply { mkdirs() }
             NativeBridge.setVulkanDriver("${lib.parent}/", lib.name, "${applicationInfo.nativeLibraryDir}/", "${tmp.absolutePath}/")
-            custom = parseGpu(NativeBridge.probeVulkan(true))
+            custom = com.joeysretro.joey64.video.VkProbe.parse(NativeBridge.probeVulkan(true))
             if (custom == null) JLog.w(TAG, "Driver ${lib.name} has no usable GPU, using the system driver")
         }
         // Settings' pick, tried for the first time on this install: it didn't load, or can't run parallel-RDP. Noted, and
@@ -1571,7 +1557,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             }
             return
         }
-        val ready = store.prepare(pick, name)
+        val ready = store.prepare(this, pick, name)
         val p = when (ready) {
             is com.joeysretro.joey64.video.TexPackStore.Ready -> {
                 android.system.Os.setenv("N64_RDP_TEXPACK", ready.dir.path, true)
@@ -1697,21 +1683,19 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** Start-only rows the restart question was already asked about (key to value), so it's asked once per change. */
     private val restartAsked = HashMap<String, String>()
 
-    /** The fastest of the screen's modes at its current size (null when it has only one rate). */
+    /** The fastest of the screen's modes at its current size (null when it has only one rate), by the shared rule. */
     private fun topRefreshMode(): android.view.Display.Mode? {
         @Suppress("DEPRECATION") val d = windowManager.defaultDisplay ?: return null
         val now = d.mode
-        val same = d.supportedModes.filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
+        val modes = d.supportedModes.toList()
         // Dev (Run 3 row 4, 60 Hz panel mode against timed pacing on a 120 Hz screen): `--es env N64_REFRESH=60` asks
         // for the mode nearest that rate at the current size instead of the fastest.
-        devString("env")?.let { Regex("N64_REFRESH=([0-9]+)").find(it) }?.groupValues?.get(1)?.toFloatOrNull()?.let { hz ->
-            return same.minByOrNull { kotlin.math.abs(it.refreshRate - hz) }
-        }
-        // only a whole multiple of 60 Hz (120, 180, 240): a 90, 144 or 165 Hz mode shows 60 fps unevenly (release audit
-        // 2026-11-22), so a screen without one is left as it is
-        val fits = same.filter { val k = Math.round(it.refreshRate / 60f); k >= 1 && kotlin.math.abs(it.refreshRate - 60f * k) < 1f }
-        val top = fits.maxByOrNull { it.refreshRate } ?: return null
-        return if (same.size > 1) top else null
+        val devHz = devString("env")?.let { Regex("N64_REFRESH=([0-9]+)").find(it) }?.groupValues?.get(1)?.toFloatOrNull()
+        val top = com.joeysretro.joey64.video.ScreenModes.topMode(
+            modes.map { com.joeysretro.joey64.video.ScreenModes.Mode(it.physicalWidth, it.physicalHeight, it.refreshRate) },
+            com.joeysretro.joey64.video.ScreenModes.Mode(now.physicalWidth, now.physicalHeight, now.refreshRate), devHz)
+            ?: return null
+        return modes.firstOrNull { it.physicalWidth == top.w && it.physicalHeight == top.h && it.refreshRate == top.hz }
     }
 
     private var surfaceW = 0
@@ -1756,7 +1740,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         updateSafeArea()
         // Which way: the game's own, else All games' unless Use it for is The library only (orient mockup 2026-12-07).
         val store = com.joeysretro.joey64.video.VideoStore(java.io.File(filesDir, "video"))
-        requestedOrientation = com.joeysretro.joey64.video.ScreenTurn.game(store.all(), earlySaveName()?.takeIf { it.isNotEmpty() }?.let { store.game(it) })
+        requestedOrientation = com.joeysretro.joey64.video.ScreenTurn.game(store.all(), earlySaveName()?.takeIf { it.isNotEmpty() }?.let { store.game(it) }).let { it.toActivityInfo() }
     }
 
     /**
@@ -2169,9 +2153,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (key == null) { NativeBridge.setLookImage(slot, null, 0, 0); return }
         val (sw, sh) = screenSize()
         gameIo.execute {
-            val img = if (f == null) com.joeysretro.joey64.video.PictureImages.rgba(
-                com.joeysretro.joey64.video.PictureImages.frame(this, 960, (960L * sh / maxOf(1, sw)).toInt().coerceAtLeast(1)))
-                else com.joeysretro.joey64.video.PictureImages.load(f)
+            val img = if (f == null) com.joeysretro.joey64.video.PictureImagesAndroid.rgba(
+                com.joeysretro.joey64.video.PictureImagesAndroid.frame(this, 960, (960L * sh / maxOf(1, sw)).toInt().coerceAtLeast(1)))
+                else com.joeysretro.joey64.video.PictureImagesAndroid.load(f)
             NativeBridge.setLookImage(slot, img?.bytes, img?.w ?: 0, img?.h ?: 0)
             NativeBridge.showAgain()
         }
@@ -2697,14 +2681,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // The save copy's name: the Game Boy game's own, with ".p<n>" only when another port has that name; each port keeps
         // the name it was given in this game (the same notes the data folder's sync names come from).
         val gbf = com.joeysretro.joey64.controls.GameBoyFiles
-        val tags = gbf.tagsFor(set.players, gbf.keptTags(this))
-        gbf.keepTags(this, set.players.map { p -> p.gbGame?.name?.takeIf { p.pak == Pak.Transfer } }, tags)
+        val tags = gbf.tagsFor(set.players, gbf.keptTags(com.joeysretro.joey64.platform.AndroidJoeyPlatform(this)))
+        gbf.keepTags(com.joeysretro.joey64.platform.AndroidJoeyPlatform(this), set.players.map { p -> p.gbGame?.name?.takeIf { p.pak == Pak.Transfer } }, tags)
         val paks = set.players.mapIndexed { i, p ->
             val game = p.gbGame
             if (p.pak != Pak.Transfer || game == null) return@mapIndexed "" to ""
-            val rom = com.joeysretro.joey64.controls.GameBoyFiles.copyGame(this, game.uri, game.name, File(cacheDir, "tpak/p${i + 1}").apply { mkdirs() })
+            val rom = com.joeysretro.joey64.controls.GameBoyFiles.copyGame(com.joeysretro.joey64.platform.AndroidJoeyPlatform(this), game.uri, game.name, File(cacheDir, "tpak/p${i + 1}").apply { mkdirs() })
                 ?: return@mapIndexed "" to ""
-            val ram = com.joeysretro.joey64.controls.GameBoyFiles.saveCopy(this, saveName, game.name, p.gbSave?.uri, i + 1, tags[i]) { com.joeysretro.joey64.launcher.storage.SrmSync.retire(this, it) } ?: run {
+            val ram = com.joeysretro.joey64.controls.GameBoyFiles.saveCopy(com.joeysretro.joey64.platform.AndroidJoeyPlatform(this), saveName, game.name, p.gbSave?.uri, i + 1, tags[i]) { com.joeysretro.joey64.launcher.storage.SrmSync.retire(this, it) } ?: run {
                 // Not with another save in its place (code audit 3, M8): this player's Transfer Pak is empty this play, and says so.
                 val what = p.gbSave?.name ?: strText(Str.ingame_tpak_gb_save)
                 runOnUiThread { pop("tpak", InGamePopup.Kind.Problem, strText(Str.ingame_tpak_label), strText(Str.ingame_didnt_load, what), strText(Str.ingame_tpak_empty, i + 1)) }
@@ -2953,7 +2937,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         gameCode = com.joeysretro.joey64.video.GameCrop.keyOf(code, gameMd5) // header code, or the MD5 key of a game with none
         // Trim the game's border: one border for the whole play, the measured one when we have it (GameTrim).
-        val trim = com.joeysretro.joey64.video.GameTrim.of(this, code)
+        com.joeysretro.joey64.video.GameTrimAndroid.load(this)
+        val trim = com.joeysretro.joey64.video.GameTrim.of(code)
         NativeBridge.setTrimFixed(trim?.get(0) ?: 0, trim?.get(1) ?: 0, trim?.get(2) ?: 0, trim?.get(3) ?: 0, trim != null)
         askMicForVoice(if (RomFiles.isDiskName(rom)) ddCart ?: "" else rom)
         com.joeysretro.joey64.video.GameCrop.edges(gameCode, video)?.let { JLog.i(TAG, "crop edges: this game's default, each edge ${it.joinToString(" ")} tenths of a line"); applyVideoDisplay() }

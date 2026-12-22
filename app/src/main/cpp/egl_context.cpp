@@ -1,5 +1,8 @@
 #include "joeylog.h"
 #include "egl_context.h"
+#if !defined(__ANDROID__)
+#include <EGL/eglext.h>
+#endif
 #include "display_opts.h"
 #include "egl_config.h"
 #include "panel_rotation.h"
@@ -87,6 +90,78 @@ std::string& EglContext::glInfoText() { static std::string s; return s; }
 std::string EglContext::glInfo() {
     std::lock_guard<std::mutex> lock(glInfoLock());
     return glInfoText();
+}
+
+std::string EglContext::probeGl() {
+#if defined(__ANDROID__)
+    return ""; // item 11 section 2: probeGl exists on Linux only; Android never calls it
+#else
+    // A throwaway surfaceless context (Mesa's surfaceless platform): no window,
+    // no surface. ES 3.2, then 3.1, then 3.0, as init() asks. The caller's
+    // current context (if any) is put back afterwards.
+    EGLDisplay prevD = eglGetCurrentDisplay();
+    EGLContext prevC = eglGetCurrentContext();
+    EGLSurface prevDraw = eglGetCurrentSurface(EGL_DRAW);
+    EGLSurface prevRead = eglGetCurrentSurface(EGL_READ);
+    auto getPlatform = reinterpret_cast<PFNEGLGETPLATFORMDISPLAYEXTPROC>(
+        eglGetProcAddress("eglGetPlatformDisplayEXT"));
+    EGLDisplay d = getPlatform ? getPlatform(EGL_PLATFORM_SURFACELESS_MESA, EGL_DEFAULT_DISPLAY, nullptr)
+                               : EGL_NO_DISPLAY;
+    if (d == EGL_NO_DISPLAY) d = hostEglDisplay();
+    std::string out;
+    if (d != EGL_NO_DISPLAY && eglInitialize(d, nullptr, nullptr)) {
+        eglBindAPI(EGL_OPENGL_ES_API);
+        EGLConfig cfg = nullptr; EGLint n = 0;
+        const EGLint cfgAttr[] = {EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
+                                  EGL_SURFACE_TYPE, EGL_PBUFFER_BIT,
+                                  EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
+                                  EGL_NONE};
+        // Surfaceless configs may carry no surface type at all.
+        const EGLint cfgAttr2[] = {EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
+                                   EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
+                                   EGL_NONE};
+        if (!eglChooseConfig(d, cfgAttr, &cfg, 1, &n) || n < 1) {
+            n = 0;
+            eglChooseConfig(d, cfgAttr2, &cfg, 1, &n);
+        }
+        EGLContext c = EGL_NO_CONTEXT;
+        if (n >= 1) for (EGLint minor : EglConfig::kEsMinors) {
+            const EGLint ctxAttr[] = {EGL_CONTEXT_MAJOR_VERSION, EglConfig::kEsMajor,
+                                      EGL_CONTEXT_MINOR_VERSION, minor, EGL_NONE};
+            c = eglCreateContext(d, cfg, EGL_NO_CONTEXT, ctxAttr);
+            if (c != EGL_NO_CONTEXT) break;
+        }
+        if (c != EGL_NO_CONTEXT) {
+            EGLSurface pb = EGL_NO_SURFACE;
+            bool current = eglMakeCurrent(d, EGL_NO_SURFACE, EGL_NO_SURFACE, c);
+            if (!current) { // no EGL_KHR_surfaceless_context: a 1x1 pbuffer, as previews do
+                const EGLint pbAttr[] = {EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE};
+                pb = eglCreatePbufferSurface(d, cfg, pbAttr);
+                current = pb != EGL_NO_SURFACE && eglMakeCurrent(d, pb, pb, c);
+            }
+            if (current) {
+                auto glStr = [](GLenum e) { const char* t = (const char*)glGetString(e); return std::string(t ? t : ""); };
+                std::string exts;
+                GLint count = 0;
+                glGetIntegerv(GL_NUM_EXTENSIONS, &count);
+                for (GLint i = 0; i < count; ++i) {
+                    const char* e = (const char*)glGetStringi(GL_EXTENSIONS, (GLuint)i);
+                    if (e && *e) { if (!exts.empty()) exts += ' '; exts += e; }
+                }
+                if (exts.empty()) exts = glStr(GL_EXTENSIONS);
+                out = glStr(GL_RENDERER) + "|" + glStr(GL_VERSION) + "|" + exts;
+                LOGI("egl: probeGl %s", out.substr(0, out.find('|', out.find('|') + 1)).c_str());
+            }
+            eglMakeCurrent(d, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+            if (pb != EGL_NO_SURFACE) eglDestroySurface(d, pb);
+            eglDestroyContext(d, c);
+        }
+        // The display isn't terminated: the game's own context may share it.
+    }
+    if (prevD != EGL_NO_DISPLAY && prevC != EGL_NO_CONTEXT)
+        eglMakeCurrent(prevD, prevDraw, prevRead, prevC);
+    return out;
+#endif
 }
 
 bool EglContext::attachWindow(HostWindow* win) {

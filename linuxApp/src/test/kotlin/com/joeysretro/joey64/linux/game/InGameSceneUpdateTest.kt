@@ -210,7 +210,7 @@ class NoGpuTrialOnLinuxTest {
         // And Linux session/scene code constructs neither card.
         val linux = java.io.File("src/main/kotlin/com/joeysretro/joey64/linux")
         val offenders = linux.walkTopDown().filter { it.extension == "kt" }
-            .filter { Regex("""PauseScreen\\.(GpuTry|GpuNone)\\s*\\(""").containsMatchIn(it.readText()) }
+            .filter { Regex("PauseScreen\\.(GpuTry|GpuNone)\\s*\\(").containsMatchIn(it.readText()) }
             .map { it.name }.toList()
         assertEquals(emptyList(), offenders)
     }

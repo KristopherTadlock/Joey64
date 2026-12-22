@@ -129,6 +129,29 @@ fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: FzImport
                     platform.ports.texOpen.value = null
                 }
             }
+            // Item 11 section 8: a texture pack finished converting (Linux's
+            // results.json; Android notifies itself and this stays empty):
+            // shown once as an in-app popup with the notification's strings.
+            val texResults by platform.ports.tex.results.collectAsStateWithLifecycle()
+            LaunchedEffect(Unit) { platform.ports.tex.refresh() }
+            texResults.firstOrNull()?.let { result ->
+                val title = if (result.kind == "room")
+                    com.joeysretro.joey64.launcher.text.resString(Str.texpack_model_note_room, result.title)
+                else com.joeysretro.joey64.launcher.text.resString(Str.texpack_model_note_ready, result.title)
+                val text = if (result.kind == "room")
+                    com.joeysretro.joey64.launcher.text.resString(Str.texpack_model_note_room_text,
+                        com.joeysretro.joey64.video.TexPacks.sizeLabel(result.need),
+                        com.joeysretro.joey64.video.TexPacks.sizeLabel(result.free))
+                else com.joeysretro.joey64.launcher.text.resString(Str.texpack_model_note_ready_text)
+                com.joeysretro.joey64.launcher.components.JoeyDialog(
+                    onDismiss = { platform.ports.tex.resultShown(result.id) },
+                    hints = listOf(Hint("B", backHint)),
+                ) {
+                    com.joeysretro.joey64.launcher.components.JoeyRow(title, detail = text) {
+                        platform.ports.tex.resultShown(result.id)
+                    }
+                }
+            }
             val cheatsFor by model.cheatsFor.collectAsStateWithLifecycle()
             val gameSettingsFor by model.gameSettingsFor.collectAsStateWithLifecycle()
             val achievementsFor by model.achievementsFor.collectAsStateWithLifecycle()

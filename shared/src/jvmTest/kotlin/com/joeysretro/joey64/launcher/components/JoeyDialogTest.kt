@@ -27,7 +27,7 @@ class JoeyDialogTest {
         setContent {
             JoeyTheme {
                 val host = androidx.compose.runtime.remember { PopupHost() }
-                androidx.compose.runtime.CompositionLocalProvider(LocalPopupHost provides host) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalPopupHost provides host, com.joeysretro.joey64.platform.LocalPlatformCaps provides com.joeysretro.joey64.platform.androidCaps(tv = false, touch = true, motor = true, play = false)) {
                     JoeyDialog(
                         onDismiss = { closed++ },
                         hints = listOf(Hint("A", "Pick"), Hint("B", "Close")),
@@ -61,6 +61,9 @@ class JoeyDialogTest {
         var closed = 0
         setContent {
             JoeyTheme {
+              androidx.compose.runtime.CompositionLocalProvider(
+                com.joeysretro.joey64.platform.LocalPlatformCaps provides
+                    com.joeysretro.joey64.platform.androidCaps(tv = false, touch = true, motor = true, play = false)) {
                 JoeyDialog(
                     onDismiss = { closed++ },
                     hints = listOf(Hint("A", "Pick")),
@@ -68,6 +71,7 @@ class JoeyDialogTest {
                 ) {
                     Column { JoeyRow("Only", Modifier.initialFocus(true)) {} }
                 }
+              }
             }
         }
         waitForIdle()

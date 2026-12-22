@@ -32,7 +32,17 @@ import java.util.concurrent.TimeUnit
  */
 class LinuxGameShell(
     private val envSink: EnvSink,
-    private val renderer: () -> String = { "gliden64" },
+    private val renderer: () -> String = {
+        // Item 11 section 1: Auto from the probe (features only, no trial).
+        val dirs = com.joeysretro.joey64.linux.LinuxShell.dirs
+        if (dirs == null) "gliden64" else {
+            val device = com.joeysretro.joey64.platform.JvmKeyValueStore(dirs.sharedPrefs, "device")
+            val video = com.joeysretro.joey64.video.VideoStore(
+                java.io.File(dirs.files, "video"), preservePlatformOwned = true).forGame(null)
+            com.joeysretro.joey64.linux.video.LinuxGpu.resolveRenderer(
+                dirs, device, video[com.joeysretro.joey64.video.VideoKey.Renderer], md5 = null).value
+        }
+    },
     private val rumble: RumbleOut = RumbleOut { _, _, _ -> },
     private val onClose: (SessionEnd) -> Unit,
     private val onRestart: (GameLaunch) -> Unit,

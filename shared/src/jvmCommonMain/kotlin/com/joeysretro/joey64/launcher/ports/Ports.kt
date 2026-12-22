@@ -333,6 +333,10 @@ object VideoHooksUnavailable : VideoHooks
  */
 interface TexConversion {
     val status: StateFlow<com.joeysretro.joey64.video.TexConvStatus?> get() = MutableStateFlow(null)
+    /** Finished conversions to tell the user about once (Linux results.json; Android notifies itself). */
+    val results: StateFlow<List<com.joeysretro.joey64.video.TexResult>> get() = MutableStateFlow(emptyList())
+    /** The popup for [id] was shown: forget that result (deletes its results.json entry on Linux). */
+    fun resultShown(id: String) {}
     fun refresh() {}
     fun kick() {}
     fun stopFor(packId: String) {}
@@ -389,7 +393,6 @@ class LibraryPorts(
             "NetworkStateUnavailable", "PickerStartsUnavailable", "AchievementsUnavailable",
             "NetplayUnavailable", "VoiceUnavailable", "StateRequestsUnavailable",
             "ReportsUnavailable", "CheatDownloadsUnavailable", "AppUpdaterUnavailable",
-            "VideoHooksUnavailable", "TexConversionUnavailable",
         )
     }
 }

@@ -9,6 +9,8 @@ import android.provider.Settings
 import android.text.format.DateFormat
 import com.joeysretro.joey64.MainActivity
 import com.joeysretro.joey64.achievements.RaBridge
+import com.joeysretro.joey64.achievements.current
+import com.joeysretro.joey64.achievements.options
 import com.joeysretro.joey64.achievements.RaGameList
 import com.joeysretro.joey64.achievements.RaHardcore
 import com.joeysretro.joey64.achievements.RaLibraryFetch
@@ -243,7 +245,7 @@ private fun buildAndroidLibraryPorts(app: Context): LibraryPorts {
             override val lastSentAt: Long get() = ReportPrefs.lastSentAt(app)
             override val sentDayLabel: String? get() = ReportPrefs.sentDayLabel(ReportPrefs.lastSentDay(app))
             override val shownId: String get() = ReportPrefs.shownId(app)
-            override fun newId() = ReportPrefs.newId(app)
+            override fun newId() { ReportPrefs.newId(app) }
         },
         cheatDownloads = object : CheatDownloads {
             override val available: Boolean = true
@@ -304,7 +306,7 @@ private fun buildAndroidLibraryPorts(app: Context): LibraryPorts {
             }
             override fun refreshGpuData() {
                 com.joeysretro.joey64.GpuOrder.refresh(app)
-                com.joeysretro.joey64.GpuSwitches.refresh(app)
+                com.joeysretro.joey64.GpuSwitchesAndroid.refresh(app)
             }
             override val gameRunning: Boolean get() = MainActivity.gameRunning
             override val bluetoothSettingsAvailable: Boolean = true

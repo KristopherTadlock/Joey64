@@ -7,6 +7,14 @@ import org.json.JSONObject
 data class TexJob(val pack: TexPack, val romName: String, val save: String?, val title: String)
 
 /**
+ * A finished conversion the user hasn't been told about (item 11 section 8):
+ * Android posts a notification; Linux's helper writes results.json and the
+ * launcher shows each once as an in-app popup, then deletes the entry.
+ * [kind] "ready" or "room" (waits for room: [need]/[free] bytes).
+ */
+data class TexResult(val id: String, val kind: String, val need: Long, val free: Long, val title: String)
+
+/**
  * What the conversion is doing, as TexConvertService writes it to `status.json` for the screens in Joey64's own
  * process. [cur] is the pack on now (null: none); it's only current while [at] is recent (the service writes at least
  * every few seconds, waiting included), so a killed service doesn't leave a bar standing.

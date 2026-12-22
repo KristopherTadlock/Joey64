@@ -310,12 +310,94 @@ JNIEXPORT jintArray JNICALL JNI_FN(drawableSize)(JNIEnv *env, jobject thiz) {
     return out;
 }
 
+/* Item 9 section 5 / item 11: the env sink's writes (glibc setenv before
+ * the host starts; GameEnv refuses later writes). */
+JNIEXPORT void JNICALL JNI_FN(setEnv)(JNIEnv *env, jobject thiz, jstring key, jstring value) {
+    (void)thiz;
+    const char *k = (*env)->GetStringUTFChars(env, key, NULL);
+    const char *v = value ? (*env)->GetStringUTFChars(env, value, NULL) : NULL;
+    if (k) { if (v) setenv(k, v, 1); else unsetenv(k); }
+    if (v) (*env)->ReleaseStringUTFChars(env, value, v);
+    if (k) (*env)->ReleaseStringUTFChars(env, key, k);
+}
+
 JNIEXPORT jint JNICALL JNI_FN(refreshHz)(JNIEnv *env, jobject thiz) {
     (void)env; (void)thiz;
     SDL_DisplayMode mode;
     if (SDL_GetCurrentDisplayMode(0, &mode) == 0 && mode.refresh_rate > 0)
         return mode.refresh_rate;
     return 0;
+}
+
+/* Item 11 section 11: the panel's modes at its size, flattened
+ * [w, h, hz, ...] (SDL_GetDisplayMode list on KMSDRM; desktop drivers
+ * list theirs too). ScreenModes reads them; a one-mode panel lists one. */
+JNIEXPORT jintArray JNICALL JNI_FN(displayModes)(JNIEnv *env, jobject thiz) {
+    (void)thiz;
+    int count = SDL_GetNumDisplayModes(0);
+    if (count < 0) count = 0;
+    jintArray out = (*env)->NewIntArray(env, count * 3);
+    for (int i = 0; i < count; i++) {
+        SDL_DisplayMode mode;
+        jint values[3] = {0, 0, 0};
+        if (SDL_GetDisplayMode(0, i, &mode) == 0) {
+            values[0] = mode.w; values[1] = mode.h; values[2] = mode.refresh_rate;
+        }
+        (*env)->SetIntArrayRegion(env, out, i * 3, 3, values);
+    }
+    return out;
+}
+
+/* Ask SDL for this exact mode (game mode's topMode, item 11 section 11).
+ * False when SDL/the driver refuses; the current mode then stays. */
+JNIEXPORT jboolean JNICALL JNI_FN(setDisplayMode)(JNIEnv *env, jobject thiz,
+                                                  jint w, jint h, jint hz) {
+    (void)env; (void)thiz;
+    if (!g_window) return JNI_FALSE;
+    SDL_DisplayMode want;
+    memset(&want, 0, sizeof want);
+    want.w = w; want.h = h; want.refresh_rate = hz;
+    SDL_DisplayMode got;
+    if (!SDL_GetClosestDisplayMode(0, &want, &got)) return JNI_FALSE;
+    if (got.w != w || got.h != h || got.refresh_rate != hz) return JNI_FALSE;
+    return SDL_SetWindowDisplayMode(g_window, &got) == 0 ? JNI_TRUE : JNI_FALSE;
+}
+
+/* Item 11 section 1: can a Vulkan swapchain be shown on this display?
+ * SDL2's KMSDRM needs an ICD with VK_KHR_display; desktop drivers need
+ * VK_KHR_surface plus their platform extension. Read from the loader's
+ * instance extensions (dlopen, no link dependency): true when the loader
+ * lists VK_KHR_display, or VK_KHR_surface with a platform surface. */
+JNIEXPORT jboolean JNICALL JNI_FN(vulkanSurface)(JNIEnv *env, jobject thiz) {
+    (void)env; (void)thiz;
+    void *vk = dlopen("libvulkan.so.1", RTLD_NOW);
+    if (!vk) vk = dlopen("libvulkan.so", RTLD_NOW);
+    if (!vk) return JNI_FALSE;
+    typedef struct { char extensionName[256]; uint32_t specVersion; } ext_t;
+    typedef int (*enum_fn)(const char *, uint32_t *, ext_t *);
+    enum_fn enumerate = (enum_fn)dlsym(vk, "vkEnumerateInstanceExtensionProperties");
+    jboolean ok = JNI_FALSE;
+    if (enumerate) {
+        uint32_t n = 0;
+        if (enumerate(NULL, &n, NULL) == 0 && n) {
+            ext_t *exts = calloc(n, sizeof(ext_t));
+            if (exts && enumerate(NULL, &n, exts) == 0) {
+                int surface = 0, platform = 0;
+                for (uint32_t i = 0; i < n; i++) {
+                    const char *name = exts[i].extensionName;
+                    if (strcmp(name, "VK_KHR_display") == 0) ok = JNI_TRUE;
+                    else if (strcmp(name, "VK_KHR_surface") == 0) surface = 1;
+                    else if (strcmp(name, "VK_KHR_wayland_surface") == 0 ||
+                             strcmp(name, "VK_KHR_xcb_surface") == 0 ||
+                             strcmp(name, "VK_KHR_xlib_surface") == 0) platform = 1;
+                }
+                if (surface && platform) ok = JNI_TRUE;
+            }
+            free(exts);
+        }
+    }
+    dlclose(vk);
+    return ok;
 }
 
 /* Panel orientation from the DRM connector property (design section 5).

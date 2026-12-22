@@ -3474,6 +3474,21 @@ JNIEXPORT jstring JNICALL JNI(glInfo)(JNIEnv* env, jobject) {
     return toJava(env, EglContext::glInfo());
 }
 
+// Item 11 section 2: "renderer|version|extensions" from a surfaceless context
+// (Linux, only when there is no Vulkan device; Android never calls it).
+JNIEXPORT jstring JNICALL JNI(probeGl)(JNIEnv* env, jobject) {
+    return toJava(env, EglContext::probeGl());
+}
+
+// Item 11 section 7: librashader's library path from init (Linux full path;
+// Android never calls it and keeps the bare name).
+JNIEXPORT void JNICALL JNI(setLibrashaderPath)(JNIEnv* env, jobject, jstring path) {
+    if (!path) return;
+    const char* c = env->GetStringUTFChars(path, nullptr);
+    Libra::setLibraryPath(c);
+    env->ReleaseStringUTFChars(path, c);
+}
+
 // Settings › Video (display_opts.h): the picture's shape (0:0 = stretch), integer scaling, black frames.
 JNIEXPORT void JNICALL JNI(setDisplay)(JNIEnv*, jobject, jint aspW, jint aspH, jboolean integer, jboolean bfi) {
     auto& o = Display::opts();

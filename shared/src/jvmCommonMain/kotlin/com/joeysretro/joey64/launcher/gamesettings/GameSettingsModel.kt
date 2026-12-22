@@ -55,7 +55,13 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
                         private val touch: com.joeysretro.joey64.touch.TouchStore,
                         /** The words the change list is written in. */
                         private val words: Words) {
-    constructor(platform: com.joeysretro.joey64.launcher.host.JoeyPlatform) : this(platform.dirs.files, platform.words)
+    constructor(platform: com.joeysretro.joey64.launcher.host.JoeyPlatform) : this(
+        com.joeysretro.joey64.video.VideoStore(platform),
+        EmuStore(java.io.File(platform.dirs.files, "emulation"), java.io.File(platform.dirs.files, "video")),
+        AudioStore(java.io.File(platform.dirs.files, "audio")),
+        ControlsStore(java.io.File(platform.dirs.files, "controls")),
+        com.joeysretro.joey64.touch.TouchStore(java.io.File(java.io.File(platform.dirs.files, "controls"), "touch")),
+        platform.words)
     constructor(dir: File, words: Words) : this(VideoStore(File(dir, "video")), EmuStore(File(dir, "emulation"), File(dir, "video")), AudioStore(File(dir, "audio")),
         ControlsStore(File(dir, "controls")), com.joeysretro.joey64.touch.TouchStore(File(File(dir, "controls"), "touch")), words)
 

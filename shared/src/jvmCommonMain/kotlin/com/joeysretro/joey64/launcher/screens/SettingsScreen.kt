@@ -127,7 +127,7 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
     // The open tab's own buttons (Video: Y), offered what Settings doesn't use itself.
     var tabControl by remember { mutableStateOf<((Control) -> Boolean)?>(null) }
     val platform = com.joeysretro.joey64.launcher.host.LocalPlatform.current!!
-    val videoStore = remember { com.joeysretro.joey64.video.VideoStore(java.io.File(platform.dirs.files, "video")) }
+    val videoStore = remember { com.joeysretro.joey64.video.VideoStore(platform) }
     val audioStore = remember { com.joeysretro.joey64.audio.AudioStore(java.io.File(platform.dirs.files, "audio")) }
     val emuStore = remember { com.joeysretro.joey64.emulation.EmuStore(java.io.File(platform.dirs.files, "emulation"), java.io.File(platform.dirs.files, "video")) }
     val perGame = tab == SettingsTab.Video || tab == SettingsTab.Emulation || tab == SettingsTab.Audio

@@ -20,6 +20,12 @@ object LinuxShell {
         // sqlite native: unpacked in install lib when shipped (item 14), else cache.
         if (File(d.nativeLibs, "libsqlitejdbc.so").exists())
             System.setProperty("org.sqlite.lib.path", d.nativeLibs.absolutePath)
+        // Item 11: the host library loads by path (item 2); librashader's
+        // full path is handed over in LinuxGpu.ensureHost.
+        val hostLib = File(d.nativeLibs, "libjoey64host.so")
+        if (hostLib.isFile) com.joeysretro.joey64.host.HostLibrary.loader = {
+            System.load(hostLib.absolutePath)
+        }
         val session = LogSessions.sessionName(java.util.Date(), ProcessHandle.current().pid())
         LogSessions.open(File(d.files, "logs"), session)
         Platform.install(PlatformParts(
@@ -45,6 +51,11 @@ object LinuxShell {
                 else -> 32L * 1024 * 1024
             },
         ))
+        // Item 11 section 6: the measured game borders, from bundled assets.
+        runCatching {
+            com.joeysretro.joey64.video.GameTrim.load(
+                Platform.parts!!.assets.readText("gametrim.tsv"))
+        }
     }
     fun flush() { KeyValueStores.flush() }
 }
