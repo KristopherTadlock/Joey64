@@ -207,8 +207,11 @@ class LinuxSystemTest {
         events.switch(Ev.SW_LID, 1) // lid shut
         events.systemKey(224, down = true) // wakeup
         events.systemKey(24, down = true) // volume: not a system event
+        events.systemKey(26, down = true) // power, and the device stays awake
+        events.stillAwake()
+        events.systemKey(26, down = true) // the press that does put it to sleep
         Thread.sleep(200)
-        assertEquals(listOf("ScreenOff", "ScreenOn", "ScreenOff", "ScreenOn"), seen)
+        assertEquals(listOf("ScreenOff", "ScreenOn", "ScreenOff", "ScreenOn", "ScreenOff", "ScreenOff"), seen)
     }
 
     // ---- Input caps classification ----

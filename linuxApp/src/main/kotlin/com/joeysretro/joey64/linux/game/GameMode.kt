@@ -130,6 +130,7 @@ class GameMode(
             override fun post(run: () -> Unit) = loop.post(run)
             override fun quit() = session.quit(play.controls.hotkeys.quitTo)
             override fun restart(next: GameLaunch) { nextKind = RunContract.Kind.SETTINGS; session.restart(next) }
+            override fun rendererOnTrial() = LinuxGpu.cachedProbe()?.trial?.open == true
             override fun about() = LinuxGpu.cachedProbe().let { p ->
                 GamePlay.About(p?.vk?.name ?: p?.gl?.renderer.orEmpty(), p?.vk?.driver?.takeIf { play.picture.parallel } ?: p?.gl?.version.orEmpty(),
                     panel?.density ?: 1f)
@@ -145,12 +146,11 @@ class GameMode(
             val pick = LinuxGpu.resolveRenderer(dirs, LinuxOnline.kv("device"), play.rendererPick(), play.knownMd5)
             parallel = pick.value == "parallel"
             if (parallel) try {
-                LinuxGpu.vulkanTried(LinuxOnline.kv("device")) // a driver that takes the process with it is not asked again
                 openWindow(true)
                 return pick.value
             } catch (e: IllegalStateException) {
                 log("game window: ${e.message}: GLideN64 instead")
-                LinuxGpu.vulkanFailed(LinuxOnline.kv("device"))
+                vulkanFailed()
                 parallel = false
                 Sdl.close()
             }
@@ -201,6 +201,8 @@ class GameMode(
         }
         if (session.started) {
             sequencer.startProgress({ play.framesDrawn }) {
+                LinuxGpu.cachedProbe()?.trial?.shows()
+                play.rendererWorks()
                 // Since the supervisor started this mode: its monotonic clock is nanoTime's.
                 System.getenv("JOEY64_T0")?.toLongOrNull()?.let {
                     log("game: first picture ${(System.nanoTime() - it) / 1_000_000} ms after the start")
@@ -226,23 +228,24 @@ class GameMode(
     private var failed = false
 
     /**
-     * Vulkan that starts and never shows a picture, because no swapchain can be made. The game starts again on GLideN64, and this driver is left alone until another one is installed. Until the first
-     * picture only; a driver that ends the process is found by the next start ([LinuxGpu.vulkanTried]).
+     * Vulkan that starts and never shows a picture, because no swapchain can be made: the game starts again on GLideN64
+     * ([VulkanTrial.failed]). Until the first picture only; a driver that ends the process is found by the next start.
      */
     private fun vulkanWatch() {
-        if (session.quitting) return
-        if (play.framesDrawn > 0) { LinuxGpu.vulkanWorks(LinuxOnline.kv("device")); return }
+        if (session.quitting || play.framesDrawn > 0) return
         if (NativeBridge.swapchainFails() >= SWAP_FAIL_TRIES) {
             log("Vulkan can show nothing on this display: starting again with GLideN64")
-            withoutVulkan { session.restart(launch) }
+            withoutVulkan { session.restart(play.again()) }
         } else ticker.after(VULKAN_POLL_MS) { vulkanWatch() }
     }
 
     private fun withoutVulkan(again: () -> Unit) {
-        LinuxGpu.vulkanFailed(LinuxOnline.kv("device"))
+        vulkanFailed()
         nextKind = RunContract.Kind.FALLBACK
         again()
     }
+
+    private fun vulkanFailed() { LinuxGpu.cachedProbe()?.trial?.failed(picked = play.rendererPick() == "parallel") }
 
     /** The controllers there at the start are named [NewPads.SETTLE_MS] after they show up: the game's setup asks for them. */
     private fun settlePads(since: Long) {
@@ -315,9 +318,10 @@ class GameMode(
         for (s in listOf("TERM", "INT")) try {
             sun.misc.Signal.handle(sun.misc.Signal(s)) {
                 if (over) return@handle
+                play.closeWithin(CLOSE_MS)
                 if (session.cancelStart()) {
                     log("SIG$s before the game ran: leaving")
-                    LinuxGpu.vulkanWorks(LinuxOnline.kv("device")) // nothing failed: it was asked to stop
+                    LinuxGpu.cachedProbe()?.trial?.ends()
                     LinuxShell.flush()
                     Runtime.getRuntime().halt(RunContract.EXIT_LEAVE)
                 }
@@ -344,7 +348,7 @@ class GameMode(
             SystemEvent.ScreenOff -> {
                 lifecycle.suspendNotice(if (lidShut) "lid shut" else "power key")
                 awake?.cancel()
-                awake = scheduler.postDelayed(AWAKE_MS) { goOn() }
+                awake = scheduler.postDelayed(AWAKE_MS) { if (!lidShut) LinuxSystem.events?.stillAwake(); goOn() }
             }
             SystemEvent.ScreenOn, is SystemEvent.Resumed -> goOn()
         }
@@ -382,7 +386,7 @@ class GameMode(
         // Vulkan gave no device, or lost it before the first picture: the game plays on the other renderer.
         if (refused != null && next == null && !terminated && (NativeBridge.vulkanFailed() || drawn == 0L && session.stopCode == GameSession.GPU_LOST)) {
             log("Vulkan has no device for the game: starting again with GLideN64")
-            withoutVulkan { next = launch }
+            withoutVulkan { next = play.again() }
         }
         if (refused != null) System.err.println("joey64: $name did not start: $refused")
         val n = next
@@ -402,7 +406,7 @@ class GameMode(
                 if (frontend) RunContract.ReturnTo.FRONTEND else RunContract.ReturnTo.LIBRARY, extrasOf(it)) },
             result = RunContract.Result(ended, md5 = play.md5, framesDrawn = drawn, need = needOf(end, drawn), why = whyOf(end, drawn) ?: refused))
         shell.keepAwake(false)
-        LinuxGpu.vulkanWorks(LinuxOnline.kv("device"))
+        LinuxGpu.cachedProbe()?.trial?.let { if (drawn > 0) it.shows() else if (!stuck) it.ends() }
         LinuxShell.gameRunning = false
         LinuxShell.flush()
         val exitCode = when {
@@ -445,6 +449,8 @@ class GameMode(
         private const val PADS_FIRST_MS = 100L
         private const val PADS_WAIT_MS = 2 * NewPads.SETTLE_MS
         private const val AWAKE_MS = 3_000L
+        /** The supervisor's grace after a close signal is 12 s (joey64_run.c's CLOSE_GRACE_S); the window and the rest take the last of it. */
+        private const val CLOSE_MS = 10_500L
 
         /** next.json's extras are GameLaunch's own JSON keys; the file is Joey64's own, so the launch is trusted. */
         fun launchOf(next: RunContract.Next): GameLaunch? =

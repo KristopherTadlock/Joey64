@@ -9,6 +9,7 @@ import com.joeysretro.joey64.launcher.library.NetplayStart
 import com.joeysretro.joey64.launcher.library.Rom
 import com.joeysretro.joey64.linux.run.RunContract
 import java.io.File
+import java.io.IOException
 import org.json.JSONObject
 
 /**
@@ -19,7 +20,7 @@ import org.json.JSONObject
  */
 class LibraryStarts(
     private val cache: File,
-    /** Ends the library and starts game mode with these extras. */
+    /** Ends the library and starts game mode with these extras; throws when that can't be written down for it. */
     private val toGame: (Map<String, Any>) -> Unit,
 ) : GameStarter {
     override fun start(s: GameStart) {
@@ -28,11 +29,15 @@ class LibraryStarts(
             RunContract.runDir(cache).mkdirs()
             file(cache).writeText(launch.toJson())
         } catch (e: Exception) { JLog.w(TAG, "the start isn't kept, a failed one can't be offered again: $e") }
-        toGame(GameMode.extrasOf(launch))
+        try { toGame(GameMode.extrasOf(launch)) } catch (e: IOException) {
+            JLog.e(TAG, "${s.title} can't start: $e")
+            GameStartFailed.romFailed(s, if (cache.usableSpace < FULL) GameStartFailed.Why.NoSpace else GameStartFailed.Why.Refused)
+        }
     }
 
     companion object {
         private const val TAG = "Joey64Library"
+        private const val FULL = 1L shl 20
         private fun file(cache: File) = File(RunContract.runDir(cache), "started.json")
 
         fun launchOf(s: GameStart): GameLaunch = GameLaunch(

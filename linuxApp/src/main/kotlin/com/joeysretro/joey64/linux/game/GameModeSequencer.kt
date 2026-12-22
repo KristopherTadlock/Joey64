@@ -83,22 +83,26 @@ class GameModeSequencer(
         step("close controllers") { hooks.closeControllers() }
         step("destroy window") { hooks.destroyWindow() }
         step("SDL_Quit") { hooks.quitSdl() }
+        // A disk too full for these files loses what they say, not the clean end of a play that was saved.
+        fun back(): Int {
+            step("result.json") { result?.let { RunContract.writeResult(it, cacheDir) } }
+            return RunContract.EXIT_START_LAUNCHER
+        }
+        fun leave() = if (saved) RunContract.EXIT_LEAVE else ExitCode.CRASH
         val code = when (exit) {
-            Exit.QUIT_TO_LIBRARY -> {
-                result?.let { RunContract.writeResult(it, cacheDir) }
-                RunContract.EXIT_START_LAUNCHER
-            }
             Exit.RESTART_GAME -> {
                 requireNotNull(next) { "restart needs next.json" }
-                RunContract.writeNext(next, cacheDir)
-                result?.let { RunContract.writeResult(it, cacheDir) }
-                RunContract.EXIT_RESTART_GAME
+                var written = false
+                step("next.json") { RunContract.writeNext(next, cacheDir); written = true }
+                when {
+                    written -> { back(); RunContract.EXIT_RESTART_GAME }
+                    // No game to start again: where a quit goes. Its place is kept, and offered from there.
+                    next.returnTo == RunContract.ReturnTo.FRONTEND -> leave()
+                    else -> back()
+                }
             }
-            Exit.START_FAILED, Exit.STUCK -> {
-                result?.let { RunContract.writeResult(it, cacheDir) }
-                RunContract.EXIT_START_LAUNCHER
-            }
-            Exit.LEAVE -> if (saved) RunContract.EXIT_LEAVE else ExitCode.CRASH
+            Exit.QUIT_TO_LIBRARY, Exit.START_FAILED, Exit.STUCK -> back()
+            Exit.LEAVE -> leave()
         }
         log("game teardown: $exit -> exit $code")
         return code

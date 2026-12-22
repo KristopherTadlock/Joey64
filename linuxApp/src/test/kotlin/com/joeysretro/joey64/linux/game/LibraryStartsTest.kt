@@ -66,6 +66,14 @@ class LibraryStartsTest {
         }
     }
 
+    @Test fun `a start that can't be written down is said, and the library stays`() {
+        val full = File(cache, "full").apply { writeText("") } // no folder can be made in it, as on a disk with no room
+        LibraryStarts(full) { RunContract.writeNext(RunContract.Next(RunContract.MODE_GAME, extras = it), full) }.start(whole)
+        val failed = assertNotNull(GameStartFailed.failed.value)
+        assertEquals(GameStartFailed.Need.Rom, failed.need)
+        assertEquals(whole, failed.start)
+    }
+
     @Test fun `a game that ended well says nothing, and nothing is left for the next time`() {
         start(whole)
         RunContract.writeResult(RunContract.Result(RunContract.Ended.QUIT, framesDrawn = 100), cache)

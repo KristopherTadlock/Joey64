@@ -394,7 +394,7 @@ object GpuRules {
         /** Auto's renderer on Linux. [vkSurface]: item 3's "can a Vulkan swapchain be shown here". */
         fun renderer(vk: com.joeysretro.joey64.video.VkProbe?, vkSurface: Boolean, f: Family, failedBefore: Boolean = false): Pick<String> = when {
             vk == null -> Pick("gliden64", "no Vulkan driver: GLideN64")
-            failedBefore -> Pick("gliden64", "no game showed a picture on ${vk.name}: GLideN64")
+            failedBefore -> Pick("gliden64", "the last start on ${vk.name} showed no picture: GLideN64")
             !vkSurface -> Pick("gliden64", "Vulkan can't show on this display: GLideN64")
             !vk.vulkan11 -> Pick("gliden64", "no Vulkan 1.1: GLideN64")
             !vk.canParallel -> Pick("gliden64", "no Vulkan 1.1 features: GLideN64")

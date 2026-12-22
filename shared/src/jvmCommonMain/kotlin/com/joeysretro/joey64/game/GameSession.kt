@@ -54,7 +54,8 @@ class GameSession(
         fun quitSave(save: QuitRules.QuitSave): Boolean = false
         fun recordRecentlyPlayed() {}
         fun saveRecovery(why: String): Boolean = false
-        fun pushSaveRam() {}
+        /** The data folder's copy of the save RAM; [last]: nothing comes after it, so it is waited for. */
+        fun pushSaveRam(last: Boolean = false) {}
         fun recordSession() {}
         /** Stops the host; false when the core didn't stop or the save RAM's last write failed. */
         fun stopHost(): Boolean = true
@@ -258,7 +259,7 @@ class GameSession(
         step("the session's record") { work.recordSession(); true }
         var stopped = true
         if (started) step("stopping the game") { stopped = false; stopped = work.stopHost(); stopped }
-        step("the data folder's save") { work.pushSaveRam(); true }
+        step("the data folder's save") { work.pushSaveRam(last = true); true }
         step("the states") { work.awaitWrites() }
         step("the folder") { work.releaseFolder(); true }
         if (!stopped) hooks.exit.endProcess()

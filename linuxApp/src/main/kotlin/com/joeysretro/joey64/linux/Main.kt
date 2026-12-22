@@ -333,14 +333,15 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
 
         fun switchTo(nextMode: String, extras: Map<String, Any>) {
             if (stop) return // a second press in the same turn
+            // First of all: a full disk throws here, and the library is still whole.
+            RunContract.writeNext(
+                RunContract.Next(nextMode, extras = extras, t0 = System.nanoTime()))
             // Item 6 section 4.2/4.4: hand-off pauses/stops the launcher
             // lifecycle, writes saved state, then destroys it.
             if (nextMode == RunContract.MODE_GAME) {
-                screenLifecycle.finish { SavedStateFile.write() }
+                screenLifecycle.finish { try { SavedStateFile.write() } catch (e: java.io.IOException) { log("the library's place isn't kept: $e") } }
                 screenViewModels.clear()
             }
-            RunContract.writeNext(
-                RunContract.Next(nextMode, extras = extras, t0 = System.nanoTime()))
             exitCode = RunContract.exitCodeFor(nextMode)
             stop = true
             Sdl.wake()

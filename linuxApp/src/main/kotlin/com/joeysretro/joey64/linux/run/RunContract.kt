@@ -4,6 +4,7 @@ import com.joeysretro.joey64.platform.JvmAppDirs
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 
 /**
  * The re-exec contract (design 03 section 1, completing item 1's
@@ -148,7 +149,7 @@ object RunContract {
             out.write(text.toByteArray(Charsets.UTF_8))
             out.channel.force(true)
         }
-        check(tmp.renameTo(file)) { "could not rename ${tmp.path} over ${file.name}" }
+        if (!tmp.renameTo(file)) throw IOException("could not rename ${tmp.path} over ${file.name}")
     }
 
     fun writeNext(next: Next, cache: File = cacheDir()) {

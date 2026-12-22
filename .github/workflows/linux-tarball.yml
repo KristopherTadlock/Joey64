@@ -86,8 +86,6 @@ jobs:
           else
             JOBS=$(nproc) devtools/linux/build-core.sh
           fi
-          git diff --exit-code core-version-linux.txt ||
-            echo "::warning::this core's bytes are not the ones core-version-linux.txt records; the tarball carries its own record (above)"
         env:
           CORE: ${{ github.workspace }}/build/src/joey64-core
           CACHED: ${{ steps.core-cache.outputs.cache-hit }}
@@ -96,6 +94,11 @@ jobs:
         with:
           path: build/src/joey64-core/joey64_libretro.so
           key: ${{ steps.core-cache.outputs.cache-primary-key }}
+      # After the cache, so that committing the new record doesn't cost another build.
+      - name: The core is the recorded one
+        run: |
+          git diff --exit-code core-version-linux.txt || {
+            echo "::error::this core's bytes are not the ones core-version-linux.txt records. Meant to change? Commit the record above."; exit 1; }
 
       - name: Built librashader (cached by commit and recipe)
         id: shader-cache

@@ -611,8 +611,8 @@ def everything_is_the_right_way_up():
     def edge(x, y):
         return x < 32 or x >= 608 or y < 32 or y >= 448
 
-    # Where the picture's top is: across or down, and to which side.
-    for turn, axis, sign in ((0, 1, -1), (180, 1, 1), (90, 0, None)):
+    # Where the picture's top is on the panel: across or down, and to which side. 90 is DRM's "Left Side Up".
+    for turn, axis, sign in ((0, 1, -1), (180, 1, 1), (90, 0, -1), (270, 0, 1)):
         found = {}
         for name, env in (('gl', {}), ('vulkan', LAVAPIPE)):
             with built_in() as pad, Screen() as screen, Play() as play:
@@ -641,8 +641,7 @@ def everything_is_the_right_way_up():
             found['library'] = screen.middle(yellow, edge)[axis]
             assert play.close()[0] == 0
         print(turn, found)
-        ways = {v > 0 for v in found.values()}
-        assert len(ways) == 1 and (sign is None or ways == {sign > 0}), '%d: %s' % (turn, found)
+        assert {v > 0 for v in found.values()} == {sign > 0}, '%d: %s' % (turn, found)
 
 
 @test
@@ -746,20 +745,40 @@ def vulkan_that_fails_is_gliden64():
     """No window for it, no device, no swapchain, and a driver that takes the process with it: the game plays."""
     with Play() as play:
         def with_gliden64(says, **more):
-            shutil.rmtree(play.env()['JOEY64_HOME'], ignore_errors=True)
-            play.start(play.rom('rdp test.z64'), running=False, **{**LAVAPIPE, **more})
-            wait(says, lambda: says in play.output())
-            if more.get('J64_BAD_VULKAN') == 'crash':
-                assert play.ends() != 0
+            def fails():
+                play.start(play.rom('rdp test.z64'), running=False, **{**LAVAPIPE, **more})
+                wait(says, lambda: says in play.output())
+                if crash:
+                    assert play.ends() != 0
+                    plays()
+                else:
+                    pictures()
+
+            def pictures():
+                wait('pictures with GLideN64', lambda: re.search('renderer: gliden64|GLideN64 instead', play.output())
+                     and play.drawn() >= 100)
+                assert play.close()[0] == 0
+
+            def plays():
                 play.start(play.rom('rdp test.z64'), **{**LAVAPIPE, **more})
-            wait('pictures with GLideN64', lambda: re.search('renderer: gliden64|GLideN64 instead', play.output())
-                 and play.drawn() >= 100)
-            assert play.close()[0] == 0
-            # It isn't tried again.
-            play.start(play.rom('rdp test.z64'), **{**LAVAPIPE, **more})
-            assert 'renderer: parallel' not in play.output(), 'the driver that failed was tried again'
-            assert 'no game showed a picture on' in play.output()
-            assert play.close()[0] == 0
+                assert 'renderer: parallel' not in play.output(), 'the driver that failed was tried again'
+                assert 'showed no picture: GLideN64' in play.output()
+                pictures()
+
+            crash = more.get('J64_BAD_VULKAN') == 'crash'
+            home = play.env()['JOEY64_HOME']
+            shutil.rmtree(home, ignore_errors=True)
+            fails()
+            if crash:
+                fails()  # what ends a process once need not be the driver
+            plays()
+            plays()
+            # Picked in Settings: once more, and not again for the same pick.
+            os.makedirs(home + '/files/video', exist_ok=True)
+            with open(home + '/files/video/all.json', 'w') as f:
+                f.write('{"renderer": "parallel"}')
+            fails()
+            plays()
 
         with_gliden64('GLideN64 instead')  # SDL's offscreen driver has no Vulkan
         with Screen() as screen:

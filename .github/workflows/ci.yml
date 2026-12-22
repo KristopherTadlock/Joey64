@@ -86,7 +86,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           ctest --test-dir linuxApp/build/native-build --output-on-failure --no-tests=error
-          ctest --test-dir linuxApp/build/native-build -N -R '^drm_panel$' --no-tests=error # built only with libdrm-dev
+          ctest --test-dir linuxApp/build/native-build -N | grep -w drm_panel # made only where libdrm-dev is found
       - name: Linux shell smoke (SDL offscreen, GL and raster)
         if: ${{ !cancelled() }}
         run: bash gradlew :linuxApp:proofSmoke --console=plain
@@ -132,7 +132,9 @@ jobs:
           CC: clang
           CXX: clang++
           CMAKE_GENERATOR: Ninja
-        run: devtools/linux/build-host.sh native
+        run: |
+          devtools/linux/build-host.sh native
+          ctest --test-dir "build/linux-$(uname -m)/host" -N | grep -w present_clock_drm_test # made only where libdrm-dev is found
       - name: HostLoadTest in the JVM
         run: JOEY64_HOST_TEST_DIR="$PWD/build/linux-$(uname -m)/host" bash gradlew :linuxApp:test --tests '*HostLoadTest*' --console=plain
 
@@ -153,12 +155,12 @@ jobs:
         run: |
           echo "repo=$(sed -n 's/^repo: //p' core-version.txt | tr -d '\r')" >> "$GITHUB_OUTPUT"
           echo "commit=$(sed -n 's/^commit: \([0-9a-f]*\).*/\1/p' core-version.txt)" >> "$GITHUB_OUTPUT"
-      - name: Built core (cached by its commit)
+      - name: Built core (cached by its commit and recipe)
         id: core-cache
         uses: actions/cache/restore@v5
         with:
           path: build/core
-          key: joey64-core-aarch64-${{ steps.core.outputs.commit }}-1
+          key: joey64-core-aarch64-${{ steps.core.outputs.commit }}-${{ hashFiles('devtools/linux/build-core.sh', 'devtools/linux/make_sysroot.py') }}
       - name: Sysroot (cached by its pin)
         if: steps.core-cache.outputs.cache-hit != 'true'
         uses: actions/cache@v5

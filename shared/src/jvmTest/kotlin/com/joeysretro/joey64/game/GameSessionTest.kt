@@ -181,7 +181,7 @@ class SessionTest {
             override fun saveRecovery(why: String) = true.also { order += "recovery($why)" }
             override fun quitSave(save: QuitRules.QuitSave) = true.also { order += "quitSave($save)" }
             override fun clearRecovery() { order += "clearRecovery" }
-            override fun pushSaveRam() { order += "push" }
+            override fun pushSaveRam(last: Boolean) { order += if (last) "last push" else "push" }
             override fun stopHost() = stopOk.also { order += "stop" }
             override fun awaitWrites() = writesOk.also { order += "awaitWrites" }
             override fun releaseFolder() { order += "release" }
@@ -256,7 +256,7 @@ class SessionTest {
         val h = running()
         h.session.hidden().get()
         assertTrue(h.session.end())
-        assertEquals(listOf("pause(true)", "recovery(background)", "push", "stop", "push", "awaitWrites", "release"), h.order)
+        assertEquals(listOf("pause(true)", "recovery(background)", "push", "stop", "last push", "awaitWrites", "release"), h.order)
         // Asked again (a second signal), it does nothing twice.
         assertTrue(h.session.end())
         assertEquals(1, h.order.count { it == "stop" })
@@ -266,7 +266,7 @@ class SessionTest {
         val h = running(); h.stopOk = false
         assertFalse(h.session.end())
         // What's left is still done, and the process is ended for a core that is stuck.
-        assertEquals(listOf("stop", "push", "awaitWrites", "release", "endProcess"), h.order)
+        assertEquals(listOf("stop", "last push", "awaitWrites", "release", "endProcess"), h.order)
         val w = running(); w.writesOk = false
         assertFalse(w.session.end())
         assertFalse("endProcess" in w.order)

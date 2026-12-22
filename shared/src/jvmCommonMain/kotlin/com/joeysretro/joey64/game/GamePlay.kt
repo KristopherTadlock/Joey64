@@ -71,6 +71,7 @@ import java.io.IOException
 import java.util.concurrent.Executor
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /**
  * What a play does between the shell and the host: MainActivity's start,
@@ -107,6 +108,8 @@ class GamePlay(
         fun quit()
         /** The play goes on in a new one ([next]): a setting that is read only at the start, or Hardcore. */
         fun restart(next: GameLaunch) {}
+        /** The renderer hasn't shown a picture yet and may be what ends the process ([rendererWorks] says when it has). */
+        fun rendererOnTrial(): Boolean = false
         fun about(): About = About()
     }
 
@@ -268,8 +271,13 @@ class GamePlay(
     override fun outsideStart(answer: (Boolean) -> Unit) {
         if (launch.loadState == null && !room && !launch.hardcorePlay && saveName.isNotEmpty()) outsideLoad = try { StartPick.goOn(platform, opts, saveName, newStates()) }
             catch (e: Exception) { JLog.e(TAG, "Continue on Play: this game's states can't be read: $e"); null }
+        picked = true
         answer(true)
     }
+    private var picked = false
+
+    /** This start once more, on another renderer: from the same place, not asked or picked for again. */
+    fun again(): GameLaunch = if (picked && launch.outsideStart) launch.copy(loadState = askedLoad(), outsideStart = false) else launch
 
     private fun askedLoad(): String? = launch.loadState ?: outsideLoad
 
@@ -604,12 +612,15 @@ class GamePlay(
         val states = st ?: return
         startLoad()?.let { which ->
             onStates {
+                val recovery = which == GameLaunch.STATE_RECOVERY
+                if (recovery) recoveryTry()
                 startLoadFailed = !when {
                     which == GameLaunch.STATE_AUTO -> states.load(StateSlots.AUTO)
-                    which == GameLaunch.STATE_RECOVERY -> states.loadRecovery()
+                    recovery -> states.loadRecovery()
                     else -> which.removePrefix(GameLaunch.STATE_SLOT).toIntOrNull()?.let { states.load(it) } ?: false
                 }
                 if (startLoadFailed) JLog.e(TAG, "states: $which didn't load, the game started from power-on")
+                else if (recovery) { val from = host.framesDrawn(); shell.post { recoveryPlays(from) } }
             }
         }
         onStates { recordRecent() }
@@ -617,8 +628,33 @@ class GamePlay(
         if (room) return
         val minutes = opts.recoveryMinutes
         if (minutes > 0) every("recovery", minutes * 60_000L) {
-            if (!paused && !controls.paused && !menuOpen() && !quitting) onStates { states.saveRecovery("periodic") }
+            if (!paused && !controls.paused && !menuOpen() && !quitting) onStates { keepRecovery(states, "periodic") }
         } else onStates { states.clearRecovery() }
+    }
+
+    // A recovery state is offered once if the game goes down with it (StartPick.recoveryTried). What a renderer that never
+    // showed a picture takes down is not the state's doing: its turn is only written once the renderer has shown one.
+    private val tryLock = Any()
+    private var tryDue = 0L
+    private fun recoveryTry() {
+        val at = StartPick.recoveryAt(platform, saveName)
+        synchronized(tryLock) {
+            val open = shell.rendererOnTrial()
+            tryDue = if (open) at else 0L
+            if (!open) StartPick.recoveryTried(platform, saveName, at)
+        }
+    }
+
+    /** Any thread: the renderer has shown a picture. */
+    fun rendererWorks() = synchronized(tryLock) { StartPick.recoveryTried(platform, saveName, tryDue); tryDue = 0L }
+
+    /** Pictures for a while since the state went in, [from] on: it is good. */
+    private fun recoveryPlays(from: Int) {
+        if (gone || quitting) return
+        once("recoverygood", RECOVERY_GOOD_MS) {
+            if (host.framesDrawn() - from >= RECOVERY_GOOD_FRAMES) synchronized(tryLock) { tryDue = 0L; StartPick.recoveryGood(platform, saveName) }
+            else recoveryPlays(from)
+        }
     }
 
     private fun every(name: String, ms: Long, run: () -> Unit) {
@@ -673,29 +709,40 @@ class GamePlay(
 
     // ---- the ending ----------------------------------------------------------------------------------------
 
-    /** A state that had to be written and wasn't: this play didn't end clean. */
+    /** A state that had to be written and isn't on disk (yet): a play that ends so didn't end clean. */
     @Volatile private var stateLost = false
+
+    /** nanoTime by which the process has to be gone; null: nothing presses. */
+    @Volatile private var goneBy: Long? = null
+    /** The system closes Joey64 and gives it [ms] for everything: what has to be written may take most of that. */
+    fun closeWithin(ms: Long) { if (goneBy == null) goneBy = System.nanoTime() + ms * 1_000_000L }
+    /** What is left of that; null: nothing presses. */
+    private fun msLeft(): Long? = goneBy?.let { (it - System.nanoTime()) / 1_000_000L }
+    /** How long a recovery state is waited for: what comes after it in a close by the system still needs its time. */
+    private fun recoveryWait() = maxOf(RECOVERY_WAIT_MS, (msLeft() ?: 0L) - AFTER_RECOVERY_MS)
 
     override fun saveRecovery(why: String): Boolean {
         val states = st ?: return false
         if (opts.recoveryMinutes <= 0 || startLoadFailed || room) return false
-        val ok = waitStates(RECOVERY_WAIT_MS, false) { states.saveRecovery(why) }
-        // In its first moments a game has no state to give, and nothing to lose either.
-        if (ok) stateLost = false else if (host.framesRun() > STATE_FRAMES) stateLost = true
-        return ok
+        // Lost until it's in: one that comes later than it is waited for counts all the same. In its first moments a game
+        // has no state to give, and nothing to lose either.
+        if (host.framesRun() > STATE_FRAMES) stateLost = true
+        return waitStates(recoveryWait(), false) { keepRecovery(states, why) }
     }
+    private fun keepRecovery(states: GameStates, why: String) = states.saveRecovery(why).also { if (it) stateLost = false }
 
     override fun quitSave(save: QuitRules.QuitSave): Boolean {
         quitting = true
         raCache?.keepNow()
         val states = st ?: return false
+        if (save == QuitRules.QuitSave.SaveOnQuitOff) stateLost = false // no place is wanted kept
         if (save != QuitRules.QuitSave.Take) { JLog.i(TAG, "states: no quit save ($save)"); return false }
         val shot = waitStates(QUIT_WAIT_MS, null) { states.takeQuit() }
             ?: run { stateLost = host.framesRun() > STATE_FRAMES; return false }
         val keep = opts.quitSaves
         GameStates.writeLater(saveName) {
             quitUnwritten = true // until it's in, whatever goes wrong on the way
-            if (states.writeQuit(shot, keep)) { quitUnwritten = false; states.clearRecovery() }
+            if (states.writeQuit(shot, keep)) { quitUnwritten = false; stateLost = false; states.clearRecovery() }
             else { JLog.e(TAG, "states: the quit save couldn't be written, the recovery state is kept") }
         }
         return true
@@ -711,9 +758,25 @@ class GamePlay(
     override fun stopRecoveryTick() { timers.remove("recovery")?.cancel() }
     override fun clearRecovery() { st?.clearRecovery() }
 
-    /** The data folder's copy of the save RAM. One that can't be written now goes out at the next start (SrmSync). */
-    override fun pushSaveRam() {
-        if (saveName.isNotEmpty() && running) waitStates(PUSH_WAIT_MS, false) { SrmSync.push(platform, saveName); true }
+    /**
+     * The data folder's copy of the save RAM. One that can't be written now goes out at the next start (SrmSync). The
+     * [last] is waited for (a 64DD disk's is 65 MB, read back after): the process ends after it, and a copy cut off leaves
+     * the card with the save from before.
+     */
+    override fun pushSaveRam(last: Boolean) {
+        if (saveName.isEmpty() || !running) return
+        if (!last) { waitStates(PUSH_WAIT_MS, false) { SrmSync.push(platform, saveName); true }; return }
+        val push = FutureTask { SrmSync.push(platform, saveName) }
+        states.execute(push)
+        val until = nowMs() + LAST_PUSH_WAIT_MS
+        while (true) {
+            // In short looks: the system may ask for the close only now.
+            val ms = minOf(until - nowMs(), msLeft() ?: Long.MAX_VALUE, 200L)
+            if (ms <= 0) break
+            try { push.get(ms, TimeUnit.MILLISECONDS); return } catch (e: TimeoutException) { continue }
+            catch (e: Exception) { JLog.e(TAG, "saves: the data folder's copy: $e"); return }
+        }
+        JLog.e(TAG, "saves: the data folder's copy isn't finished; it goes out at the next start")
     }
 
     /** Stops the game. True when the core ended by itself and the save RAM's last write is on disk. */
@@ -724,7 +787,10 @@ class GamePlay(
         timers.clear()
         // A quit save that didn't get written: while the game is still there, its place is kept as a recovery state.
         if (!GameStates.awaitWrites(saveName, WRITE_WAIT_MS)) quitUnwritten = true
-        if (quitUnwritten) st?.let { s -> if (!waitStates(RECOVERY_WAIT_MS, false) { s.saveRecovery("the quit save wasn't written") }) stateLost = true }
+        if (quitUnwritten) st?.let { s ->
+            stateLost = true
+            waitStates(recoveryWait(), false) { keepRecovery(s, "the quit save wasn't written") }
+        }
         if (host.framesDrawn() == 0) host.corePrepareSkip() // or the core first builds all of the game's pipelines
         val stopped = host.stop()
         RaHardcore.gameEnded()
@@ -736,6 +802,8 @@ class GamePlay(
 
     override fun awaitWrites(): Boolean {
         val ok = GameStates.awaitWrites(saveName, WRITE_WAIT_MS)
+        // A recovery state still on its way in: nothing else is as recent.
+        if (stateLost && running) waitStates((msLeft() ?: LATE_STATE_MS).coerceAtLeast(0L), false) { true }
         GameStates.stopCommits()
         return ok && !stateLost && !quitUnwritten
     }
@@ -1029,9 +1097,18 @@ class GamePlay(
         private const val STATE_TIMEOUT_MS = 10_000
         /** Frames before a game can be asked for a state (the host's own readiness comes well inside it). */
         private const val STATE_FRAMES = 300
-        // A stop by the system gives five seconds for all of these together, the host's own stop included.
+        /** A recovery state is good after this long and this many pictures. */
+        private const val RECOVERY_GOOD_MS = 10_000L
+        private const val RECOVERY_GOOD_FRAMES = 60
+        // With the player looking on. A close by the system may take all it gives ([closeWithin]) but what comes after:
+        // the folder's copy, the host's stop (3 s at most) and its last write.
         private const val RECOVERY_WAIT_MS = 2_000L
+        private const val AFTER_RECOVERY_MS = 4_500L
         private const val PUSH_WAIT_MS = 1_500L
+        /** A state still being written when everything else is done. */
+        private const val LATE_STATE_MS = 10_000L
+        /** Nothing but the next close waits behind it, and only a folder that hangs takes this long. */
+        private const val LAST_PUSH_WAIT_MS = 60_000L
         private const val QUIT_WAIT_MS = 11_000L
         private const val WRITE_WAIT_MS = 20_000L
     }

@@ -50,9 +50,7 @@ object StartPick {
         if (opts.continueOnPlay == ContinueOnPlay.Never) { JLog.i(TAG, "Continue on Play: Never, a fresh start"); return null }
         val all = states.slotFiles()
         val slot = alwaysSlot(all, opts.continueFrom)
-        // It's offered once: one that brings the game down with it would otherwise start it that way every time.
-        untriedRecovery(platform, saveName, slot?.let { n -> all.firstOrNull { it.slot == n }?.savedAt } ?: 0L)?.let { rec ->
-            platform.kv("states").edit().putLong("recovery_try/$saveName", rec.savedAt).commit()
+        untriedRecovery(platform, saveName, slot?.let { n -> all.firstOrNull { it.slot == n }?.savedAt } ?: 0L)?.let {
             JLog.i(TAG, "Continue on Play: the last play didn't end with a quit, going on from its recovery state")
             return GameLaunch.STATE_RECOVERY
         }
@@ -65,6 +63,22 @@ object StartPick {
         GameStates.Recovery.find(platform.dirs, saveName)?.takeIf {
             it.savedAt > newerThan && it.savedAt != platform.kv("states").getLong("recovery_try/$saveName", 0L)
         }
+
+    /** When the recovery state a start is about to load was saved; 0: there is none. */
+    internal fun recoveryAt(platform: JoeyPlatform, saveName: String): Long = GameStates.Recovery.find(platform.dirs, saveName)?.savedAt ?: 0L
+
+    /**
+     * The recovery state of [savedAt] is being loaded. Written before it is: one that brings the game down with it would
+     * otherwise start it that way every time. Until [recoveryGood], no other start is picked for it.
+     */
+    internal fun recoveryTried(platform: JoeyPlatform, saveName: String, savedAt: Long) {
+        if (savedAt != 0L) platform.kv("states").edit().putLong("recovery_try/$saveName", savedAt).commit()
+    }
+
+    /** The game plays on from its recovery state: should this play be cut off too, it is still the place to go on from. */
+    internal fun recoveryGood(platform: JoeyPlatform, saveName: String) {
+        platform.kv("states").edit().remove("recovery_try/$saveName").apply()
+    }
 
     private fun stateOf(slot: Int) = if (slot == StateSlots.AUTO) GameLaunch.STATE_AUTO else GameLaunch.STATE_SLOT + slot
 

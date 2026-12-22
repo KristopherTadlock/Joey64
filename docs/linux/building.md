@@ -164,11 +164,13 @@ shows a Mali-G52 (RK3566) only when `PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1`
 is in the environment. Joey64 never sets that: the launcher of an image
 that has tried it does, and without it these devices play with GLideN64.
 
-A driver that fails is not asked again until it changes (its name or
-version; `vk_failed` in `shared_prefs/device.xml`): no window for it, no
-device or swapchain when a game starts, which goes on with GLideN64 at
-once, or a crash before the first picture, after which the next start
-uses GLideN64. CPU drivers (lavapipe) do not count as devices;
+A driver that says it can't (no window for it, no device or swapchain when
+a game starts, which goes on with GLideN64 at once) is left alone until it
+changes, by name or version. A start that ended without a picture, by a
+crash or a cut of the power, makes the next one GLideN64's; Vulkan then
+has a second try, and is left alone if that ends so too. Picking
+parallel-RDP in Settings is one more try. The record is `vk_trial` in
+`shared_prefs/device.xml` (`VulkanTrial.kt`). CPU drivers (lavapipe) do not count as devices;
 `JOEY64_CPU_VULKAN=1` counts them, for the tests.
 
 ## Host tests
