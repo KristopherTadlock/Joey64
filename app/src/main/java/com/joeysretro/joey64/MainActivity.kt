@@ -3517,37 +3517,58 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * over the paused game. The pop-up windows can't be touched (the game keeps the pad), so the
      * game's window checks where a tap lands. Other pop-ups do nothing.
      */
-    private var tapDown: GameOverlay.Tap? = null
     private val lidTouch = com.joeysretro.joey64.controls.LidTouch()
+    private var inGameTouch: com.joeysretro.joey64.launcher.ingame.InGameTouch? = null
+    private var inGameTouchOverlay: GameOverlay? = null
+
+    /** The shared touch router for [o]'s model (item 10 section 6); Android's touch window takes its own fingers. */
+    private fun touchRouter(o: GameOverlay): com.joeysretro.joey64.launcher.ingame.InGameTouch {
+        if (inGameTouchOverlay !== o) {
+            inGameTouchOverlay = o
+            o.model.touchControls = touch?.controls
+            inGameTouch = com.joeysretro.joey64.launcher.ingame.InGameTouch(
+                model = o.model,
+                touchControls = { touch?.controls },
+                touchActive = { touchActive() },
+                routeToTouchControls = false,
+                openTap = { openAchievementsAt(it) },
+                tapAt = { x, y -> o.tapAt(x, y) },
+            )
+        }
+        return inGameTouch!!
+    }
+
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        lidTouch.filter(ev) { tapDown = null; super.dispatchTouchEvent(it) }?.let { return it }
+        // Only the lid filter and the MotionEvent conversion stay here; InGameTouch decides.
+        lidTouch.filter(ev) { inGameTouch?.retract(); super.dispatchTouchEvent(it) }?.let { return it }
         val o = overlay
         if (o == null || menuOpen) return super.dispatchTouchEvent(ev)
-        when (ev.actionMasked) {
-            MotionEvent.ACTION_DOWN -> tapDown = o.tapAt(ev.rawX, ev.rawY)?.takeIf { opensAchievements(it) }
-            MotionEvent.ACTION_UP -> {
-                val down = tapDown
-                tapDown = null
-                if (down != null && o.tapAt(ev.rawX, ev.rawY) == down) { openAchievementsAt(down); return true }
-            }
-            MotionEvent.ACTION_CANCEL -> tapDown = null
+        val action = when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN ->
+                com.joeysretro.joey64.launcher.ingame.InGameTouch.Action.Down
+            MotionEvent.ACTION_MOVE -> com.joeysretro.joey64.launcher.ingame.InGameTouch.Action.Move
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP ->
+                com.joeysretro.joey64.launcher.ingame.InGameTouch.Action.Up
+            MotionEvent.ACTION_CANCEL -> com.joeysretro.joey64.launcher.ingame.InGameTouch.Action.Cancel
+            else -> return super.dispatchTouchEvent(ev)
         }
-        if (tapDown != null) return true
-        if (touch?.touchedWhileHidden(ev) == true) return true
-        return super.dispatchTouchEvent(ev)
+        val i = ev.actionIndex
+        val result = touchRouter(o).finger(
+            com.joeysretro.joey64.launcher.ingame.InGameTouch.Finger(
+                id = ev.getPointerId(i), action = action, x = ev.getX(i), y = ev.getY(i),
+                first = ev.actionMasked == MotionEvent.ACTION_DOWN,
+                last = ev.actionMasked == MotionEvent.ACTION_UP,
+                rawX = ev.rawX, rawY = ev.rawY,
+            ))
+        return when (result) {
+            com.joeysretro.joey64.launcher.ingame.InGameTouch.Result.Scene,
+            com.joeysretro.joey64.launcher.ingame.InGameTouch.Result.Pass -> super.dispatchTouchEvent(ev)
+            else -> true
+        }
     }
 
-    private fun opensAchievements(t: GameOverlay.Tap) = when (t) {
-        is GameOverlay.Tap.Badges, GameOverlay.Tap.Timer -> true
-        is GameOverlay.Tap.Popup -> t.popup.kind in setOf(InGamePopup.Kind.Achievement, InGamePopup.Kind.Progress,
-            InGamePopup.Kind.Leaderboard, InGamePopup.Kind.LeaderboardResult,
-            InGamePopup.Kind.ChallengeFailed, InGamePopup.Kind.Game) || signsIn(t)
-    }
-
-    private fun signsIn(t: GameOverlay.Tap) = t is GameOverlay.Tap.Popup && t.popup.key == "ra" && t.popup.kind == InGamePopup.Kind.Account
-
-    private fun openAchievementsAt(t: GameOverlay.Tap) {
-        if (signsIn(t)) {
+    private fun openAchievementsAt(t: com.joeysretro.joey64.launcher.ingame.InGameUiModel.Tap) {
+        if (com.joeysretro.joey64.launcher.ingame.InGameTouch.signsIn(t)) {
             overlay?.hide("ra")
             if (!openMenu(retry = { openAchievementsAt(t) })) return
             overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.SignIn
@@ -3555,15 +3576,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         // A leaderboard pop-up opens the Leaderboards tab on its board, the timer on the board running (approved 2026-11-04).
         val board = when {
-            t is GameOverlay.Tap.Timer -> com.joeysretro.joey64.launcher.ingame.PauseScreen.RUNNING_BOARD
-            t is GameOverlay.Tap.Popup && t.popup.kind in setOf(InGamePopup.Kind.Leaderboard, InGamePopup.Kind.LeaderboardResult) ->
+            t is com.joeysretro.joey64.launcher.ingame.InGameUiModel.Tap.Timer -> com.joeysretro.joey64.launcher.ingame.PauseScreen.RUNNING_BOARD
+            t is com.joeysretro.joey64.launcher.ingame.InGameUiModel.Tap.Popup && t.popup.kind in setOf(InGamePopup.Kind.Leaderboard, InGamePopup.Kind.LeaderboardResult) ->
                 t.popup.key.substringAfter('-', "").toIntOrNull()
             else -> null
         }
         val id = when (t) {
-            is GameOverlay.Tap.Badges -> t.newest
-            is GameOverlay.Tap.Popup -> if (board != null) null else t.popup.key.substringAfter('-', "").toIntOrNull()
-            GameOverlay.Tap.Timer -> null
+            is com.joeysretro.joey64.launcher.ingame.InGameUiModel.Tap.Badges -> t.newest
+            is com.joeysretro.joey64.launcher.ingame.InGameUiModel.Tap.Popup -> if (board != null) null else t.popup.key.substringAfter('-', "").toIntOrNull()
+            com.joeysretro.joey64.launcher.ingame.InGameUiModel.Tap.Timer -> null
         }
         if (!openMenu(retry = { openAchievementsAt(t) })) return
         overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Achievements(id, board = board)
@@ -4703,8 +4724,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         override fun onEmptyTap(downX: Float, downY: Float, upX: Float, upY: Float) {
             // A tap on an achievement pop-up under the controls opens it, as on the game's own window.
             val o = overlay ?: return
-            val d = o.tapAt(downX, downY)?.takeIf { opensAchievements(it) } ?: return
-            if (o.tapAt(upX, upY) == d) openAchievementsAt(d)
+            touchRouter(o).emptyTap(downX, downY, upX, upY)
         }
     }
 
@@ -5690,7 +5710,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         debugEnv?.let { unregisterReceiver(it) }
         destroyed = true
         stats?.destroy()
-        netChip?.remove()
+        netChip?.destroy()
         raPopups?.stop()
         raCache?.stop()
         touch?.destroy()

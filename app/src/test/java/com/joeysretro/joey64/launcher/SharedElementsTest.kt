@@ -56,11 +56,9 @@ class SharedElementsTest {
      * they keep light text on a dark panel, so they don't follow Appearance's light mode or the type scale. A new file
      * outside launcher/ that draws with Paint, its own sp sizes or plain white has to be added here, deliberately.
      */
+    // Item 10: the stats, chip and touch drawings are shared Compose (StatsPanel, NetChipView,
+    // TouchPainter); only the held picture's draw listener remains outside.
     private val overlaysOutside = mapOf(
-        "StatsOverlay.kt" to "the stats overlay",
-        "netplay/NetChip.kt" to "the netplay players chip",
-        "touch/TouchDraw.kt" to "the touch controls",
-        "touch/TouchLayer.kt" to "the touch controls' window",
         "video/PictureImages.kt" to "draws the Joey64 frame picture, not UI",
         "HeldPicture.kt" to "the game's own picture held over a start from a state, not UI (its onDraw is a draw listener)",
     )
@@ -91,7 +89,10 @@ class SharedElementsTest {
         // text/ResTextAndroid.kt / ResTextJvm.kt are the resFontFamily actuals:
         // they build a FontFamily from the theme's specs, no type size.
         val bad = offenders(Regex("""\bfontSize\s*=|\d\.sp\b|\d+\.sp\b|\bTextStyle\s*\(|\bFontFamily\s*\(""")) {
-            it.startsWith("theme/") || it == "text/ResTextAndroid.kt" || it == "text/ResTextJvm.kt"
+            it.startsWith("theme/") || it == "text/ResTextAndroid.kt" || it == "text/ResTextJvm.kt" ||
+                // Item 10: the over-game panels keep their own sizes over any game picture
+                // (the stats size is a setting; the chip is the mockup's), as the Canvas views did.
+                it == "ingame/StatsPanel.kt" || it == "ingame/NetChipView.kt"
         }
         assertTrue("use JoeyTheme.type instead of setting a text size here: $bad", bad.isEmpty())
     }
@@ -107,7 +108,11 @@ class SharedElementsTest {
 
     @Test fun coloursOnlyInTheTheme() {
         // Colours come from JoeyTheme.colors, so dark and light can't drift apart.
-        val bad = offenders(Regex("""\bColor\s*\(\s*0x""")) { it.startsWith("theme/") }
+        val bad = offenders(Regex("""\bColor\s*\(\s*0x""")) {
+            it.startsWith("theme/") ||
+                // Item 10: as above, the mockups' colours over the game, not Appearance's.
+                it == "ingame/StatsPanel.kt" || it == "ingame/NetChipView.kt"
+        }
         assertTrue("use JoeyTheme.colors instead of a colour here: $bad", bad.isEmpty())
     }
 

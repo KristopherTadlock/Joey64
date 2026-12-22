@@ -2,7 +2,6 @@ package com.joeysretro.joey64.launcher.screens
 
 import com.joeysretro.joey64.launcher.components.PickerTick
 
-import com.joeysretro.joey64.platform.kv
 
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.components.PopupRows
@@ -41,7 +40,6 @@ import com.joeysretro.joey64.launcher.components.SectionLabel
 import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.controls.Control
 import com.joeysretro.joey64.launcher.data.LibraryDb
-import com.joeysretro.joey64.launcher.data.get
 import com.joeysretro.joey64.states.GameStates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -85,7 +83,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
         value = withContext(Dispatchers.IO) {
             try {
                 val g = platform.libraryDb.gameWithFile(t, GameStates::saveNameOf)
-                g?.headerId to g?.let { SaveTypes.load(com.joeysretro.joey64.platform.platform.assets).pick(it.md5, it.headerKey, it.headerId, it.revision) }
+                g?.headerId to g?.let { SaveTypes.load(platform.assets).pick(it.md5, it.headerKey, it.headerId, it.revision) }
             }
             catch (x: Exception) { JLog.e("Joey64Emu", "can't look up $t: $x"); null to null }
         }
