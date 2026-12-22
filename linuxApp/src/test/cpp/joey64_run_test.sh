@@ -9,6 +9,10 @@ set -eu
 BIN="$1"
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
+# The caller's session must not steer the supervisor: a desktop's or CI runner's
+# XDG_RUNTIME_DIR moves the lock, and a JOEY64_HOME would get this test's exit records.
+unset XDG_RUNTIME_DIR JOEY64_HOME JOEY64_TIER
+export XDG_DATA_HOME="$WORK/data"
 mkdir -p "$WORK/bin" "$WORK/lib/native/stubs" "$WORK/cache"
 cp "$BIN" "$WORK/bin/joey64"
 # Real shell library if present (the supervisor LD_PRELOADs it).
@@ -127,11 +131,13 @@ grep -q 'exit codes: 7 7 7' "$WORK/cache/joey64/run/last-crash.txt" || fail "las
 grep -q 'fake-java stderr line' "$WORK/cache/joey64/run/last-crash.txt" || fail "last-crash.txt log lines missing"
 echo "ok: launcher crash-loop guard"
 
-# 5. Second instance refused while the lock is held.
-printf '0\n' > "$WORK/seq"
-mkdir -p "$WORK/cache/joey64/run"
-# Hold the lock from a background process.
-python3 -c "
+# 5. Second instance refused while the lock is held: in the cache without a runtime
+# directory, else in $XDG_RUNTIME_DIR.
+second_instance() { # second_instance LOCK_FILE
+    printf '0\n' > "$WORK/seq"
+    mkdir -p "$(dirname "$1")"
+    # Hold the lock from a background process.
+    python3 -c "
 import fcntl, time, sys
 import os
 f = open(sys.argv[1], 'w')
@@ -139,16 +145,21 @@ fcntl.flock(f, fcntl.LOCK_EX)
 f.write(str(os.getpid()) + '\n'); f.flush()
 print('locked', flush=True)
 time.sleep(10)
-" "$WORK/cache/joey64/run/joey64.lock" > "$WORK/lock.out" &
-LOCK_PID=$!
-sleep 1
-set +e
-run_supervisor 2> "$WORK/second.err"
-code=$?
-set -e
-kill $LOCK_PID 2>/dev/null || true
-[ "$code" = "4" ] || fail "second instance should exit 4, got $code"
-grep -q 'Joey64 is already running (pid ' "$WORK/second.err" || fail "second instance message missing"
+" "$1" > "$WORK/lock.out" &
+    LOCK_PID=$!
+    sleep 1
+    set +e
+    run_supervisor 2> "$WORK/second.err"
+    code=$?
+    set -e
+    kill $LOCK_PID 2>/dev/null || true
+    [ "$code" = "4" ] || fail "second instance should exit 4, got $code (lock $1)"
+    grep -q 'Joey64 is already running (pid ' "$WORK/second.err" || fail "second instance message missing"
+}
+second_instance "$WORK/cache/joey64/run/joey64.lock"
+export XDG_RUNTIME_DIR="$WORK/runtime"
+second_instance "$WORK/runtime/joey64/joey64.lock"
+unset XDG_RUNTIME_DIR
 echo "ok: second instance refused"
 
 # SIGTERM to the supervisor: forwarded to the child; its death by that

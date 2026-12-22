@@ -1,0 +1,36 @@
+name: Build setup
+description: JDK 21, the Gradle cache and the CI-only Gradle settings; Android SDK parts on request
+inputs:
+  android:
+    description: 'true installs the NDK and platform the Android build pins'
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: '21' # shipped runtime is JDK 21 (docs/linux/design/01, section 7); bytecode stays 17
+
+    # Restores ~/.gradle (wrapper, dependencies, build cache). Written from every branch: the
+    # Linux work never runs on the default branch, the only one that writes by default.
+    - uses: gradle/actions/setup-gradle@v5
+      with:
+        cache-read-only: false
+        validate-wrappers: true
+
+    - name: CI Gradle settings
+      shell: bash
+      run: |
+        mkdir -p ~/.gradle/init.d
+        cp .github/gradle/ci.properties ~/.gradle/gradle.properties
+        cp .github/gradle/central-mirror.init.gradle ~/.gradle/init.d/
+
+    # The runner image already has the SDK, with its licences accepted; setup-android's default
+    # package list names 'tools', which sdkmanager no longer finds.
+    - name: NDK 27.3 and platform 36 (CLAUDE.md)
+      if: inputs.android == 'true'
+      shell: bash
+      run: |
+        "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+          "ndk;27.3.13750724" "platforms;android-36" "build-tools;36.0.0" "cmake;3.22.1" > /dev/null

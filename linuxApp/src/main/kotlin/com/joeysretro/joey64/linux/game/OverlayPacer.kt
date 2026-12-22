@@ -10,7 +10,8 @@ class OverlayPacer(
     private val refreshHz: Int,
     private val nowNs: () -> Long = System::nanoTime,
 ) {
-    private var invalidated = false
+    /** Set from AWT's event thread too, when Compose delivers state changes there. */
+    @Volatile private var invalidated = false
     private var lastRenderNs = Long.MIN_VALUE
 
     fun invalidate() {

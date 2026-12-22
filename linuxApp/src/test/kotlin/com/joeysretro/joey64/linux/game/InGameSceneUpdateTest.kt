@@ -81,6 +81,9 @@ class InGameSceneUpdateTest {
         )
 
         fun tick(nano: Long = nowMs * 1_000_000) {
+            // Compose delivers state writes from AWT's event thread (SceneHostTest); the real
+            // loop is woken when it has. Let it finish, or a turn may come too early.
+            java.awt.EventQueue.invokeAndWait {}
             dispatcher.drain()
             scene.tick(nano)
             dispatcher.drain()
@@ -132,7 +135,9 @@ class InGameSceneUpdateTest {
         val firstDirty = h.bridge.publishes.last().sumOf { it.countOneBits() }
         h.model.show(InGamePopup("saved", InGamePopup.Kind.Saved, "Save state", "Slot 2 saved", ""))
         h.nowMs = 100
+        val before = h.bridge.publishes.size
         h.tick(100_000_000)
+        assertEquals(before + 1, h.bridge.publishes.size, "the change renders on the next turn")
         val secondDirty = h.bridge.publishes.last().sumOf { it.countOneBits() }
         assertTrue(secondDirty < firstDirty, "second upload $secondDirty tiles < first $firstDirty")
     }

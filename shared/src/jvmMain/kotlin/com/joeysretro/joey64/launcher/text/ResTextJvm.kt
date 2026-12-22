@@ -10,7 +10,14 @@ import com.joeysretro.joey64.PluralId
 import com.joeysretro.joey64.ResJvm
 import com.joeysretro.joey64.StrId
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.DensityQualifier
 import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.ExperimentalResourceApi
+import org.jetbrains.compose.resources.InternalResourceApi
+import org.jetbrains.compose.resources.LanguageQualifier
+import org.jetbrains.compose.resources.RegionQualifier
+import org.jetbrains.compose.resources.ResourceEnvironment
+import org.jetbrains.compose.resources.ThemeQualifier
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
@@ -105,16 +112,32 @@ actual fun resFontFamily(vararg specs: FontSpec): androidx.compose.ui.text.font.
         else androidx.compose.ui.text.font.FontFamily(all)
 }
 
+/**
+ * The environment for text lookups. The library's own getSystemResourceEnvironment asks AWT for
+ * the screen's DPI, which throws HeadlessException under the handheld's java.awt.headless=true;
+ * strings only ever vary by locale. The constructor is internal to the library, public in its
+ * bytecode; JvmWordsTest covers the call.
+ */
+@OptIn(ExperimentalResourceApi::class, InternalResourceApi::class)
+private fun textEnvironment(): ResourceEnvironment {
+    val locale = Locale.getDefault()
+    @Suppress("INVISIBLE_MEMBER", "INVISIBLE_REFERENCE")
+    return ResourceEnvironment(
+        LanguageQualifier(locale.language), RegionQualifier(locale.country),
+        ThemeQualifier.LIGHT, DensityQualifier.MDPI)
+}
+
 /** JVM Words (item 4): Compose resources read synchronously, float tables applied. */
+@OptIn(ExperimentalResourceApi::class)
 object JvmWords : Words {
     override fun get(id: StrId, vararg args: Any): String {
         checkResArgs(id, args)
         val formatted = formatFloats(ResJvm.stringFloatFormats[id.value], args)
-        return runBlocking { getString(ResJvm.string(id), *formatted) }
+        return runBlocking { getString(textEnvironment(), ResJvm.string(id), *formatted) }
     }
     override fun plural(id: PluralId, count: Int, vararg args: Any): String {
         val formatted = formatFloats(ResJvm.pluralFloatFormats[id.value], args)
-        return runBlocking { getPluralString(ResJvm.plural(id), count, *formatted) }
+        return runBlocking { getPluralString(textEnvironment(), ResJvm.plural(id), count, *formatted) }
     }
 }
 

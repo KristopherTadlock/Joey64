@@ -2,61 +2,131 @@
 # plan open question 5: CI is the merge bar for the Linux items).
 # Guarded to this fork: upstream has its own workflows and this one must
 # never run there if the branch is ever pushed upstream by mistake.
+#
+# Independent jobs, so one round costs the slowest job and shows every
+# failure at once. One trigger: a push's checks show on its pull request
+# too, and running both doubled the load on Maven Central (429 answers).
 name: CI
 
 on:
   push:
-  pull_request:
+    branches: ['**']
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
-  build:
+  android:
+    name: Android assembleDebug
     if: github.repository == 'KristopherTadlock/Joey64'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/build-setup
         with:
-          distribution: temurin
-          java-version: '21' # shipped runtime is JDK 21 (design section 7); bytecode stays 17
+          android: 'true'
+      - run: bash gradlew :app:assembleDebug --console=plain
 
-      - name: Android SDK and NDK 27.3 (CLAUDE.md)
-        uses: android-actions/setup-android@v3
+  unit-shared:
+    name: Unit tests, shared
+    if: github.repository == 'KristopherTadlock/Joey64'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/build-setup
+        with:
+          android: 'true'
+      - run: bash .github/hang-guard.sh 900 bash gradlew :shared:jvmTest :shared:testDebugUnitTest --continue --console=plain
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: reports-unit-shared
+          path: shared/build/reports/tests
 
-      - name: Install NDK and platform
-        run: sdkmanager "ndk;27.3.13750724" "platforms;android-36" "build-tools;36.0.0"
+  # :app:testDebugUnitTest depends on the shared tests for people's sake; unit-shared runs them.
+  unit-app:
+    name: Unit tests, app
+    if: github.repository == 'KristopherTadlock/Joey64'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/build-setup
+        with:
+          android: 'true'
+      - run: bash .github/hang-guard.sh 900 bash gradlew :app:testDebugUnitTest -x :shared:jvmTest -x :shared:testDebugUnitTest --continue --console=plain
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: reports-unit-app
+          path: app/build/reports/tests
 
-      - name: SDL2 development files (linuxApp native shell)
-        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libdrm-dev libegl-dev
-
-      - name: Build Android and the Linux proof dist
-        run: bash gradlew :app:assembleDebug :linuxApp:proofDist --console=plain
-
-      - name: Unit tests (shared, app, linuxApp)
-        run: bash gradlew :shared:jvmTest :app:testDebugUnitTest :linuxApp:test --console=plain
-
-      - name: Linux packaging checks (deps checker, buildSrc release check)
+  linux-app:
+    name: Linux proofDist, linuxApp tests, shell smoke
+    if: github.repository == 'KristopherTadlock/Joey64'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/build-setup
+      - name: SDL2 and Mesa (native shell and its offscreen smoke run)
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libdrm-dev libegl-dev libegl-mesa0 libgl1-mesa-dri libgles2 libgl1 libfontconfig1
+      - name: Linux proof dist
+        run: bash gradlew :linuxApp:proofDist --console=plain
+      - name: Unit tests, linuxApp
+        if: ${{ !cancelled() }}
+        run: bash .github/hang-guard.sh 600 bash gradlew :linuxApp:test --continue --console=plain
+      - name: Supervisor and shell native tests (CTest)
+        if: ${{ !cancelled() }}
         run: |
-          python3 devtools/test_check_linux_deps.py
-          python3 devtools/test_thimsy_os_kit.py
-          bash gradlew -p buildSrc test --console=plain
-
+          ctest --test-dir linuxApp/build/native-build --output-on-failure --no-tests=error
+          ctest --test-dir linuxApp/build/native-build -N -R '^drm_panel$' --no-tests=error # built only with libdrm-dev
       - name: Linux shell smoke (SDL offscreen, GL and raster)
+        if: ${{ !cancelled() }}
         run: bash gradlew :linuxApp:proofSmoke --console=plain
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: reports-linux-app
+          path: |
+            linuxApp/build/reports/tests
+            linuxApp/build/proof-smoke-*.txt
+
+  packaging:
+    name: Packaging and kit tests
+    if: github.repository == 'KristopherTadlock/Joey64'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/build-setup
+      - name: Dependency checker
+        run: python3 devtools/test_check_linux_deps.py
+      - name: thimsy-os kit
+        if: ${{ !cancelled() }}
+        run: python3 devtools/test_thimsy_os_kit.py
+      - name: Release check (buildSrc)
+        if: ${{ !cancelled() }}
+        run: bash gradlew -p buildSrc test --console=plain
 
   # Linux native host (design 02 section 11, open question 1 decided: fork-only, in this
   # workflow). Dropped from any upstream variant of the stack.
-  test:
+  native-host:
+    name: Native host
     if: github.repository == 'KristopherTadlock/Joey64'
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/build-setup
       - name: SDL2, Mesa, Vulkan headers
-        run: sudo apt-get update && sudo apt-get install -y clang ninja-build libsdl2-dev libegl-dev libgles-dev libvulkan-dev libgl1-mesa-dri libegl-mesa0
+        run: sudo apt-get update && sudo apt-get install -y clang ninja-build libsdl2-dev libdrm-dev libegl-dev libgles-dev libvulkan-dev libgl1-mesa-dri libegl-mesa0
       - name: Native host build and CTest
         env:
           CC: clang
@@ -67,18 +137,20 @@ jobs:
         run: JOEY64_HOST_TEST_DIR="$PWD/build/linux-$(uname -m)/host" bash gradlew :linuxApp:test --tests '*HostLoadTest*' --console=plain
 
   cross:
+    name: aarch64 cross build
     if: github.repository == 'KristopherTadlock/Joey64'
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
       - name: aarch64 cross compiler (clang against the pinned sysroot; see the toolchain file)
-        run: sudo apt-get update && sudo apt-get install -y clang binutils-aarch64-linux-gnu
+        run: sudo apt-get update && sudo apt-get install -y clang lld binutils-aarch64-linux-gnu
       - name: Sysroot (cached by its pin)
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             build/sysroot-aarch64
@@ -86,5 +158,7 @@ jobs:
           key: joey64-sysroot-${{ hashFiles('devtools/linux/make_sysroot.py') }}
       - name: Make sysroot
         run: devtools/linux/make-sysroot.sh
-      - name: Cross build, JNI symbols and ELF check
+      - name: Host cross build, JNI symbols and ELF check
         run: devtools/linux/build-host.sh aarch64
+      - name: Shell cross build and ELF check
+        run: devtools/linux/build-shell.sh aarch64

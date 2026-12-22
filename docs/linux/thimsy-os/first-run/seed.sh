@@ -71,7 +71,7 @@ joey64_pb_entry() {
 }
 
 # Value builders (androidx.datastore.preferences.core.Value oneof:
-# boolean=1, string=5, string_set=8; StringSet.strings=1).
+# boolean=1, string=5, string_set=6; StringSet.strings=1).
 joey64_value_bool() {           # joey64_value_bool 0|1 > file
     joey64_varint 8             # field 1, wire type 0
     joey64_varint "$1"
@@ -85,7 +85,7 @@ joey64_value_string_set() {     # joey64_value_string_set TEXT... > file
     local s
     for s in "$@"; do joey64_pb_string 1 "$s" >> "$tmp"; done
     len=$(wc -c < "$tmp"); len=$(printf '%s' "$len" | tr -d ' ')
-    joey64_varint 66            # field 8, wire type 2
+    joey64_varint 50            # field 6, wire type 2 (8 is a byte array)
     joey64_varint "$len"
     cat "$tmp"
     rm -f "$tmp"

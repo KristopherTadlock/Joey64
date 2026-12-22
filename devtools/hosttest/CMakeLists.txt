@@ -93,3 +93,21 @@ set_tests_properties(play_effect_test PROPERTIES ENVIRONMENT "SDL_AUDIODRIVER=du
 add_executable(thermal_zones_test thermal_zones_test.cpp ${CPP}/thermal_zones.cpp)
 target_include_directories(thermal_zones_test PRIVATE ${CPP})
 add_test(NAME thermal_zones_test COMMAND thermal_zones_test)
+
+# The DRM present clock against a fake libdrm.so.2 built from the real libdrm headers, and
+# drm_abi.h's structs against the same headers (libdrm-dev; CI installs it).
+find_path(LIBDRM_INCLUDE libdrm/drm.h)
+if(LIBDRM_INCLUDE)
+    add_library(fake_drm SHARED ${DEV}/../linuxApp/src/test/cpp/fake_libdrm.c)
+    target_include_directories(fake_drm PRIVATE ${LIBDRM_INCLUDE} ${LIBDRM_INCLUDE}/libdrm)
+    set_target_properties(fake_drm PROPERTIES OUTPUT_NAME drm VERSION 2.0.0 SOVERSION 2
+        LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/fake-drm)
+    add_executable(present_clock_drm_test present_clock_drm_test.cpp drm_abi_test.cpp
+                   ${CPP}/present_clock_drm.cpp ${CPP}/joeylog.cpp)
+    target_include_directories(present_clock_drm_test PRIVATE ${CPP} ${LIBDRM_INCLUDE}
+                               ${LIBDRM_INCLUDE}/libdrm)
+    target_link_libraries(present_clock_drm_test PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
+    add_test(NAME present_clock_drm_test COMMAND present_clock_drm_test)
+    set_tests_properties(present_clock_drm_test PROPERTIES
+        ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_CURRENT_BINARY_DIR}/fake-drm")
+endif()

@@ -27,6 +27,16 @@ VK_HEADERS_SHA256 = "717b49c52dbd37c78cf2f7f0fc715292c42e74841219e6cca918cd293ad
 VK_HEADERS_URL = (f"https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/"
                   f"v{VK_HEADERS_VER}.tar.gz")
 
+# Bullseye's SDL headers are 2.0.14, before SDL_SysWMinfo's kmsdrm member: the DRM present clock,
+# panel rotation and connector name would be compiled out. The oldest SDL joey64 supports
+# (REQUIREMENTS: 2.26) overlays them, so no newer call slips in either. Headers only: the link
+# still sees Debian's library, and SDL_config.h stays Debian's (it names the arch's real config,
+# which has KMSDRM; the release archive's is a placeholder).
+SDL_HEADERS_VER = "2.26.5"
+SDL_HEADERS_SHA256 = "ad8fea3da1be64c83c45b1d363a6b4ba8fd60f5bde3b23ec73855709ec5eabf7"
+SDL_HEADERS_URL = (f"https://github.com/libsdl-org/SDL/releases/download/"
+                   f"release-{SDL_HEADERS_VER}/SDL2-{SDL_HEADERS_VER}.tar.gz")
+
 def fetch(url):
     req = urllib.request.Request(url, headers={"User-Agent": "joey64-make-sysroot"})
     with urllib.request.urlopen(req, timeout=120) as r:
@@ -73,23 +83,42 @@ def fix_symlinks():
                 link.unlink()
                 link.symlink_to(OUT / target.lstrip("/"))
 
-def overlay_vulkan_headers(cache):
-    tarball = cache / f"Vulkan-Headers-{VK_HEADERS_VER}.tar.gz"
+def overlay_headers(cache, name, version, url, sha256, prefix, dest_dir, keep=lambda n: True):
+    tarball = cache / f"{name}-{version}.tar.gz"
     cache.mkdir(parents=True, exist_ok=True)
-    if not tarball.exists() or hashlib.sha256(tarball.read_bytes()).hexdigest() != VK_HEADERS_SHA256:
-        print(f"fetch Vulkan-Headers {VK_HEADERS_VER}")
-        tarball.write_bytes(fetch(VK_HEADERS_URL))
+    if not tarball.exists() or hashlib.sha256(tarball.read_bytes()).hexdigest() != sha256:
+        print(f"fetch {name} {version}")
+        tarball.write_bytes(fetch(url))
     got = hashlib.sha256(tarball.read_bytes()).hexdigest()
-    if got != VK_HEADERS_SHA256:
-        print(f"FAIL Vulkan-Headers: sha256 {got}, pinned {VK_HEADERS_SHA256}")
+    if got != sha256:
+        print(f"FAIL {name}: sha256 {got}, pinned {sha256}")
         return False
-    prefix = f"Vulkan-Headers-{VK_HEADERS_VER}/include/"
     with tarfile.open(tarball) as tf:
         for member in tf.getmembers():
-            if member.isfile() and member.name.startswith(prefix):
-                dest = OUT / "usr/include" / member.name[len(prefix):]
+            rel = member.name[len(prefix):]
+            if member.isfile() and member.name.startswith(prefix) and keep(rel):
+                dest = dest_dir / rel
                 dest.parent.mkdir(parents=True, exist_ok=True)
+                if dest.is_symlink():
+                    dest.unlink()
                 dest.write_bytes(tf.extractfile(member).read())
+    return True
+
+def overlay_all(cache):
+    sdl = OUT / "usr/include/SDL2"
+    if not overlay_headers(cache, "Vulkan-Headers", VK_HEADERS_VER, VK_HEADERS_URL,
+                           VK_HEADERS_SHA256, f"Vulkan-Headers-{VK_HEADERS_VER}/include/",
+                           OUT / "usr/include"):
+        return False
+    if not overlay_headers(cache, "SDL2", SDL_HEADERS_VER, SDL_HEADERS_URL, SDL_HEADERS_SHA256,
+                           f"SDL2-{SDL_HEADERS_VER}/include/", sdl,
+                           lambda n: n.endswith(".h") and not n.startswith("SDL_config")):
+        return False
+    configs = [p for p in (OUT / "usr/include").rglob("*SDL_config.h")]
+    if not any(re.search(r"^#define SDL_VIDEO_DRIVER_KMSDRM\b", p.read_text(), re.M)
+               for p in configs):
+        print(f"FAIL SDL2: no SDL_VIDEO_DRIVER_KMSDRM in {[str(p) for p in configs]}")
+        return False
     return True
 
 def main():
@@ -100,7 +129,7 @@ def main():
         for deb in sorted(Path(local).glob("*.deb")):
             subprocess.run(["dpkg-deb", "-x", str(deb), str(OUT)], check=True)
         fix_symlinks()
-        if not overlay_vulkan_headers(Path(local)):
+        if not overlay_all(Path(local)):
             return 1
         print(f"sysroot in {OUT} (local packages)")
         return 0
@@ -139,7 +168,7 @@ def main():
             return 1
         subprocess.run(["dpkg-deb", "-x", str(deb), str(OUT)], check=True)
     fix_symlinks()
-    if not overlay_vulkan_headers(cache):
+    if not overlay_all(cache):
         return 1
     print(f"sysroot in {OUT}")
     return 0

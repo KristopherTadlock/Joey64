@@ -48,8 +48,10 @@ endif()
 message(STATUS "SDL2 includes: ${SDL2_INCLUDE_DIRS}")
 message(STATUS "SDL2 library: ${SDL2_LIBRARY}")
 
-add_library(joey64shell SHARED shell_jni.c evdev_input.c)
-target_include_directories(joey64shell PRIVATE
+# drm_abi.h, shared with the host's DRM present clock.
+set(JOEY64_HOST_CPP ${CMAKE_CURRENT_SOURCE_DIR}/../../../../app/src/main/cpp)
+add_library(joey64shell SHARED shell_jni.c evdev_input.c drm_panel.c)
+target_include_directories(joey64shell PRIVATE ${JOEY64_HOST_CPP}
     ${JAVA_HOME}/include ${JAVA_HOME}/include/linux ${SDL2_INCLUDE_DIRS})
 target_link_libraries(joey64shell PRIVATE ${SDL2_LIBRARY} dl)
 set_target_properties(joey64shell PROPERTIES
@@ -83,3 +85,22 @@ enable_testing()
 add_test(NAME joey64_run
     COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/../../test/cpp/joey64_run_test.sh
             $<TARGET_FILE:joey64>)
+
+# drm_panel.c against a fake libdrm.so.2 built from the real libdrm headers, so a wrong struct
+# layout fails here and not on a turned panel. Host builds with libdrm-dev only.
+if(NOT CMAKE_CROSSCOMPILING)
+  find_path(LIBDRM_INCLUDE libdrm/drm.h)
+endif()
+if(LIBDRM_INCLUDE)
+  set(TEST_CPP ${CMAKE_CURRENT_SOURCE_DIR}/../../test/cpp)
+  add_library(fake_drm SHARED ${TEST_CPP}/fake_libdrm.c)
+  target_include_directories(fake_drm PRIVATE ${LIBDRM_INCLUDE} ${LIBDRM_INCLUDE}/libdrm)
+  set_target_properties(fake_drm PROPERTIES OUTPUT_NAME drm VERSION 2.0.0 SOVERSION 2
+      LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/fake-drm)
+  add_executable(drm_panel_test ${TEST_CPP}/drm_panel_test.c drm_panel.c)
+  target_include_directories(drm_panel_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${JOEY64_HOST_CPP})
+  target_link_libraries(drm_panel_test PRIVATE dl)
+  add_test(NAME drm_panel COMMAND drm_panel_test)
+  set_tests_properties(drm_panel PROPERTIES
+      ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR}/fake-drm")
+endif()
