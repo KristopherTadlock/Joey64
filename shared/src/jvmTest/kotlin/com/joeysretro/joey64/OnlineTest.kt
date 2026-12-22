@@ -262,6 +262,22 @@ class OnlineTest {
         }
     }
 
+    /** The fork's Linux version, "<versionName>-linux<n>": offered when newer, by number, then by revision. */
+    @Test fun linuxReleaseVersions() {
+        fun offered(version: String, installed: String) = Releases.newer(
+            releaseJson("joey64-$version-linux-aarch64.tar.gz", version), installed, testing = false,
+            asset = Releases.LINUX_ASSET)?.version
+        assertNull(offered("0.2.18-linux1", "0.2.18-linux1"))
+        assertEquals("0.2.18-linux2", offered("0.2.18-linux2", "0.2.18-linux1"))
+        assertEquals("0.2.18-linux10", offered("0.2.18-linux10", "0.2.18-linux9"))
+        assertNull(offered("0.2.18-linux1", "0.2.18-linux2"))
+        assertEquals("0.2.19-linux1", offered("0.2.19-linux1", "0.2.18-linux3"))
+        assertNull(offered("0.2.17-linux9", "0.2.18-linux1"))
+        assertTrue(Releases.compare("0.2.18-linux1", "0.2.18") > 0)
+        assertFalse(Releases.isTesting("0.2.18-linux1"))
+        assertTrue(Releases.isTesting("0.2.18.1-linux1"))
+    }
+
     // ---- Netplay gate (section 3) ----
 
     @Test fun netplayGateEnv() {

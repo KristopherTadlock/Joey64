@@ -210,12 +210,16 @@ object LinuxGpu {
         val preset = File(dir, "stock.slangp")
         preset.writeText("shaders = 2\nshader0 = stock.slang\nshader1 = stock.slang\n")
         val err = arrayOfNulls<String>(1)
-        val out = runCatching {
-            NativeBridge.slangPreview(preset.absolutePath, emptyArray(), FloatArray(0),
-                IntArray(64 * 64) { 0xFF808080.toInt() }, 64, 64, 64, 64, err)
-        }.getOrNull()
-        runCatching { NativeBridge.slangPreviewClose() }
-        val ok = out != null
+        var ok = false
+        // On a thread of its own: the preview leaves its thread with no GL context, and here that
+        // would be the shell's, whose library screen then stayed black for the whole first run.
+        kotlin.concurrent.thread(name = "slang-check") {
+            ok = runCatching {
+                NativeBridge.slangPreview(preset.absolutePath, emptyArray(), FloatArray(0),
+                    IntArray(64 * 64) { 0xFF808080.toInt() }, 64, 64, 64, 64, err)
+            }.getOrNull() != null
+            runCatching { NativeBridge.slangPreviewClose() }
+        }.join()
         device.edit().putString("slang_gl", if (ok) "ok" else "error: ${err[0] ?: "preview failed"}").apply()
         JLog.i(TAG, "librashader GL check: ${if (ok) "ok" else "failed (${err[0]})"}")
         return ok

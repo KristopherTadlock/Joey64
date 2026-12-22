@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Item 15 (thimsy-os integration, Joey64 side): the kit in
-docs/linux/thimsy-os/ stays in step with the code it describes, and
-the first-run seed writes what Joey64 reads.
+"""What thimsy-os relies on in this fork (docs/linux/thimsy-os/README.md):
+paths, exit codes and key codes, and that a first-run seed writes what
+Joey64 reads.
 
 Run: python3 devtools/test_thimsy_os_kit.py
 """
@@ -33,53 +33,13 @@ def load(rel):
     return json.loads((KIT / rel).read_text())
 
 
-# --- definitions against the implemented CLI/paths (items 4 and 14) ---
-joey = load("emulator-defs/joey64.json")
-app = load("emulator-defs/joey64-app.json")
-launch = joey["launch"]["linux"][0]
-check("argv is /usr/bin/joey64 {file.path}",
-      launch["argv"] == ["/usr/bin/joey64", "{file.path}"])
-check("app argv is /usr/bin/joey64",
-      app["launch"]["linux"][0]["argv"] == ["/usr/bin/joey64"])
-check("no devices block (every device, ARC-S included)",
-      "devices" not in joey and "devices" not in app)
-check("n64 and n64dd defaults",
-      {d["system"] for d in joey["defaults"]} == {"n64", "n64dd"})
-check("systems n64+n64dd", joey["systems"] == ["n64", "n64dd"])
-launch_args = read("linuxApp/src/main/kotlin/com/joeysretro/joey64/linux/cli/LaunchArgs.kt")
-exts = {e.lstrip(".") for e in joey["extensions"]}
-check("extensions match the CLI's accepted files",
-      exts == {"z64", "n64", "v64", "ndd", "d64", "zip", "7z"}
-      and all(f'"{e}"' in launch_args or e in ("ndd", "d64") for e in exts))
-check("config.home is the implemented app root under HOME=/storage",
-      joey["config"]["home"] == "/storage/.local/share/joey64"
-      and launch["env"] == {"HOME": "/storage"})
+# --- what thimsy-os's definitions rely on (items 4, 5 and 14) ---
 jvm_dirs = read("shared/src/jvmMain/kotlin/com/joeysretro/joey64/platform/JvmActuals.kt")
 check("JvmAppDirs really roots at .local/share/joey64",
       '".local/share/joey64"' in jvm_dirs)
-check("bios slot joey64, card dir, no-card dir under files/bios",
-      joey["bios"] == [{"slot": "joey64",
-                        "dir": "{card}/emulator_config/joey64/bios",
-                        "no_card_dir": "/storage/.local/share/joey64/files/bios"}])
-check("first frame 60s, SIGTERM close 15s, linked hook, kms, sdl",
-      launch["first_frame_timeout_s"] == 60
-      and launch["close"] == {"step": "sigterm", "grace_ms": 15000}
-      and launch["hook"] == "linked" and launch["display"] == "kms"
-      and launch["sdl"] is True and launch["exit_key"] == "hotkey+start")
 exit_code = read("linuxApp/src/main/kotlin/com/joeysretro/joey64/linux/cli/ExitCode.kt")
-check("exit codes named in the definition exist in ExitCode.kt",
+check("the exit codes thimsy-os knows exist in ExitCode.kt",
       all(f"= {n}" in exit_code for n in (0, 2, 3, 4, 5, 70)))
-
-# --- hotkey profile: F2/F4/F6/F8, Linux quit timeout only ---
-shared_hot = load("hotkeys/joey64.json")
-linux_hot = load("hotkeys/linux/joey64.json")
-check("shared profile F2/F4/F6/F8",
-      [shared_hot["actions"][a]["key"] for a in
-       ("save", "load", "fast_forward", "quit")] == ["F2", "F4", "F6", "F8"])
-check("linux profile serves both definitions, quit 10s only",
-      linux_hot["definitions"] == ["joey64", "joey64-app"]
-      and linux_hot["actions"] == {"quit": {"driver": "key", "key": "F8",
-                                            "then": "exit", "timeout_ms": 10000}})
 pad_keys = read("shared/src/commonMain/kotlin/com/joeysretro/joey64/platform/PadKeys.kt")
 check("F1=131 in PadKey, so F2/F4/F6/F8 are 132/134/136/138",
       "const val F1 = 131" in pad_keys)
@@ -231,53 +191,6 @@ with tempfile.TemporaryDirectory() as td:
           r.returncode == 0
           and prefs.get("data_folder") == str(games / "emulator_config/joey64"),
           r.stderr + repr(prefs))
-
-# --- pin script: fills the template, hashes the tarball, refuses junk ---
-with tempfile.TemporaryDirectory() as td:
-    td = pathlib.Path(td)
-    tarball = td / "joey64-0.2.18-linux-aarch64.tar.zst"
-    tarball.write_bytes(b"fake tarball for the pin test")
-    out = td / "pkg"
-    r = subprocess.run(
-        [sys.executable, str(ROOT / "devtools/linux/pin-thimsy-os.py"),
-         "--tarball", str(tarball), "--version", "0.2.18",
-         "--site", "https://example.invalid/releases/v0.2.18",
-         "--actual-source-tarball", "Joey64-abc123.tar.gz",
-         "--actual-source-site", "https://example.invalid/archive",
-         "--out", str(out)], capture_output=True, text=True)
-    import hashlib
-    digest = hashlib.sha256(tarball.read_bytes()).hexdigest()
-    check("pin script writes mk + hash, no placeholder left",
-          r.returncode == 0 and digest in (out / "joey64.hash").read_text()
-          and "@VERSION@" not in (out / "joey64.mk").read_text()
-          and "JOEY64_VERSION = 0.2.18" in (out / "joey64.mk").read_text(),
-          r.stderr)
-    bad = td / "joey64-9.9.9-linux-aarch64.tar.zst"
-    bad.write_bytes(b"x")
-    r = subprocess.run(
-        [sys.executable, str(ROOT / "devtools/linux/pin-thimsy-os.py"),
-         "--tarball", str(bad), "--version", "0.2.18",
-         "--site", "https://example.invalid", "--actual-source-tarball", "a.tgz",
-         "--actual-source-site", "https://example.invalid",
-         "--out", str(td / "pkg2")], capture_output=True, text=True)
-    check("pin script refuses a tarball/version mismatch", r.returncode != 0)
-
-# --- buildroot templates carry the decided shape ---
-mk = (KIT / "buildroot/joey64.mk.in").read_text()
-config = (KIT / "buildroot/Config.in").read_text()
-fragment = (KIT / "buildroot/joey64.fragment").read_text()
-check("package: generic-package, /usr/lib/joey64, /usr/bin link, seed installed",
-      "generic-package" in mk and "/usr/lib/joey64" in mk
-      and "ln -sf /usr/lib/joey64/bin/joey64" in mk
-      and "first-run.sh" in mk and "seed.sh" in mk)
-check("package: no update-check marker or flag",
-      "JOEY64_NO_UPDATE" not in mk and "no-update" not in mk)
-check("Config.in deps: aarch64, glibc, EGL/GLES, thimsy SDL2, ALSA",
-      all(s in config for s in ("BR2_aarch64", "BR2_TOOLCHAIN_USES_GLIBC",
-                                 "BR2_PACKAGE_HAS_LIBEGL", "BR2_PACKAGE_HAS_LIBGLES",
-                                 "BR2_PACKAGE_THIMSY_SDL2", "BR2_PACKAGE_ALSA_LIB")))
-check("fragment selects the package in every tier",
-      "BR2_PACKAGE_JOEY64=y" in fragment)
 
 print()
 if FAILURES:

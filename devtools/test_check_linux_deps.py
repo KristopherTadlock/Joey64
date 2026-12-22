@@ -14,6 +14,7 @@ deps = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(deps)
 
 REQUIREMENTS = """Joey64 for Linux needs:
+- glibc 2.31 or newer
 sonames: libc.so.6, libSDL2-2.0.so.0, libEGL.so.1
 """
 
@@ -53,6 +54,18 @@ class CheckLinuxDepsTest(unittest.TestCase):
         path = self.elf("lib/core/core.so", ["libc.so.6", "libstdc++.so.6"])
         problems = deps.check_tree(self.root, REQUIREMENTS, self.fake)
         self.assertEqual([(path, "libstdc++.so.6")], problems)
+
+    def test_newer_glibc_than_the_documents_fails(self):
+        self.elf("lib/native/libold.so", ["libc.so.6"])
+        path = self.elf("lib/native/libnew.so", ["libc.so.6"])
+        with open(path + ".needed", "a") as f:
+            f.write("  0x0010:   Name: GLIBC_2.4  Flags: none  Version: 3\n"
+                    "  0x0020:   Name: GLIBC_2.34  Flags: none  Version: 4\n")
+        with open(os.path.join(self.root, "lib/native/libold.so.needed"), "a") as f:
+            f.write("  0x0010:   Name: GLIBC_2.31  Flags: none  Version: 3\n")
+        self.assertEqual([(path, "GLIBC_2.34")],
+                         deps.newer_glibc(self.root, REQUIREMENTS, self.fake))
+        self.assertTrue(deps.newer_glibc(self.root, "no baseline", self.fake))
 
     def test_allowed_sonames_come_from_requirements(self):
         self.assertEqual({"libc.so.6", "libSDL2-2.0.so.0", "libEGL.so.1"},

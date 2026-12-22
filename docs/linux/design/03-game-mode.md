@@ -204,7 +204,7 @@ The state machine holds only the Linux triggers and the order of the states; wha
 | Suspended | the system sleeps or freezes the process | nothing |
 | Resuming | resume notice, the resume detector, or master back | what `surfaceCreated` and `onResume` do (`:2456-2466`, `:5617-5633`): surface reattached (Vulkan swapchain made again; the 250 ms retry covers a slow display), the held frame shown again under the menu (`showAgain`), pads re-enumerated (item 5's hotplug), audio reopened if its device is gone, then unpaused unless the menu is open or the game was paused by hotkey, stats and rumble restored |
 
-- **SIGTERM** runs Pausing and Backgrounded, then the teardown order with exit 0, within the supervisor's 5 s grace, with no quit save (open question 1, decided: as Android's background-then-kill).
+- **SIGTERM** runs Pausing and Backgrounded, then the teardown order with exit 0, within the supervisor's 12 s grace (killed after it, the supervisor exits 137), with no quit save (open question 1, decided: as Android's background-then-kill).
 - **DRM master loss** shows as presents failing (`SDL_GL_SwapWindow` false, `VK_ERROR_SURFACE_LOST_KHR` or `OUT_OF_DATE`) and is confirmed with `drmIsMaster` on SDL's DRM file; master is polled at 4 Hz while Detached.
 - Launcher mode needs only Resuming's redraw and pad re-enumeration; item 13 wires it.
 

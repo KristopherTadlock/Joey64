@@ -43,8 +43,7 @@ make -j"${JOBS:-2}" platform=unix ARCH=aarch64 WITH_DYNAREC=aarch64 \
     CC_AS="clang --target=aarch64-linux-gnu --sysroot=$SYSROOT" \
     AR="${AR:-llvm-ar}"
 STRIP=${JOEY64_STRIP:-llvm-strip}
-command -v "$STRIP" >/dev/null && "$STRIP" joey64_libretro.so || \
-    echo "warning: $STRIP not found; core ships unstripped"
+"$STRIP" joey64_libretro.so
 python3 "$HERE/devtools/linux/check-elf.py" \
     --allow libEGL.so.1 --allow libGLESv2.so.2 --no-runpath joey64_libretro.so
 CORE="$CORE" CORE_BRANCH="$BRANCH" TARGET=linux-aarch64 \
