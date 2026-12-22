@@ -184,7 +184,7 @@ void glXSwapBuffers(void) {}
  * game, stencil 8, ES 3.x; the host tries the minor versions). */
 static jlong open_window(JNIEnv *env, jint flags, jint width, jint height,
                          int game, int vulkan) {
-    Uint32 subsystems = SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS;
+    Uint32 subsystems = SDL_INIT_VIDEO | SDL_INIT_EVENTS;
     if (game) subsystems |= SDL_INIT_AUDIO | SDL_INIT_HAPTIC;
     if (SDL_Init(subsystems) != 0) {
         char msg[512];
@@ -251,9 +251,8 @@ static jlong open_window(JNIEnv *env, jint flags, jint width, jint height,
             return -1;
         }
     }
-    /* Open every pad already attached; hotplug opens the rest. */
-    for (int i = 0; i < SDL_NumJoysticks(); i++)
-        if (SDL_IsGameController(i)) SDL_GameControllerOpen(i);
+    /* SDL is video only (item 5): pads/keyboards/touch come from the
+     * kernel evdev reader, never SDL's game-controller layer. */
     g_wake_event = SDL_RegisterEvents(1);
     return (jlong)(intptr_t)g_window;
 }
@@ -381,9 +380,8 @@ JNIEXPORT jint JNICALL JNI_FN(panelRotation)(JNIEnv *env, jobject thiz) {
 }
 
 /* Event kinds; must match EventKind in Sdl.kt. */
-enum { EV_BUTTON_DOWN = 1, EV_BUTTON_UP = 2, EV_AXIS = 3, EV_QUIT = 4,
-       EV_WAKE = 5, EV_KEY_DOWN = 6, EV_KEY_UP = 7,
-       EV_AUDIO_REMOVED = 8, EV_AUDIO_ADDED = 9 };
+enum { EV_QUIT = 4, EV_WAKE = 5,
+       EV_AUDIO_REMOVED = 8, EV_AUDIO_ADDED = 9, EV_FOCUS_LOST = 10 };
 
 JNIEXPORT jint JNICALL JNI_FN(waitEvents)(JNIEnv *env, jobject thiz, jint timeout_ms, jobject out) {
     (void)thiz;
@@ -400,22 +398,16 @@ JNIEXPORT jint JNICALL JNI_FN(waitEvents)(JNIEnv *env, jobject thiz, jint timeou
         int32_t kind = 0, code = 0, value = 0, pad = 0;
         switch (event.type) {
             case SDL_QUIT: kind = EV_QUIT; break;
-            case SDL_CONTROLLERBUTTONDOWN:
-                kind = EV_BUTTON_DOWN; code = event.cbutton.button; pad = event.cbutton.which; break;
-            case SDL_CONTROLLERBUTTONUP:
-                kind = EV_BUTTON_UP; code = event.cbutton.button; pad = event.cbutton.which; break;
-            case SDL_CONTROLLERAXISMOTION:
-                kind = EV_AXIS; code = event.caxis.axis; value = event.caxis.value;
-                pad = event.caxis.which; break;
-            case SDL_CONTROLLERDEVICEADDED:
-                if (SDL_IsGameController(event.cdevice.which))
-                    SDL_GameControllerOpen(event.cdevice.which);
+            case SDL_WINDOWEVENT:
+                if (event.window.event == SDL_WINDOWEVENT_FOCUS_LOST ||
+                    event.window.event == SDL_WINDOWEVENT_MINIMIZED ||
+                    event.window.event == SDL_WINDOWEVENT_HIDDEN)
+                    kind = EV_FOCUS_LOST;
                 break;
-            case SDL_KEYDOWN:
-                if (!event.key.repeat) { kind = EV_KEY_DOWN; code = event.key.keysym.scancode; }
-                break;
-            case SDL_KEYUP:
-                kind = EV_KEY_UP; code = event.key.keysym.scancode; break;
+            case SDL_APP_WILLENTERBACKGROUND:
+                kind = EV_FOCUS_LOST; break;
+            /* SDL controller/keyboard/mouse/touch events fall through and
+             * are drained/ignored: evdev is the input source (item 5). */
             case SDL_AUDIODEVICEREMOVED:
                 kind = EV_AUDIO_REMOVED; code = (int)event.adevice.which;
                 value = event.adevice.iscapture; break;

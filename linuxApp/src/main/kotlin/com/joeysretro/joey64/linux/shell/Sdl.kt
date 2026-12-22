@@ -12,9 +12,8 @@ import java.nio.ByteBuffer
  *
  * Event records packed by [waitEvents] are fixed 16-byte little-endian
  * records: kind, code, value, padId (all Int). Kinds are [EventKind].
- * Button codes are SDL_GameControllerButton values, axis codes are
- * SDL_GameControllerAxis values, key codes are SDL scancodes (desktop
- * fallback only; item 5 replaces this mapping with the shared translator).
+ * SDL is the video layer only (item 5): its input events are drained and
+ * ignored, pads/keyboards/touch come from the kernel evdev reader.
  */
 object Sdl {
     /** open() flags. */
@@ -86,90 +85,56 @@ object Sdl {
 }
 
 object EventKind {
-    const val BUTTON_DOWN = 1
-    const val BUTTON_UP = 2
-    const val AXIS = 3
     const val QUIT = 4
     const val WAKE = 5
-    const val KEY_DOWN = 6
-    const val KEY_UP = 7
     const val AUDIO_REMOVED = 8 // code = device id, value = isCapture
     const val AUDIO_ADDED = 9
+    const val FOCUS_LOST = 10
 }
 
 /** One decoded event record. */
 data class ShellEvent(val kind: Int, val code: Int, val value: Int, val padId: Int)
 
-/** SDL_GameControllerButton values the proof maps (design section 2). */
-object SdlButton {
-    const val A = 0
-    const val B = 1
-    const val DPAD_UP = 11
-    const val DPAD_DOWN = 12
-    const val DPAD_LEFT = 13
-    const val DPAD_RIGHT = 14
-}
-
-/** SDL_GameControllerAxis values the proof maps. */
-object SdlAxis {
-    const val LEFT_X = 0
-    const val LEFT_Y = 1
-}
-
 /**
- * Proof-only pad mapping: SDL button -> the Android key code [PadKey] names
- * -> the Compose [Key] the scene receives. Item 5 replaces this with the
- * shared translator reading the kernel directly; the PadKey codes stay.
+ * Shared PadKey code -> the Compose [Key] the scene receives. The shared
+ * translator has already turned A into DPAD centre and B into Back; the
+ * rest map by name so keyboard keys reach text fields and hotkeys.
  */
 object KeyMapping {
-    fun padKeyForButton(button: Int): Int? = when (button) {
-        SdlButton.DPAD_UP -> PadKey.DPAD_UP
-        SdlButton.DPAD_DOWN -> PadKey.DPAD_DOWN
-        SdlButton.DPAD_LEFT -> PadKey.DPAD_LEFT
-        SdlButton.DPAD_RIGHT -> PadKey.DPAD_RIGHT
-        SdlButton.A -> PadKey.BUTTON_A
-        SdlButton.B -> PadKey.BUTTON_B
-        else -> null
-    }
-
     fun composeKeyForPadKey(padKey: Int): Key? = when (padKey) {
         PadKey.DPAD_UP -> Key.DirectionUp
         PadKey.DPAD_DOWN -> Key.DirectionDown
         PadKey.DPAD_LEFT -> Key.DirectionLeft
         PadKey.DPAD_RIGHT -> Key.DirectionRight
-        PadKey.BUTTON_A -> Key.Enter
-        PadKey.BUTTON_B -> Key.Back
+        PadKey.DPAD_CENTER, PadKey.ENTER, PadKey.NUMPAD_ENTER -> Key.Enter
+        PadKey.BACK -> Key.Back
+        PadKey.ESCAPE -> Key.Escape
+        PadKey.MENU -> Key.Menu
+        PadKey.PAGE_UP -> Key.PageUp
+        PadKey.PAGE_DOWN -> Key.PageDown
+        62 -> Key.Spacebar
+        61 -> Key.Tab
+        67 -> Key.Backspace
+        112 -> Key.Delete
+        122 -> Key.MoveHome
+        123 -> Key.MoveEnd
+        in 29..54 -> LETTERS[padKey - 29] // KEYCODE_A..Z
+        in 7..16 -> DIGITS[padKey - 7] // KEYCODE_0..9
+        in PadKey.F1..PadKey.F12 -> FKEYS[padKey - PadKey.F1]
         else -> null
     }
 
-    fun composeKeyForButton(button: Int): Key? = padKeyForButton(button)?.let(::composeKeyForPadKey)
-
-    /** Left stick past half travel reads as the D-pad (design section 2). */
-    fun stickDirection(axis: Int, value: Int): Int? {
-        val half = 16384
-        return when (axis) {
-            SdlAxis.LEFT_X -> when {
-                value <= -half -> PadKey.DPAD_LEFT
-                value >= half -> PadKey.DPAD_RIGHT
-                else -> null
-            }
-            SdlAxis.LEFT_Y -> when {
-                value <= -half -> PadKey.DPAD_UP
-                value >= half -> PadKey.DPAD_DOWN
-                else -> null
-            }
-            else -> null
-        }
-    }
-
-    /** Desktop fallback keyboard (SDL scancodes): arrows, Enter, Escape. Host testing only. */
-    fun padKeyForScancode(scancode: Int): Int? = when (scancode) {
-        82 -> PadKey.DPAD_UP // SDL_SCANCODE_UP
-        81 -> PadKey.DPAD_DOWN
-        80 -> PadKey.DPAD_LEFT
-        79 -> PadKey.DPAD_RIGHT
-        40, 44 -> PadKey.BUTTON_A // RETURN, SPACE
-        41 -> PadKey.BUTTON_B // ESCAPE
-        else -> null
-    }
+    private val LETTERS = listOf(
+        Key.A, Key.B, Key.C, Key.D, Key.E, Key.F, Key.G, Key.H, Key.I, Key.J,
+        Key.K, Key.L, Key.M, Key.N, Key.O, Key.P, Key.Q, Key.R, Key.S, Key.T,
+        Key.U, Key.V, Key.W, Key.X, Key.Y, Key.Z,
+    )
+    private val DIGITS = listOf(
+        Key.Zero, Key.One, Key.Two, Key.Three, Key.Four,
+        Key.Five, Key.Six, Key.Seven, Key.Eight, Key.Nine,
+    )
+    private val FKEYS = listOf(
+        Key.F1, Key.F2, Key.F3, Key.F4, Key.F5, Key.F6,
+        Key.F7, Key.F8, Key.F9, Key.F10, Key.F11, Key.F12,
+    )
 }

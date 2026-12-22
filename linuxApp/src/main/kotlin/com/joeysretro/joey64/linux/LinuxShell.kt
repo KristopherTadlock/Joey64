@@ -1,6 +1,7 @@
 package com.joeysretro.joey64.linux
 
 import com.joeysretro.joey64.linux.host.LinuxSevenZ
+import com.joeysretro.joey64.linux.input.KeyLayouts
 import com.joeysretro.joey64.platform.*
 import java.io.File
 
@@ -36,7 +37,7 @@ object LinuxShell {
             }, show = { showAddress(it) }),
             urlOpener = JvmUrlOpener(showAddress = { showAddress(it) }),
             logSink = NativeLogSink(JvmLogSink()) { hostReady },
-            platformName = { "KEYCODE_$it" },
+            platformName = KeyLayouts::keyName,
             sevenZReader = LinuxSevenZ.reader(),
         ))
     }
