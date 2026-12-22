@@ -177,6 +177,11 @@ std::string VkContext::probe(bool custom) {
         // Item 11 section 2: skip CPU physical devices (lavapipe/SwiftShader) on both
         // platforms: a CPU Vulkan cannot run parallel-RDP at speed anywhere, so a
         // CPU-only Vulkan reads as "no Vulkan". First non-CPU device wins.
+        // The Linux play test has nothing else to play on, and says so (JOEY64_CPU_VULKAN).
+        bool cpuToo = false;
+#ifndef __ANDROID__
+        cpuToo = getenv("JOEY64_CPU_VULKAN") != nullptr;
+#endif
         uint32_t n = 0;
         VkPhysicalDevice gpu = VK_NULL_HANDLE;
         if (enumerate(inst, &n, nullptr) == VK_SUCCESS && n) {
@@ -186,7 +191,7 @@ std::string VkContext::probe(bool custom) {
                     if (!g) continue;
                     VkPhysicalDeviceProperties gp;
                     getProps(g, &gp);
-                    if (gp.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU) {
+                    if (gp.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU && !cpuToo) {
                         LOGI("vulkan probe (%s): skipping CPU device %s", custom ? "custom" : "system", gp.deviceName);
                         continue;
                     }

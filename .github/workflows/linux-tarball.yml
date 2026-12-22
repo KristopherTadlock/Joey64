@@ -196,10 +196,12 @@ jobs:
       - name: Every play test, on the installed copy
         run: |
           set -o pipefail
+          # Only now: the starts above are on a machine without Vulkan.
+          sudo apt-get install -y mesa-vulkan-drivers libvulkan-dev xvfb
           sudo sysctl -q vm.drop_caches=3
           $AS_NANO /opt/joey64-e2e/play_test.py /usr/bin/joey64 | tee play.log
         if: ${{ !cancelled() }}
-        timeout-minutes: 15
+        timeout-minutes: 25
       - name: What it took
         if: ${{ !cancelled() }}
         run: grep -hs '^MEASURED ' thimsy.log play.log | sed 's/^MEASURED /- /' | tee -a "$GITHUB_STEP_SUMMARY"
