@@ -157,7 +157,7 @@ def parse_preferences(data):
             out[key] = bool(vval)
         elif vnum == 5:
             out[key] = vval.decode()
-        elif vnum == 8:
+        elif vnum == 6:  # 8 is bytes: Joey64 dies reading a set written there
             out[key] = {s.decode() for _, s in fields(vval)}
         else:
             raise ValueError(f"value field {vnum}")
