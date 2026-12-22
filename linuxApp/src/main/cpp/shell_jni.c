@@ -569,7 +569,7 @@ static void draw_quad(GLuint texture, int rotation, int flip_y) {
     p_glDisable(0x0B44); /* GL_CULL_FACE */
     p_glColorMask(1, 1, 1, 1);
     if (p_glBindVertexArray) p_glBindVertexArray(0);
-    p_glBindBuffer(0x8892, 0); /* GL_ARRAY_BUFFER */
+    p_glBindBuffer(GL_ARRAY_BUFFER, 0);
     p_glActiveTexture(0x84C0); /* GL_TEXTURE0 */
     if (p_glBindSampler) p_glBindSampler(0, 0);
     p_glClearColor(0.f, 0.f, 0.f, 1.f);

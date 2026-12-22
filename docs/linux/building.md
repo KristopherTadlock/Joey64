@@ -147,11 +147,11 @@ what a handheld does; that is device check work.
 
 | What | Measured |
 |---|---|
-| First start ever, first-run seed included, nothing cached: to the first picture | 4.2 s |
-| Start to the first picture of a game: fresh home, then again | 1.7 s, then 1.4 s |
-| SIGTERM to exit, everything saved | 1.1 to 1.7 s (12 s allowed) |
-| Memory in a game, PSS; of it Joey64's own written pages | 340 MiB; 237 MiB |
-| Memory in the library, PSS: first start, later starts | 390 MiB, 290 MiB |
+| First start ever, first-run seed included, nothing cached: to the first picture | 3.0 to 4.3 s |
+| Start to the first picture of a game: fresh home, then again | 1.7 s, then 1.3 to 1.7 s |
+| SIGTERM to exit, everything saved | 0.9 to 1.7 s (12 s allowed) |
+| Memory in a game, PSS; of it Joey64's own written pages | 361 to 367 MiB; 263 MiB |
+| Memory in the library, PSS: first start, later starts | 390 MiB, 290 to 320 MiB |
 
 The Thimsy run is inside a 600 MiB limit without swap (`MemoryMax`, page
 cache included).
