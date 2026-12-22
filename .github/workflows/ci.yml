@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: ./.github/actions/build-setup
         with:
           android: 'true'
@@ -38,12 +38,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: ./.github/actions/build-setup
         with:
           android: 'true'
-      - run: bash gradlew :shared:jvmTest :shared:testDebugUnitTest --continue --console=plain
-      - uses: actions/upload-artifact@v4
+      - run: bash .github/hang-guard.sh 900 bash gradlew :shared:jvmTest :shared:testDebugUnitTest --continue --console=plain
+      - uses: actions/upload-artifact@v5
         if: failure()
         with:
           name: reports-unit-shared
@@ -56,12 +56,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: ./.github/actions/build-setup
         with:
           android: 'true'
-      - run: bash gradlew :app:testDebugUnitTest -x :shared:jvmTest -x :shared:testDebugUnitTest --continue --console=plain
-      - uses: actions/upload-artifact@v4
+      - run: bash .github/hang-guard.sh 900 bash gradlew :app:testDebugUnitTest -x :shared:jvmTest -x :shared:testDebugUnitTest --continue --console=plain
+      - uses: actions/upload-artifact@v5
         if: failure()
         with:
           name: reports-unit-app
@@ -73,7 +73,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: ./.github/actions/build-setup
       - name: SDL2 and Mesa (native shell and its offscreen smoke run)
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libdrm-dev libegl-dev libegl-mesa0 libgl1-mesa-dri libgles2 libgl1 libfontconfig1
@@ -81,14 +81,16 @@ jobs:
         run: bash gradlew :linuxApp:proofDist --console=plain
       - name: Unit tests, linuxApp
         if: ${{ !cancelled() }}
-        run: bash gradlew :linuxApp:test --continue --console=plain
+        run: bash .github/hang-guard.sh 600 bash gradlew :linuxApp:test --continue --console=plain
       - name: Supervisor and shell native tests (CTest)
         if: ${{ !cancelled() }}
-        run: ctest --test-dir linuxApp/build/native-build --output-on-failure --no-tests=error
+        run: |
+          ctest --test-dir linuxApp/build/native-build --output-on-failure --no-tests=error
+          ctest --test-dir linuxApp/build/native-build -N -R '^drm_panel$' --no-tests=error # built only with libdrm-dev
       - name: Linux shell smoke (SDL offscreen, GL and raster)
         if: ${{ !cancelled() }}
         run: bash gradlew :linuxApp:proofSmoke --console=plain
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: failure()
         with:
           name: reports-linux-app
@@ -102,7 +104,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: ./.github/actions/build-setup
       - name: Dependency checker
         run: python3 devtools/test_check_linux_deps.py
@@ -121,10 +123,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: ./.github/actions/build-setup
       - name: SDL2, Mesa, Vulkan headers
-        run: sudo apt-get update && sudo apt-get install -y clang ninja-build libsdl2-dev libegl-dev libgles-dev libvulkan-dev libgl1-mesa-dri libegl-mesa0
+        run: sudo apt-get update && sudo apt-get install -y clang ninja-build libsdl2-dev libdrm-dev libegl-dev libgles-dev libvulkan-dev libgl1-mesa-dri libegl-mesa0
       - name: Native host build and CTest
         env:
           CC: clang
@@ -140,15 +142,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
       - name: aarch64 cross compiler (clang against the pinned sysroot; see the toolchain file)
         run: sudo apt-get update && sudo apt-get install -y clang lld binutils-aarch64-linux-gnu
       - name: Sysroot (cached by its pin)
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             build/sysroot-aarch64
@@ -158,3 +160,5 @@ jobs:
         run: devtools/linux/make-sysroot.sh
       - name: Host cross build, JNI symbols and ELF check
         run: devtools/linux/build-host.sh aarch64
+      - name: Shell cross build and ELF check
+        run: devtools/linux/build-shell.sh aarch64

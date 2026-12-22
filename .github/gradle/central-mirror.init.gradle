@@ -1,0 +1,20 @@
+// CI only (see build-setup): Maven Central answers 429 to busy runner addresses, and retries did
+// not outlast it. Google's mirror of Central has the same files; everything else is unchanged.
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def useMirror = { repo ->
+    if (repo instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository &&
+        repo.url.host in ['repo.maven.apache.org', 'repo1.maven.org']) repo.url = mirror
+}
+settingsEvaluated { settings ->
+    settings.pluginManagement.repositories.configureEach(useMirror)
+    settings.dependencyResolutionManagement.repositories.configureEach(useMirror)
+}
+allprojects {
+    buildscript.repositories.configureEach(useMirror)
+    repositories.configureEach(useMirror)
+    // Robolectric fetches its Android jars itself, while the test runs.
+    tasks.withType(Test).configureEach {
+        systemProperty 'robolectric.dependency.repo.url', mirror
+        systemProperty 'robolectric.dependency.repo.id', 'central-mirror'
+    }
+}
