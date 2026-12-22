@@ -9,6 +9,7 @@ import argparse
 import json
 import os
 import pathlib
+import re
 import sqlite3
 import subprocess
 import sys
@@ -109,19 +110,21 @@ def main():
                 **env, "SDL_VIDEODRIVER": "offscreen", "LIBGL_ALWAYS_SOFTWARE": "1",
                 "JOEY64_ALLOW_DESKTOP": "1", "JOEY64_WINDOW": "640x480", "JOEY64_RENDER": "gl",
                 "JOEY64_TIER": "constrained", "JOEY64_PROOF_FRAMES": "120",
-                "JOEY64_PROOF_SCROLL": "1", "JOEY64_PROOF_TIMEOUT_MS": "60000",
+                "JOEY64_PROOF_SCROLL": "1", "JOEY64_PROOF_TIMEOUT_MS": "20000",
                 "JOEY64_REPORT": str(report)})
             text = report.read_text() if report.is_file() else ""
             print(text)
-            check(f"library screen draws ({start} start)",
-                  shown.returncode == 0 and "FRAMECHECK nonEmpty=true" in text)
+            # One result: the supervisor would hide an empty first run behind its restart.
+            check(f"library screen draws ({start} start)", shown.returncode == 0
+                  and re.findall(r"FRAMECHECK nonEmpty=(\w+)", text) == ["true"])
         written = sorted(p for p in home.rglob("*") if p.is_file())
         print("written:\n  " + "\n  ".join(f"{p.stat().st_size:>10} {p.relative_to(home)}" for p in written))
-        tables = 0
-        for db in (home / ".local/share/joey64/databases").glob("*.db"):
-            with sqlite3.connect(db) as c:
-                tables += c.execute("select count(*) from sqlite_master where type='table'").fetchone()[0]
-        check("the library database was made", tables > 0)
+        library = sqlite3.connect(home / ".local/share/joey64/files/library.db")
+        tables = [t for (t,) in library.execute("select name from sqlite_master where type='table'")]
+        check("the library database lists the game", any(
+            "CI Test.z64" in repr(row) for t in tables for row in library.execute(f'select * from "{t}"')),
+            repr(tables))
+        library.close()
         print("note: CDS archive made on the first start: "
               + ("yes" if any(p.suffix == ".jsa" for p in written) else "no"))
         subprocess.run(["chmod", "-R", "u+w", str(app)], check=True)

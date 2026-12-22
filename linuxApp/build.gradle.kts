@@ -50,6 +50,11 @@ configurations.all {
     }
 }
 
+// Material 2: only Compose Desktop's own window theme asks for it, which this shell never opens.
+configurations.runtimeClasspath {
+    exclude(group = "org.jetbrains.compose.material", module = "material")
+}
+
 // The Linux build's own version (gradle.properties): never upstream's bare number.
 val linuxVersionName = providers.gradleProperty("joey64.versionName").get() +
     "-linux" + providers.gradleProperty("joey64.linuxRevision").get()
