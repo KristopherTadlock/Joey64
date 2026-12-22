@@ -45,12 +45,17 @@ object LinuxGpu {
     @Volatile private var cached: Probe? = null
     @Volatile private var hostReady = false
 
-    /** The bundled core (item 14 puts it in the library folder; JOEY64_CORE overrides for dev). */
+    /** The bundled core (item 14: lib/core in the tarball; JOEY64_CORE overrides for dev). */
     fun coreFile(dirs: AppDirs): File? {
         System.getenv("JOEY64_CORE")?.takeIf { it.isNotEmpty() }?.let { return File(it) }
-        return listOf("libjoey64_libretro.so", "mupen64plus_next_libretro.so",
-            "libjoey64_libretro_android.so", "libmupen64plus_next_libretro_android.so")
-            .map { File(dirs.nativeLibs, it) }.firstOrNull { it.isFile }
+        val names = listOf("mupen64plus_next_libretro.so", "joey64_libretro.so",
+            "libjoey64_libretro.so", "libjoey64_libretro_android.so",
+            "libmupen64plus_next_libretro_android.so")
+        // lib/core beside lib/native, then the native folder itself (proof dists).
+        val folders = listOfNotNull(dirs.nativeLibs.parentFile?.let { File(it, "core") },
+            dirs.nativeLibs)
+        return folders.flatMap { dir -> names.map { File(dir, it) } }
+            .firstOrNull { it.isFile }
     }
 
     /**

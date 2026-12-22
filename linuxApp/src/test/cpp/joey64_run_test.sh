@@ -53,10 +53,11 @@ chmod +x "$WORK/fake-java"
 run_supervisor() {
     JOEY64_JAVA="$WORK/fake-java" \
     XDG_CACHE_HOME="$WORK/cache" \
+    XDG_CONFIG_HOME="$WORK/config" \
     JOEY64_TEST_LOG="$WORK/log" \
     JOEY64_TEST_SEQ="$WORK/seq" \
     JOEY64_MEMINFO="$WORK/meminfo" \
-        "$WORK/bin/joey64"
+        "$WORK/bin/joey64" "$@"
 }
 
 fail() { echo "FAIL: $1" >&2; cat "$WORK/log" 2>/dev/null >&2; exit 1; }
@@ -110,7 +111,8 @@ printf '{"v":1,"mode":"game","kind":"start","returnTo":"frontend","extras":{}}\n
     > "$WORK/cache/joey64/run/next.json"
 printf '10\n7\n0\n' > "$WORK/seq"
 : > "$WORK/log"
-if run_supervisor; then fail "frontend game crash should exit non-zero"; fi
+set +e; run_supervisor; code=$?; set -e
+[ "$code" = "70" ] || fail "frontend game crash should exit 70, got $code"
 [ "$(wc -l < "$WORK/log")" = "2" ] || fail "frontend game crash should not start the launcher"
 echo "ok: frontend game crash exits"
 
@@ -118,7 +120,8 @@ echo "ok: frontend game crash exits"
 #     (exit codes and the child's last stderr lines).
 printf '7\n7\n7\n0\n' > "$WORK/seq"
 : > "$WORK/log"
-if run_supervisor; then fail "launcher crash loop should stop non-zero"; fi
+set +e; run_supervisor; code=$?; set -e
+[ "$code" = "70" ] || fail "launcher crash loop should stop with 70, got $code"
 [ "$(wc -l < "$WORK/log")" = "3" ] || fail "launcher should be tried exactly 3 times"
 grep -q 'exit codes: 7 7 7' "$WORK/cache/joey64/run/last-crash.txt" || fail "last-crash.txt codes missing"
 grep -q 'fake-java stderr line' "$WORK/cache/joey64/run/last-crash.txt" || fail "last-crash.txt log lines missing"
@@ -165,5 +168,56 @@ set -e
 [ "$code" = "0" ] || fail "SIGTERM shutdown should exit 0, got $code"
 [ "$(grep -c -- '--mode=launcher' "$WORK/log")" = "1" ] || fail "launcher relaunched after SIGTERM"
 echo "ok: SIGTERM shutdown"
+
+# 6. Public CLI (item 14): --help/--version answer without a JVM; bad
+# arguments and unreadable/wrong-type files exit 2; no game-data options.
+mkdir -p "$WORK/share/joey64"
+printf 'Joey64 for Linux, built from the KristopherTadlock fork; not an official Joey64 release\nversion: 9.9.9\ncommit: abc123\ncore: def456\n' \
+    > "$WORK/share/joey64/VERSION"
+printf '0\n' > "$WORK/seq"; : > "$WORK/log"
+run_supervisor --help > "$WORK/help.out" || fail "--help should exit 0"
+grep -q 'not an official' "$WORK/help.out" || fail "--help lacks the not-official notice"
+[ ! -s "$WORK/log" ] || fail "--help started a JVM"
+run_supervisor --version > "$WORK/version.out" || fail "--version should exit 0"
+grep -q 'version: 9.9.9' "$WORK/version.out" || fail "--version lacks the version"
+grep -q 'core: def456' "$WORK/version.out" || fail "--version lacks the core commit"
+for bad in "--state=slot:1" "--cart" "--nope" "$WORK/missing.z64" "$WORK" "$WORK/notes.txt"; do
+    touch "$WORK/notes.txt"
+    set +e; run_supervisor "$bad" 2>/dev/null; code=$?; set -e
+    [ "$code" = "2" ] || fail "argument $bad should exit 2, got $code"
+done
+echo "ok: --help/--version/bad arguments"
+
+# 7. Frontend start: straight to game mode with --frontend, quit (11)
+# returns 0 without the library; internal 13 -> 3, 14 -> 5, crash -> 70.
+printf 'rom' > "$WORK/Game One.z64"
+printf '11\n' > "$WORK/seq"; : > "$WORK/log"
+run_supervisor "$WORK/Game One.z64" || fail "frontend quit should exit 0"
+grep -q -- '--mode=game' "$WORK/log" || fail "frontend start did not enter game mode"
+grep -q -- "--frontend=$WORK/Game One.z64" "$WORK/log" || fail "--frontend path not passed"
+if grep -q -- '--mode=launcher' "$WORK/log"; then fail "frontend start opened the library"; fi
+printf '13\n' > "$WORK/seq"
+set +e; run_supervisor "$WORK/Game One.z64" 2>/dev/null; code=$?; set -e
+[ "$code" = "3" ] || fail "not-started should exit 3, got $code"
+printf '14\n' > "$WORK/seq"
+set +e; run_supervisor "$WORK/Game One.z64" 2>/dev/null; code=$?; set -e
+[ "$code" = "5" ] || fail "no-display should exit 5, got $code"
+printf '7\n' > "$WORK/seq"
+set +e; run_supervisor "$WORK/Game One.z64" 2>/dev/null; code=$?; set -e
+[ "$code" = "70" ] || fail "frontend crash should exit 70, got $code"
+echo "ok: frontend start + exit codes 0/3/5/70"
+
+# 8. linux.json tier override and stale CDS cleanup.
+mkdir -p "$WORK/config/joey64" "$WORK/cache/joey64"
+printf '{"tier":"roomy"}' > "$WORK/config/joey64/linux.json"
+printf 'MemTotal:        1048576 kB\n' > "$WORK/meminfo"
+touch "$WORK/cache/joey64/joey64-1.0.0-launcher.jsa" "$WORK/cache/joey64/joey64-9.9.9-game.jsa"
+printf '0\n' > "$WORK/seq"; : > "$WORK/log"
+run_supervisor || fail "linux.json run should exit 0"
+grep -q -- '-Xmx384m' "$WORK/log" || fail "linux.json roomy tier not used"
+[ ! -e "$WORK/cache/joey64/joey64-1.0.0-launcher.jsa" ] || fail "old-version CDS not deleted"
+[ -e "$WORK/cache/joey64/joey64-9.9.9-game.jsa" ] || fail "current-version CDS deleted"
+rm "$WORK/config/joey64/linux.json"
+echo "ok: linux.json tier + CDS cleanup"
 
 echo "joey64_run_test: all passed"

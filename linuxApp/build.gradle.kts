@@ -215,6 +215,16 @@ val proofDist by tasks.registering {
         val coreLinux = rootProject.file("core-version-linux.txt")
         if (coreLinux.isFile) coreLinux.copyTo(File(assets, "core-version-linux.txt"), overwrite = true)
         else File(assets, "core-version-linux.txt").writeText("branch: unknown\ncommit: unknown\n")
+        // Item 14: share/joey64/VERSION so the supervisor's --version and
+        // per-version CDS names work in the proof dist as in the tarball.
+        val coreCommit = if (coreLinux.isFile)
+            Regex("(?m)^commit: (\\S+)").find(coreLinux.readText())?.groupValues?.get(1)
+                ?: "unknown" else "unknown"
+        File(proof, "share/joey64/VERSION").writeText(
+            "Joey64 for Linux, built from the KristopherTadlock fork; " +
+            "not an official Joey64 release\n" +
+            "version: ${providers.gradleProperty("joey64.versionName").get()}\n" +
+            "commit: proof\ncore: $coreCommit\n")
 
         if (!skipRuntime) {
             val hostJavaHome = System.getenv("JAVA_HOME") ?: System.getProperty("java.home")
@@ -351,3 +361,412 @@ val buildInfoProps by tasks.registering {
     }
 }
 sourceSets.main { resources.srcDir(buildInfoProps) }
+
+// ---- linuxDist / checkLinuxBundledFiles / linuxTarball (item 14 section 5) ----
+// The tarball: bin/joey64 (the supervisor), jre/ (jlink-trimmed), lib/app
+// jars, lib/native host libraries, lib/core, share/joey64 assets, licences,
+// REQUIREMENTS, SOURCE.txt, VERSION. Inputs that are built or fetched
+// separately (docs/linux/building.md) are named in the failure when absent,
+// so an unchecked or incomplete tarball cannot be built.
+val linuxVersionName = providers.gradleProperty("joey64.versionName").get()
+val linuxArchSuffix = if (targetArch == "arm64") "aarch64" else "x86_64"
+val linuxDistName = "joey64-$linuxVersionName-linux-$linuxArchSuffix"
+val linuxDistDir = layout.buildDirectory.dir("dist/$linuxDistName")
+val hostNativeDir = providers.gradleProperty("joey64.hostNativeDir").orNull
+    ?.let { rootProject.file(it) }
+    ?: rootProject.file("build/linux-$linuxArchSuffix/host")
+val shellNativeDir = providers.gradleProperty("joey64.shellNativeDir").orNull
+    ?.let { rootProject.file(it) } ?: nativeOutDir.get().asFile
+val coreFileInput = providers.gradleProperty("joey64.coreFile").orNull
+    ?.let { rootProject.file(it) }
+    ?: rootProject.file("build/linux-$linuxArchSuffix/core/mupen64plus_next_libretro.so")
+
+val linuxDist by tasks.registering {
+    description = "Stage the Linux tarball tree in build/dist/$linuxDistName"
+    dependsOn(tasks.jar, runtimeModules)
+    inputs.files(tasks.jar, configurations.runtimeClasspath,
+        layout.projectDirectory.file("dist/joey64.jvmopts"),
+        layout.projectDirectory.file("runtime-modules.txt"),
+        layout.projectDirectory.file("fonts/noto_sans_cjk.otf"),
+        rootProject.file("core-version-linux.txt"),
+        rootProject.file("core-version.txt"),
+        coreFileInput,
+        File(shellNativeDir, "joey64"), File(shellNativeDir, "libjoey64shell.so"),
+        File(hostNativeDir, "libjoey64host.so"), File(hostNativeDir, "libjoey64sevenz.so"),
+        File(hostNativeDir, "liblibrashader_capi.so"), File(hostNativeDir, "libvosk.so"))
+    inputs.dir(rootProject.file("app/src/main/assets"))
+    inputs.dir(layout.projectDirectory.dir("licenses"))
+    outputs.dir(linuxDistDir)
+    doLast {
+        val missing = mutableListOf<String>()
+        fun need(file: File, how: String): File {
+            if (!file.isFile) missing += "$file ($how)"
+            return file
+        }
+        val supervisor = need(File(shellNativeDir, "joey64"),
+            "cross-build the shell: docs/linux/building.md, or -Pjoey64.shellNativeDir=")
+        val shellLib = need(File(shellNativeDir, "libjoey64shell.so"), "same shell build")
+        val hostLib = need(File(hostNativeDir, "libjoey64host.so"),
+            "devtools/linux/build-host.sh $linuxArchSuffix, or -Pjoey64.hostNativeDir=")
+        val sevenzLib = need(File(hostNativeDir, "libjoey64sevenz.so"), "same host build")
+        val libraLib = need(File(hostNativeDir, "liblibrashader_capi.so"),
+            "TARGET=linux-aarch64 devtools/build-librashader.sh")
+        val voskLib = need(File(hostNativeDir, "libvosk.so"),
+            "TARGET=linux-aarch64 devtools/fetch-vosk.sh")
+        val core = need(coreFileInput,
+            "devtools/linux/build-core.sh, or -Pjoey64.coreFile=")
+        val cjk = need(layout.projectDirectory.file("fonts/noto_sans_cjk.otf").asFile,
+            "devtools/linux/fetch-cjk-font.sh")
+        val targetJdk = System.getenv("JOEY64_TARGET_JDK")
+        if (targetJdk == null || !File(targetJdk, "jmods").isDirectory) {
+            missing += "JOEY64_TARGET_JDK=<linux-$linuxArchSuffix JDK 21> " +
+                "(pinned Temurin ${libs.versions.temurin.aarch64.get()}, sha256 " +
+                "${libs.versions.temurin.sha256.get()}; docs/linux/building.md)"
+        }
+        if (missing.isNotEmpty()) {
+            throw GradleException("linuxDist inputs missing:\n  " +
+                missing.joinToString("\n  "))
+        }
+
+        val dist = linuxDistDir.get().asFile
+        dist.deleteRecursively()
+        val bin = File(dist, "bin").apply { mkdirs() }
+        val libApp = File(dist, "lib/app").apply { mkdirs() }
+        val native = File(dist, "lib/native").apply { mkdirs() }
+        val fonts = File(dist, "lib/fonts").apply { mkdirs() }
+        val share = File(dist, "share/joey64").apply { mkdirs() }
+        val assets = File(share, "assets").apply { mkdirs() }
+
+        supervisor.copyTo(File(bin, "joey64"), overwrite = true)
+        File(bin, "joey64").setExecutable(true)
+        for (lib in listOf(shellLib, hostLib, sevenzLib, libraLib, voskLib))
+            lib.copyTo(File(native, lib.name), overwrite = true)
+        // Stub libGL/libX11/libfontconfig for GLES-only images (item 1).
+        File(shellNativeDir, "stubs").walkTopDown().filter { it.isFile }.forEach { stub ->
+            val dest = File(File(native, "stubs"),
+                stub.relativeTo(File(shellNativeDir, "stubs")).path)
+            dest.parentFile?.mkdirs()
+            stub.copyTo(dest, overwrite = true)
+        }
+        val coreDir = File(dist, "lib/core").apply { mkdirs() }
+        core.copyTo(File(coreDir, "mupen64plus_next_libretro.so"), overwrite = true)
+
+        // Jars, minus the other arch's Skiko runtime; Skiko and sqlite
+        // natives unpacked beside the host libraries (nothing extracted
+        // at run time, least of all to a noexec card).
+        val otherArch = if (targetArch == "arm64") "linux-x64" else "linux-arm64"
+        val jars = listOf(tasks.jar.get().archiveFile.get().asFile) +
+            configurations.runtimeClasspath.get().files.filter { it.name.endsWith(".jar") }
+        for (jar in jars) {
+            if (otherArch in jar.name) continue
+            jar.copyTo(File(libApp, jar.name), overwrite = true)
+        }
+        fun unpackNative(jarNamePart: String, entryName: String, destName: String) {
+            val jar = jars.firstOrNull { jarNamePart in it.name }
+                ?: error("no $jarNamePart jar on the runtime classpath")
+            ZipFile(jar).use { zip ->
+                val entry = zip.entries().asSequence()
+                    .firstOrNull { it.name.endsWith(entryName) }
+                    ?: error("no $entryName in ${jar.name}")
+                File(native, destName).outputStream().use { out ->
+                    zip.getInputStream(entry).copyTo(out)
+                }
+            }
+        }
+        unpackNative("skiko-awt-runtime-linux-$targetArch",
+            "libskiko-linux-$targetArch.so", "libskiko-linux-$targetArch.so")
+        // The exact entry: the jar also carries Android, musl and FreeBSD
+        // builds of the same file name, and the first match is Android's
+        // (it needs liblog.so; checkLinuxDeps caught this).
+        val sqliteArch = if (targetArch == "arm64") "aarch64" else "x86_64"
+        unpackNative("sqlite-jdbc",
+            "org/sqlite/native/Linux/$sqliteArch/libsqlitejdbc.so",
+            "libsqlitejdbc.so")
+
+        for (name in listOf("rubik_variable.ttf", "rubik_black_italic.ttf")) {
+            layout.projectDirectory.file("../app/src/main/res/font/$name").asFile
+                .copyTo(File(fonts, name), overwrite = true)
+        }
+        cjk.copyTo(File(fonts, "noto_sans_cjk.otf"), overwrite = true)
+
+        // Data tables: everything in app assets except drivers/ (D6).
+        val appAssets = rootProject.file("app/src/main/assets")
+        appAssets.walkTopDown().filter { it.isFile }.forEach { f ->
+            val rel = f.relativeTo(appAssets).path
+            if (rel.startsWith("drivers" + File.separator)) return@forEach
+            val dest = File(assets, rel)
+            dest.parentFile?.mkdirs()
+            f.copyTo(dest, overwrite = true)
+        }
+        // Settings previews and unlock sounds, as the proof dist carries.
+        val previews = File(assets, "previews").apply { mkdirs() }
+        rootProject.file("app/src/previews/assets/previews").listFiles().orEmpty()
+            .filter { it.isFile }
+            .forEach { it.copyTo(File(previews, it.name), overwrite = true) }
+        val sounds = File(assets, "sounds").apply { mkdirs() }
+        for (name in listOf("unlock_chime", "unlock_ping", "unlock_coin")) {
+            rootProject.file("app/src/main/res/raw/$name.wav")
+                .copyTo(File(sounds, "$name.wav"), overwrite = true)
+        }
+        rootProject.file("core-version-linux.txt")
+            .copyTo(File(assets, "core-version-linux.txt"), overwrite = true)
+        rootProject.file("core-version-linux.txt")
+            .copyTo(File(share, "core-version-linux.txt"), overwrite = true)
+
+        // Licences: the Linux components' texts (Android-only ones stay out).
+        val licences = File(share, "licenses").apply { mkdirs() }
+        val androidOnlyLicences = setOf("libadrenotools.txt", "malisx2.txt",
+            "llvm-libcxx.txt", "androidx.txt", "sgsr.txt", "amd-fidelityfx.txt",
+            "mesa.txt")
+        File(appAssets, "licenses").listFiles().orEmpty()
+            .filter { it.isFile && it.name !in androidOnlyLicences }
+            .forEach { it.copyTo(File(licences, it.name), overwrite = true) }
+        // The Linux-only texts live in linuxApp/licenses (the APK does not
+        // ship them); they join both licence folders, and the assets copy
+        // is what the licences screen reads through BundledAssets.
+        layout.projectDirectory.dir("licenses").asFile.listFiles().orEmpty()
+            .filter { it.isFile }
+            .forEach {
+                it.copyTo(File(licences, it.name), overwrite = true)
+                it.copyTo(File(assets, "licenses/${it.name}"), overwrite = true)
+            }
+
+        // Trimmed JRE from the pinned JDK's jmods (legal/ kept by jlink).
+        val hostJavaHome = System.getenv("JAVA_HOME") ?: System.getProperty("java.home")
+        val modules = layout.projectDirectory.file("runtime-modules.txt").asFile.readLines()
+            .map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }
+            .joinToString(",")
+        val jlink = File(hostJavaHome, "bin/jlink")
+        check(jlink.isFile) { "no jlink in $hostJavaHome (run Gradle on JDK 21)" }
+        val jlinkArgs = listOf(
+            jlink.absolutePath,
+            "--module-path", File(targetJdk!!, "jmods").absolutePath,
+            "--add-modules", modules,
+            "--strip-debug", "--no-header-files", "--no-man-pages",
+            "--compress=zip-6",
+            "--output", File(dist, "jre").absolutePath,
+        )
+        val proc = ProcessBuilder(jlinkArgs).redirectErrorStream(true).start()
+        val out = proc.inputStream.bufferedReader().readText()
+        check(proc.waitFor() == 0) { "jlink failed: $out" }
+        // Headless trim: the X11 AWT and Java Sound natives need system
+        // libraries a KMSDRM image does not have, and nothing loads them
+        // (the supervisor sets java.awt.headless; audio is SDL's).
+        for (name in listOf("libawt_xawt.so", "libjsound.so",
+                // libjawt needs libawt_xawt, libsplashscreen needs libXext:
+                // neither loads headless, and checkLinuxDeps refuses them.
+                "libjawt.so", "libsplashscreen.so"))
+            File(dist, "jre/lib/$name").delete()
+
+        layout.projectDirectory.file("dist/joey64.jvmopts").asFile
+            .copyTo(File(dist, "joey64.jvmopts"), overwrite = true)
+
+        fun git(vararg a: String): String = try {
+            val p = ProcessBuilder(listOf("git") + a).directory(rootProject.projectDir)
+                .redirectErrorStream(true).start()
+            p.inputStream.bufferedReader().readText().trim().also { p.waitFor() }
+        } catch (e: Exception) { "" }
+        val forkCommit = git("rev-parse", "HEAD").ifEmpty { "unknown" }
+        val coreRecord = rootProject.file("core-version-linux.txt").readText()
+        val coreCommit = Regex("(?m)^commit: (\\S+)").find(coreRecord)
+            ?.groupValues?.get(1) ?: "unknown"
+        File(share, "VERSION").writeText(
+            "Joey64 for Linux, built from the KristopherTadlock fork; " +
+                "not an official Joey64 release\n" +
+                "version: $linuxVersionName\n" +
+                "commit: $forkCommit\n" +
+                "core: $coreCommit\n")
+        File(share, "REQUIREMENTS").writeText(REQUIREMENTS_TEXT)
+        File(share, "SOURCE.txt").writeText(sourceText(forkCommit, coreRecord))
+        println("linuxDist ($targetArch) staged at $dist")
+    }
+}
+
+val REQUIREMENTS_TEXT = """
+Joey64 for Linux $linuxVersionName: system libraries it assumes.
+Everything else is in the tarball. A missing optional library turns its
+feature off with a named reason in `joey64 --probe`; a missing required
+one ends the start with exit 5 and the reason.
+
+Required:
+- glibc 2.31 or newer (the tarball is built against that baseline)
+- SDL 2.26 or newer with the KMSDRM video driver (SDL2 or sdl2-compat)
+- Mesa with EGL, OpenGL ES 3.0 or newer, and GBM (Panfrost on RK3566)
+- ALSA or PipeWire, through SDL, for audio
+- libudev, through SDL, for pad hotplug
+- libstdc++ and libatomic (libvosk needs them)
+
+Optional:
+- the Vulkan loader, libvulkan.so.1, with a Vulkan 1.1 device and
+  VK_KHR_display: parallel-RDP. Without it, GLideN64 on GLES.
+
+The sonames line is what devtools/check-linux-deps.py checks every
+bundled ELF's DT_NEEDED against, besides the tarball's own libraries.
+sonames: libc.so.6, libm.so.6, libdl.so.2, libpthread.so.0, librt.so.1, libgcc_s.so.1, libstdc++.so.6, libatomic.so.1, libz.so.1, libSDL2-2.0.so.0, libEGL.so.1, libGLESv2.so.2, libGL.so.1, libX11.so.6, libfontconfig.so.1, libvulkan.so.1, libasound.so.2, libudev.so.1, ld-linux-aarch64.so.1, ld-linux-x86-64.so.2
+""".trimIndent() + "\n"
+
+fun sourceText(forkCommit: String, coreRecord: String): String {
+    val coreRepo = Regex("(?m)^repo: (.+)").find(coreRecord)?.groupValues?.get(1)
+        ?: "JoeysRetroHandhelds/joey64-core"
+    val coreCommit = Regex("(?m)^commit: (\\S+)").find(coreRecord)
+        ?.groupValues?.get(1) ?: "unknown"
+    return """
+Joey64 for Linux $linuxVersionName, built from the KristopherTadlock fork;
+not an official Joey64 release. Corresponding source for every GPL and
+LGPL component, at its exact revision:
+
+- Joey64 (GPL-3.0-or-later): https://github.com/KristopherTadlock/joey64
+  commit $forkCommit (the fork of https://github.com/JoeysRetroHandhelds/joey64)
+- The core, $coreRepo (GPL-2.0-or-later):
+  https://github.com/$coreRepo commit $coreCommit
+  Its source archive is attached to the same GitHub release as this
+  tarball, so the offer holds even if the repository later goes private.
+  The full record is core-version-linux.txt beside this file.
+- OpenJDK ${libs.versions.temurin.aarch64.get()} (GPL-2.0 with the Classpath
+  Exception): Eclipse Temurin linux/aarch64, sha256
+  ${libs.versions.temurin.sha256.get()}, from https://adoptium.net
+  (source: https://github.com/openjdk/jdk21u). Module licence files are
+  in jre/legal/.
+- librashader v0.12.1 (MPL-2.0): https://github.com/SnowflakePowered/librashader
+- Vosk 0.3.45 linux-aarch64 (Apache-2.0): https://github.com/alphacep/vosk-api
+- Skiko/Skia, Compose Multiplatform, Kotlin, kotlinx, sqlite-jdbc,
+  Commons Compress, XZ for Java: the versions in gradle/libs.versions.toml
+  of the Joey64 commit above; notices in share/joey64/licenses/.
+- SDL2 (zlib) is the system's, not bundled: https://www.libsdl.org
+""".trimIndent() + "\n"
+}
+
+// The Linux release check: buildSrc's BundledFileCheck configured for the
+// staged tree, plus the DT_NEEDED check. Runs before linuxTarball, so an
+// unchecked tarball cannot be built.
+val checkLinuxDeps by tasks.registering(Exec::class) {
+    description = "Every staged ELF needs only tarball or REQUIREMENTS libraries"
+    dependsOn(linuxDist)
+    commandLine("python3", rootProject.file("devtools/check-linux-deps.py").absolutePath,
+        linuxDistDir.get().asFile.absolutePath)
+}
+
+val checkLinuxBundledFiles by tasks.registering(BundledFileCheck::class) {
+    description = "Release check for the staged Linux tarball tree"
+    dependsOn(linuxDist, checkLinuxDeps)
+    val dist = linuxDistDir.get().asFile
+    val coreRecord = rootProject.file("core-version-linux.txt")
+    val coreMd5 = if (coreRecord.isFile)
+        Regex("(?m)^md5: *([0-9a-fA-F]{32})").find(coreRecord.readText())
+            ?.groupValues?.get(1) else null
+    val core = File(dist, "lib/core/mupen64plus_next_libretro.so")
+    // A joey64-core record requires the netplay names; the stock-core
+    // fallback record carries "netplay: no" instead (checked in the class).
+    val isJoeyCore = coreRecord.isFile &&
+        coreRecord.readText().contains("repo: JoeysRetroHandhelds/joey64-core")
+    md5Checks.set(buildList {
+        add("${core.absolutePath}|${coreMd5 ?: "?"}|core-version-linux.txt")
+        add("${File(dist, "lib/native/libvosk.so").absolutePath}" +
+            "|db80b672b898f2f4db80342bc0551e1a|fetch-vosk.sh")
+        for (rel in listOf("bin/joey64", "jre/bin/java", "lib/native/libjoey64host.so",
+                "lib/native/libjoey64shell.so", "lib/native/libjoey64sevenz.so",
+                "share/joey64/REQUIREMENTS", "share/joey64/SOURCE.txt",
+                "share/joey64/VERSION", "share/joey64/core-version-linux.txt",
+                "joey64.jvmopts")) {
+            add("${File(dist, rel).absolutePath}||presence")
+        }
+    })
+    // librashader's build records its sha256 beside the library; the
+    // staged copy must match it (a missing record fails, like a missing md5).
+    val libraShaFile = File(hostNativeDir, "liblibrashader_capi.so.sha256")
+    val libraSha = if (libraShaFile.isFile)
+        Regex("[0-9a-fA-F]{64}").find(libraShaFile.readText())?.value else null
+    sha256Checks.set(listOf(
+        "${File(dist, "lib/native/liblibrashader_capi.so").absolutePath}|${libraSha ?: "?"}|liblibrashader_capi.so.sha256"))
+    coreFile.set(core)
+    requireNetplay.set(isJoeyCore)
+    coreVersionFile.set(File(dist, "share/joey64/core-version-linux.txt"))
+    otherCoreVersionFile.set(rootProject.file("core-version.txt"))
+    licenceDir.set(File(dist, "share/joey64/licenses"))
+    // Every licence file LinuxLicences.kt names, spelled out here so
+    // deleting a text (or an entry's file) fails the check instead of
+    // shrinking it. Keep in step with LINUX_OSS_ENTRIES (plus Joey64's
+    // own JOEY64_LICENCE entry).
+    licenceFiles.set(listOf(
+        "joey64.txt", "gpl-3.0.txt",
+        "apache-2.0.txt",
+        "apache-commons.txt",
+        "ares.txt",
+        "compose-multiplatform.txt",
+        "cxd4.txt",
+        "gliden64.txt",
+        "gpl-2.0.txt",
+        "gpl-3.0.txt",
+        "lgpl-3.0.txt",
+        "libnatpmp.txt",
+        "libpng.txt",
+        "librashader.txt",
+        "libretro-common.txt",
+        "libretro-database.txt",
+        "lightning.txt",
+        "lz4.txt",
+        "lzma-sdk.txt",
+        "miniupnpc.txt",
+        "mpl-2.0.txt",
+        "mupen64plus.txt",
+        "noto-cjk.txt",
+        "openjdk.txt",
+        "parallel-rdp.txt",
+        "parallel-rsp.txt",
+        "rcheevos.txt",
+        "retroarch-autoconfig.txt",
+        "rmg.txt",
+        "rsp-hle.txt",
+        "rubik-ofl.txt",
+        "sdl-gamecontrollerdb.txt",
+        "sdl2.txt",
+        "skiko.txt",
+        "sqlite-jdbc.txt",
+        "tabler-icons.txt",
+        "vosk.txt",
+        "xxhash.txt",
+        "xz-java.txt",
+        "zlib.txt",
+        "zstd.txt",
+    ))
+    forbiddenPaths.set(listOf(
+        File(dist, "share/joey64/assets/drivers").absolutePath,
+        File(dist, "lib/native/libc++_shared.so").absolutePath,
+        File(dist, "lib/native/libadrenotools.so").absolutePath,
+    ))
+    successMessage.set("Release check: the Linux core and libraries are the recorded ones")
+}
+
+val linuxTarball by tasks.registering {
+    description = "Build build/dist/$linuxDistName.tar.zst and .tar.gz with SHA256SUMS"
+    dependsOn(checkLinuxBundledFiles)
+    inputs.dir(linuxDistDir)
+    val distRoot = layout.buildDirectory.dir("dist").get().asFile
+    outputs.files(File(distRoot, "$linuxDistName.tar.zst"),
+        File(distRoot, "$linuxDistName.tar.gz"), File(distRoot, "SHA256SUMS"))
+    doLast {
+        // Deterministic: sorted names, root ownership, a fixed mtime
+        // (SOURCE_DATE_EPOCH, else the fork commit's time).
+        val epoch = System.getenv("SOURCE_DATE_EPOCH")?.toLongOrNull() ?: try {
+            val p = ProcessBuilder("git", "log", "-1", "--format=%ct")
+                .directory(rootProject.projectDir).redirectErrorStream(true).start()
+            p.inputStream.bufferedReader().readText().trim().toLong()
+                .also { p.waitFor() }
+        } catch (e: Exception) { 0L }
+        fun run(vararg command: String) {
+            val p = ProcessBuilder(*command).directory(distRoot)
+                .redirectErrorStream(true).start()
+            val out = p.inputStream.bufferedReader().readText()
+            check(p.waitFor() == 0) { "${command.joinToString(" ")} failed: $out" }
+        }
+        val tarArgs = arrayOf("tar", "--sort=name", "--owner=0", "--group=0",
+            "--numeric-owner", "--mtime=@$epoch", "-cf", "-", linuxDistName)
+        run("bash", "-c", "set -o pipefail; " + tarArgs.joinToString(" ") +
+            " | zstd -q -19 -f -o $linuxDistName.tar.zst")
+        run("bash", "-c", "set -o pipefail; " + tarArgs.joinToString(" ") +
+            " | gzip -n -9 > $linuxDistName.tar.gz")
+        run("sh", "-c",
+            "sha256sum $linuxDistName.tar.zst $linuxDistName.tar.gz > SHA256SUMS")
+        println("linuxTarball at $distRoot/$linuxDistName.tar.zst (+ .tar.gz, SHA256SUMS)")
+    }
+}

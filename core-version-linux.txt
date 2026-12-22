@@ -1,0 +1,8 @@
+# The core bundled in the Linux tarball's lib/core (written by devtools/bundle-core.sh TARGET=linux-aarch64; the .so itself is not committed)
+repo: JoeysRetroHandhelds/joey64-core
+branch: claude/shader-prod-1220
+commit: 959868eb5ff73ad9c86ec83a48eded1aa454a0f4 2026-12-20 08:01:23 -0600 Warm-up: the warm-test.txt fault hook taken out (its tests are done, CX-1219-042); save timin
+uncommitted: none
+built: 2026-12-21 21:20
+flags: platform=unix ARCH=aarch64 WITH_DYNAREC=aarch64 FORCE_GLES3=1 HAVE_PARALLEL_RDP=1 HAVE_PARALLEL_RSP=1
+md5: ab19e6cb2109f38dda13765df23c49de

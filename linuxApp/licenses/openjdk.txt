@@ -1,0 +1,10 @@
+OpenJDK - https://openjdk.org
+Copyright (c) Oracle and/or its affiliates and the OpenJDK contributors.
+
+The Linux tarball carries a trimmed OpenJDK 21 runtime (jre/), built with
+jlink from the pinned JDK recorded in share/joey64/SOURCE.txt. OpenJDK is
+licensed under the GNU General Public License version 2, with the
+Classpath Exception (gpl-2.0.txt, after this notice), and bundles
+third-party components under their own licences. Every module's licence
+files ship in the runtime itself, in jre/legal/, and those are the
+complete notices for the runtime.

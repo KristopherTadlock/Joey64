@@ -36,6 +36,7 @@ class ResTest {
         "../shared/src/jvmCommonMain/kotlin",
         "../shared/src/androidMain/kotlin",
         "../shared/src/jvmMain/kotlin",
+        "../linuxApp/src/main/kotlin",
     ).map { file(it) }
 
     private fun names(pattern: String, text: String): List<String> =

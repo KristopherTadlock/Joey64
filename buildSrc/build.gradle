@@ -1,0 +1,12 @@
+// Shared build logic (item 14): plain Java + Groovy so buildSrc needs no
+// Kotlin DSL plugin download; the offline gate resolves only JUnit, which
+// the main build already caches.
+plugins { id 'java' }
+repositories { mavenCentral() }
+dependencies {
+    // BundledFileCheck is a Gradle task class; as buildSrc of the main
+    // build the API is implicit, standalone (-p buildSrc test, CI) not.
+    implementation gradleApi()
+    testImplementation 'junit:junit:4.13.2'
+}
+java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

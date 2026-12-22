@@ -1,0 +1,7 @@
+SDL2 - https://www.libsdl.org
+Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org> and the SDL contributors.
+
+Joey64 for Linux uses the system's SDL2 (it is not bundled in the tarball;
+see REQUIREMENTS) for its KMSDRM display, audio and haptics. SDL2 is
+licensed under the zlib licence (zlib.txt, after this notice), which is
+also the licence of the SDL_GameControllerDB data Joey64 ships.

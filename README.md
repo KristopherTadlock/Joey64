@@ -277,6 +277,51 @@ From adb, for a quick check:
 adb shell am start -a android.intent.action.VIEW -n com.joeysretro.joey64/.MainActivity -d "content://<provider>/<path to the game>" --grant-read-uri-permission
 ```
 
+## Linux handhelds
+
+Joey64 for Linux, built from the KristopherTadlock fork; not an official
+Joey64 release. It is a tarball for aarch64 Linux handhelds (KMSDRM, no
+desktop needed), published on the fork's GitHub releases as
+`joey64-<version>-linux-aarch64.tar.zst` (and `.tar.gz`, with
+`SHA256SUMS`). Unpack it anywhere read-only is fine (`/opt/joey64`, say)
+and run `bin/joey64`; symlink that into your frontend's path if you like.
+Nothing is written beside the install.
+
+```
+joey64                  the library
+joey64 [--] <game>      start that game, then return to the caller
+joey64 --probe          capability report as JSON, exit 0
+joey64 --version        version, fork commit and core commit
+joey64 --help
+```
+
+Files are the same as Android's frontend start: `.z64`, `.n64`, `.v64`,
+plain or in a `.zip`/`.7z`, and 64DD `.ndd`/`.d64` disks. There are no
+options that carry game data (no `--state`, `--cart`, netplay flags):
+Android drops other apps' extras, and Linux matches. Saves, states and
+per-game settings follow the file name, Continue on Play and play time
+apply as in the library, and a 64DD disk boots alone with your IPL
+(disks needing a cartridge start from the library, which pairs them).
+Quitting a frontend-started game returns to the frontend; it never opens
+the library. Only one Joey64 runs at a time.
+
+Exit codes: 0 normal end, 2 bad arguments or a missing/unreadable file,
+3 the game did not start, 4 another Joey64 is running, 5 no usable
+display/input/GL path, 70 a crash, 128+n killed by signal n.
+
+Requirements (also `share/joey64/REQUIREMENTS` in the tarball): glibc
+2.31+, SDL 2.26+ with KMSDRM, Mesa EGL/GLES 3.0+ with GBM, ALSA or
+PipeWire and libudev through SDL. A Vulkan loader with `VK_KHR_display`
+enables parallel-RDP; without it GLideN64 runs on GLES. Missing optional
+features turn off with a named reason in `--probe` and in Settings >
+About > Device info; a missing required capability exits 5 with the
+reason, never a black screen. Data lives in the usual XDG places
+(config, cache and data folders under your home, or `$JOEY64_HOME`);
+the data folder layout matches Android's. Tested devices: none yet on
+real hardware for this packaging item — the RG ARC-S and ARC-D checks
+are still owed, and `docs/linux/parity-checklist.md` says what is host
+tested and what is not. Building the tarball: `docs/linux/building.md`.
+
 ## Building
 
 Android Studio's JDK and the NDK (27.3); from the repo root:

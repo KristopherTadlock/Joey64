@@ -5,6 +5,15 @@ import com.joeysretro.joey64.launcher.files.StorageRoots
 import com.joeysretro.joey64.launcher.storage.RomFolderRules
 import java.io.File
 
+/**
+ * Item 14 section 6: the capability probe's summary for Settings > About >
+ * Device info. :linuxApp runs the probe and sets this; the shared About
+ * screen reads it through [DeviceInfoLinux], so only the source differs.
+ */
+object LinuxCapabilityHolder {
+    @Volatile var summary: String? = null
+}
+
 /** Item 7 section 3: Linux's device info. No user-set name, so the netplay name falls to the model. */
 object DeviceInfoLinux : LibraryDeviceInfo {
     override fun deviceName(): String? = null
@@ -12,7 +21,8 @@ object DeviceInfoLinux : LibraryDeviceInfo {
     override fun system(): String = osReleaseName()?.let { "${model()} · $it" } ?: model()
     override fun detail(): String {
         val kernel = try { File("/proc/sys/kernel/osrelease").readText().trim().takeIf { it.isNotEmpty() } } catch (e: Exception) { null }
-        return listOfNotNull(model(), osReleaseName(), kernel?.let { "Linux $it." } ?: "Linux.").joinToString(" · ")
+        return listOfNotNull(model(), osReleaseName(), kernel?.let { "Linux $it." } ?: "Linux.",
+            LinuxCapabilityHolder.summary).joinToString(" · ")
     }
     override fun is24Hour(): Boolean = localeIs24Hour()
     override fun totalMemBytes(): Long = try {

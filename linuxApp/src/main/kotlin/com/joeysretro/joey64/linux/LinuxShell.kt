@@ -16,6 +16,8 @@ object LinuxShell {
     @Volatile var gameRunning: Boolean = false
     /** The panel size/dpi once SDL is up, for the report device block. */
     @Volatile var screen: Triple<Int, Int, Int>? = null
+    /** Item 14's capability report for this process (probe at start). */
+    @Volatile var probeReport: com.joeysretro.joey64.linux.probe.CapabilityReport? = null
     val clipboard = InAppClipboard()
     @Volatile var showAddress: (String) -> Unit = { System.err.println("joey64: open $it") }
 

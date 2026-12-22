@@ -51,6 +51,9 @@ object Sdl {
     external fun drawableSize(): IntArray
     external fun refreshHz(): Int
 
+    /** Item 14 probe facts, no window needed: drivers=..;vulkanLoader=0|1;sdl=x.y.z */
+    external fun probeFacts(): String
+
     /** glibc setenv/unsetenv (value null unsets): Linux's EnvSink (item 9 section 5). */
     external fun setEnv(key: String, value: String?)
 

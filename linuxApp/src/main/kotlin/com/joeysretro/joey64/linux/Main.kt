@@ -25,6 +25,12 @@ import com.joeysretro.joey64.linux.game.PaceDeadlineKms
 import com.joeysretro.joey64.linux.game.UiLayerBridge
 import com.joeysretro.joey64.linux.game.UiLayerProducer
 import com.joeysretro.joey64.linux.run.RunContract
+import com.joeysretro.joey64.linux.cli.ExitCode
+import com.joeysretro.joey64.linux.cli.LaunchArgs
+import com.joeysretro.joey64.linux.cli.LaunchRequest
+import com.joeysretro.joey64.linux.probe.CapabilityProbe
+import com.joeysretro.joey64.linux.probe.NativeFacts
+import com.joeysretro.joey64.linux.probe.ScalingTier
 import com.joeysretro.joey64.linux.shell.EventKind
 import com.joeysretro.joey64.linux.shell.FrameRenderer
 import com.joeysretro.joey64.linux.shell.FrameStats
@@ -69,21 +75,92 @@ fun main(args: Array<String>) {
         }
         exitProcess(code)
     }
+    // Item 14 section 1: the public command line. The supervisor owns the
+    // same parse for --help/--version and the file checks; a JVM started
+    // directly answers them here. --frontend is the supervisor's hand-off.
+    val frontend = LaunchArgs.frontendPath(args)?.let { path ->
+        when (val r = LaunchArgs.validate(File(path))) {
+            is LaunchRequest.FrontendStart -> r
+            is LaunchRequest.Error -> {
+                System.err.println(r.message)
+                exitProcess(r.exitCode)
+            }
+            else -> null
+        }
+    }
+    if (frontend == null) {
+        when (val request = LaunchArgs.parse(LaunchArgs.stripInternal(args))) {
+            is LaunchRequest.Help -> { println(LaunchRequest.HELP); return }
+            is LaunchRequest.Version -> { println(versionText()); return }
+            is LaunchRequest.Probe -> { println(probeJson(args)); return }
+            is LaunchRequest.Error -> {
+                System.err.println(request.message)
+                exitProcess(request.exitCode)
+            }
+            is LaunchRequest.FrontendStart -> {
+                // A ROM named on the JVM's own command line (no supervisor):
+                // start game mode with it, as the supervisor would.
+                System.err.println("joey64: start games through bin/joey64 (the supervisor)")
+                exitProcess(ExitCode.BAD_ARGS)
+            }
+            LaunchRequest.Library -> Unit
+        }
+    }
     val mode = args.firstOrNull { it.startsWith("--mode=") }?.substringAfter('=')
         ?: RunContract.MODE_LAUNCHER
     val exitCode = try {
-        runShell(mode, args)
+        runShell(mode, args, frontend)
     } catch (t: Throwable) {
-        System.err.println("joey64: $mode mode failed: ${t.message}")
-        t.printStackTrace()
-        1
+        // Item 14 section 6: no usable display/GL path is exit 5, said
+        // plainly on stderr and the console, never a black screen.
+        val msg = t.message ?: ""
+        if (listOf("SDL", "GLES", "EGL", "kmsdrm", "libjoey64shell")
+                .any { msg.contains(it, ignoreCase = true) }) {
+            val why = "joey64: no usable display: ${t.message}"
+            System.err.println(why)
+            runCatching { File("/dev/console").appendText(why + "\n") }
+            ExitCode.INTERNAL_NO_DISPLAY
+        } else {
+            System.err.println("joey64: $mode mode failed: ${t.message}")
+            t.printStackTrace()
+            ExitCode.CRASH
+        }
     }
     exitProcess(exitCode)
 }
 
 private fun log(message: String) = println("joey64: $message")
 
-private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
+/** --version: version, fork commit and core commit, not-official notice. */
+private fun versionText(): String {
+    val install = File(System.getProperty("joey64.install", "."))
+    File(install, "share/joey64/VERSION").takeIf { it.isFile }?.let {
+        return it.readText().trim()
+    }
+    val build = com.joeysretro.joey64.platform.JvmBuildInfo.load()
+    val core = File(install, "share/joey64/core-version-linux.txt")
+        .takeIf { it.isFile }?.readLines()
+        ?.firstOrNull { it.startsWith("commit:") }?.substringAfter(':')?.trim()
+        ?.substringBefore(' ') ?: "unknown"
+    return "Joey64 for Linux ${build.versionName}, built from the KristopherTadlock fork; " +
+        "not an official Joey64 release\ncommit: ${build.gitCommit}\ncore: $core"
+}
+
+/** --probe: the capability report as JSON, exit 0 even when it is fatal. */
+private fun probeJson(args: Array<String>): String {
+    val install = File(System.getProperty("joey64.install", "."))
+    val dirs = com.joeysretro.joey64.platform.JvmAppDirs.resolve(
+        args, installLibs = File(install, "lib/native"))
+    val native = runCatching { NativeFacts.parse(Sdl.probeFacts()) }
+        .getOrDefault(NativeFacts())
+    val report = CapabilityProbe.collect(
+        configDir = ScalingTier.configDir(),
+        dataDir = dirs.files, cacheDir = dirs.cache, native = native)
+    return report.toJson().toString(2)
+}
+
+private fun runShell(mode: String, args: Array<String> = emptyArray(),
+                     frontend: LaunchRequest.FrontendStart? = null): Int {
     val next = RunContract.readAndDeleteNext()
     // The press that asked for this mode (next.json t0), else supervisor start.
     val t0 = next?.t0?.takeIf { it > 0 }
@@ -98,6 +175,46 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
     val flags = (if (allowDesktop) Sdl.FLAG_ALLOW_DESKTOP else 0)
 
     LinuxShell.install(args)   // platform actuals (item 4); also installs the 7z reader
+    // Item 14 section 6: the capability probe at every start, logged as one
+    // block; a fatal writable-roots result exits 5 before any frame.
+    run {
+        val dirs0 = LinuxShell.dirs!!
+        val native = runCatching { NativeFacts.parse(Sdl.probeFacts()) }
+            .getOrDefault(NativeFacts())
+        val report = CapabilityProbe.collect(
+            configDir = ScalingTier.configDir(), dataDir = dirs0.files,
+            cacheDir = dirs0.cache, native = native)
+        report.logLines().forEach { log(it) }
+        LinuxShell.probeReport = report
+        report.fatal?.let {
+            System.err.println("joey64: $it")
+            return ExitCode.INTERNAL_NO_DISPLAY
+        }
+    }
+    // Item 14: a frontend start whose game cannot start (no core in this
+    // install) closes with exit 3 and a one-line reason, as Android's
+    // notStarted closes the game screen instead of leaving it black.
+    if (frontend != null && mode == RunContract.MODE_GAME) {
+        val launch = frontend.launch()
+        log("frontend start: ${frontend.path.path} outside=true saveName=${frontend.saveName} " +
+            "disk=${launch.isDisk} (Continue on Play is item 9's session controller)")
+        if (com.joeysretro.joey64.linux.video.LinuxGpu.coreFile(LinuxShell.dirs!!) == null) {
+            val why = "joey64: ${frontend.path.name} did not start: no core in this install"
+            System.err.println(why)
+            log(why)
+            runCatching {
+                RunContract.writeResult(RunContract.Result(
+                    RunContract.Ended.START_FAILED, why = "no core"))
+            }
+            return ExitCode.INTERNAL_NOT_STARTED
+        }
+        // Recently played at start (and again at quit, below).
+        runCatching {
+            com.joeysretro.joey64.RecentlyPlayed.record(
+                LinuxShell.dirs!!.files,
+                com.joeysretro.joey64.RecentlyPlayed.entryForFile(frontend.path))
+        }
+    }
     // Item 13 section 7: the language before any scene is built.
     LinuxSystemServicesHolder.language().applyAtStart()
     // Item 12: RA sign-in/queue in both modes, as Android's activities do.
@@ -163,6 +280,28 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
         }
         LinuxShell.screen = Triple(panelW, panelH, (display.density * 160).toInt())
         log("driver=${Sdl.driverName()} gl=${Sdl.glVersion()} renderer=${Sdl.glRenderer()}")
+        // The probe's display half, now SDL is up: tier with reasons, and
+        // the Device info summary (Settings > About).
+        runCatching {
+            val gl = com.joeysretro.joey64.video.GlProbe(Sdl.glRenderer(), Sdl.glVersion(), emptyList())
+            val dirs1 = LinuxShell.dirs!!
+            val report = CapabilityProbe.collect(
+                configDir = ScalingTier.configDir(), dataDir = dirs1.files,
+                cacheDir = dirs1.cache,
+                native = runCatching { NativeFacts.parse(Sdl.probeFacts()) }
+                    .getOrDefault(NativeFacts()),
+                sdlDriver = Sdl.driverName(),
+                glesMajor = gl.esMajor, glesMinor = gl.esMinor, glRenderer = gl.renderer,
+                vulkanDisplay = runCatching { Sdl.vulkanSurface() }.getOrDefault(false),
+                sdlVulkan = runCatching { Sdl.vulkanSurface() }.getOrDefault(false),
+                panelWidth = panelW, panelHeight = panelH)
+            report.logLines().forEach { log(it) }
+            LinuxShell.probeReport = report
+            com.joeysretro.joey64.launcher.ports.LinuxCapabilityHolder.summary =
+                "tier ${report.tier}, GLES ${report.glesMajor}.${report.glesMinor}, " +
+                "driver ${report.sdlDriver ?: "?"}, " +
+                if (report.vulkanLoader) "Vulkan loader present" else "no Vulkan"
+        }
         log("panel=${panelW}x$panelH rotation=${display.rotation} density=${display.density} " +
             "logical=${display.logicalWidth}x${display.logicalHeight} " +
             "(${display.widthDp.toInt()}x${display.heightDp.toInt()}dp) render=${if (raster) "raster" else "gl"}")
@@ -231,13 +370,30 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
                 }
             }
             quitGame = {
-                exitCode = sequencer.teardown(
-                    GameModeSequencer.Exit.QUIT_TO_LIBRARY,
-                    result = RunContract.Result(
-                        RunContract.Ended.QUIT,
-                        framesDrawn = stats.framesPresented.toLong(),
-                    ),
-                )
+                if (frontend != null) {
+                    // Quit after a frontend start returns to the caller with
+                    // 0; the library never opens (item 14 section 2).
+                    runCatching {
+                        com.joeysretro.joey64.RecentlyPlayed.record(
+                            LinuxShell.dirs!!.files,
+                            com.joeysretro.joey64.RecentlyPlayed.entryForFile(frontend.path))
+                    }
+                    exitCode = sequencer.teardown(
+                        GameModeSequencer.Exit.LEAVE,
+                        result = RunContract.Result(
+                            RunContract.Ended.QUIT,
+                            framesDrawn = stats.framesPresented.toLong(),
+                        ),
+                    )
+                } else {
+                    exitCode = sequencer.teardown(
+                        GameModeSequencer.Exit.QUIT_TO_LIBRARY,
+                        result = RunContract.Result(
+                            RunContract.Ended.QUIT,
+                            framesDrawn = stats.framesPresented.toLong(),
+                        ),
+                    )
+                }
                 stop = true
             }
             gameRouter = GameInputRouter(
@@ -280,7 +436,7 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
         }
         when (mode) {
             RunContract.MODE_GAME -> {
-                val title = next?.extras?.get(RunContract.EXTRA_TITLE) as? String ?: ""
+                val title = frontend?.saveName ?: next?.extras?.get(RunContract.EXTRA_TITLE) as? String ?: ""
                 sceneHost.setContent {
                     GameProofApp(title, fonts) { quitGame() }
                 }
