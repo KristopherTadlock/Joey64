@@ -37,8 +37,10 @@ object LinuxGpu {
         val core: CoreFeatures,
         val corePath: String?,
         val librashaderLoads: Boolean,
+        /** Vulkan was tried with this driver and no game showed a picture on it ([vulkanFailed]). */
+        val vkFailed: Boolean = false,
     ) {
-        val auto: GpuRules.Pick<String> get() = GpuRules.Linux.renderer(vk, vkSurface, family)
+        val auto: GpuRules.Pick<String> get() = GpuRules.Linux.renderer(vk, vkSurface, family, vkFailed)
         val vulkanRenderer: Boolean get() = auto.value == "parallel"
     }
 
@@ -99,7 +101,7 @@ object LinuxGpu {
         var libraLoads = false
         if (ensureHost(dirs)) {
             vk = VkProbe.parse(runCatching { NativeBridge.probeVulkan(false) }.getOrDefault(""))
-            if (vk == null) {
+            if (vk == null || !surface || !vk.canParallel || failed(device, vk)) {
                 gl = GlProbe.parse(runCatching { NativeBridge.probeGl() }.getOrDefault(""))
                 if (gl != null) JLog.i(TAG, "GL_RENDERER ${gl.renderer}, GL ES ${gl.esMajor}.${gl.esMinor}" +
                     ", framebuffer fetch ${if (gl.framebufferFetch) "yes" else "no"}")
@@ -111,7 +113,7 @@ object LinuxGpu {
         val core = coreFile(dirs)
         val features = core?.let { CoreFeatures.read(it, File(dirs.files, "core-features.json")) }
             ?: CoreFeatures.NONE
-        val probe = Probe(vk, gl, surface, family, features, core?.absolutePath, libraLoads)
+        val probe = Probe(vk, gl, surface, family, features, core?.absolutePath, libraLoads, failed(device, vk))
         val auto = probe.auto
         JLog.i(TAG, "gpu: ${vk?.let { "${it.name} Vulkan ${it.major}.${it.minor} driver ${it.driver} rangeMB ${it.storageRangeMb}" }
             ?: gl?.renderer ?: "unknown"}, family ${GpuRules.familyKey(family)}, vkSurface $surface: ${auto.rule}")
@@ -123,6 +125,32 @@ object LinuxGpu {
             .apply()
         cached = probe
         return probe
+    }
+
+    // ---- a Vulkan driver that doesn't do ---------------------------------------------------------------------
+    //
+    // vk_failed names the driver no game could show a picture with; vk_try the one a game is starting on now, which only
+    // stays when the process went down with it. Either way the next start is GLideN64's, until the driver is another.
+
+    private fun driverKey(vk: VkProbe) = "${vk.name}|${vk.major}.${vk.minor}|${vk.driver}"
+
+    private fun failed(device: KeyValueStore, vk: VkProbe?): Boolean {
+        val key = driverKey(vk ?: return false)
+        if (device.getString("vk_try", null) == key) {
+            JLog.w(TAG, "the last game on $key ended before its first picture: GLideN64 from here on")
+            device.edit().putString("vk_failed", key).remove("vk_try").commit()
+        }
+        return device.getString("vk_failed", null) == key
+    }
+
+    /** A game starts on Vulkan. Written at once: what comes next may take the process with it. */
+    fun vulkanTried(device: KeyValueStore) { cached?.vk?.let { device.edit().putString("vk_try", driverKey(it)).commit() } }
+
+    /** It showed a picture, or ended in good order. */
+    fun vulkanWorks(device: KeyValueStore) { device.edit().remove("vk_try").apply() }
+
+    fun vulkanFailed(device: KeyValueStore) {
+        cached?.vk?.let { device.edit().putString("vk_failed", driverKey(it)).remove("vk_try").commit() }
     }
 
     /** The probe if this process already ran it (no GPU API touched). */
@@ -137,7 +165,7 @@ object LinuxGpu {
                         md5: String?, vkSurface: Boolean? = null): GpuRules.Pick<String> {
         val probe = probe(dirs, device, vkSurface)
         val pick = GpuRules.Linux.resolve(probe.vk, probe.vkSurface, probe.family,
-            settingsPick?.takeIf { it != "auto" && it.isNotEmpty() }, md5)
+            settingsPick?.takeIf { it != "auto" && it.isNotEmpty() }, md5, probe.vkFailed)
         JLog.i(TAG, "renderer: ${pick.value} (${pick.rule})")
         device.edit().putString("renderer", pick.value)
             .putString("auto_renderer", probe.auto.value).apply()

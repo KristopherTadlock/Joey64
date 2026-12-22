@@ -40,6 +40,9 @@ object RunContract {
 
     const val VERSION = 1
 
+    /** [Result.why] of a disk that needs a development IPL, not its region's. */
+    const val WHY_DEVELOPMENT = "Development"
+
     /** Why game mode is being (re)started: next.json's `kind`. */
     enum class Kind(val wire: String) {
         START("start"), SWITCH("switch"), SETTINGS("settings"),

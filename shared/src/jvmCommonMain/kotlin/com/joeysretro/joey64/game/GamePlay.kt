@@ -43,12 +43,14 @@ import com.joeysretro.joey64.launcher.storage.DataFolders
 import com.joeysretro.joey64.launcher.storage.SaveNames
 import com.joeysretro.joey64.launcher.storage.SrmSync
 import com.joeysretro.joey64.netplay.NetplayWords
+import com.joeysretro.joey64.netplay.RollbackCap
 import com.joeysretro.joey64.netplay.RoomCodes
 import com.joeysretro.joey64.platform.OnlineEnv
 import com.joeysretro.joey64.saves.NoSpace
 import com.joeysretro.joey64.saves.SaveBackups
 import com.joeysretro.joey64.saves.SavesOptions
 import com.joeysretro.joey64.saves.SavesStore
+import com.joeysretro.joey64.states.FramePicture
 import com.joeysretro.joey64.states.GameStates
 import com.joeysretro.joey64.states.StateSlots
 import com.joeysretro.joey64.video.ExtrasOn
@@ -57,6 +59,7 @@ import com.joeysretro.joey64.video.GameExtras
 import com.joeysretro.joey64.video.GameTrim
 import com.joeysretro.joey64.video.PictureStore
 import com.joeysretro.joey64.video.SlangStore
+import com.joeysretro.joey64.video.TexPacks
 import com.joeysretro.joey64.video.VideoApply
 import com.joeysretro.joey64.video.VideoChoices
 import com.joeysretro.joey64.video.VideoKey
@@ -263,7 +266,7 @@ class GamePlay(
      * ([StartPick]); one that couldn't ask goes on from what the question would have had first.
      */
     override fun outsideStart(answer: (Boolean) -> Unit) {
-        if (launch.loadState == null && !room && saveName.isNotEmpty()) outsideLoad = try { StartPick.goOn(platform, opts, saveName, newStates()) }
+        if (launch.loadState == null && !room && !launch.hardcorePlay && saveName.isNotEmpty()) outsideLoad = try { StartPick.goOn(platform, opts, saveName, newStates()) }
             catch (e: Exception) { JLog.e(TAG, "Continue on Play: this game's states can't be read: $e"); null }
         answer(true)
     }
@@ -452,7 +455,18 @@ class GamePlay(
 
         emulationOptions(options, code, hc, p.extras.fps)
         online?.let { RaBridge.init(it); RaBridge.gameStarting() }
+        val pack = if (picture.parallel && platform.caps.video.texturePacks) p.header?.packName?.takeIf { it.isNotEmpty() }?.let {
+            try { GameTexPack.setUp(platform, it, videoAtStart[VideoKey.TexPack]) } catch (e: Exception) { JLog.e(TAG, "texture packs: ${e.stackTraceToString()}"); null }
+        } else null
+        pack?.let { startPops += it.pop }
+        packPicture = pack?.picture
+        val memMb = platform.ports.device.totalMemBytes() shr 20
         env.apply(GameEnv.phase2(launch.dev?.env, GameEnv.Phase2(
+            texPackDir = pack?.dir?.path, texPackWarm = pack?.warm?.path, texPackMb = pack?.dir?.let { TexPacks.bufferMb(memMb) },
+            room = room, netplayGateway = if (room) online?.network?.gateway() else null,
+            // How many inputs ahead this device can guess: the room picks rollback or its shared delay from it.
+            rollbackCap = if (room) RollbackCap.of(memMb, RollbackCap.maxCpuMhz(), platform.kv("device").getString("gpu_family", null)) else null,
+            stateRingDir = md5?.takeIf { launch.stateRing && !room }?.let { File(files, "states/ring/$it").path },
             gameCode = code?.takeIf { p.header.codeFromTable },
             drcList = blockList(p.header).path,
             mouse = PakDb.mouse(md5),
@@ -462,6 +476,19 @@ class GamePlay(
         if (host.loadGame(p.rom, saveName, false)) return true
         refused = "the core refused it"
         return false
+    }
+
+    /** Where a picture of the game with its texture pack goes, a minute in; null: it has one, or no pack. */
+    private var packPicture: File? = null
+    private fun takePackPicture() {
+        val to = packPicture ?: return
+        if (paused || controls.paused || menuOpen()) { once("packshot", PACK_SHOT_AGAIN_MS) { takePackPicture() }; return }
+        packPicture = null
+        onStates {
+            val png = host.captureFrame(1_500)?.let { FramePicture.encodePng(it, 640) } ?: return@onStates
+            to.parentFile?.mkdirs()
+            File(to.path + ".part").let { it.writeBytes(png); it.renameTo(to) }
+        }
     }
 
     private var gameEnv: GameEnv? = null
@@ -573,6 +600,7 @@ class GamePlay(
         if (saveName.isNotEmpty()) st = newStates()
         menu?.begin(online, startPops)
         startPops.clear()
+        if (packPicture != null) once("packshot", PACK_SHOT_MS) { takePackPicture() }
         val states = st ?: return
         startLoad()?.let { which ->
             onStates {
@@ -595,6 +623,10 @@ class GamePlay(
 
     private fun every(name: String, ms: Long, run: () -> Unit) {
         timers[name] = ticker.after(ms) { if (!gone) { every(name, ms, run); run() } }
+    }
+
+    private fun once(name: String, ms: Long, run: () -> Unit) {
+        timers[name] = ticker.after(ms) { if (!gone) run() }
     }
 
     internal fun onStates(job: () -> Unit) = states.execute {
@@ -625,6 +657,8 @@ class GamePlay(
         menu?.shown(!paused)
     }
     /** Back on the screen with the menu open, or stopped by the Pause hotkey: closing that is what lets it go on. */
+    override fun gpuLost() = pops.pop("gpulost", InGamePopup.Kind.Problem, pops.word(Str.ingame_gpu_lost_label), pops.word(Str.ingame_gpu_lost),
+        pops.word(Str.ingame_gpu_lost_line))
     override fun shownPaused() { paused = false; menu?.shown(true) }
     /** The menu closed: the game goes on, unless it's off the screen or ending. */
     internal fun goOn() {
@@ -986,6 +1020,8 @@ class GamePlay(
             .replace('/', '_').replace('\\', '_').let { if (it == "." || it == "..") "_" else it }
 
         private const val TAG = "Joey64Play"
+        private const val PACK_SHOT_MS = 60_000L
+        private const val PACK_SHOT_AGAIN_MS = 15_000L
         private const val COUNT_PER_OP = "mupen64plus-CountPerOp"
         private const val SRM_PUSH_MS = 30_000L
         private const val SAVE_RAM_POLL_MS = 3_000L

@@ -3,6 +3,7 @@ package com.joeysretro.joey64.linux.game
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Canvas
 import com.joeysretro.joey64.launcher.components.LocalPopupHost
@@ -68,16 +69,21 @@ class InGameScene(
                 .takeIf { it.open() }
         } else null
     },
+    private val textEntry: com.joeysretro.joey64.launcher.keyboard.SharedTextEntry? = null,
 ) {
     /** Pause menu theme (Settings › Appearance › Theme; Match system is Dark on Linux). */
     var theme by mutableStateOf(ThemeChoice.Dark)
     /** Pop-up/badge theme (Settings › Appearance › Pop-ups). */
     var popupTheme by mutableStateOf(ThemeChoice.Dark)
+    /** Settings › Library › Names, as the library shows them. */
+    var tidyNames by mutableStateOf(true)
 
     private var lastTickNs = System.nanoTime()
     private val pacer = OverlayPacer(refreshHz) { lastTickNs }
     private var visibleSent: Boolean? = null
     private var sceneHost: SceneHost? = null
+    private var lifecycle: com.joeysretro.joey64.launcher.host.ShellLifecycleOwner? = null
+    private var viewModels: com.joeysretro.joey64.launcher.host.ScreenViewModelStoreOwner? = null
     private var producer: UiLayerProducer? = null
     private var nothingSinceMs: Long? = null
     private var wasScreen = false
@@ -103,6 +109,8 @@ class InGameScene(
             wake()
         }
         val popupHost = PopupHost()
+        val life = com.joeysretro.joey64.launcher.host.ShellLifecycleOwner().also { it.create(); lifecycle = it }
+        val models = com.joeysretro.joey64.launcher.host.ScreenViewModelStoreOwner().also { viewModels = it }
         host.setContent {
             val layers: @androidx.compose.runtime.Composable () -> Unit = {
                 CompositionLocalProvider(
@@ -116,6 +124,7 @@ class InGameScene(
                                     a.portrait, a.start, a.resetTo, a.opacity, a.macros, a.inGame, a.macrosPopup, a.onDone)
                             }),
                     LocalPopupHost provides popupHost,
+                    com.joeysretro.joey64.launcher.components.LocalTidyNames provides tidyNames,
                 ) {
                     InGameLayers(model, actions, theme, popupTheme)
                     PopupHostWindow(popupHost)
@@ -124,8 +133,10 @@ class InGameScene(
             // With a platform, ScreenHost provides words/caps/keyboard/browser around the layers;
             // without one (host tests) the layers compose on their own.
             val p = platform
-            if (p != null) ScreenHost(platform = p) { layers() } else layers()
+            if (p != null) ScreenHost(platform = p, textEntry = textEntry ?: remember { com.joeysretro.joey64.launcher.keyboard.SharedTextEntry() },
+                lifecycleOwner = life, viewModelStoreOwner = models) { layers() } else layers()
         }
+        life.presented()
         sceneHost = host
         producer = producerFactory { canvas, ns -> host.render(canvas, ns) }
         pacer.invalidate()
@@ -160,8 +171,20 @@ class InGameScene(
     }
 
     /** Milliseconds until a pending render may run, for the loop's wake; null when none is pending. */
-    fun wakeInMs(): Long? =
-        if (model.anythingShown.value) pacer.wakeInMs(visible = true, paused = model.screen != null) else null
+    fun wakeInMs(): Long? {
+        if (!model.anythingShown.value) return null
+        // An animation asks for its next picture without a word to the loop.
+        if (sceneHost?.frameWanted() == true) pacer.invalidate()
+        return pacer.wakeInMs(visible = true, paused = model.screen != null)
+    }
+
+    fun leaveTouchMode() { sceneHost?.leaveTouchMode() }
+
+    /** A pad's key as the UI's input stages made it; true when something in the scene took it. */
+    fun padKey(event: PadKeyEvent): Boolean {
+        if (model.screen == null || !ensureScene()) return false
+        return (sceneHost?.sendPadKey(event.code, event.down) == true).also { pacer.invalidate(); wake() }
+    }
 
     /**
      * A pad event: to the scene while a screen is up (the game gets none, as the card's window
@@ -170,10 +193,10 @@ class InGameScene(
     fun padEvent(event: PadKeyEvent): Boolean {
         if (model.screen == null) return false
         if (!ensureScene()) return true
-        sceneHost?.sendPadEvent(event)
+        val taken = sceneHost?.sendPadEvent(event) == true
         pacer.invalidate()
         wake()
-        return true
+        return taken || !routed
     }
 
     /** A pointer event through the shared router; true when the UI took it. */
@@ -211,8 +234,13 @@ class InGameScene(
         return result != InGameTouch.Result.Pass
     }
 
+    /** Item 6's key router stands before the scene, so a key nothing took goes on to it. */
+    private val routed = textEntry != null
+
     private fun disposeScene() {
         visibleSent = null
+        lifecycle?.finish(); lifecycle = null
+        viewModels?.clear(); viewModels = null
         producer?.close()
         producer = null
         sceneHost?.close()

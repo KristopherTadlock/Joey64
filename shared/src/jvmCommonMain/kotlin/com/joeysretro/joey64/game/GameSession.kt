@@ -67,6 +67,8 @@ class GameSession(
         fun pauseHeld(): Boolean = false
         fun saveOnQuit(): Boolean = true
         fun startLoadFailed(): Boolean = false
+        /** The GPU stopped answering: said for [GPU_LOST_CLOSE_MS], then the play closes. */
+        fun gpuLost() {}
     }
 
     enum class Phase { New, Reserving, WaitingSurface, PickingStart, Preparing, Running, Quitting, Ended }
@@ -80,6 +82,9 @@ class GameSession(
     var menuHeld = false
     var pauseHotkeyHeld = false
     var keepRecovery = false
+        private set
+    /** NativeBridge.coreShutDown's code when the core stopped by itself; 0: it didn't. */
+    var stopCode = 0
         private set
 
     val env = GameEnv(hooks.envSink, log)
@@ -272,6 +277,7 @@ class GameSession(
      */
     fun coreShutDown(code: Int) {
         if (code == 0 || quitting) return
+        stopCode = code
         quitting = true
         keepRecovery = true
         phase = Phase.Quitting
@@ -280,7 +286,7 @@ class GameSession(
         log("the core stopped by itself: code $code")
         val end = if (host.framesDrawn() == 0) SessionEnd.Failed("stopped: $code") else SessionEnd.Stopped(code)
         if (code == GPU_LOST) {
-            hooks.ui.popup("gpulost", "GPU lost", "")
+            work.gpuLost()
             hooks.ticker.after(GPU_LOST_CLOSE_MS) { hooks.exit.close(end) }
         } else hooks.exit.close(end)
     }

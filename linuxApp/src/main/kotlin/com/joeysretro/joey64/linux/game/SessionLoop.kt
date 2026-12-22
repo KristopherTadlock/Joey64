@@ -15,6 +15,8 @@ import com.joeysretro.joey64.linux.shell.ShellScheduler
 class SessionLoop(
     private val scheduler: ShellScheduler,
     private val pumpMs: Long = PUMP_MS,
+    /** What is drawn over the game wants a turn in this many ms; null: nothing does. */
+    private val drawInMs: () -> Long? = { null },
     private val clockMs: () -> Long = { System.nanoTime() / 1_000_000L },
 ) {
     private val lock = Object()
@@ -48,7 +50,7 @@ class SessionLoop(
             val now = clockMs()
             if (now >= pumpAt) { pump(); pumpAt = now + pumpMs }
             val timer = scheduler.nextDueInMs() ?: Long.MAX_VALUE
-            val wait = minOf(timer, pumpAt - clockMs())
+            val wait = minOf(timer, pumpAt - clockMs(), drawInMs() ?: Long.MAX_VALUE)
             if (wait > 0) synchronized(lock) { if (!woken && !stopped) lock.wait(wait) }
         }
     }

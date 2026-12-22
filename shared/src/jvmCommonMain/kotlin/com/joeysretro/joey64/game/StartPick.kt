@@ -25,7 +25,7 @@ object StartPick {
      * or a last play that didn't end with a quit, which goes on from its recovery state.
      */
     fun toAsk(platform: JoeyPlatform, launch: GameLaunch): List<GameStates.SlotFile>? {
-        if (!launch.outsideStart || launch.loadState != null || launch.netplayHost != null || launch.netplayJoin != null) return null
+        if (!launch.outsideStart || launch.loadState != null || launch.netplayHost != null || launch.netplayJoin != null || launch.hardcorePlay) return null
         if (options(platform).read().continueOnPlay != ContinueOnPlay.Ask) return null
         val name = GamePlay.saveNameOf(launch).ifEmpty { return null }
         return try {

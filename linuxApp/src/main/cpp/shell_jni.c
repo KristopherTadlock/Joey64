@@ -674,6 +674,7 @@ JNIEXPORT void JNICALL JNI_FN(close)(JNIEnv *env, jobject thiz) {
     /* Teardown order (design section 9): context, window (SDL restores
      * the CRTC and drops DRM master), SDL_Quit. Skia is already closed. */
     if (g_raster_texture) { p_glDeleteTextures(1, &g_raster_texture); g_raster_texture = 0; }
+    g_quad_program = 0; /* goes with its context; a second window of this process makes its own */
     if (g_context) { SDL_GL_DeleteContext(g_context); g_context = NULL; }
     if (g_window) { SDL_DestroyWindow(g_window); g_window = NULL; }
     SDL_Quit();

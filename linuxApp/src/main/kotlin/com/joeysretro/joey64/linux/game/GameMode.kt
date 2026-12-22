@@ -5,6 +5,9 @@ import com.joeysretro.joey64.NativeBridge
 import com.joeysretro.joey64.controls.ConnectedPads
 import com.joeysretro.joey64.controls.NewPads
 import com.joeysretro.joey64.controls.PadInfo
+import com.joeysretro.joey64.achievements.RaSettings
+import com.joeysretro.joey64.launcher.GameStartFailed
+import com.joeysretro.joey64.launcher.ingame.InGameUiModel
 import com.joeysretro.joey64.game.GameLaunch
 import com.joeysretro.joey64.game.GamePlatform
 import com.joeysretro.joey64.game.GamePlay
@@ -33,6 +36,7 @@ import com.joeysretro.joey64.linux.video.LinuxGpu
 import com.joeysretro.joey64.platform.LinuxNetworkState
 import com.joeysretro.joey64.platform.PadKeyEvent
 import com.joeysretro.joey64.platform.PadMotionEvent
+import com.joeysretro.joey64.platform.PointerEvent
 import com.joeysretro.joey64.platform.SystemEvent
 import com.joeysretro.joey64.video.ScreenTurn
 import com.joeysretro.joey64.video.VideoStore
@@ -49,8 +53,8 @@ import org.json.JSONObject
  * [GameSession] and [GamePlay]; every exit goes through [finish].
  *
  * The thread that calls [run] is the session thread. While the game runs it
- * sleeps in [SessionLoop]; nothing here draws, and no Compose or Skia is
- * loaded.
+ * sleeps in [SessionLoop]. What is over the game (the menu, pop-ups, cards,
+ * stats) is [InGameHost]'s, which loads what draws it when it first has to.
  */
 class GameMode(
     private val launch: GameLaunch,
@@ -60,7 +64,7 @@ class GameMode(
     private val log: (String) -> Unit,
 ) {
     private val scheduler = ShellScheduler()
-    private val loop = SessionLoop(scheduler)
+    private val loop = SessionLoop(scheduler, drawInMs = { overlay?.wakeInMs() })
     private val dirs = LinuxShell.dirs!!
     private val name = launch.title ?: File(launch.rom ?: launch.romPath ?: "the game").name
 
@@ -71,8 +75,12 @@ class GameMode(
 
     private var window = false
     private var logical = 640 to 480
+    private var panel: ShellDisplay? = null
+    /** What is drawn over the game; made with the window. */
+    private var overlay: InGameHost? = null
     private var ending: SessionEnd? = null
     private var next: GameLaunch? = null
+    private var nextKind = RunContract.Kind.SWITCH
     private var stuck = false
     private var terminated = false
     @Volatile private var over = false
@@ -87,11 +95,17 @@ class GameMode(
         }
     }
 
-    private val devices = EvdevDevices(scheduler, { Triple(logical.first, logical.second, 0) }, connected,
-        object : EvdevDevices.Listener {
-            override fun removed(info: PadInfo) = play.controls.padGone(info.id)
-            override fun key(e: PadKeyEvent) { if (connected.byId(e.device) != null) play.controls.key(e) }
-            override fun motion(e: PadMotionEvent) { if (connected.byId(e.device) != null) play.controls.motion(e) }
+    private val devices = EvdevDevices(scheduler, { panel?.let { Triple(it.panelWidth, it.panelHeight, it.rotation) } ?: Triple(logical.first, logical.second, 0) },
+        connected, object : EvdevDevices.Listener {
+            override fun added(info: PadInfo) { if (session.started) play.controls.padConnected(info.id) }
+            override fun removed(info: PadInfo) { overlay?.deviceGone(info.id); play.controls.padGone(info.id) }
+            override fun key(e: PadKeyEvent) {
+                if (overlay?.key(e) != true && connected.byId(e.device) != null) play.controls.key(e)
+            }
+            override fun motion(e: PadMotionEvent) {
+                if (overlay?.motion(e) != true && connected.byId(e.device) != null) play.controls.motion(e)
+            }
+            override fun pointer(e: PointerEvent) { if (session.started) overlay?.pointer(e) }
             // The firmware sees these keys too: nothing is grabbed.
             override fun systemKey(e: PadKeyEvent) {
                 LinuxSystem.events?.systemKey(e.code, e.down)
@@ -103,15 +117,25 @@ class GameMode(
             }
         })
 
+    private val ui = InGameUiModel(
+        clock = { System.nanoTime() / 1_000_000L }, ticker = ticker,
+        raOptions = { RaSettings.current { LinuxOnline.kv(it) } }, allowGpuTrial = false,
+    )
+
     private val play: GamePlay = GamePlay(
         platform, launch, NativeBridge,
         object : GamePlay.Shell {
             override fun core(): File? = LinuxGpu.coreFile(dirs)
             override fun screen() = logical
             override fun post(run: () -> Unit) = loop.post(run)
-            override fun quit() = session.quit()
+            override fun quit() = session.quit(play.controls.hotkeys.quitTo)
+            override fun restart(next: GameLaunch) { nextKind = RunContract.Kind.SETTINGS; session.restart(next) }
+            override fun about() = LinuxGpu.cachedProbe().let { p ->
+                GamePlay.About(p?.vk?.name ?: p?.gl?.renderer.orEmpty(), p?.vk?.driver?.takeIf { play.picture.parallel } ?: p?.gl?.version.orEmpty(),
+                    panel?.density ?: 1f)
+            }
         },
-        ticker, states, io, LinuxVibrators(devices, platform.padRules), LinuxOnline.env(args),
+        ticker, states, io, LinuxVibrators(devices, platform.padRules), LinuxOnline.env(args), ui,
     )
 
     private val gpu = object : GpuSetup {
@@ -120,8 +144,18 @@ class GameMode(
         override fun beforeCore(): String {
             val pick = LinuxGpu.resolveRenderer(dirs, LinuxOnline.kv("device"), play.rendererPick(), play.knownMd5)
             parallel = pick.value == "parallel"
-            openWindow(parallel)
-            return pick.value
+            if (parallel) try {
+                LinuxGpu.vulkanTried(LinuxOnline.kv("device")) // a driver that takes the process with it is not asked again
+                openWindow(true)
+                return pick.value
+            } catch (e: IllegalStateException) {
+                log("game window: ${e.message}: GLideN64 instead")
+                LinuxGpu.vulkanFailed(LinuxOnline.kv("device"))
+                parallel = false
+                Sdl.close()
+            }
+            openWindow(false)
+            return "gliden64"
         }
         override fun settings() = LinuxGpu.cachedProbe()?.let { LinuxGpu.settings(dirs, it, play.upscale()) } ?: emptyList()
         override fun upscaleCap(factor: Int): Int? = LinuxGpu.cachedProbe()?.takeIf { parallel }?.let {
@@ -130,7 +164,7 @@ class GameMode(
     }
 
     private val shell = LinuxGameShell(
-        envSink = LinuxEnvSink(), gpu = gpu, ticker = ticker,
+        envSink = LinuxEnvSink(), gpu = gpu, ticker = ticker, ui = ui,
         onClose = { end -> if (ending == null) ending = end; loop.stop() },
         onRestart = { n -> next = n; if (ending == null) ending = SessionEnd.Library; loop.stop() },
         onEndProcess = { stuck = true },
@@ -154,6 +188,7 @@ class GameMode(
         if (!readerUp) log("input: no controller can be read")
         val since = System.nanoTime()
         drainInput()
+        LinuxShell.gameRunning = true
         try {
             session.begin()
             if (ending == null) {
@@ -165,7 +200,6 @@ class GameMode(
             throw t // main says why, by what broke: no display is 5
         }
         if (session.started) {
-            LinuxShell.gameRunning = true
             sequencer.startProgress({ play.framesDrawn }) {
                 // Since the supervisor started this mode: its monotonic clock is nanoTime's.
                 System.getenv("JOEY64_T0")?.toLongOrNull()?.let {
@@ -173,13 +207,14 @@ class GameMode(
                 }
             }
             shell.keepAwake(true)
+            if (play.picture.parallel) vulkanWatch()
             rumbleWatch()
             systemEvents()
             log("game: running")
         }
         val events = ByteBuffer.allocateDirect(16 * 64).order(ByteOrder.nativeOrder())
         try {
-            loop.run(pump = { pumpSdl(events) }, work = ::drainInput)
+            loop.run(pump = { pumpSdl(events) }, work = { drainInput(); overlay?.turn() })
         } catch (t: Throwable) {
             // Whatever broke here, the game itself still runs: save it as a stop by the system would.
             log("game: the session failed: ${t.stackTraceToString()}")
@@ -189,6 +224,25 @@ class GameMode(
         return finish()
     }
     private var failed = false
+
+    /**
+     * Vulkan that starts and never shows a picture, because no swapchain can be made. The game starts again on GLideN64, and this driver is left alone until another one is installed. Until the first
+     * picture only; a driver that ends the process is found by the next start ([LinuxGpu.vulkanTried]).
+     */
+    private fun vulkanWatch() {
+        if (session.quitting) return
+        if (play.framesDrawn > 0) { LinuxGpu.vulkanWorks(LinuxOnline.kv("device")); return }
+        if (NativeBridge.swapchainFails() >= SWAP_FAIL_TRIES) {
+            log("Vulkan can show nothing on this display: starting again with GLideN64")
+            withoutVulkan { session.restart(launch) }
+        } else ticker.after(VULKAN_POLL_MS) { vulkanWatch() }
+    }
+
+    private fun withoutVulkan(again: () -> Unit) {
+        LinuxGpu.vulkanFailed(LinuxOnline.kv("device"))
+        nextKind = RunContract.Kind.FALLBACK
+        again()
+    }
 
     /** The controllers there at the start are named [NewPads.SETTLE_MS] after they show up: the game's setup asks for them. */
     private fun settlePads(since: Long) {
@@ -219,19 +273,22 @@ class GameMode(
         val state = linuxDisplayState(w, h, panel.coerceAtLeast(0))
         LinuxSystemServicesHolder.services = LinuxSystem.services(state,
             LinuxOnline.env(args).network as? LinuxNetworkState ?: LinuxNetworkState())
-        LinuxSystem.controls?.onVolume = { percent -> log("volume $percent%") }
+        LinuxSystem.controls?.onVolume = { percent -> log("volume $percent%"); loop.post { shell.showVolume(percent) } }
         val video = VideoStore(File(dirs.files, "video"), preservePlatformOwned = true)
         // The game's own Screen orientation, else All games'. A TV stays as it is.
         val turn = if (state.canTurn && !state.external && System.getenv("JOEY64_ROTATION") == null)
             ScreenTurn.linuxRotation(ScreenTurn.game(video.all(), video.game(play.saveName))) else 0
         val d = ShellDisplay.fromEnvironment(w, h, panel).let { it.copy(rotation = (it.rotation + turn) % 360) }
         logical = d.logicalWidth to d.logicalHeight
+        panel = d
         LinuxShell.screen = Triple(w, h, (d.density * 160).toInt())
         LinuxGpu.updateDisplayModes(gameMode = true)
         val handle = GameWindow.create(Sdl.windowPtr(), d.rotation, vulkan)
         check(handle != 0L) { "SDL gave no window for the game" }
         NativeBridge.setSurfaceHandle(handle) // the host's from here on: it lets go of it
         PaceDeadlineKms.log(Sdl.refreshHz().takeIf { it > 0 }?.toDouble() ?: 60.0, log)
+        overlay = InGameHost(d, platform, ui, play.actions!!, scheduler, Sdl.refreshHz().takeIf { it > 0 } ?: 60, play::openTap,
+            play::touchTakenBack, loop::wake) { id -> devices.deviceById(id)?.name }
         log("game window: ${w}x$h rotation=${d.rotation} ${if (vulkan) "vulkan" else "gles"} " +
             "driver=${Sdl.driverName()} ${Sdl.refreshHz()} Hz")
     }
@@ -260,6 +317,7 @@ class GameMode(
                 if (over) return@handle
                 if (session.cancelStart()) {
                     log("SIG$s before the game ran: leaving")
+                    LinuxGpu.vulkanWorks(LinuxOnline.kv("device")) // nothing failed: it was asked to stop
                     LinuxShell.flush()
                     Runtime.getRuntime().halt(RunContract.EXIT_LEAVE)
                 }
@@ -309,6 +367,7 @@ class GameMode(
 
     private val sequencer = GameModeSequencer(object : GameModeSequencer.Hooks {
         override fun sessionEnd() = session.end().also { over = true }
+        override fun stopUiProduction() { overlay?.close(); ui.destroy() }
         override fun detachSurface() { if (window && !stuck) NativeBridge.setSurfaceHandle(0) }
         override fun closeControllers() { if (readerUp) reader.stop() }
         // A core that is stuck may be inside the driver: the process ends without asking it for more.
@@ -320,6 +379,11 @@ class GameMode(
         val end = ending ?: SessionEnd.Exit
         val drawn = if (session.started) play.framesDrawn else 0L
         val refused = (end as? SessionEnd.Failed)?.let { play.refused ?: it.why }
+        // Vulkan gave no device, or lost it before the first picture: the game plays on the other renderer.
+        if (refused != null && next == null && !terminated && (NativeBridge.vulkanFailed() || drawn == 0L && session.stopCode == GameSession.GPU_LOST)) {
+            log("Vulkan has no device for the game: starting again with GLideN64")
+            withoutVulkan { next = launch }
+        }
         if (refused != null) System.err.println("joey64: $name did not start: $refused")
         val n = next
         val exit = when {
@@ -334,9 +398,11 @@ class GameMode(
             else -> RunContract.Ended.QUIT
         }
         val code = sequencer.teardown(exit,
-            next = n?.let { RunContract.Next(RunContract.MODE_GAME, RunContract.Kind.SWITCH, extras = extrasOf(it)) },
-            result = RunContract.Result(ended, md5 = play.md5, framesDrawn = drawn, why = refused))
+            next = n?.let { RunContract.Next(RunContract.MODE_GAME, nextKind,
+                if (frontend) RunContract.ReturnTo.FRONTEND else RunContract.ReturnTo.LIBRARY, extrasOf(it)) },
+            result = RunContract.Result(ended, md5 = play.md5, framesDrawn = drawn, need = needOf(end, drawn), why = whyOf(end, drawn) ?: refused))
         shell.keepAwake(false)
+        LinuxGpu.vulkanWorks(LinuxOnline.kv("device"))
         LinuxShell.gameRunning = false
         LinuxShell.flush()
         val exitCode = when {
@@ -349,7 +415,33 @@ class GameMode(
         return exitCode
     }
 
+    // ---- what the library says about it (GameStartFailed, as on Android) ------------------------------------
+
+    private fun stopCode() = if (play.netEnded != 0) play.netEnded else session.stopCode
+
+    private fun needOf(end: SessionEnd, drawn: Long): String? {
+        val code = stopCode()
+        return when {
+            play.refusedNeed == GamePlay.Need.Bios || code == 2 || code == 9 -> GameStartFailed.Need.Bios
+            play.refusedNeed == GamePlay.Need.Cart -> GameStartFailed.Need.Cart
+            code in 3..6 || code == 8 -> GameStartFailed.needOf(code)
+            end is SessionEnd.Failed || end is SessionEnd.Stopped && code != GameSession.GPU_LOST -> GameStartFailed.Need.Rom
+            else -> null
+        }?.name
+    }
+
+    private fun whyOf(end: SessionEnd, drawn: Long): String? = when {
+        needOf(end, drawn) == GameStartFailed.Need.Bios.name -> if (session.stopCode == 9) RunContract.WHY_DEVELOPMENT else null
+        needOf(end, drawn) != GameStartFailed.Need.Rom.name -> null
+        play.refusedNeed == GamePlay.Need.Unreadable -> GameStartFailed.Why.Unreadable.name
+        session.stopCode != 0 -> GameStartFailed.stopped(0, drawn.toInt()).name
+        else -> GameStartFailed.Why.Refused.name
+    }
+
     companion object {
+        /** Failed swapchain creates in a row (one every 250 ms, so 5 s), as Android counts a picked driver's. */
+        private const val SWAP_FAIL_TRIES = 20
+        private const val VULKAN_POLL_MS = 500L
         private const val PADS_FIRST_MS = 100L
         private const val PADS_WAIT_MS = 2 * NewPads.SETTLE_MS
         private const val AWAKE_MS = 3_000L

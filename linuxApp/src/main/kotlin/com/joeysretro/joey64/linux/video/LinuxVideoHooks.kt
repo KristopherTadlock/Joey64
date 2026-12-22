@@ -23,6 +23,8 @@ import java.io.File
  * by VideoCaps/CoreFeatures, and stopped before every game.
  */
 class LinuxVideoHooks(private val platform: () -> JoeyPlatform) : VideoHooks {
+    override val gameRunning: Boolean get() = com.joeysretro.joey64.linux.LinuxShell.gameRunning
+
     override fun onLauncherStart() {
         val p = platform()
         LinuxGpu.updateDisplayModes(gameMode = false)
