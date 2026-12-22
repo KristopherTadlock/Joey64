@@ -14,8 +14,8 @@ import org.json.JSONObject
 object Releases {
     /** Android's asset: the signed APK. */
     val APK_ASSET = Regex("""Joey64-v?(\d+(?:\.\d+)*)\.apk""", RegexOption.IGNORE_CASE)
-    /** Linux's asset (item 12 section 8): the aarch64 tarball, either compression. */
-    val LINUX_ASSET = Regex("""joey64-v?(\d+(?:\.\d+)*)-linux-aarch64\.tar\.(?:zst|gz)""", RegexOption.IGNORE_CASE)
+    /** Linux's asset (item 12 section 8): the aarch64 tarball, either compression; "0.2.18-linux1" is the fork's version. */
+    val LINUX_ASSET = Regex("""joey64-v?(\d+(?:\.\d+)*(?:-linux\d+)?)-linux-aarch64\.tar\.(?:zst|gz)""", RegexOption.IGNORE_CASE)
     private val ASSET get() = APK_ASSET
     /** An asset's `digest` (GitHub since 2025; older uploads have none). */
     private val DIGEST = Regex("sha256:([0-9a-fA-F]{64})")
@@ -67,16 +67,22 @@ object Releases {
         return newest.takeIf { compare(it.version, installed) > 0 }
     }
 
-    /** Dotted-number compare: "0.2.10" > "0.2.9", "0.2.0.1" > "0.2.0", "0.3" > "0.2.99". */
+    /**
+     * Dotted-number compare: "0.2.10" > "0.2.9", "0.2.0.1" > "0.2.0", "0.3" > "0.2.99". The Linux
+     * build's revision counts last: "0.2.18-linux2" > "0.2.18-linux1" > "0.2.18".
+     */
     fun compare(a: String, b: String): Int {
-        val pa = a.split('.').map { it.toIntOrNull() ?: 0 }
-        val pb = b.split('.').map { it.toIntOrNull() ?: 0 }
+        val pa = a.substringBefore(LINUX_REVISION).split('.').map { it.toIntOrNull() ?: 0 }
+        val pb = b.substringBefore(LINUX_REVISION).split('.').map { it.toIntOrNull() ?: 0 }
         for (i in 0 until maxOf(pa.size, pb.size)) {
             val d = pa.getOrElse(i) { 0 }.compareTo(pb.getOrElse(i) { 0 })
             if (d != 0) return d
         }
-        return 0
+        fun revision(v: String) = v.substringAfter(LINUX_REVISION, "0").toIntOrNull() ?: 0
+        return revision(a).compareTo(revision(b))
     }
+
+    private const val LINUX_REVISION = "-linux"
 
     /** "28 MB", as the popups count. */
     fun megabytes(bytes: Long): Long = (bytes + 512 * 1024) / (1024 * 1024)

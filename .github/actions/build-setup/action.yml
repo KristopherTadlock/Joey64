@@ -14,7 +14,7 @@ runs:
 
     # Restores ~/.gradle (wrapper, dependencies, build cache). Written from every branch: the
     # Linux work never runs on the default branch, the only one that writes by default.
-    - uses: gradle/actions/setup-gradle@v5
+    - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
       with:
         cache-read-only: false
         validate-wrappers: true

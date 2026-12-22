@@ -10,6 +10,17 @@ symlinking `bin/joey64` onto the path; the install may be read-only.
 Data, config and cache live in the XDG folders (or `$JOEY64_HOME`);
 `linux.json` (the tier override) sits in the config folder.
 
+The version is `<versionName>-linux<n>` (`joey64.versionName` and
+`joey64.linuxRevision` in `gradle.properties`), so it is never taken for
+upstream's: in the file names, `VERSION`, `--version`, About, and the
+tag `v<version>`.
+
+`.github/workflows/linux-tarball.yml` does everything below on GitHub's
+runners at each push to `linux/**`, then unpacks the result on an
+aarch64 runner and starts it (`devtools/linux/verify_tarball.py`: both
+archives, `--version`, `--probe`, every library, the library screen
+offscreen). Its run page has the tarball as an artifact and its sizes.
+
 ## Prerequisites
 
 - JDK 17 to run Gradle (the gate JDK); JDK 21's `jlink` for the tarball
@@ -18,12 +29,11 @@ Data, config and cache live in the XDG folders (or `$JOEY64_HOME`);
 - The pinned aarch64 JDK whose jmods jlink trims: Eclipse Temurin
   21.0.13.1+2, linux/aarch64, from api.adoptium.net, tarball sha256
   `8c72816a6b308842d5ed1f13e5826b69c567da4784f7238d7e800efa71fe54b1`
-  (recorded in `gradle/libs.versions.toml`). Point `JOEY64_TARGET_JDK`
-  at the unpacked JDK (only its `jmods/` is read; cross jlink cannot
-  run the target `java`, so no base CDS archive is generated at build
-  time — the supervisor's per-mode dynamic CDS archives are made on
-  first runs in the cache, and failing to write one is non-fatal).
-- clang + lld, cmake, python3, zstd, gzip, tar.
+  (recorded in `gradle/libs.versions.toml`).
+  `devtools/linux/fetch-target-jdk.sh` unpacks it to
+  `build/linux-aarch64/jdk`; point `JOEY64_TARGET_JDK` there (only its
+  `jmods/` is read).
+- clang + lld + llvm (`llvm-strip`, `llvm-ar`), cmake, python3, zstd, gzip, tar.
 - The aarch64 sysroot (glibc 2.31 baseline): `devtools/linux/make-sysroot.sh`
   unpacks it to `build/sysroot-aarch64` (`JOEY64_SYSROOT` overrides).
   Debian's SDL there is 2.0.14; the script lays the headers of SDL
@@ -49,7 +59,7 @@ JAVA_HOME=<jdk17> devtools/linux/build-shell.sh aarch64
 TARGET=linux-aarch64 sh devtools/build-librashader.sh <librashader checkout>
 
 # vosk (records/checks its md5), CJK font (sha256-checked)
-TARGET=linux-aarch64 sh devtools/fetch-vosk.sh
+TARGET=linux-aarch64 devtools/fetch-vosk.sh
 devtools/linux/fetch-cjk-font.sh
 
 # the core (below)
@@ -121,10 +131,11 @@ python3 devtools/test_check_linux_deps.py
 
 Linux tarballs go on the KristopherTadlock fork's GitHub releases for
 every tagged version, from the first release on, without waiting for
-device checks. For a release: build from the tagged commit, let
-`:linuxApp:linuxTarball`'s checks pass, then attach the `.tar.zst`,
-`.tar.gz`, `SHA256SUMS`, and a joey64-core source archive at the commit
-`core-version-linux.txt` records. Title and notes say "Joey64 for
+device checks. To make one, push the tag `v<version>` on the commit to
+release: the workflow builds from that commit, verifies, and leaves a
+draft release with the `.tar.zst`, `.tar.gz`, `SHA256SUMS`, and a
+joey64-core source archive at the commit `core-version-linux.txt`
+records. A person publishes the draft. Title and notes say "Joey64 for
 Linux, built from the KristopherTadlock fork; not an official Joey64
 release" (the tarball, `--version`, About and README say the same).
 Verify by downloading, unpacking, and running `bin/joey64 --version`
@@ -133,6 +144,10 @@ by SHA-256. No upstream contact: the fork's releases only.
 
 ## Gaps
 
+- No base CDS archive is in the tarball: cross jlink cannot run the
+  target `java`. Without one the JVM cannot write the per-mode archives
+  the supervisor asks for (`-XX:+AutoCreateSharedArchive`), so every
+  start loads its classes the slow way.
 - No device checks yet (RG ARC-S / ARC-D): `docs/linux/parity-checklist.md`
   is host evidence only.
 - Linux game mode is still the proof scene: a frontend start validates

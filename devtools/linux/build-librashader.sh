@@ -2,7 +2,7 @@
 # Cross-builds liblibrashader_capi.so for aarch64 Linux (design 02 section 9): same version as
 # Android (v0.12.1), same features and path remapping as devtools/build-librashader.sh.
 # Needs: a librashader checkout at v0.12.1, Rust with the aarch64-unknown-linux-gnu target,
-# clang + binutils-aarch64-linux-gnu and the sysroot (make-sysroot.sh). Not committed, like Android's.
+# clang, llvm-strip (JOEY64_STRIP overrides), binutils-aarch64-linux-gnu and the sysroot (make-sysroot.sh). Not committed, like Android's.
 # Usage: build-librashader.sh [librashader dir]
 set -e
 SRC="${1:-$HOME/librashader}"
@@ -37,7 +37,8 @@ cargo build --config "target.aarch64-unknown-linux-gnu.rustflags=[$REMAP]" \
   --no-default-features --features runtime-vulkan,runtime-opengl
 OUT="$HERE/build/linux-aarch64/host"
 mkdir -p "$OUT"
-cp target/aarch64-unknown-linux-gnu/release/liblibrashader_capi.so "$OUT/"
+"${JOEY64_STRIP:-llvm-strip}" -o "$OUT/liblibrashader_capi.so" \
+  target/aarch64-unknown-linux-gnu/release/liblibrashader_capi.so
 sha256sum "$OUT/liblibrashader_capi.so" | tee "$OUT/liblibrashader_capi.so.sha256"
 python3 "$HERE/devtools/linux/check-elf.py" --allow libdl.so.2 --allow libpthread.so.0 \
   --allow libgcc_s.so.1 "$OUT/liblibrashader_capi.so"
