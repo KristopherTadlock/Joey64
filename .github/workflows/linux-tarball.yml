@@ -62,16 +62,13 @@ jobs:
       - name: Shell library, supervisor and stubs
         run: devtools/linux/build-shell.sh aarch64
 
-      - name: Core source, at the recorded commit
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-        with:
-          repository: JoeysRetroHandhelds/joey64-core
-          ref: ${{ steps.pins.outputs.core }}
-          path: build/src/joey64-core
-          persist-credentials: false
-      - name: Core source archive
+      # Plain git: actions/checkout stops at the core's gitlink with no .gitmodules entry.
+      - name: Core source at the recorded commit, and its archive
         run: |
           mkdir -p build/release
+          git init -q build/src/joey64-core
+          git -C build/src/joey64-core fetch -q --depth 1 https://github.com/JoeysRetroHandhelds/joey64-core.git "$CORE_COMMIT"
+          git -C build/src/joey64-core -c advice.detachedHead=false checkout -q FETCH_HEAD
           git -C build/src/joey64-core archive --format=tar --prefix="joey64-core-$CORE_COMMIT/" HEAD |
             gzip -n -9 > "build/release/joey64-core-$CORE_COMMIT-source.tar.gz"
         env:
