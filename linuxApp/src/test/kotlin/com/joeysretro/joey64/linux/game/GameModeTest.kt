@@ -230,6 +230,24 @@ class GameModeSequencerTest {
         assertEquals(123L, result?.framesDrawn)
     }
 
+    @Test
+    fun `progress starts with the first picture`() {
+        val dir = Files.createTempDirectory("joey64-seq-test").toFile()
+        val sequencer = GameModeSequencer(object : GameModeSequencer.Hooks {}, cacheDir = dir)
+        val drawn = java.util.concurrent.atomic.AtomicLong()
+        val first = java.util.concurrent.CountDownLatch(1)
+        sequencer.startProgress(drawn::get, first::countDown)
+        try {
+            assertFalse(first.await(200, java.util.concurrent.TimeUnit.MILLISECONDS))
+            assertFalse(RunContract.progressFile(dir).exists())
+            drawn.set(7)
+            assertTrue(first.await(10, java.util.concurrent.TimeUnit.SECONDS))
+            val end = System.nanoTime() + 10_000_000_000L
+            while (RunContract.readProgress(dir) != 7L && System.nanoTime() < end) Thread.sleep(10)
+            assertEquals(7L, RunContract.readProgress(dir))
+        } finally { sequencer.stopProgress() }
+    }
+
     private fun endWith(saved: () -> Boolean, exit: GameModeSequencer.Exit): Pair<Int, RunContract.Result?> {
         val dir = Files.createTempDirectory("joey64-seq-test").toFile()
         val sequencer = GameModeSequencer(object : GameModeSequencer.Hooks {

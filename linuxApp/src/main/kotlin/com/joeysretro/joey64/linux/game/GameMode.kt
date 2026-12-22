@@ -166,7 +166,12 @@ class GameMode(
         }
         if (session.started) {
             LinuxShell.gameRunning = true
-            sequencer.startProgress { play.framesDrawn }
+            sequencer.startProgress({ play.framesDrawn }) {
+                // Since the supervisor started this mode: its monotonic clock is nanoTime's.
+                System.getenv("JOEY64_T0")?.toLongOrNull()?.let {
+                    log("game: first picture ${(System.nanoTime() - it) / 1_000_000} ms after the start")
+                }
+            }
             shell.keepAwake(true)
             rumbleWatch()
             systemEvents()

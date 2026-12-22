@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Plays a game with the real program: bin/joey64, its host, the real core.
 
-    play_test.py DIST_DIR
+    play_test.py DIST_DIR|PROGRAM [TEST...]
 
 DIST_DIR is a dist with bin/joey64, the host library in lib/native and the
-core in lib/core. Nothing is stood in for but the devices: SDL's offscreen
+core in lib/core; PROGRAM is the bin/joey64 of an installed one. Nothing is stood in for but the devices: SDL's offscreen
 video driver with Mesa's software GL, SDL's disk audio driver (the sound
 goes to a file), and controllers made with /dev/uinput. The game is
 make_rom.py's; its save says what it saw, so a press that reached the game,
@@ -20,15 +20,19 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import traceback
+import zipfile
 import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_rom  # noqa: E402
 import pad as P  # noqa: E402
 
-DIST = os.path.abspath(sys.argv[1])
+PROGRAM = os.path.abspath(sys.argv[1])
+if os.path.isdir(PROGRAM):
+    PROGRAM = os.path.join(PROGRAM, 'bin/joey64')
 CLOSE_S = 5  # what a supervisor gave at the least
 
 
@@ -58,7 +62,6 @@ class Play:
         os.mkdir(self.roms)
         self.sound = os.path.join(self.home, 'sound.raw')
         self.proc = None
-        self.log = ''
 
     def rom(self, name):
         path = os.path.join(self.roms, name)
@@ -66,13 +69,15 @@ class Play:
             make_rom.main([path])
         return path
 
-    def start(self, rom, running=True):
-        env = dict(os.environ, SDL_VIDEODRIVER='offscreen', LIBGL_ALWAYS_SOFTWARE='1', JOEY64_ALLOW_DESKTOP='1',
-                   JOEY64_WINDOW='640x480', SDL_AUDIODRIVER='disk', SDL_DISKAUDIOFILE=self.sound,
-                   JOEY64_HOME=os.path.join(self.home, 'joey64'), XDG_CACHE_HOME=os.path.join(self.home, 'cache'))
+    def env(self, **more):
+        return dict(os.environ, SDL_VIDEODRIVER='offscreen', LIBGL_ALWAYS_SOFTWARE='1', JOEY64_ALLOW_DESKTOP='1',
+                    JOEY64_WINDOW='640x480', SDL_AUDIODRIVER='disk', SDL_DISKAUDIOFILE=self.sound,
+                    JOEY64_HOME=os.path.join(self.home, 'joey64'), **more)
+
+    def start(self, *args, running=True, program=PROGRAM, **more):
         self.logfile = os.path.join(self.home, 'log-%d.txt' % len(glob.glob(self.home + '/log-*')))
         with open(self.logfile, 'wb') as out:
-            self.proc = subprocess.Popen([os.path.join(DIST, 'bin/joey64'), rom], env=env, stdout=out, stderr=subprocess.STDOUT)
+            self.proc = subprocess.Popen([program, *args], env=self.env(**more), stdout=out, stderr=subprocess.STDOUT)
         if running:
             wait('running game', lambda: 'game: running' in self.output() or self.proc.poll() is not None)
             assert self.proc.poll() is None, 'it closed with %s' % self.proc.returncode
@@ -88,10 +93,10 @@ class Play:
     def srm(self, name='play test.srm'):
         return os.path.join(self.home, 'joey64/files/saves', name)
 
-    def save(self, name='play test.srm'):
-        """The save, from the file the core's save RAM is kept in; None before the first write."""
+    def save(self, name='play test.srm', path=None):
+        """The save, from the file the core's save RAM is kept in (or [path]); None before the first write."""
         try:
-            with open(self.srm(name), 'rb') as f:
+            with open(path or self.srm(name), 'rb') as f:
                 raw = f.read()
         except FileNotFoundError:
             return None
@@ -105,7 +110,7 @@ class Play:
 
     def drawn(self):
         try:
-            with open(self.home + '/cache/joey64/run/progress') as f:
+            with open(self.env()['JOEY64_HOME'] + '/cache/run/progress') as f:
                 return int(f.read().strip() or 0)
         except (FileNotFoundError, ValueError):
             return 0
@@ -127,7 +132,7 @@ class Play:
         if self.proc and self.proc.poll() is None:
             self.proc.kill()
             self.proc.wait()
-            subprocess.run(['pkill', '-KILL', '-f', self.home + '/roms/'])
+        subprocess.run(['pkill', '-KILL', '-f', re.escape(self.roms + '/')])
         subprocess.run(['chmod', '-R', 'u+rwX', self.home])
         if kind:
             for f in sorted(glob.glob(self.home + '/log-*')):
@@ -181,6 +186,55 @@ def picture_of(play, pattern):
     w, h, n = png_colours(max(paths, key=os.path.getmtime))
     assert w >= 160 and h >= 120 and n > 16, 'the picture is blank: %dx%d, %d colours' % (w, h, n)
     return '%dx%d, %d colours' % (w, h, n)
+
+
+def processes(top):
+    """[top] and every process below it."""
+    parents = {}
+    for stat in glob.glob('/proc/[0-9]*/stat'):
+        try:
+            with open(stat) as f:
+                pid, rest = f.read().split(' ', 1)
+            parents[int(pid)] = int(rest.rsplit(')', 1)[1].split()[1])
+        except (OSError, IndexError):
+            pass
+    found = [top]
+    for pid in found:
+        found += [p for p, parent in parents.items() if parent == pid]
+    return found
+
+
+def memory(top):
+    """MiB the processes use: their share of shared pages counted once (PSS), and the part no other process shares or
+    the kernel could drop and read back (their own written pages)."""
+    pss = own = 0
+    for pid in processes(top):
+        try:
+            with open('/proc/%d/smaps_rollup' % pid) as f:
+                kb = {k: int(v) for k, v in re.findall(r'^(\w+): +(\d+) kB', f.read(), re.M)}
+        except OSError:
+            continue
+        pss, own = pss + kb['Pss'], own + kb['Private_Dirty'] + kb.get('Swap', 0)
+    return pss / 1024, own / 1024
+
+
+class Memory:
+    """The most the running program used, from one look every 0.1 s."""
+    def __init__(self, play):
+        self.play, self.most, self.on = play, (0.0, 0.0), True
+        self.thread = threading.Thread(target=self.watch, daemon=True)
+        self.thread.start()
+
+    def watch(self):
+        while self.on and self.play.proc.poll() is None:
+            self.most = tuple(map(max, self.most, memory(self.play.proc.pid)))
+            time.sleep(0.1)
+
+    def end(self):
+        self.on = False
+        self.thread.join()
+        assert self.most[0] > 50, 'the memory was not read: %s' % (self.most,)
+        return 'at most %.0f MiB, %.0f of them its own written pages' % self.most
 
 
 # ---- the tests -------------------------------------------------------------------------------------------------------
@@ -293,6 +347,55 @@ def a_second_controller_joins_and_leaves():
 
 
 @test
+def the_exit_code_says_why_nothing_started():
+    """2 for a file that can't be a game, before anything starts; 3 for one that isn't; 4 beside another; 5 with no screen."""
+    with Play() as play:
+        for name in ('empty.z64', 'notes.txt', 'folder.z64/x'):
+            path = os.path.join(play.roms, name)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            open(path, 'wb').close()
+        with zipfile.ZipFile(os.path.join(play.roms, 'no game.zip'), 'w') as z:
+            z.writestr('readme.txt', 'nothing to play here')
+        for name, code, says in (('gone.z64', 2, 'no such game file'), ('notes.txt', 2, 'is not a game file'),
+                                 ('folder.z64', 2, 'is a folder'), ('empty.z64', 3, 'empty.z64 did not start'),
+                                 ('no game.zip', 3, 'no game.zip did not start')):
+            play.start(os.path.join(play.roms, name), running=False)
+            assert play.ends(60) == code, '%s: exit %s, not %d' % (name, play.proc.returncode, code)
+            assert says in play.output(), '%s: it did not say "%s"' % (name, says)
+        game = play.rom('play test.z64')
+        play.start(game, running=False, SDL_VIDEODRIVER='kmsdrm')
+        assert play.ends(60) == 5, 'exit %s with no screen' % play.proc.returncode
+        play.start(game)
+        first, log = play.proc, play.logfile
+        play.start(game, running=False)
+        assert play.ends(60) == 4, 'exit %s beside another' % play.proc.returncode
+        assert 'already running (pid %d)' % first.pid in play.output()
+        play.proc, play.logfile = first, log
+        wait('the first one playing on', lambda: play.drawn() >= 100)
+        assert play.close()[0] == 0
+
+
+@test
+def how_long_a_start_takes_and_what_it_uses():
+    """Figures for the run's page; it fails only when they can't be had."""
+    with Play() as play:
+        took, closing = [], []
+        for _ in range(4):
+            play.start(play.rom('play test.z64'))
+            used = Memory(play)
+            took.append(int(wait('first picture', lambda: re.search(r'first picture (\d+) ms', play.output())).group(1)))
+            wait('600 pictures', lambda: play.drawn() >= 600)
+            use = used.end()
+            code, closed = play.close()
+            assert code == 0, 'exit %d' % code
+            closing.append(closed)
+        measured('start to first picture: %.1f s the first time, then %s s' % (
+            took[0] / 1000, ', '.join('%.1f' % (t / 1000) for t in took[1:])))
+        measured('memory in a game: ' + use)
+        measured('closing, SIGTERM to exit: %s s' % ', '.join('%.1f' % t for t in closing))
+
+
+@test
 def what_cannot_start_says_so_and_harms_nothing():
     with Play() as play:
         bad = os.path.join(play.roms, 'bad.z64')
@@ -332,9 +435,14 @@ def a_save_that_cannot_be_written_is_no_clean_end():
         assert play.save().presses == 1, 'the last good save is gone'
 
 
+def measured(line):
+    print('MEASURED ' + line, flush=True)
+
+
 def main():
     failed = []
     only = sys.argv[2:]
+    assert set(only) <= {t.__name__ for t in TESTS}, 'no such test: %s' % only
     for t in TESTS:
         if only and t.__name__ not in only:
             continue

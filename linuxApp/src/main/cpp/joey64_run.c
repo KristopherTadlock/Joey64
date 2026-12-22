@@ -136,11 +136,10 @@ static int next_return_to_frontend(const char *run) {
 }
 
 /* Item 12 section 5: where the JVM's files/logs live, mirroring
- * JvmAppDirs.resolve (--home / JOEY64_HOME, else XDG_DATA_HOME, else
- * ~/.local/share/joey64). */
-static void files_logs_dir(char *out, size_t size, const char *home_arg) {
-    const char *explicit_home = home_arg;
-    if (!explicit_home || !*explicit_home) explicit_home = getenv("JOEY64_HOME");
+ * JvmAppDirs.resolve (JOEY64_HOME, which --home sets, else XDG_DATA_HOME,
+ * else ~/.local/share/joey64). */
+static void files_logs_dir(char *out, size_t size) {
+    const char *explicit_home = getenv("JOEY64_HOME");
     if (explicit_home && *explicit_home) {
         snprintf(out, size, "%s/files/logs", explicit_home);
         return;
@@ -157,10 +156,10 @@ static void files_logs_dir(char *out, size_t size, const char *home_arg) {
  * the Linux ExitHistory reads it for crash evidence. A JSON array,
  * capped at the newest 64 records; written atomically. logName comes
  * from run/session, which the JVM writes at start. */
-static void append_exit(const char *run, const char *home_arg, pid_t pid,
+static void append_exit(const char *run, pid_t pid,
                         int code, int signalled) {
     char dir[PATH_MAX], path[PATH_MAX], session_path[PATH_MAX], session[128] = "";
-    files_logs_dir(dir, sizeof dir, home_arg);
+    files_logs_dir(dir, sizeof dir);
     mkdirs(dir);
     snprintf(path, sizeof path, "%s/exits.json", dir);
     snprintf(session_path, sizeof session_path, "%s/session", run);
@@ -275,7 +274,13 @@ static int exe_dir(char *out, size_t size) {
     return 1;
 }
 
+/* The JVM's cache too (JvmAppDirs.resolve): run/ is how the two talk. */
 static void cache_dir(char *out, size_t size) {
+    const char *explicit_home = getenv("JOEY64_HOME");
+    if (explicit_home && *explicit_home) {
+        snprintf(out, size, "%s/cache", explicit_home);
+        return;
+    }
     const char *xdg = getenv("XDG_CACHE_HOME");
     if (xdg && *xdg) snprintf(out, size, "%s/joey64", xdg);
     else {
@@ -469,6 +474,12 @@ static int accepted_game(const char *path) {
 }
 
 int main(int argc, char **argv) {
+    /* --home is JOEY64_HOME for this run: one answer for the folders used
+     * here and for every JVM started. */
+    for (int i = 1; i < argc && strcmp(argv[i], "--") != 0; i++) {
+        if (strcmp(argv[i], "--home") == 0 && i + 1 < argc) setenv("JOEY64_HOME", argv[++i], 1);
+        else if (strncmp(argv[i], "--home=", 7) == 0) setenv("JOEY64_HOME", argv[i] + 7, 1);
+    }
     char bin[PATH_MAX], app[PATH_MAX], cache[PATH_MAX], run[PATH_MAX];
     if (!exe_dir(bin, sizeof bin)) {
         fprintf(stderr, "joey64: cannot find own path\n");
@@ -764,19 +775,15 @@ int main(int argc, char **argv) {
     signal(SIGINT, forward_signal);
     signal(SIGHUP, forward_signal);
 
-    /* Item 12: --home and --dev ride to every JVM mode (the dev switches
-     * must survive the re-exec into game mode; release builds ignore
-     * them in the JVM). JOEY64_DEV already rides the environment. */
-    const char *home_arg = NULL;
+    /* Item 12: --dev rides to every JVM mode (the dev switches must
+     * survive the re-exec into game mode; release builds ignore them in
+     * the JVM). JOEY64_DEV and --home already ride the environment. */
     const char *dev_arg = NULL;
     for (int i = 1; i < argc; i++) {
-        if (strcmp(argv[i], "--home") == 0 && i + 1 < argc) home_arg = argv[++i];
-        else if (strncmp(argv[i], "--home=", 7) == 0) home_arg = argv[i] + 7;
-        else if (strcmp(argv[i], "--dev") == 0 && i + 1 < argc) dev_arg = argv[++i];
+        if (strcmp(argv[i], "--dev") == 0 && i + 1 < argc) dev_arg = argv[++i];
         else if (strncmp(argv[i], "--dev=", 6) == 0) dev_arg = argv[i] + 6;
     }
-    char home_child[PATH_MAX + 16] = "", dev_child[256] = "";
-    if (home_arg) snprintf(home_child, sizeof home_child, "--home=%s", home_arg);
+    char dev_child[256] = "";
     if (dev_arg) snprintf(dev_child, sizeof dev_child, "--dev=%s", dev_arg);
 
     /* A frontend start goes straight to game mode and never opens the
@@ -836,7 +843,6 @@ int main(int argc, char **argv) {
             child_argv[n++] = frontend_child;
             frontend_pending = 0;
         }
-        if (*home_child) child_argv[n++] = home_child;
         if (*dev_child) child_argv[n++] = dev_child;
         child_argv[n] = NULL;
 
@@ -929,7 +935,7 @@ int main(int argc, char **argv) {
 
         int signalled = WIFSIGNALED(status) ? WTERMSIG(status) : 0;
         int code = WIFEXITED(status) ? WEXITSTATUS(status) : 1;
-        append_exit(run, home_arg, pid, code, signalled);
+        append_exit(run, pid, code, signalled);
         t0 = monotonic_ns();
         /* After a close signal the end is a shutdown, not a crash to relaunch from. */
         if (g_term_at) return closed_exit(code, signalled);

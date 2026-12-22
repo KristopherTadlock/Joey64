@@ -1,6 +1,6 @@
 # JVM options per tier (design section 7). The supervisor picks the tier
 # from MemTotal and passes [common] plus that tier's section.
-# ${CACHE} is $XDG_CACHE_HOME/joey64 (else ~/.cache/joey64); ${APP} is the
+# ${CACHE} is $JOEY64_HOME/cache, else $XDG_CACHE_HOME/joey64, else ~/.cache/joey64; ${APP} is the
 # install root; ${MODE}/${VERSION} name the per-mode CDS archive (item 14
 # section 5: launcher and game load different classes, and the version in
 # the name invalidates the archive on update). Tier thresholds are item

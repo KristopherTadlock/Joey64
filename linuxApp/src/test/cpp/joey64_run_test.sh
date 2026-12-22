@@ -41,11 +41,14 @@ code=$(head -n 1 "$JOEY64_TEST_SEQ")
 tail -n +2 "$JOEY64_TEST_SEQ" > "$JOEY64_TEST_SEQ.tmp"
 mv "$JOEY64_TEST_SEQ.tmp" "$JOEY64_TEST_SEQ"
 echo "fake-java stderr line" >&2
+# Joey64's own answer to where its cache is (JvmAppDirs.resolve).
+cache=${JOEY64_HOME:+$JOEY64_HOME/cache}; cache=${cache:-$XDG_CACHE_HOME/joey64}
+[ -z "${JOEY64_TEST_SESSION:-}" ] || printf '%s\n' "$JOEY64_TEST_SESSION" > "$cache/run/session"
 # In game mode, report progress as game mode does each second.
 case "$*" in *--mode=game*)
     if [ -n "${JOEY64_TEST_PROGRESS:-}" ]; then
-        mkdir -p "$XDG_CACHE_HOME/joey64/run"
-        printf '%s\n' "$JOEY64_TEST_PROGRESS" > "$XDG_CACHE_HOME/joey64/run/progress"
+        mkdir -p "$cache/run"
+        printf '%s\n' "$JOEY64_TEST_PROGRESS" > "$cache/run/progress"
     fi ;;
 esac
 if [ "$code" = "sig" ]; then kill -TERM $$; fi
@@ -283,5 +286,26 @@ grep -q -- '-Xmx384m' "$WORK/log" || fail "linux.json roomy tier not used"
 [ -e "$WORK/cache/joey64/joey64-9.9.9-game.jsa" ] || fail "current-version CDS deleted"
 rm "$WORK/config/joey64/linux.json"
 echo "ok: linux.json tier + CDS cleanup"
+
+# 9. JOEY64_HOME, or --home over it, holds everything: the cache the JVM and the
+# supervisor share, and the exit records. Nothing goes to the XDG folders.
+for how in env option; do
+    root="$WORK/root-$how"
+    rm -rf "$WORK/cache" "$WORK/data"
+    printf '10\n7\n0\n' > "$WORK/seq"; : > "$WORK/log"
+    if [ $how = env ]; then
+        JOEY64_HOME="$root" JOEY64_TEST_PROGRESS=4242 JOEY64_TEST_SESSION=play.log run_supervisor ||
+            fail "a run under JOEY64_HOME should exit 0"
+    else
+        JOEY64_HOME="$WORK/other" JOEY64_TEST_PROGRESS=4242 JOEY64_TEST_SESSION=play.log run_supervisor --home "$root" ||
+            fail "a run with --home should exit 0"
+        [ ! -e "$WORK/other" ] || fail "JOEY64_HOME was used over --home"
+    fi
+    grep -q '"framesDrawn":4242' "$root/cache/run/result.json" || fail "$how: the game's progress was not found"
+    grep -q 'play.log' "$root/files/logs/exits.json" || fail "$how: the exit record does not name the session's log"
+    grep -q -- "-Djava.io.tmpdir=$root/cache/tmp" "$WORK/log" || fail "$how: temporary files elsewhere"
+    [ ! -e "$WORK/cache" ] && [ ! -e "$WORK/data" ] || fail "$how: something was written outside the root"
+done
+echo "ok: one root for JOEY64_HOME and --home"
 
 echo "joey64_run_test: all passed"

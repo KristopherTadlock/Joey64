@@ -155,7 +155,7 @@ jobs:
     name: Unpack and start it on aarch64
     needs: tarball
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -170,6 +170,37 @@ jobs:
           VERSION: ${{ needs.tarball.outputs.version }}
           COMMIT: ${{ needs.tarball.outputs.commit }}
           CORE_COMMIT: ${{ needs.tarball.outputs.core }}
+
+      # The same archive as a Thimsy image has it: read-only in /usr/lib, started through /usr/bin/joey64 by a user
+      # of its own with nothing from this shell, on 1 GB settings.
+      - name: Install it as thimsy-os does
+        run: sudo linuxApp/src/test/e2e/thimsy/image.sh "$PWD/build/release/joey64-$VERSION-linux-aarch64.tar.gz"
+        env:
+          VERSION: ${{ needs.tarball.outputs.version }}
+      - name: Controllers may be made and read (uinput)
+        run: |
+          sudo modprobe uinput || { sudo apt-get install -y "linux-modules-extra-$(uname -r)" && sudo modprobe uinput; }
+          printf 'KERNEL=="uinput", MODE="0666"\nSUBSYSTEM=="input", KERNEL=="event*", MODE="0666"\n' | sudo tee /etc/udev/rules.d/99-joey64.rules
+          sudo udevadm control --reload && sudo udevadm trigger && sudo udevadm settle
+          sudo chmod 666 /dev/uinput && sudo chmod a+rx /dev/input
+          sudo cp -r linuxApp/src/test/e2e /opt/joey64-e2e # nano can't read the checkout
+          echo 'AS_NANO=sudo -u nano env -i PATH=/usr/bin:/bin JOEY64_MEMINFO=/run/thimsy/meminfo python3 -B' >> "$GITHUB_ENV"
+      - name: Play a game with it, as Nano starts one
+        run: |
+          set -o pipefail
+          sudo sysctl -q vm.drop_caches=3
+          $AS_NANO /opt/joey64-e2e/thimsy_test.py /usr/share/thimsy/joey64/joey64-run | tee thimsy.log
+        timeout-minutes: 8
+      - name: Every play test, on the installed copy
+        run: |
+          set -o pipefail
+          sudo sysctl -q vm.drop_caches=3
+          $AS_NANO /opt/joey64-e2e/play_test.py /usr/bin/joey64 | tee play.log
+        if: ${{ !cancelled() }}
+        timeout-minutes: 15
+      - name: What it took
+        if: ${{ !cancelled() }}
+        run: grep -hs '^MEASURED ' thimsy.log play.log | sed 's/^MEASURED /- /' | tee -a "$GITHUB_STEP_SUMMARY"
 
   draft-release:
     name: Draft release
