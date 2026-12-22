@@ -3,6 +3,7 @@ package com.joeysretro.joey64.linux.shell
 import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.input.InputMode
@@ -111,8 +112,16 @@ class SceneHost(
         }
     }
 
-    /** True when a frame should be presented: invalidated, or an animation awaits the clock. */
-    fun frameWanted(): Boolean = invalidated || frameClock.hasAwaiters || scene.hasInvalidations()
+    /**
+     * True when a frame should be presented: invalidated, or an animation awaits the clock.
+     * State written since the last call counts: Compose hands writes to the scene from AWT's
+     * event thread, so without the send here a write on the shell thread missed this turn's
+     * frame whenever that thread was slower. Shell thread only.
+     */
+    fun frameWanted(): Boolean {
+        Snapshot.sendApplyNotifications()
+        return invalidated || frameClock.hasAwaiters || scene.hasInvalidations()
+    }
 
     /**
      * Render one frame into [canvas] at [nanoTime]: send the frame clock,

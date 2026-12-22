@@ -132,7 +132,9 @@ class InGameSceneUpdateTest {
         val firstDirty = h.bridge.publishes.last().sumOf { it.countOneBits() }
         h.model.show(InGamePopup("saved", InGamePopup.Kind.Saved, "Save state", "Slot 2 saved", ""))
         h.nowMs = 100
+        val before = h.bridge.publishes.size
         h.tick(100_000_000)
+        assertEquals(before + 1, h.bridge.publishes.size, "the change renders on the next turn")
         val secondDirty = h.bridge.publishes.last().sumOf { it.countOneBits() }
         assertTrue(secondDirty < firstDirty, "second upload $secondDirty tiles < first $firstDirty")
     }
