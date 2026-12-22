@@ -52,25 +52,6 @@ import kotlin.math.sin
 fun stickFeelValue(words: Words, f: StickFeel) = words.get(if (f.isDefault) Str.stickfeel_value_default else Str.stickfeel_value_changed)
 
 /** A Stick feel row's value as the popup shows it. */
-fun feelValue(words: Words, f: StickFeel, row: String): String = when (row) {
-    StickFeel.RANGE -> "${f.range}%"
-    StickFeel.CURVE -> words.get(f.curve.label)
-    StickFeel.GATE -> words.get(if (f.gate) Str.common_on else Str.common_off)
-    StickFeel.INVERT -> words.get(f.invert.label)
-    StickFeel.SWAP -> words.get(if (f.swap) Str.common_on else Str.common_off)
-    StickFeel.ANTI -> "${f.antiDeadZone}%"
-    else -> "${f.triggerThreshold}%"
-}
-
-fun feelLabel(words: Words, row: String) = words.get(when (row) {
-    StickFeel.RANGE -> Str.stickfeel_row_range
-    StickFeel.CURVE -> Str.stickfeel_row_curve
-    StickFeel.GATE -> Str.stickfeel_row_gate
-    StickFeel.INVERT -> Str.stickfeel_row_invert
-    StickFeel.SWAP -> Str.stickfeel_row_swap
-    StickFeel.ANTI -> Str.stickfeel_row_anti
-    else -> Str.stickfeel_row_trigger
-})
 
 private fun feelText(words: Words, row: String) = words.get(when (row) {
     StickFeel.RANGE -> Str.stickfeel_help_range

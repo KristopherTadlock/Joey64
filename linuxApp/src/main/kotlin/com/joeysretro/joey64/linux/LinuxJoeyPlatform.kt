@@ -1,6 +1,7 @@
 package com.joeysretro.joey64.linux
 
-import com.joeysretro.joey64.launcher.host.GameStarter
+import com.joeysretro.joey64.launcher.library.GameStarter
+import com.joeysretro.joey64.launcher.host.NoGameStarter
 import com.joeysretro.joey64.launcher.host.PartsJoeyPlatform
 import com.joeysretro.joey64.launcher.host.UiTraits
 import com.joeysretro.joey64.launcher.text.JvmWords
@@ -8,6 +9,10 @@ import com.joeysretro.joey64.platform.JvmKeyValueStore
 import com.joeysretro.joey64.launcher.files.PickerHosts
 import com.joeysretro.joey64.platform.Platform
 import com.joeysretro.joey64.platform.ShareService
+import com.joeysretro.joey64.launcher.files.StorageRoots
+import com.joeysretro.joey64.launcher.ports.DeviceInfoLinux
+import com.joeysretro.joey64.launcher.ports.LibraryPorts
+import com.joeysretro.joey64.launcher.ports.PickerStartsLinux
 import java.io.File
 
 /**
@@ -17,7 +22,7 @@ import java.io.File
  */
 class LinuxJoeyPlatform(
     hasTouch: Boolean = false,
-    games: GameStarter = GameStarter { false },
+    games: GameStarter = NoGameStarter,
 ) : PartsJoeyPlatform(
     parts = Platform.parts ?: error("LinuxShell.install not run"),
     words = JvmWords,
@@ -28,6 +33,16 @@ class LinuxJoeyPlatform(
     games = games,
     traits = UiTraits(isTv = false, hasTouch = hasTouch),
 ) {
+    /** Item 7: Linux's device info and picker starts are real; the feature ports are their named stand-ins until items 11-13. */
+    override val libraryDb: com.joeysretro.joey64.launcher.data.LibraryDb by lazy {
+        com.joeysretro.joey64.launcher.data.LibraryDb(
+            com.joeysretro.joey64.platform.JdbcSqlExecutor(
+                File(dirs.files, com.joeysretro.joey64.launcher.data.LibraryDb.NAME), dirs.cache))
+    }
+    override val ports: LibraryPorts = LibraryPorts(
+        device = DeviceInfoLinux,
+        pickerStarts = PickerStartsLinux { StorageRoots.roots(dataFolder = null) },
+    )
     /**
      * Share on Linux is save-a-copy through the browser (item 6 section
      * 7.5); with no screen up it falls back to item 4's data-folder copy.

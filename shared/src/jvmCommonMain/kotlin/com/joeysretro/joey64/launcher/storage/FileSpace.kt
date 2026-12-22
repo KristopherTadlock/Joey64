@@ -31,6 +31,22 @@ interface FileSpace {
     /** Sets a file's modified time (Undo save state puts a slot's date back). False where it can't. */
     fun setModified(path: List<String>, time: Long): Boolean = false
 
+    /** Every file below [dir] to [maxDepth], as path to entry (a folder that can't be listed is left out). */
+    fun walkPaths(dir: List<String> = emptyList(), maxDepth: Int = 4): List<Pair<List<String>, SpaceEntry>> {
+        val out = ArrayList<Pair<List<String>, SpaceEntry>>()
+        fun go(at: List<String>, depth: Int) {
+            for (e in list(at)) {
+                if (e.isDir) { if (depth < maxDepth) go(at + e.name, depth + 1) }
+                else out += (at + e.name) to e
+            }
+        }
+        go(dir, 1)
+        return out
+    }
+
+    /** Puts a cut-off write's `.old` copy of [name] in [dir] back under its name. */
+    fun recoverOld(dir: List<String>, name: String): Boolean = rename(dir + "$name.old", name)
+
     /** Drops any cached listing after another handle may have changed the tree. */
     fun invalidateAfterSync() {}
 

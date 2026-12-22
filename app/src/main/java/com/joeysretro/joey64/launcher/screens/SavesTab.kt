@@ -1,5 +1,9 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.storage.openFd
+import com.joeysretro.joey64.launcher.storage.of
+import com.joeysretro.joey64.launcher.storage.treeUri
+import com.joeysretro.joey64.launcher.storage.current
 import com.joeysretro.joey64.launcher.components.PickerTick
 
 import com.joeysretro.joey64.launcher.files.FileFilter
@@ -125,7 +129,7 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
         scope.launch {
             val n = withContext(Dispatchers.IO) {
                 try {
-                    ManualArchive.prepare(backupParts) { SaveTransfer.prepare(context) }
+                    ManualArchive.prepare(backupParts) { SaveTransfer.prepare(com.joeysretro.joey64.platform.AndroidJoeyPlatform(context)) }
                     ManualArchive.export(context.cacheDir, { context.contentResolver.openOutputStream(uri, "wt") }) { out ->
                         AppBackup.write(context, DataFolders.current(context).space, backupParts, out) { k -> if (k % 20 == 0) show("backup", words.get(Str.saves_backing_up_files_busy, k), busy = true) }
                     }
@@ -145,7 +149,7 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
     val pickFolder = rememberFolderPicker(needWrite = true) { ref ->
         landing?.arm()
         val tree = ref?.value ?: return@rememberFolderPicker
-        DataFolderMove.start(context, tree)
+        DataFolderMove.start(com.joeysretro.joey64.platform.AndroidJoeyPlatform(context), tree)
     }
 
     LaunchedEffect(busy) { onBusy(busy) }
@@ -230,7 +234,7 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
                 scope.launch {
                     val n = withContext(Dispatchers.IO) {
                         try {
-                            ManualArchive.prepare(parts) { SaveTransfer.prepare(context) }
+                            ManualArchive.prepare(parts) { SaveTransfer.prepare(com.joeysretro.joey64.platform.AndroidJoeyPlatform(context)) }
                             ManualArchive.restore(context.cacheDir, info, { context.contentResolver.openInputStream(uri) }, parts) {
                                 AppBackup.restore(context, DataFolders.current(context).space, parts, it)
                             }
@@ -247,7 +251,7 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
         "folder" -> FolderPopup(folderTree == null, close) { pick ->
             popup = null
             if (pick) pickFolder.launch(folderTree)
-            else if (folderTree != null) DataFolderMove.start(context, null)
+            else if (folderTree != null) DataFolderMove.start(com.joeysretro.joey64.platform.AndroidJoeyPlatform(context), null)
         }
     }
 }
@@ -305,7 +309,7 @@ private fun describe(words: Words, row: String, o: SavesOptions): Pair<String, S
 
 /** The FZ import panel's lines (approved mockup 2026-11-13 screen 7): when the last one was and what it copied; none before one. */
 private fun fzLastImport(context: android.content.Context, words: Words): List<Pair<String, String>> {
-    val last = com.joeysretro.joey64.launcher.FzImportModel.lastImport(context) ?: return emptyList()
+    val last = com.joeysretro.joey64.launcher.FzImportModel.lastImport(com.joeysretro.joey64.platform.AndroidJoeyPlatform(context)) ?: return emptyList()
     val when_ = com.joeysretro.joey64.launcher.library.ImportText.date(words, last.at, System.currentTimeMillis(), java.time.ZoneId.systemDefault(),
         android.text.format.DateFormat.is24HourFormat(context), false)
     return listOf(words.get(Str.saves_line_last_import) to when_,

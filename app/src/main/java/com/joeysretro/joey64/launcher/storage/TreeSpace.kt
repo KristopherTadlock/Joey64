@@ -254,7 +254,7 @@ class TreeSpace(
     // Listing slots must not issue a rename based only on a cached or partial directory.
     // Android external storage supports a second, independent lookup by path. Leave other
     // providers' backups in place for the existing read fallback.
-    internal fun recoverOld(dir: List<String>, name: String): Boolean {
+    override fun recoverOld(dir: List<String>, name: String): Boolean {
         if (treeUri.authority != "com.android.externalstorage.documents") return false
         val parent = dirId(dir, create = false) ?: return false
         val rows = query(parent, recovering = true) ?: return false

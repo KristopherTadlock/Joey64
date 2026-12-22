@@ -39,6 +39,11 @@ object LinuxShell {
             logSink = NativeLogSink(JvmLogSink()) { hostReady },
             platformName = KeyLayouts::keyName,
             sevenZReader = LinuxSevenZ.reader(),
+            imageBudget = when (System.getenv("JOEY64_TIER")?.lowercase()) {
+                "constrained" -> 16L * 1024 * 1024
+                "roomy" -> 96L * 1024 * 1024
+                else -> 32L * 1024 * 1024
+            },
         ))
     }
     fun flush() { KeyValueStores.flush() }

@@ -1,5 +1,9 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.storage.installed
+import com.joeysretro.joey64.launcher.storage.importFolder
+import com.joeysretro.joey64.launcher.storage.treeUri
+import com.joeysretro.joey64.launcher.storage.current
 import com.joeysretro.joey64.launcher.components.PickerTick
 
 import com.joeysretro.joey64.launcher.files.rememberFolderPicker
@@ -84,31 +88,6 @@ private enum class LibPopup { Sort, Regions, Betas, Hidden, Size, Names, Style, 
  * A removed folder's files leave the library; its games' play time, favourites, collections, saves and states
  * stay, and come back with the folder. The last folder can't be removed (the library would go back to first run).
  */
-/**
- * The library's Sort by (Settings › Library's row, and the Library's Sort chip by the filter: approved as drawn
- * 2026-11-12, scratchpad build_sortchip.py / sortchip_mock.png, one setting in both places): the four sorts, the
- * one in use ticked (A picks it and closes), then Favourites first (A switches it).
- */
-@Composable
-fun LibrarySortPopup(onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val store = remember { SettingsStore(context) }
-    val s = store.settings.collectAsState(initial = lastSettings).value ?: return
-    fun set(block: suspend SettingsStore.() -> Unit) { scope.launch { store.block() } }
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", resString(Str.hint_select)), Hint("B", resString(Str.hint_close))), width = 470.dp) {
-        Column {
-            PopupTitle(resString(Str.library_tab_row_sort))
-            for (by in SortBy.entries) JoeyRow(resString(sortLabel(by)), Modifier.initialFocus(by == s.sortBy), detail = resString(by.detail),
-                trailing = if (by == s.sortBy) { _ -> PickerTick() } else null) { set { setSortBy(by) }; onDismiss() }
-            PopupDivider()
-            JoeyRow(resString(Str.library_tab_favourites_first), detail = resString(Str.library_tab_favourites_first_detail),
-                value = if (s.favouritesFirst) resString(Str.common_on) else resString(Str.common_off),
-                sideways = true) { set { setFavouritesFirst(!s.favouritesFirst) } }
-        }
-    }
-}
-
 @Composable
 fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -150,7 +129,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
         biosProgress = null
         tabWork.launch {
             val found = withContext(Dispatchers.IO) {
-                try { BiosImport.importFolder(context, uri) { done, of -> biosProgress = done to of } } catch (e: Exception) { JLog.e(TAG, "64DD BIOS: $e"); emptyList() }
+                try { BiosImport.importFolder(context, android.net.Uri.parse(uri)) { done, of -> biosProgress = done to of } } catch (e: Exception) { JLog.e(TAG, "64DD BIOS: $e"); emptyList() }
             }
             biosHave = withContext(Dispatchers.IO) { BiosImport.installed(context) }
             biosLooking = false
@@ -167,7 +146,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
             // let me"): picking it again is how the player gives it back, so take the grant and read the folders again; the
             // lost-folder popup and greyed games clear once it reads.
             try { RomFolders.keep(context, uri, write = false) } catch (e: SecurityException) { JLog.w(TAG, "can't keep $uri: $e") }
-            val all = folders.map { it.toUri() }
+            val all = folders
             library.checkFolders(all)
             library.refresh(all)
             addStatus = words.get(Str.library_tab_add_already)
@@ -175,7 +154,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
         }
         addStatus = words.get(Str.library_tab_looking)
         tabWork.launch {
-            val look = try { library.look(uri) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { JLog.e(TAG, "can't look in $uri: $e"); null }
+            val look = try { library.look(uri.toString()) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { JLog.e(TAG, "can't look in $uri: $e"); null }
             addStatus = when {
                 look == null -> words.get(Str.library_tab_add_unreadable)
                 look.roms == 0 -> words.get(Str.library_tab_add_no_games, look.folders.lastOrNull() ?: look.place)
@@ -240,7 +219,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
             row("look", resString(Str.library_tab_row_look_for), more(words.get(s.lookFor.label))) { if (!panel.enter()) popup = LibPopup.Look }
             val r = reading
             row("now", resString(Str.library_tab_row_look_now), when { r != null -> resString(Str.library_tab_reading, r.done, r.total); looking -> resString(Str.library_tab_looking); else -> lookResult }) {
-                library.lookNow(folders.map { it.toUri() })
+                library.lookNow(folders)
             }
             SectionLabel(resString(Str.library_tab_section_bios))
             val biosLabel = biosHave?.let { BiosImport.label(words, it) }

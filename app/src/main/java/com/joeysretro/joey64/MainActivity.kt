@@ -13,6 +13,7 @@ import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import androidx.compose.ui.graphics.asAndroidBitmap
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.os.Handler
@@ -40,6 +41,17 @@ import java.io.File
 import androidx.compose.ui.graphics.asImageBitmap
 import com.joeysretro.joey64.launcher.ingame.InGamePopup
 import com.joeysretro.joey64.states.GameStates
+import com.joeysretro.joey64.launcher.diskNeedsBios
+import com.joeysretro.joey64.launcher.diskNeedsCart
+import com.joeysretro.joey64.launcher.netEnded
+import com.joeysretro.joey64.launcher.romFailed
+import com.joeysretro.joey64.launcher.storage.current
+import com.joeysretro.joey64.launcher.storage.refresh
+import com.joeysretro.joey64.reports.open
+import com.joeysretro.joey64.reports.pending
+import com.joeysretro.joey64.states.clear
+import com.joeysretro.joey64.states.commitAllLater
+import androidx.core.net.toUri
 import com.joeysretro.joey64.states.StateSlots
 import com.joeysretro.joey64.controls.ControlsSet
 import com.joeysretro.joey64.controls.ControlsStore
@@ -2479,7 +2491,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     // game with no border at that moment, and a border borrowed from another slot would cut it.
                     trim = com.joeysretro.joey64.states.FramePicture.trimOf(it)
                         ?: if (slot != null && (states.savedAt(slot) ?: Long.MAX_VALUE) < BORDERS_SAVED_FROM) borrowedTrim(states, slot) else null
-                    com.joeysretro.joey64.states.GameStates.decodePicture(it)
+                    com.joeysretro.joey64.states.GameStates.decodePicture(it)?.asAndroidBitmap()
                 }
             } catch (e: Exception) { JLog.w(TAG, "held picture: can't read it: $e"); null }
             if (bmp != null) runOnUiThread {
@@ -3624,7 +3636,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 com.joeysretro.joey64.states.GameStates.decodePicture(it, 2)
             }
             com.joeysretro.joey64.launcher.ingame.SlotView(f.slot, slotName(f.slot), f.savedAt,
-                bmp?.asImageBitmap())
+                bmp)
         }
 
     private val pauseActions = object : com.joeysretro.joey64.launcher.ingame.PauseActions {
@@ -5165,7 +5177,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // The game's own save is written to Joey64's own files first (a picked data folder gets a copy).
         val tree = if (what == com.joeysretro.joey64.saves.NoSpace.What.GameSave) null
             else com.joeysretro.joey64.launcher.storage.DataFolders.current(this).treeUri
-        val place = com.joeysretro.joey64.saves.NoSpace.placeOf(this, tree)
+        val place = com.joeysretro.joey64.saves.NoSpace.placeOf(this, tree?.toUri())
         val free = devFree ?: place.free
         if (free == null || !com.joeysretro.joey64.saves.NoSpace.isFull(free, need)) return false
         JLog.e(TAG, "not enough space: ${what.name} needs $need bytes, ${place.kind} storage has $free free")

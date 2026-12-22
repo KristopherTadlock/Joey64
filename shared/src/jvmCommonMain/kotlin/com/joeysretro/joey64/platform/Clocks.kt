@@ -6,3 +6,6 @@ package com.joeysretro.joey64.platform
  * System.nanoTime() in milliseconds; only differences are read.
  */
 expect fun elapsedRealtimeMs(): Long
+
+/** Milliseconds since boot, not counting sleep (Android: SystemClock.uptimeMillis; play time is counted in it). */
+expect fun uptimeMs(): Long

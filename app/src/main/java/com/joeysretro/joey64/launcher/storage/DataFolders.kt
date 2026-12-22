@@ -8,45 +8,6 @@ import java.io.File
 import java.io.IOException
 
 /**
- * Which data folder is in use (Settings › Saves › Data folder, approved Saves mockup 2026-11-07,
- * screen 10), read without waiting, so the game screen and the launcher see the same one. The
- * launcher's DataStore keeps a copy ([com.joeysretro.joey64.launcher.settings.LauncherSettings.dataFolder]).
- *
- * What moves with it ([KINDS]): saves, states, screenshots, the cheats turned on, save backups, the BIOS files, and
- * a copy of the settings ([com.joeysretro.joey64.saves.SettingsMirror]; Joey64 reads its own, which
- * are read before anything else), and the texture packs Joey64 made or copied (textures/, played from there; Joey
- * 2026-12-07). Box art is shown from Joey64's own storage and copied into the folder (boxart/, CoverMirror).
- */
-object DataFolders {
-    private const val PREFS = "data_folder"
-    private const val KEY = "tree"
-    val KINDS = listOf(DataKind.Saves, DataKind.States, DataKind.Screenshots, DataKind.Cheats, DataKind.Backups, DataKind.Bios, DataKind.Textures)
-
-    /** The picked folder's tree URI, or null for Joey64's own storage. */
-    fun treeUri(context: Context): String? = context.kv(PREFS).getString(KEY, null)
-
-    fun current(context: Context): DataFolder = DataFolder.of(context, treeUri(context))
-
-    /** SharedPreferences changes memory even when its disk write fails. Put the
-     * previous selection back before exposing a retry to the user. */
-    fun set(context: Context, treeUri: String?): Boolean {
-        val prefs = context.kv(PREFS)
-        val previous = prefs.getString(KEY, null)
-        fun write(value: String?) = prefs.edit().apply {
-            if (value == null) remove(KEY) else putString(KEY, value)
-        }.commit()
-        var saved = false
-        try {
-            saved = write(treeUri)
-        } finally {
-            if (!saved && !write(previous)) JLog.e("Joey64DataFolder", "folder rollback could not be persisted")
-        }
-        if (saved) SrmSync.forget(context)
-        return saved
-    }
-}
-
-/**
  * The core reads and writes save RAM by path, in Joey64's own `files/saves/` (libretro's save
  * directory). With a picked data folder, that's a working copy: [pull] brings the folder's copy in
  * before the game loads, [push] puts the working copy back while and after it plays. A working copy

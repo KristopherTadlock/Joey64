@@ -47,7 +47,7 @@ private fun pakFacts(context: Context, saveName: String): PakFacts = try {
 } catch (e: Exception) { JLog.e(TAG, "paks: can't look up $saveName: $e"); PakFacts(null, null, false, null) }
 
 /** The Paks row's value for [saveName] (PakSummary.label), read off the main thread. */
-internal fun paksLabel(context: Context, saveName: String): String {
+fun paksLabel(context: Context, saveName: String): String {
     val set = ControlsStore(java.io.File(context.filesDir, "controls")).forGame(saveName)
     val md5 = pakFacts(context, saveName).md5
     val rumble = PakDb.load(com.joeysretro.joey64.platform.AndroidBundledAssets(context)); val cpOnly = PakDb.loadControllerOnly(com.joeysretro.joey64.platform.AndroidBundledAssets(context)); val transfer = PakDb.loadTransferAuto(com.joeysretro.joey64.platform.AndroidBundledAssets(context))
