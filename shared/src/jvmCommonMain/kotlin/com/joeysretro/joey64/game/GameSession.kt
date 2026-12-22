@@ -46,6 +46,8 @@ class GameSession(
         fun launch(env: GameEnv, options: CoreOptions): Boolean
         fun started()
         fun pause(paused: Boolean)
+        /** Back on the screen, and the game stays stopped: by its own menu or the Pause hotkey. */
+        fun shownPaused() {}
         fun releaseInputs() {}
         fun stopRecoveryTick() {}
         /** On the state thread: take/write the quit save per [QuitRules.QuitSave]; returns shot taken. */
@@ -230,7 +232,7 @@ class GameSession(
         checkThread()
         if (!started || quitting) return
         if (!work.menuOpen() && !work.pauseHeld() && !pauseHotkeyHeld && !menuHeld) work.pause(false)
-        else host.showAgain()
+        else { work.shownPaused(); host.showAgain() }
     }
 
     private var ended = false
