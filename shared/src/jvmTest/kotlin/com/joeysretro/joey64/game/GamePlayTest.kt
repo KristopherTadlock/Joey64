@@ -2,6 +2,8 @@ package com.joeysretro.joey64.game
 
 import com.joeysretro.joey64.audio.AudioStore
 import com.joeysretro.joey64.launcher.host.PartsJoeyPlatform
+import com.joeysretro.joey64.launcher.storage.DataFolders
+import com.joeysretro.joey64.launcher.storage.SrmSync
 import com.joeysretro.joey64.saves.ContinueOnPlay
 import com.joeysretro.joey64.saves.SavesOptions
 import com.joeysretro.joey64.saves.SavesStore
@@ -208,6 +210,23 @@ class GamePlayTest {
         p.stopHost()
         assertFalse(p.awaitWrites())
         assertNotNull(recovery())
+    }
+
+    /** A picked data folder's save is in place before the core reads it, and the played one is back in it after the stop. */
+    @Test fun aPickedFoldersSaveIsPlayedAndGoesBack() {
+        val card = tmp.newFolder("card")
+        assertTrue(DataFolders.set(platform, card.absolutePath) { SrmSync.forget(platform::kv) })
+        val theirs = File(card, "saves/Game.srm").also { it.parentFile.mkdirs(); it.writeText("from the card"); it.setLastModified(2_000_000) }
+        val work = File(files, "saves/Game.srm")
+        val p = play(game())
+        assertEquals("from the card", work.readText())
+        assertTrue(p.launch(GameEnv(FakeEnvSink()), CoreOptions(fake.host)), p.refused)
+        p.started()
+        work.writeText("played on"); work.setLastModified(3_000_000)
+        assertTrue(p.stopHost())
+        p.pushSaveRam()
+        assertTrue(p.awaitWrites())
+        assertEquals("played on", theirs.readText())
     }
 
     /** A failed write is tried again by the host; the play only asks how it stands. */
