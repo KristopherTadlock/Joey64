@@ -111,6 +111,19 @@ for every bundled component, no Android-only files; and
 `.tar.zst` + `.tar.gz` (sorted names, root ownership, fixed mtime from
 `SOURCE_DATE_EPOCH` or the commit time) and `SHA256SUMS` beside them.
 
+Size on 2026-12-22 (0.2.18-linux1; each workflow run prints its own):
+112.9 MiB `.tar.gz`, 100.7 MiB `.tar.zst`, 192.8 MiB unpacked. thimsy-os
+has a 1 GiB root slot for the whole system, compressed.
+
+| MiB | Part |
+|---|---|
+| 56.9 | `jre/`: `libjvm.so` 24.6, `modules` 24.9 |
+| 45.4 | `lib/native`: Skiko 24.6, librashader 10.4, Vosk 7.1, host 2.0 |
+| 35.5 | `lib/app`: `shared-jvm.jar` 9.6, Compose and Kotlin the rest |
+| 27.4 | `lib/core` |
+| 16.2 | `lib/fonts`: Noto Sans CJK 15.7 |
+| 11.3 | `share/joey64`: 78 block lists, licences, tables |
+
 Known deviation: `linuxApp/runtime-modules.txt` includes `java.desktop`
 (Compose desktop/Skiko reference `java.awt`), so the runtime is not as
 trimmed as a pure headless image would be; the allowlist check in
