@@ -59,8 +59,10 @@ class LinuxVideoHooks(private val platform: () -> JoeyPlatform) : VideoHooks {
     }
 
     override fun refreshGpuData() {
-        // joey64-data's per-GPU fetch is item 12's; the kept switches.json
-        // is read by LinuxGpu.settings either way.
+        // Item 12 section 4: switches.json from joey64-data, as on
+        // Android; drivers/order.json is never fetched on Linux.
+        com.joeysretro.joey64.GpuSwitches.refresh(
+            com.joeysretro.joey64.linux.LinuxOnline.env())
     }
 
     companion object {

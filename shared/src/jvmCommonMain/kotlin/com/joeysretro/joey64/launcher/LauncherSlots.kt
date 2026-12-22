@@ -14,14 +14,12 @@ import com.joeysretro.joey64.touch.TouchSettings
  * fills its slot with the shared screen and deletes the slot.
  *
  * Item 8 deleted the controls/gameControls/paks/newControllerHost slots
- * (those screens are shared now). Left: netplay (item 12) and the touch
+ * (those screens are shared now), item 12 the netplay slots. Left: the touch
  * layout editor (item 10; the touch settings page is shared, its edit
  * rows do nothing on Linux until the editor moves).
  */
 class LauncherSlots(
     val touchEditor: (@Composable (TouchEditorArgs) -> Unit)? = null,
-    val netplayPage: (@Composable (NetplayArgs) -> Unit)? = null,
-    val netplayPopups: (@Composable (LibraryModel) -> Unit)? = null,
 ) {
     class TouchEditorArgs(
         val portrait: Boolean,
@@ -32,11 +30,6 @@ class LauncherSlots(
         val inGame: Boolean,
         val macrosPopup: @Composable (onClose: () -> Unit) -> Unit,
         val onDone: (List<TouchControl>?, Boolean) -> Unit,
-    )
-    class NetplayArgs(
-        val model: LibraryModel,
-        val onHints: (List<com.joeysretro.joey64.launcher.components.Hint>) -> Unit,
-        val onClose: () -> Unit,
     )
 }
 

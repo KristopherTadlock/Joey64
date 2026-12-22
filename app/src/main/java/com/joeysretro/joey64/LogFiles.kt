@@ -1,4 +1,5 @@
 package com.joeysretro.joey64
+import com.joeysretro.joey64.reports.keepJavaCrash
 
 import com.joeysretro.joey64.platform.kv
 

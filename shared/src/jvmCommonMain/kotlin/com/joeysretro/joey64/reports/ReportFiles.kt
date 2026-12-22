@@ -10,6 +10,11 @@ object ReportFiles {
     fun open(dirs: AppDirs) = File(dir(dirs), "open").apply { mkdirs() }
     fun coversSent(dirs: AppDirs) = File(dir(dirs), "covers-sent.txt")
 
+    /** Everything not sent yet goes (Send reports turned off). */
+    fun clear(dirs: AppDirs) {
+        dir(dirs).listFiles().orEmpty().forEach { it.deleteRecursively() }
+    }
+
     /** Writes [text] to [f] whole or not at all. */
     fun write(f: File, text: String) {
         f.parentFile?.mkdirs()

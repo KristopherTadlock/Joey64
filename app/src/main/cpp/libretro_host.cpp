@@ -52,6 +52,7 @@
 #include "dev_env.h"
 #include "vk_context.h"
 #include "audio_out.h"
+#include "play_effect.h"
 #include "achievements.h"
 #include "netplay_server.h"
 #include "upnp.h"
@@ -3478,6 +3479,23 @@ JNIEXPORT jstring JNICALL JNI(glInfo)(JNIEnv* env, jobject) {
 // (Linux, only when there is no Vulkan device; Android never calls it).
 JNIEXPORT jstring JNICALL JNI(probeGl)(JNIEnv* env, jobject) {
     return toJava(env, EglContext::probeGl());
+}
+
+// Item 12 section 2: the unlock sound (Linux; Android's MediaPlayer never calls these).
+JNIEXPORT jboolean JNICALL JNI(playEffect)(JNIEnv* env, jobject, jstring path, jfloat gain) {
+    if (!path) return JNI_FALSE;
+    const char* c = env->GetStringUTFChars(path, nullptr);
+    bool ok = PlayEffect::play(c, gain);
+    env->ReleaseStringUTFChars(path, c);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+JNIEXPORT void JNICALL JNI(stopEffect)(JNIEnv*, jobject) { PlayEffect::stop(); }
+JNIEXPORT jboolean JNICALL JNI(canPlayEffect)(JNIEnv* env, jobject, jstring path) {
+    if (!path) return JNI_FALSE;
+    const char* c = env->GetStringUTFChars(path, nullptr);
+    bool ok = PlayEffect::canDecode(c);
+    env->ReleaseStringUTFChars(path, c);
+    return ok ? JNI_TRUE : JNI_FALSE;
 }
 
 // Item 11 section 7: librashader's library path from init (Linux full path;

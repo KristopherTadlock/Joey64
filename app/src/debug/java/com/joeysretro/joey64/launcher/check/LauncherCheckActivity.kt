@@ -277,7 +277,7 @@ private fun CheckScreen(onClose: () -> Unit) {
                     }
 
                     SectionLabel("Sign-in and library")
-                    JoeyRow("Keystore round trip", value = results["keystore"]) { run("keystore") { keystoreCheck(SignInStore(context)) } }
+                    JoeyRow("Keystore round trip", value = results["keystore"]) { run("keystore") { keystoreCheck(SignInStore(com.joeysretro.joey64.platform.androidOnlineEnv(context))) } }
                     JoeyRow("Library database", value = results["db"]) { run("db") { databaseCheck(LibraryDb.get(context)) } }
                 }
             }

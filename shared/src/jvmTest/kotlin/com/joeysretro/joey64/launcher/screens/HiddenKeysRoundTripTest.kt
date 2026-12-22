@@ -43,9 +43,12 @@ class HiddenKeysRoundTripTest {
 
     @Test fun raOfflineProxySurvives() {
         val d = dir("joey64-ra")
-        val kv = { name: String -> JvmKeyValueStore(d, name) }
+        // One cached store per name, as LinuxOnline.kv hands out.
+        val stores = mutableMapOf<String, JvmKeyValueStore>()
+        val kv = { name: String -> stores.getOrPut(name) { JvmKeyValueStore(d, name) } }
         RaSettings.reload(kv)
         RaSettings.update(kv) { it.copy(offlineBy = OfflineBy.Proxy) }
+        com.joeysretro.joey64.platform.KeyValueStores.flush()
         RaSettings.reload(kv)
         assertEquals(OfflineBy.Proxy, RaSettings.current(kv).offlineBy)
     }

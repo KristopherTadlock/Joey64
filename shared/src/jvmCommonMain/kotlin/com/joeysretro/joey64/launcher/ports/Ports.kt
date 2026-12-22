@@ -18,10 +18,20 @@ import java.util.Locale
  * owning item deletes its class).
  */
 
-/** Whether there is internet, and a call when a network comes up (box art retries). */
+/**
+ * Whether there is internet, and a call when a network comes up (box art
+ * retries, RA sign-in again). Item 12 section 1: Android's
+ * ConnectivityManager callbacks; Linux polls /sys/class/net and
+ * /proc/net/route. [gateway] is the default IPv4 gateway (netplay's
+ * NAT-PMP), null when there is none.
+ */
 interface NetworkState {
     fun hasInternet(): Boolean
     fun onAvailable(listener: () -> Unit)
+    fun gateway(): String? = null
+    /** Emits on each change; true = an internet-capable network came up. */
+    val changes: kotlinx.coroutines.flow.Flow<Boolean>
+        get() = com.joeysretro.joey64.platform.changesFlowOf(this)
 }
 
 /** Answers yes and never calls back, as Android's own fallback answers yes: a box-art run then fails as offline. */
@@ -172,6 +182,8 @@ interface Netplay {
     val pings: StateFlow<Map<String, Int>> get() = MutableStateFlow(emptyMap())
     val go: StateFlow<Go?> get() = MutableStateFlow(null)
     val idle: Boolean get() = state.value is Idle
+    /** Rooms can be offered at all (item 12: the bundled core exports the netplay hooks). */
+    val roomsAvailable: Boolean get() = false
     fun initRooms() {}
     fun browse() {}
     fun stopBrowsing() {}
@@ -390,9 +402,7 @@ class LibraryPorts(
     companion object {
         /** The Linux stand-ins still in place, by name: an item that lands its actual deletes one (and this list shrinks). */
         val UNAVAILABLE = listOf(
-            "NetworkStateUnavailable", "PickerStartsUnavailable", "AchievementsUnavailable",
-            "NetplayUnavailable", "VoiceUnavailable", "StateRequestsUnavailable",
-            "ReportsUnavailable", "CheatDownloadsUnavailable", "AppUpdaterUnavailable",
+            "VoiceUnavailable",
         )
     }
 }

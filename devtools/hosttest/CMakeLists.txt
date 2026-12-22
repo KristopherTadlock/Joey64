@@ -43,14 +43,17 @@ target_include_directories(joeylog_test PRIVATE ${CPP})
 add_test(NAME joeylog_test COMMAND joeylog_test)
 
 # AudioOut over a fake backend (the test provides makeAudioBackend; no SDL file).
-add_executable(audio_out_test audio_out_test.cpp ${CPP}/audio_out.cpp ${CPP}/joeylog.cpp ${CPP}/hitch_monitor.cpp)
-target_include_directories(audio_out_test PRIVATE ${CPP})
-target_link_libraries(audio_out_test PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
+add_executable(audio_out_test audio_out_test.cpp ${CPP}/audio_out.cpp ${CPP}/play_effect.cpp ${CPP}/joeylog.cpp ${CPP}/hitch_monitor.cpp)
+target_include_directories(audio_out_test PRIVATE ${CPP} ${JOEY64_SDL2_INCLUDE}
+                           ${JOEY64_SDL2_INCLUDE}/SDL2
+                           ${JOEY64_SDL2_INCLUDE}/${CMAKE_LIBRARY_ARCHITECTURE})
+target_link_libraries(audio_out_test PRIVATE ${JOEY64_SDL2_LIB} Threads::Threads ${CMAKE_DL_LIBS})
 add_test(NAME audio_out_test COMMAND audio_out_test)
 
-add_executable(audio_sdl_test audio_sdl_test.cpp ${CPP}/audio_out.cpp ${CPP}/audio_out_sdl.cpp
+add_executable(audio_sdl_test audio_sdl_test.cpp ${CPP}/audio_out.cpp ${CPP}/play_effect.cpp ${CPP}/audio_out_sdl.cpp
                ${CPP}/joeylog.cpp ${CPP}/hitch_monitor.cpp)
 target_include_directories(audio_sdl_test PRIVATE ${CPP} ${JOEY64_SDL2_INCLUDE}
+                           ${JOEY64_SDL2_INCLUDE}/SDL2
                            ${JOEY64_SDL2_INCLUDE}/${CMAKE_LIBRARY_ARCHITECTURE})
 target_link_libraries(audio_sdl_test PRIVATE ${JOEY64_SDL2_LIB} Threads::Threads ${CMAKE_DL_LIBS})
 add_test(NAME audio_sdl_test COMMAND audio_sdl_test)
@@ -74,3 +77,14 @@ add_executable(ui_layer_test ${DEV}/ui_layer_test.cpp ${CPP}/ui_layer.cpp)
 target_include_directories(ui_layer_test PRIVATE ${CPP})
 target_link_libraries(ui_layer_test PRIVATE Threads::Threads)
 add_test(NAME ui_layer_test COMMAND ui_layer_test)
+
+# Item 12 section 2: unlock-sound decoders + mix (fixtures: 0.25 s sine).
+add_executable(play_effect_test play_effect_test.cpp ${CPP}/play_effect.cpp)
+target_include_directories(play_effect_test PRIVATE ${CPP} ${JOEY64_SDL2_INCLUDE}
+                           ${JOEY64_SDL2_INCLUDE}/SDL2
+                           ${JOEY64_SDL2_INCLUDE}/${CMAKE_LIBRARY_ARCHITECTURE})
+target_link_libraries(play_effect_test PRIVATE ${JOEY64_SDL2_LIB} Threads::Threads ${CMAKE_DL_LIBS} m)
+add_test(NAME play_effect_test COMMAND play_effect_test
+         ${CMAKE_CURRENT_SOURCE_DIR}/fixtures
+         ${CMAKE_CURRENT_SOURCE_DIR}/../../app/src/main/res/raw/unlock_chime.wav)
+set_tests_properties(play_effect_test PROPERTIES ENVIRONMENT "SDL_AUDIODRIVER=dummy")

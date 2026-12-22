@@ -366,7 +366,14 @@ class JvmLogSink(private val out: java.io.PrintStream = System.err) : LogSink {
 }
 class LinuxDeviceInfo(
     private val read: (String) -> String? = { p -> runCatching { File(p).readText() }.getOrNull() },
+    /** Panel (w, h, dpi) once the shell knows it; null before SDL is up. */
+    private val screen: () -> Triple<Int, Int, Int>? = { null },
 ) : DeviceInfo {
+    override fun details(): DeviceDetails {
+        val d = LinuxDeviceDetails.read()
+        val s = screen() ?: return d
+        return d.copy(screenW = maxOf(s.first, s.second), screenH = minOf(s.first, s.second), dpi = s.third)
+    }
     override fun model(): String {
         read("/proc/device-tree/model")?.trim('\u0000', '\n', ' ')?.takeIf { it.isNotEmpty() }?.let { return it }
         val vendor = read("/sys/class/dmi/id/sys_vendor")?.trim().orEmpty()
@@ -386,6 +393,8 @@ object JvmBuildInfo {
             buildTime = p.getProperty("buildTime", "0").toLongOrNull() ?: 0,
             translations = p.getProperty("translations", "").split(',').filter { it.isNotBlank() },
             ssDevId = p.getProperty("ssDevId", ""), ssDevPassword = p.getProperty("ssDevPassword", ""),
-            platform = "linux")
+            platform = "linux",
+            // Item 12 section 8: Linux tarballs live on the fork's releases.
+            updateFeed = p.getProperty("updateFeed", "https://api.github.com/repos/KristopherTadlock/joey64"))
     }
 }

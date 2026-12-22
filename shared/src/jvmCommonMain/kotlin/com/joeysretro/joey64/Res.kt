@@ -3094,6 +3094,7 @@ object Str {
     val update_ready: StrId = StrId(834902328)
     val update_whats_new: StrId = StrId(683203233)
     val update_update: StrId = StrId(1920644688)
+    val update_notify_line: StrId = StrId(623493799)
     val update_later: StrId = StrId(1328218181)
     val update_updating: StrId = StrId(1845863531)
     val update_downloading: StrId = StrId(1775108291)

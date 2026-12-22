@@ -17,6 +17,7 @@ add_library(joey64host SHARED
     sdl_window_linux.cpp
     ui_layer_jni.cpp
     audio_out.cpp
+    play_effect.cpp
     perf_hint.cpp
     gpu_clock_pin.cpp
     gpu_counters.cpp
@@ -79,6 +80,7 @@ endforeach()
 
 target_include_directories(joey64host PRIVATE
     ${JOEY64_JNI_INCLUDE} ${JOEY64_JNI_INCLUDE}/linux ${JOEY64_SDL2_INCLUDE}
+    ${JOEY64_SDL2_INCLUDE}/SDL2
     ${JOEY64_SDL2_INCLUDE}/${CMAKE_LIBRARY_ARCHITECTURE} ${JOEY64_VK_INCLUDE}
     # EGL/GLES headers beside SDL2's in a dev prefix/sysroot (system -dev packages: /usr/include).
     ${JOEY64_SDL2_PREFIX}/include $ENV{JOEY64_SDL2_PREFIX}/include)

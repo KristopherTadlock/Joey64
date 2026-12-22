@@ -79,7 +79,9 @@ class SharedElementsTest {
         val bad = offenders(Regex("""\b(Dialog|Popup|AlertDialog|BasicAlertDialog|ModalBottomSheet|DropdownMenu|DatePickerDialog)\s*\(""")) {
             // JoeyDialog, and item 6's PopupWindow actuals it opens through.
             it == "components/JoeyDialog.kt" ||
-                it == "components/PopupWindowAndroid.kt" || it == "components/PopupWindowJvm.kt"
+                it == "components/PopupWindowAndroid.kt" || it == "components/PopupWindowJvm.kt" ||
+                // Tap.Popup is a tap result, not a window (item 10).
+                it == "ingame/InGameUiModel.kt"
         }
         assertTrue("open popups with JoeyDialog, not their own window: $bad", bad.isEmpty())
     }

@@ -1,4 +1,5 @@
 package com.joeysretro.joey64.launcher
+import com.joeysretro.joey64.achievements.init
 
 import com.joeysretro.joey64.states.commitAllLater
 import com.joeysretro.joey64.launcher.components.PlatformBackHandler
@@ -407,8 +408,6 @@ class LauncherActivity : ComponentActivity() {
                     ) {
                         LauncherApp(model, importModel, fzModel, updates, slots = com.joeysretro.joey64.launcher.LauncherSlots(
                             touchEditor = { a -> com.joeysretro.joey64.launcher.screens.TouchEditor(a.portrait, a.start, a.resetTo, a.opacity, a.macros, a.inGame, a.macrosPopup, a.onDone) },
-                            netplayPage = { a -> com.joeysretro.joey64.launcher.screens.NetplayScreen(a.model, onHints = a.onHints, onClose = a.onClose) },
-                            netplayPopups = { m -> com.joeysretro.joey64.launcher.screens.NetplayGamePopup(m); com.joeysretro.joey64.launcher.screens.NetplayRoomPopups(m) },
                         ), onRootBack = { finish() })
                     }
                 }

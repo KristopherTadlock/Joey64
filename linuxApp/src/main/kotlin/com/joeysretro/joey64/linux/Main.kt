@@ -98,6 +98,8 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
     val flags = (if (allowDesktop) Sdl.FLAG_ALLOW_DESKTOP else 0)
 
     LinuxShell.install(args)   // platform actuals (item 4); also installs the 7z reader
+    // Item 12: RA sign-in/queue in both modes, as Android's activities do.
+    com.joeysretro.joey64.achievements.RaBridge.init(LinuxOnline.env(args))
     Sdl.open(flags, window?.getOrNull(0) ?: 0, window?.getOrNull(1) ?: 0)
     ShellMainDispatcherFactory.install { Sdl.wake() }
     val dispatcher = ShellMainDispatcherFactory.dispatcher
@@ -109,6 +111,7 @@ private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
     try {
         val (panelW, panelH) = Sdl.drawableSize().let { it[0] to it[1] }
         val display = ShellDisplay.fromEnvironment(panelW, panelH, Sdl.panelRotation())
+        LinuxShell.screen = Triple(panelW, panelH, (display.density * 160).toInt())
         log("driver=${Sdl.driverName()} gl=${Sdl.glVersion()} renderer=${Sdl.glRenderer()}")
         log("panel=${panelW}x$panelH rotation=${display.rotation} density=${display.density} " +
             "logical=${display.logicalWidth}x${display.logicalHeight} " +

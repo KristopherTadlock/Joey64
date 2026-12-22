@@ -38,7 +38,7 @@ class UiTextTest {
         // The touch controls' window title: never on screen.
         "Joey64 touch controls",
         // Compose animation labels (tooling only).
-        "progress", "coverScale",
+        "progress", "coverScale", "heldPictureFade",
     )
 
     private val word = Regex("""[A-Za-z]{3,}""")

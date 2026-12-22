@@ -4153,6 +4153,8 @@
     <string name="update_ready">Joey64 &lt;b&gt;%1$s&lt;/b&gt; is ready. You have %2$s. Your games, saves and settings are kept.</string>
     <string name="update_whats_new">What\'s new in %1$s</string>
     <string name="update_update">Update</string>
+    <!-- Linux: Joey64 can't install its own update there (item 12). -->
+    <string name="update_notify_line">Download it from the release page on a computer.</string>
     <string name="update_later">Later</string>
     <string name="update_updating">Updating Joey64</string>
     <!-- %1$s the version. -->

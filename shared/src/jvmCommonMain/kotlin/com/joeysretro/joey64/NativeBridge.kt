@@ -80,6 +80,14 @@ object NativeBridge : com.joeysretro.joey64.host.GameHost {
     /** Item 11 section 7: librashader's full path (Linux init); Android never calls it. */
     external fun setLibrashaderPath(path: String)
 
+    /** Item 12 section 2: the unlock sound on Linux, mixed into the SDL audio after the game
+     *  samples (a short-lived device for the launcher preview). Android uses MediaPlayer and
+     *  never calls these. False when the file doesn't decode. */
+    external fun playEffect(path: String, gain: Float): Boolean
+    external fun stopEffect()
+    /** Whether [path] decodes (WAV/Ogg Vorbis/MP3/FLAC): the own-sound import's check. */
+    external fun canPlayEffect(path: String): Boolean
+
     /** Sharp display: whole-number nearest prescale, then linear to the screen. Any time. */
     override external fun setSharp(on: Boolean)
 

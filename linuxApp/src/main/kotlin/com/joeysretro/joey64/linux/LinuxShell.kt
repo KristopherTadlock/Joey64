@@ -9,6 +9,13 @@ import java.io.File
 object LinuxShell {
     @Volatile var dirs: AppDirs? = null; private set
     @Volatile var hostReady: Boolean = false
+    /** This process's log session name (item 12: reports/state records). */
+    @Volatile var session: String = ""
+        private set
+    /** A game is running in this process (reports' GPU probe gate). */
+    @Volatile var gameRunning: Boolean = false
+    /** The panel size/dpi once SDL is up, for the report device block. */
+    @Volatile var screen: Triple<Int, Int, Int>? = null
     val clipboard = InAppClipboard()
     @Volatile var showAddress: (String) -> Unit = { System.err.println("joey64: open $it") }
 
@@ -27,13 +34,19 @@ object LinuxShell {
             System.load(hostLib.absolutePath)
         }
         val session = LogSessions.sessionName(java.util.Date(), ProcessHandle.current().pid())
+        this.session = session
         LogSessions.open(File(d.files, "logs"), session)
+        // The supervisor reads this for exits.json's logName (item 12).
+        runCatching {
+            val run = File(d.cache, "run").apply { mkdirs() }
+            File(run, "session").writeText(session + "\n")
+        }
         Platform.install(PlatformParts(
             kind = PlatformKind.Linux, dirs = d,
             storage = PathStorage(),
             credentials = FileCredentialStore(d.noBackup),
             buildInfo = JvmBuildInfo.load(),
-            deviceInfo = LinuxDeviceInfo(),
+            deviceInfo = LinuxDeviceInfo(screen = { screen }),
             imageCodec = SkiaImageCodec(),
             assets = JvmBundledAssets.fromEnvironment(File(installDir, "share/joey64")),
             clipboard = clipboard,
@@ -44,6 +57,7 @@ object LinuxShell {
             urlOpener = JvmUrlOpener(showAddress = { showAddress(it) }),
             logSink = NativeLogSink(JvmLogSink()) { hostReady },
             platformName = KeyLayouts::keyName,
+            kvFactory = { name -> LinuxOnline.kv(name) },
             sevenZReader = LinuxSevenZ.reader(),
             imageBudget = when (System.getenv("JOEY64_TIER")?.lowercase()) {
                 "constrained" -> 16L * 1024 * 1024
@@ -51,6 +65,8 @@ object LinuxShell {
                 else -> 32L * 1024 * 1024
             },
         ))
+        // Item 12: the online env (RA/netplay/reports/updater seams).
+        LinuxOnline.env(args)
         // Item 11 section 6: the measured game borders, from bundled assets.
         runCatching {
             com.joeysretro.joey64.video.GameTrim.load(

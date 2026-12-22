@@ -27,10 +27,7 @@ class LinuxJoeyPlatform(
 ) : PartsJoeyPlatform(
     parts = Platform.parts ?: error("LinuxShell.install not run"),
     words = JvmWords,
-    kvFactory = { name ->
-        val dirs = Platform.parts!!.dirs
-        JvmKeyValueStore(dirs.sharedPrefs, name)
-    },
+    kvFactory = { name -> LinuxOnline.kv(name) },
     games = games,
     connectedPads = connectedPads,
 ) {
@@ -56,24 +53,22 @@ class LinuxJoeyPlatform(
                 error("unreachable")
             }
         }
-    /** Item 7/11: Linux's device info, picker starts and video ports are real; the rest are stand-ins until items 12-13. */
-    override val libraryDb: com.joeysretro.joey64.launcher.data.LibraryDb by lazy {
-        com.joeysretro.joey64.launcher.data.LibraryDb(
-            com.joeysretro.joey64.platform.JdbcSqlExecutor(
-                File(dirs.files, com.joeysretro.joey64.launcher.data.LibraryDb.NAME), dirs.cache))
-    }
+    /** Item 7/11/12: device, picker, video and the online ports are real; voice is item 13's. */
+    override val libraryDb: com.joeysretro.joey64.launcher.data.LibraryDb
+        get() = LinuxLibraryDb.get()
     override val ports: LibraryPorts = LibraryPorts(
+        network = LinuxOnline.env().network,
         device = DeviceInfoLinux,
         pickerStarts = PickerStartsLinux { StorageRoots.roots(dataFolder = null) },
         paksLabel = { name -> com.joeysretro.joey64.launcher.screens.paksLabel(this, name) },
-        // Item 8: About's version is this build's; the release check itself is item 12's
-        // notify-only updater, so a check honestly fails until then (caps.updateCheck
-        // still shows the row, as the design decides).
-        updater = object : com.joeysretro.joey64.launcher.ports.AppUpdater {
-            override val available: Boolean = true
-            override val installedVersion: String get() = build.versionName
-            override val installedCode: Long get() = build.versionCode.toLong()
-        },
+        // Item 12: the online features, shared with Android over the env.
+        achievements = com.joeysretro.joey64.launcher.ports.onlineAchievements(LinuxOnline.env()),
+        netplay = com.joeysretro.joey64.launcher.ports.onlineNetplay(LinuxOnline.env()),
+        stateRequests = com.joeysretro.joey64.launcher.ports.onlineStateRequests(LinuxOnline.env()),
+        reports = com.joeysretro.joey64.launcher.ports.onlineReports(LinuxOnline.env()),
+        cheatDownloads = com.joeysretro.joey64.launcher.ports.onlineCheatDownloads(LinuxOnline.env()),
+        // Notify-only: check + popup, no download/install (section 8).
+        updater = com.joeysretro.joey64.launcher.ports.onlineUpdater(LinuxOnline.env()),
         // Item 11: video hooks and texture-pack conversion are real
         // (helper processes, results.json popups).
         video = com.joeysretro.joey64.linux.video.LinuxVideoHooks { this },

@@ -4,7 +4,6 @@ import android.content.Context
 import android.database.ContentObserver
 import android.net.Uri
 import com.joeysretro.joey64.JLog
-import java.net.URI
 
 /**
  * RAOfflineProxy's own word on whether it runs and where: its ContentProvider (ProxyConfigProvider, authority
@@ -79,24 +78,9 @@ object RaProxyStatus {
         } catch (e: Exception) { /* not installed (Android refuses an observer on an unknown authority) */ }
     }
 
-    /** Whether a request URL goes to the same scheme, host and port as [host]. */
-    fun sameServer(url: String, host: String): Boolean {
-        val a = try { URI(url.trim()) } catch (e: Exception) { return false }
-        val b = try { URI(host.trim()) } catch (e: Exception) { return false }
-        if (a.scheme == null || a.host == null || a.port < 0) return false
-        return a.scheme.equals(b.scheme, ignoreCase = true) && a.host.equals(b.host, ignoreCase = true) && a.port == b.port
-    }
+    fun sameServer(url: String, host: String): Boolean = RaProxyRules.sameServer(url, host)
 
-    /** A request URL to an address on this device (the only place the proxy route sends to). */
-    fun isLocalUrl(url: String): Boolean {
-        val h = try { URI(url.trim()).host } catch (e: Exception) { return false } ?: return false
-        return h == "127.0.0.1" || h.equals("localhost", ignoreCase = true) || h == "[::1]" || h == "::1"
-    }
+    fun isLocalUrl(url: String): Boolean = RaProxyRules.isLocalUrl(url)
 
-    /** A sign-in with a password (rcheevos' login2 with "p="): it only ever goes to RetroAchievements itself. */
-    fun isPasswordLogin(post: String?): Boolean {
-        if (post == null) return false
-        val fields = post.split('&')
-        return fields.any { it == "r=login2" || it == "r=login" } && fields.any { it.startsWith("p=") }
-    }
+    fun isPasswordLogin(post: String?): Boolean = RaProxyRules.isPasswordLogin(post)
 }

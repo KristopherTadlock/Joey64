@@ -186,7 +186,7 @@ fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: FzImport
             // L1 / R1 move along the bar on every page under it (2026-11-11, option 1); popups, the pause menu
             // and the picture viewer are their own windows and keep L1 / R1 for themselves.
             val hiddenPlaces = buildSet {
-                if (slots.netplayPage == null) add(RailPlace.Netplay)
+                if (!model.netplayRoomsAvailable) add(RailPlace.Netplay)
             }
             val barPlaces = RailPlace.entries.filter { (it != RailPlace.Achievements || raAccount != null) && it != RailPlace.Search && it !in hiddenPlaces }
             val barNow by androidx.compose.runtime.rememberUpdatedState(barPlaces)
@@ -360,7 +360,7 @@ fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: FzImport
                                     place = RailPlace.Library
                                     landing.arm()
                                 }
-                                place == RailPlace.Netplay -> slots.netplayPage?.invoke(LauncherSlots.NetplayArgs(model, { settingsHints = it }) { backFromPage() })
+                                place == RailPlace.Netplay -> com.joeysretro.joey64.launcher.screens.NetplayScreen(model, onHints = { settingsHints = it }) { backFromPage() }
                                 else -> LibraryScreen(model, updateAsking = updates.prompt.collectAsStateWithLifecycle().value != null,
                                     onFzAgain = { fzModel.restart(); fzPickNow = true; fzAgain = true }) { place = RailPlace.Search }
                             }
@@ -422,7 +422,10 @@ fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: FzImport
             // A controller that connects: which player it is (approved newpad3 mockup 2026-11-17).
             com.joeysretro.joey64.launcher.screens.NewControllerHost(home && s?.setupDone == true && place != RailPlace.Controls && gameSettingsFor == null)
             // Netplay: a game's options › Netplay, and the room screens wherever a room was opened or joined.
-            if (home) slots.netplayPopups?.invoke(model)
+            if (home && model.netplayRoomsAvailable) {
+                com.joeysretro.joey64.launcher.screens.NetplayGamePopup(model)
+                com.joeysretro.joey64.launcher.screens.NetplayRoomPopups(model)
+            }
             // A netplay start that couldn't read its file says so on the Netplay page too (the library and Search draw their own).
             if (home && place != RailPlace.Library && place != RailPlace.Search) com.joeysretro.joey64.launcher.screens.StartFailedPopup(model)
         }

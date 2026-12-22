@@ -129,8 +129,15 @@ data class BuildInfo(
     val translations: List<String>, val ssDevId: String, val ssDevPassword: String, val platform: String,
     /** Android API level (driver minApi checks); 0 where there is none. */
     val sdkInt: Int = 0,
+    /** Item 12 section 8: the update check's release feed. Android's repo; Linux tarball
+     *  builds point it at the fork's releases, which carry the Linux tarballs. */
+    val updateFeed: String = "https://api.github.com/repos/JoeysRetroHandhelds/joey64",
 )
-interface DeviceInfo { fun model(): String }
+interface DeviceInfo {
+    fun model(): String
+    /** Item 12 section 1: the full device block (reports, netplay, RA User-Agent). */
+    fun details(): DeviceDetails = DeviceDetails(model = model())
+}
 
 data class ImageSize(val width: Int, val height: Int)
 class Rgba(val width: Int, val height: Int, val pixels: ByteArray)
@@ -275,6 +282,8 @@ class PlatformParts(
     val sevenZReader: ((File, (String, InputStream) -> String?) -> NativeSevenZReader.Outcome<String?>)? = null,
     /** Decoded-cover cache budget in bytes: Android heap/8, Linux the tier's size (item 7 section 6). */
     val imageBudget: Long = 32L * 1024 * 1024,
+    /** Named key-value stores (item 12: the shared online code's prefs). */
+    val kvFactory: (String) -> KeyValueStore = { error("no key-value store installed") },
 )
 
 object Platform {

@@ -99,7 +99,12 @@ class AndroidStorage(context: Context) : Storage {
     override fun <T : Any> sevenZ(ref: String, take: (String, java.io.InputStream) -> T?) =
         com.joeysretro.joey64.launcher.library.NativeSevenZ.read(app.contentResolver, ref.toUri(), take)
 }
-class AndroidDeviceInfo : DeviceInfo { override fun model(): String = Build.MODEL ?: "Android" }
+class AndroidDeviceInfo(context: Context? = null) : DeviceInfo {
+    private val app = context?.applicationContext
+    override fun model(): String = Build.MODEL ?: "Android"
+    override fun details(): DeviceDetails =
+        app?.let { androidDeviceDetails(it) } ?: super.details()
+}
 class AndroidImageCodec : ImageCodec {
     private fun bytes(src: ImageSource): ByteArray? = runCatching {
         when (src) {

@@ -48,7 +48,44 @@ object GpuSwitches {
         }
     }
 
-    /** The kept copy's entries, no network ([filesDir]/drivers/switches.json; item 12 fetches it on Linux). */
+    /**
+     * Looks at joey64-data's switches.json again when the kept one is 15
+     * minutes old (or missing), both platforms (item 12 section 4; the
+     * drivers/order.json ranking stays Android's). Debug builds read a
+     * stand-in from files/dev_drivers_base. Network: off the main thread.
+     */
+    fun refresh(env: com.joeysretro.joey64.platform.OnlineEnv) {
+        val f = File(File(env.files, "drivers"), "switches.json")
+        if (!DataFeed.due(f)) return
+        try {
+            val got = DataFeed.get(base(env) + PATH, f, 64 * Capped.KB, "switches.json", env.build.versionName)
+            if (got !is DataFeed.Got.New) return
+            val text = String(got.bytes, Charsets.UTF_8)
+            org.json.JSONObject(text)
+            f.parentFile?.mkdirs()
+            val part = File(f.parentFile, f.name + ".part")
+            part.writeText(text)
+            if (!part.renameTo(f)) { part.delete(); throw IOException("can't keep ${f.name}") }
+            DataFeed.keep(f, got)
+        } catch (e: DataFeed.NotPublished) {
+            f.parentFile?.mkdirs(); f.writeText(""); DataFeed.forget(f)
+        } catch (e: Exception) {
+            JLog.w(TAG, "GPU switches not read ($e), ${if (f.exists()) "using the kept ones" else "none yet"}")
+        }
+    }
+
+    private fun base(env: com.joeysretro.joey64.platform.OnlineEnv): String {
+        if (env.build.debug) {
+            val dev = try { File(env.files, "dev_drivers_base").readText().trim() } catch (e: IOException) { "" }
+            if (dev.isNotEmpty()) return dev.trimEnd('/') + "/"
+        }
+        return com.joeysretro.joey64.staterequest.StateRequests.BASE
+    }
+
+    private const val PATH = "drivers/switches.json"
+    private const val TAG = "Joey64Drivers"
+
+    /** The kept copy's entries, no network ([filesDir]/drivers/switches.json). */
     fun cached(filesDir: File): Map<String, Map<String, String>> = try {
         val f = File(File(filesDir, "drivers"), "switches.json")
         if (f.isFile && f.length() > 0) parse(f.readText()) else emptyMap()

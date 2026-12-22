@@ -194,8 +194,8 @@ class PlatformActualsTest {
     }
 
     @Test fun deviceAndAssetsAndClipboard() {
-        assertEquals("RG ARC-D", LinuxDeviceInfo { p ->
-            when (p) { "/proc/device-tree/model" -> "RG ARC-D\u0000"; else -> null } }.model())
+        assertEquals("RG ARC-D", LinuxDeviceInfo(read = { p ->
+            when (p) { "/proc/device-tree/model" -> "RG ARC-D\u0000"; else -> null } }).model())
         val root = tmp(); File(root, "pakdb.tsv").writeText("hi")
         assertEquals("hi", JvmBundledAssets(root).readText("pakdb.tsv"))
         assertFailsWith<Exception> { JvmBundledAssets(root).open("../escape") }
