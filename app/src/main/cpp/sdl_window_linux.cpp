@@ -146,16 +146,17 @@ const char* const* vkInstanceExtensions(uint32_t* n) {
 }
 
 int drmFdOf(SDL_Window* win) {
-    // SDL_VIDEO_DRIVER_KMSDRM comes from the sysroot's SDL_config.h when
-    // that SDL was built with KMSDRM (the aarch64 sysroot's 2.0.14 headers
-    // predate it, so the cross build has no DRM fd and the present clock
-    // stays unknown there; shell_jni.c guards the same way).
+    // SDL_VIDEO_DRIVER_KMSDRM comes from SDL_config.h, when that SDL was built with KMSDRM.
+    // The handheld build refuses headers without it (JOEY64_REQUIRE_KMSDRM,
+    // aarch64-linux-gnu.cmake); shell_jni.c guards the same way.
 #if defined(SDL_VIDEO_DRIVER_KMSDRM) && SDL_VERSION_ATLEAST(2, 26, 0)
     SDL_SysWMinfo info;
     SDL_VERSION(&info.version);
     if (!SDL_GetWindowWMInfo(win, &info)) return -1;
     if (info.subsystem != SDL_SYSWM_KMSDRM) return -1;
     return info.info.kmsdrm.drm_fd;
+#elif defined(JOEY64_REQUIRE_KMSDRM)
+#error "SDL2 headers without KMSDRM or older than 2.26: the DRM present clock would be compiled out"
 #else
     (void)win;
     return -1;

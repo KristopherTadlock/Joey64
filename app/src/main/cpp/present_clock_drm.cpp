@@ -6,6 +6,7 @@
 // code asks every 128 presents, and a mode change (docked display, item 13) is
 // picked up then.
 #include "present_clock.h"
+#include "drm_abi.h"
 #include "joeylog.h"
 #include <atomic>
 #include <chrono>
@@ -18,43 +19,6 @@
 
 namespace {
 
-// libdrm's mode structs, only the fields read here (drmMode.h layout).
-struct DrmModeInfo {
-    uint32_t clock, hdisplay, hsync_start, hsync_end, htotal, hskew;
-    uint32_t vdisplay, vsync_start, vsync_end, vtotal, vscan, vrefresh;
-    uint32_t flags, type;
-    char name[32];
-};
-struct DrmResources {
-    int count_fbs; uint32_t* fbs;
-    int count_crtcs; uint32_t* crtcs;
-    int count_connectors; uint32_t* connectors;
-    int count_encoders; uint32_t* encoders;
-    uint32_t min_width, max_width, min_height, max_height;
-};
-struct DrmConnector {
-    uint32_t connector_id, encoder_id, connector_type, connector_type_id;
-    uint32_t connection; // 1 = connected
-    uint32_t mmWidth, mmHeight;
-    uint32_t subpixel;
-    int count_modes; DrmModeInfo* modes;
-    int count_props; uint32_t* props; uint64_t* prop_values;
-    int count_encoders; uint32_t* encoders;
-};
-struct DrmEncoder {
-    uint32_t encoder_id, encoder_type, crtc_id, possible_crtcs, possible_clones;
-};
-struct DrmCrtc {
-    uint32_t crtc_id, buffer_id, x, y, width, height;
-    int mode_valid;
-    DrmModeInfo mode;
-    int gamma_size;
-};
-struct DrmWaitVblank {
-    struct { uint32_t type; uint32_t sequence; unsigned long signal; } request;
-    struct { uint32_t type; uint32_t sequence; long tval_sec; long tval_usec; } reply;
-};
-
 struct Drm {
     void* lib = nullptr;
     DrmResources* (*getResources)(int) = nullptr;
@@ -66,7 +30,7 @@ struct Drm {
     DrmCrtc* (*getCrtc)(int, uint32_t) = nullptr;
     void (*freeCrtc)(DrmCrtc*) = nullptr;
     int (*crtcGetSequence)(int, uint32_t, uint64_t*, uint64_t*) = nullptr;
-    int (*waitVblank)(int, DrmWaitVblank*) = nullptr;
+    int (*waitVblank)(int, DrmVblank*) = nullptr;
     int (*isMaster)(int) = nullptr;
     bool tried = false;
     bool load() {
@@ -168,7 +132,7 @@ bool presentClockLastVblank(uint64_t& seq, int64_t& ns) {
     }
     if (g_drm.waitVblank) {
         // DRM_VBLANK_RELATIVE (1) with sequence 0: the last vblank, no wait.
-        DrmWaitVblank v{};
+        DrmVblank v{};
         v.request.type = 1;
         v.request.sequence = 0;
         if (g_drm.waitVblank(fd, &v) == 0) {

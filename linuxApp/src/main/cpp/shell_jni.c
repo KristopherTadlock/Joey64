@@ -5,6 +5,7 @@
 #include <jni.h>
 #include <SDL.h>
 #include <SDL_syswm.h>
+#include "drm_panel.h"
 #include <dlfcn.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -421,65 +422,29 @@ JNIEXPORT jboolean JNICALL JNI_FN(vulkanSurface)(JNIEnv *env, jobject thiz) {
     return ok;
 }
 
-/* Panel orientation from the DRM connector property (design section 5).
- * SDL's KMSDRM window info carries the DRM fd; libdrm is dlopen'd so the
- * shim still loads on images where it is named differently. Returns
- * 0/90/180/270, or -1 when unknown (desktop drivers, no property). */
-JNIEXPORT jint JNICALL JNI_FN(panelRotation)(JNIEnv *env, jobject thiz) {
-    (void)env; (void)thiz;
+/* SDL's KMSDRM file descriptor for the shell's window, or -1 (desktop drivers).
+ * SDL_VIDEO_DRIVER_KMSDRM comes from SDL_config.h; the handheld build refuses headers
+ * without it (JOEY64_REQUIRE_KMSDRM, aarch64-linux-gnu.cmake). */
+static int kmsdrm_fd(void) {
 #if defined(SDL_VIDEO_DRIVER_KMSDRM) && SDL_VERSION_ATLEAST(2, 26, 0)
     if (!g_window) return -1;
     SDL_SysWMinfo info;
     SDL_VERSION(&info.version);
     if (!SDL_GetWindowWMInfo(g_window, &info)) return -1;
     if (info.subsystem != SDL_SYSWM_KMSDRM) return -1;
-    int fd = info.info.kmsdrm.drm_fd;
-    if (fd < 0) return -1;
-
-    void *drm = dlopen("libdrm.so.2", RTLD_NOW);
-    if (!drm) return -1;
-    typedef struct { uint32_t count_connectors; uint32_t *connectors; } res_t;
-    typedef struct { uint32_t count_props; uint32_t *props; uint64_t *prop_values; } props_t;
-    typedef struct { char name[32]; } prop_t;
-    res_t *(*get_resources)(int) = dlsym(drm, "drmModeGetResources");
-    props_t *(*get_props)(int, uint32_t, uint32_t) = dlsym(drm, "drmModeObjectGetProperties");
-    prop_t *(*get_prop)(int, uint32_t) = dlsym(drm, "drmModeGetProperty");
-    void (*free_resources)(res_t *) = dlsym(drm, "drmModeFreeResources");
-    void (*free_props)(props_t *) = dlsym(drm, "drmModeFreeObjectProperties");
-    void (*free_prop)(prop_t *) = dlsym(drm, "drmModeFreeProperty");
-    if (!get_resources || !get_props || !get_prop) { dlclose(drm); return -1; }
-
-    jint rotation = -1;
-    res_t *res = get_resources(fd);
-    if (res) {
-        for (uint32_t c = 0; c < res->count_connectors && rotation < 0; c++) {
-            props_t *props = get_props(fd, res->connectors[c], 0xc0c0c0c0 /* DRM_MODE_OBJECT_CONNECTOR */);
-            if (!props) continue;
-            for (uint32_t i = 0; i < props->count_props; i++) {
-                prop_t *prop = get_prop(fd, props->props[i]);
-                if (prop && strcmp(prop->name, "panel orientation") == 0) {
-                    /* Enum values: Normal, Upside Down, Left Side Up, Right Side Up. */
-                    switch (props->prop_values[i]) {
-                        case 0: rotation = 0; break;
-                        case 1: rotation = 180; break;
-                        case 2: rotation = 90; break;
-                        case 3: rotation = 270; break;
-                        default: break;
-                    }
-                }
-                if (prop && free_prop) free_prop(prop);
-                if (rotation >= 0) break;
-            }
-            if (free_props) free_props(props);
-        }
-        if (free_resources) free_resources(res);
-    }
-    dlclose(drm);
-    return rotation;
+    return info.info.kmsdrm.drm_fd;
+#elif defined(JOEY64_REQUIRE_KMSDRM)
+#error "SDL2 headers without KMSDRM or older than 2.26: panel rotation would be compiled out"
 #else
-    (void)env; (void)thiz;
     return -1;
 #endif
+}
+
+/* Panel orientation from the DRM connector property (design section 5): 0/90/180/270, or -1
+ * when unknown (desktop drivers, no property). */
+JNIEXPORT jint JNICALL JNI_FN(panelRotation)(JNIEnv *env, jobject thiz) {
+    (void)env; (void)thiz;
+    return drm_panel_rotation(kmsdrm_fd());
 }
 
 /* Event kinds; must match EventKind in Sdl.kt. */
@@ -714,93 +679,14 @@ JNIEXPORT void JNICALL JNI_FN(close)(JNIEnv *env, jobject thiz) {
 
 /* ---- Item 13: system services shim calls (all dlopen, graceful absence) ---- */
 
-/* The connector driving the current drawable ("HDMI-A-1", "eDP-1", ...),
- * or null when it cannot be told (desktop driver, no libdrm, several
- * connected connectors and none matches the drawable size). The active
- * connector is the connected one whose encoder's CRTC mode matches the
- * drawable (either orientation: a turned panel's drawable is swapped);
- * a single connected connector is taken as-is. */
+/* The connector driving the current drawable ("HDMI-A-1", "eDP-1", ...), or null when it
+ * cannot be told (drm_panel.h). */
 JNIEXPORT jstring JNICALL JNI_FN(displayConnector)(JNIEnv *env, jobject thiz,
                                                    jint width, jint height) {
     (void)thiz;
-#if defined(SDL_VIDEO_DRIVER_KMSDRM) && SDL_VERSION_ATLEAST(2, 26, 0)
-    if (!g_window) return NULL;
-    SDL_SysWMinfo info;
-    SDL_VERSION(&info.version);
-    if (!SDL_GetWindowWMInfo(g_window, &info)) return NULL;
-    if (info.subsystem != SDL_SYSWM_KMSDRM) return NULL;
-    int fd = info.info.kmsdrm.drm_fd;
-    if (fd < 0) return NULL;
-    void *drm = dlopen("libdrm.so.2", RTLD_NOW);
-    if (!drm) return NULL;
-    typedef struct {
-        uint32_t connector_id, encoder_id, connector_type, connector_type_id;
-        uint32_t connection, mm_width, mm_height, subpixel;
-        int count_modes; void *modes;
-        int count_props; uint32_t *props; uint64_t *prop_values;
-        int count_encoders; uint32_t *encoders;
-    } connector_t;
-    typedef struct {
-        uint32_t encoder_id, encoder_type, crtc_id, possible_crtcs, possible_clones;
-    } encoder_t;
-    typedef struct {
-        uint32_t crtc_id, buffer_id, x, y, width, height;
-        int mode_valid; char mode[64];
-        int gamma_size;
-    } crtc_t;
-    typedef struct { uint32_t count_connectors; uint32_t *connectors; } res_t;
-    res_t *(*get_resources)(int) = dlsym(drm, "drmModeGetResources");
-    connector_t *(*get_connector)(int, uint32_t) = dlsym(drm, "drmModeGetConnector");
-    encoder_t *(*get_encoder)(int, uint32_t) = dlsym(drm, "drmModeGetEncoder");
-    crtc_t *(*get_crtc)(int, uint32_t) = dlsym(drm, "drmModeGetCrtc");
-    void (*free_resources)(res_t *) = dlsym(drm, "drmModeFreeResources");
-    void (*free_connector)(connector_t *) = dlsym(drm, "drmModeFreeConnector");
-    void (*free_encoder)(encoder_t *) = dlsym(drm, "drmModeFreeEncoder");
-    void (*free_crtc)(crtc_t *) = dlsym(drm, "drmModeFreeCrtc");
-    static const char *type_names[] = {
-        "Unknown", "VGA", "DVI-I", "DVI-D", "DVI-A", "Composite", "SVIDEO",
-        "LVDS", "Component", "DIN", "DP", "HDMI-A", "HDMI-B", "TV", "eDP",
-        "Virtual", "DSI", "DPI", "Writeback", "SPI", "USB",
-    };
-    char found[64] = "";
-    char only[64] = "";
-    int connected = 0;
-    res_t *res = get_resources ? get_resources(fd) : NULL;
-    if (res && get_connector) {
-        for (uint32_t c = 0; c < res->count_connectors && !found[0]; c++) {
-            connector_t *conn = get_connector(fd, res->connectors[c]);
-            if (!conn) continue;
-            if (conn->connection == 1 /* DRM_MODE_CONNECTED */) {
-                const char *type = conn->connector_type <
-                        sizeof(type_names) / sizeof(type_names[0])
-                    ? type_names[conn->connector_type] : "Unknown";
-                char name[64];
-                snprintf(name, sizeof name, "%s-%u", type, conn->connector_type_id);
-                connected++;
-                snprintf(only, sizeof only, "%s", name);
-                if (conn->encoder_id && get_encoder && get_crtc) {
-                    encoder_t *enc = get_encoder(fd, conn->encoder_id);
-                    if (enc && enc->crtc_id) {
-                        crtc_t *crtc = get_crtc(fd, enc->crtc_id);
-                        if (crtc && (((int)crtc->width == width && (int)crtc->height == height) ||
-                                     ((int)crtc->width == height && (int)crtc->height == width)))
-                            snprintf(found, sizeof found, "%s", name);
-                        if (crtc && free_crtc) free_crtc(crtc);
-                    }
-                    if (enc && free_encoder) free_encoder(enc);
-                }
-            }
-            if (free_connector) free_connector(conn);
-        }
-    }
-    if (res && free_resources) free_resources(res);
-    dlclose(drm);
-    const char *name = found[0] ? found : connected == 1 ? only : NULL;
-    return name ? (*env)->NewStringUTF(env, name) : NULL;
-#else
-    (void)env; (void)width; (void)height;
-    return NULL;
-#endif
+    char name[64];
+    return drm_display_connector(kmsdrm_fd(), width, height, name, sizeof name)
+        ? (*env)->NewStringUTF(env, name) : NULL;
 }
 
 /* Item 13 section 5 (opt-in JOEY64_SYSTEM_KEYS=joey64 only; the Kotlin side

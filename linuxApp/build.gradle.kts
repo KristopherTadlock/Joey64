@@ -60,6 +60,8 @@ val cmakeToolchain = providers.gradleProperty("joey64.cmakeToolchain").orNull
 val buildNative by tasks.registering(Exec::class) {
     description = "Build libjoey64shell.so and the joey64 supervisor with CMake"
     inputs.dir(layout.projectDirectory.dir("src/main/cpp"))
+    inputs.dir(layout.projectDirectory.dir("src/test/cpp"))
+    inputs.file(rootProject.file("app/src/main/cpp/drm_abi.h"))
     outputs.dir(nativeOutDir)
     val javaHome = System.getenv("JAVA_HOME") ?: System.getProperty("java.home")
     val sdlPrefix = System.getenv("SDL2_PREFIX") ?: ""

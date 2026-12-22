@@ -25,6 +25,10 @@ else()
     set(CMAKE_EXE_LINKER_FLAGS_INIT "${_joey64_flags} -fuse-ld=lld")
     set(CMAKE_SHARED_LINKER_FLAGS_INIT "${_joey64_flags} -fuse-ld=lld")
 endif()
+# The handheld build must see SDL's KMSDRM window info (DRM fd: present clock, panel rotation,
+# connector name). Old headers used to compile it out silently; now they stop the build.
+string(APPEND CMAKE_C_FLAGS_INIT " -DJOEY64_REQUIRE_KMSDRM")
+string(APPEND CMAKE_CXX_FLAGS_INIT " -DJOEY64_REQUIRE_KMSDRM")
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
 set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)

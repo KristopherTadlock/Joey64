@@ -26,10 +26,10 @@ Data, config and cache live in the XDG folders (or `$JOEY64_HOME`);
 - clang + lld, cmake, python3, zstd, gzip, tar.
 - The aarch64 sysroot (glibc 2.31 baseline): `devtools/linux/make-sysroot.sh`
   unpacks it to `build/sysroot-aarch64` (`JOEY64_SYSROOT` overrides).
-  Its SDL headers are 2.0.14, which predate the KMSDRM `SDL_SysWMinfo`
-  member, so the cross build compiles without the DRM fd (present clock
-  / panel rotation unknown) until the sysroot SDL is newer; the runtime
-  requirement stays SDL 2.26+ with KMSDRM (see `REQUIREMENTS`).
+  Debian's SDL there is 2.0.14; the script lays the headers of SDL
+  2.26.5 (the oldest SDL joey64 supports, pinned by sha256) over it, so
+  the DRM fd (present clock, panel rotation, connector name) is compiled
+  in. The toolchain file stops the build if the headers lack it.
 
 ## The pieces
 
@@ -41,12 +41,7 @@ an incomplete tarball cannot be built:
 JAVA_HOME=<jdk17> devtools/linux/build-host.sh aarch64
 
 # shell: bin/joey64 supervisor + libjoey64shell.so + stubs
-JOEY64_SYSROOT=$PWD/build/sysroot-aarch64 cmake -S linuxApp/src/main/cpp \
-  -B build/linux-aarch64/shell-build -DCMAKE_BUILD_TYPE=Release \
-  -DJAVA_HOME=<jdk17> -DJOEY64_NATIVE_OUT=$PWD/build/linux-aarch64/shell \
-  -DSDL2_PREFIX=$PWD/build/sysroot-aarch64/usr \
-  -DCMAKE_TOOLCHAIN_FILE=$PWD/devtools/linux/aarch64-linux-gnu.cmake
-cmake --build build/linux-aarch64/shell-build -j4
+JAVA_HOME=<jdk17> devtools/linux/build-shell.sh aarch64
 
 # librashader (v0.12.1 checkout, tag librashader-v0.12.1; Rust with the
 # aarch64-unknown-linux-gnu target). Records its sha256 beside the .so;
