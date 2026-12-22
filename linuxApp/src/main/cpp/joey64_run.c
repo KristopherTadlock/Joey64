@@ -717,16 +717,21 @@ int main(int argc, char **argv) {
 
     /* The GLX shim must win over libGL (design section 3): preload the
      * shell library, which exports glXGetProcAddress forwarding to
-     * eglGetProcAddress. */
-    char preload[PATH_MAX];
-    snprintf(preload, sizeof preload, "%s/libjoey64shell.so", native_dir);
-    const char *existing_preload = getenv("LD_PRELOAD");
-    if (existing_preload && *existing_preload) {
-        char combined[PATH_MAX * 2];
-        snprintf(combined, sizeof combined, "%s:%s", preload, existing_preload);
+     * eglGetProcAddress. Before it the JVM's own signal chaining, so that
+     * a crash in the core reaches the host's handler, which writes the
+     * save (design 02 section 7). */
+    {
+        char jsig[PATH_MAX + 32] = "", combined[PATH_MAX * 4];
+        char *slash = strrchr(java_path, '/');
+        if (slash)
+            snprintf(jsig, sizeof jsig, "%.*s/../lib/libjsig.so", (int)(slash - java_path), java_path);
+        int has_jsig = *jsig && access(jsig, R_OK) == 0;
+        const char *existing = getenv("LD_PRELOAD");
+        int more = existing && *existing;
+        snprintf(combined, sizeof combined, "%s%s%s/libjoey64shell.so%s%s",
+                 has_jsig ? jsig : "", has_jsig ? ":" : "", native_dir,
+                 more ? ":" : "", more ? existing : "");
         setenv("LD_PRELOAD", combined, 1);
-    } else {
-        setenv("LD_PRELOAD", preload, 1);
     }
 
     /* Skiko needs libGL/libX11/libfontconfig present to load at all;

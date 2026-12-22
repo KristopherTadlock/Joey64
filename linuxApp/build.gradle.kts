@@ -155,7 +155,7 @@ val proofDist by tasks.registering {
         val fonts = File(lib, "fonts").apply { mkdirs() }
 
         File(nativeOutDir.get().asFile, "joey64").copyTo(File(bin, "joey64"), overwrite = true)
-        File(bin, "joey64").setExecutable(true)
+        File(bin, "joey64").setExecutable(true, false)
         File(nativeOutDir.get().asFile, "libjoey64shell.so")
             .copyTo(File(native, "libjoey64shell.so"), overwrite = true)
         // Stub libGL/libX11/libfontconfig (Skiko's DT_NEEDED on a
@@ -451,7 +451,7 @@ val linuxDist by tasks.registering {
         val assets = File(share, "assets").apply { mkdirs() }
 
         supervisor.copyTo(File(bin, "joey64"), overwrite = true)
-        File(bin, "joey64").setExecutable(true)
+        File(bin, "joey64").setExecutable(true, false)
         for (lib in listOf(shellLib, hostLib, sevenzLib, libraLib, voskLib))
             lib.copyTo(File(native, lib.name), overwrite = true)
         // Stub libGL/libX11/libfontconfig for GLES-only images (item 1).
@@ -794,7 +794,9 @@ val linuxTarball by tasks.registering {
             check(p.waitFor() == 0) { "${command.joinToString(" ")} failed: $out" }
         }
         val tarArgs = arrayOf("tar", "--sort=name", "--owner=0", "--group=0",
-            "--numeric-owner", "--mtime=@$epoch", "-cf", "-", linuxDistName)
+            // The same modes whatever the build's umask was: everyone reads and runs it (thimsy-os's games run as
+            // a user of their own), only the owner writes.
+            "--mode=u+rw,go-w,a+rX", "--numeric-owner", "--mtime=@$epoch", "-cf", "-", linuxDistName)
         run("bash", "-c", "set -o pipefail; " + tarArgs.joinToString(" ") +
             " | zstd -q -19 -f -o $linuxDistName.tar.zst")
         run("bash", "-c", "set -o pipefail; " + tarArgs.joinToString(" ") +

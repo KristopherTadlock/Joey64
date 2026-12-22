@@ -70,9 +70,9 @@ class Play:
         return path
 
     def env(self, **more):
-        return dict(os.environ, SDL_VIDEODRIVER='offscreen', LIBGL_ALWAYS_SOFTWARE='1', JOEY64_ALLOW_DESKTOP='1',
-                    JOEY64_WINDOW='640x480', SDL_AUDIODRIVER='disk', SDL_DISKAUDIOFILE=self.sound,
-                    JOEY64_HOME=os.path.join(self.home, 'joey64'), **more)
+        return {**os.environ, 'SDL_VIDEODRIVER': 'offscreen', 'LIBGL_ALWAYS_SOFTWARE': '1', 'JOEY64_ALLOW_DESKTOP': '1',
+                'JOEY64_WINDOW': '640x480', 'SDL_AUDIODRIVER': 'disk', 'SDL_DISKAUDIOFILE': self.sound,
+                'JOEY64_HOME': os.path.join(self.home, 'joey64'), **more}
 
     def start(self, *args, running=True, program=PROGRAM, **more):
         self.logfile = os.path.join(self.home, 'log-%d.txt' % len(glob.glob(self.home + '/log-*')))
@@ -437,6 +437,25 @@ def a_save_that_cannot_be_written_is_no_clean_end():
 
 def measured(line):
     print('MEASURED ' + line, flush=True)
+
+
+@test
+def a_crash_keeps_the_save():
+    """The process gets a crash's signal right after a press: the host writes the save on the way out."""
+    with built_in() as pad, Play() as play:
+        play.start(play.rom('play test.z64'))
+        wait('first save', play.save)
+        pad.press(P.A)
+        wait('the press', lambda: play.save().presses == 1)
+        pad.press(P.A)
+        jvm = [p for p in processes(play.proc.pid) if p != play.proc.pid]
+        assert len(jvm) == 1, jvm
+        os.kill(jvm[0], signal.SIGSEGV)
+        code = play.ends()
+        assert code in (128 + signal.SIGSEGV, 128 + signal.SIGABRT), 'exit %d' % code
+        assert 'crash flush: signal' in play.output(), 'the host did not see the crash'
+        assert play.save().presses == 2, 'the last press is lost'
+        assert play.files('logs/*-crash.txt'), 'no record of the crash for the next start'
 
 
 def main():
