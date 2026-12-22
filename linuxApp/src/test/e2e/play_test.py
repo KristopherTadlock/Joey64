@@ -491,6 +491,38 @@ def the_menu_is_over_the_game():
         assert play.close()[0] == 0
 
 
+@test
+def fast_forward_and_the_stats():
+    """Hotkey + R2: faster than the console, and back; hotkey + X: the stats over the running game, and gone again."""
+    with built_in() as pad, Screen() as screen, Play() as play:
+        play.start(play.rom('rdp test.z64'), **screen.env)
+        wait('the game on the screen', lambda: screen.colours() >= 6)
+        time.sleep(5)
+
+        def speeds():
+            return [float(n) for n in re.findall(r'stats: ([\d.]+) emu fps', play.output())]
+
+        def toggle():
+            pad.send(P.KEY, P.SELECT, 1)
+            time.sleep(0.1)
+            pad.push(P.RT, 255)
+            pad.send(P.KEY, P.SELECT, 0)
+        toggle()
+        wait('fast-forward', lambda: speeds() and speeds()[-1] > 90, 20)
+        fast = speeds()[-1]
+        screen.sketch()
+        toggle()
+        wait('the speed of the console', lambda: speeds()[-1] < 70, 20)
+        wait('nothing over the game', lambda: screen.blue() < 100, 10)
+        pad.press(P.SELECT, P.X)
+        wait('the stats', lambda: screen.blue() > 100, 10)
+        time.sleep(1)
+        screen.sketch()
+        assert is_moving(play), 'the stats stopped the game'
+        assert play.close()[0] == 0
+        return '%d frames a second in fast-forward' % fast
+
+
 def the_menu(pad, screen, play):
     wait('the game on the screen', lambda: screen.colours() >= 6)
     time.sleep(5)  # the pop-ups of a start
