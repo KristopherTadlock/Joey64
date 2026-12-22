@@ -18,7 +18,7 @@ fun DataFolder.Companion.of(context: Context, treeUri: String?) =
 fun DataFolders.treeUri(context: Context): String? = treeUri { context.kv(it) }
 fun DataFolders.current(context: Context): DataFolder = DataFolder.of(context, treeUri(context))
 fun DataFolders.set(context: Context, treeUri: String?): Boolean =
-    set({ context.kv(it) }, treeUri) { SrmSync.forget(context) }
+    set({ context.kv(it) }, treeUri) { SrmSync.forget { context.kv(it) } }
 
 /** A descriptor for native code; see [NativeFdSpace.openFd]. */
 fun DataFolder.openFd(kind: DataKind, name: String, mode: String): android.os.ParcelFileDescriptor? =

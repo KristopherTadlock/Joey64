@@ -241,6 +241,8 @@ class PathSpace(val root: File, private val devOf: (File) -> Long? = ::unixDev,
         check(rootDev == null || now == null || now == rootDev) { "folder unmounted: ${root.absolutePath}" }
     }
     private fun writable() { guard(); check(!readOnly) { "read-only folder: ${root.absolutePath}" } }
+    override val mayUnmount: Boolean get() = true
+    override fun readable(): Boolean = try { guard(); root.canRead() } catch (e: IllegalStateException) { false }
     override fun list(dir: List<String>): List<SpaceEntry> { guard(); return delegate.list(dir) }
     override fun exists(path: List<String>) = root.isDirectory && delegate.exists(path)
     override fun entry(path: List<String>) = if (root.isDirectory) delegate.entry(path) else null

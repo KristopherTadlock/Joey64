@@ -53,8 +53,8 @@ object LinuxShell {
             assets = JvmBundledAssets.fromEnvironment(File(installDir, "share/joey64")),
             clipboard = clipboard,
             share = JvmShareService(dataFolder = {
-                // Picked data folder (tree_linux) if set; own storage hides the row (design §11).
-                JvmKeyValueStore(d.sharedPrefs, "data_folder").getString("tree_linux", null)?.let(::File)
+                // The picked data folder if set; own storage hides the row (design §11).
+                com.joeysretro.joey64.launcher.storage.DataFolders.treeUri { LinuxOnline.kv(it) }?.let(::File)
             }, show = { showAddress(it) }),
             urlOpener = JvmUrlOpener(showAddress = { showAddress(it) }),
             logSink = NativeLogSink(JvmLogSink()) { hostReady },

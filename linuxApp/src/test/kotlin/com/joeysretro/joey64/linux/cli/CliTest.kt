@@ -105,6 +105,9 @@ class ExitCodeTest {
         assertEquals(0, ExitCode.internal(SessionEnd.Library, frontendStart = true))
         assertEquals(11, ExitCode.internal(SessionEnd.Library, frontendStart = false))
         assertEquals(13, ExitCode.internal(SessionEnd.Failed("x"), frontendStart = true))
+        // The core stopped by itself: never a clean end.
+        assertEquals(70, ExitCode.internal(SessionEnd.Stopped(7), frontendStart = true))
+        assertEquals(70, ExitCode.caller(SessionEnd.Stopped(7), frontendStart = true))
         assertEquals(3, ExitCode.fromInternal(13))
         assertEquals(5, ExitCode.fromInternal(14))
         assertEquals(70, ExitCode.fromInternal(3)) // JVM out-of-memory is a crash

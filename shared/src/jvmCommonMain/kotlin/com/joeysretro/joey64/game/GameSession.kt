@@ -1,11 +1,9 @@
 package com.joeysretro.joey64.game
 
-import com.joeysretro.joey64.controls.HotkeyAction
-import com.joeysretro.joey64.controls.Hotkeys
+import com.joeysretro.joey64.GpuRules
 import com.joeysretro.joey64.controls.QuitTo
 import com.joeysretro.joey64.host.GameHost
-import com.joeysretro.joey64.platform.PadKeyEvent
-import com.joeysretro.joey64.platform.PadMotionEvent
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Future
 
 /**
@@ -37,9 +35,8 @@ class GameSession(
         /** Settings env for phase 1 (VideoApply + EmuApply env) and the last start's keys. */
         fun settingsEnv(): Map<String, String>
         fun lastSettingsKeys(): Collection<String> = emptyList()
-        fun alreadySet(key: String): Boolean
-        /** Core options before loadCore (video table, dev opts); through [CoreOptions]. */
-        fun coreOptions(options: CoreOptions)
+        /** Core options before loadCore (video table, dev opts); through [CoreOptions]. [parallel]: the renderer picked. */
+        fun coreOptions(options: CoreOptions, env: GameEnv, parallel: Boolean)
         fun loadCore(): Boolean
         /** Continue on Play for an outside start; [answer] resumes the start. */
         fun outsideStart(answer: (Boolean) -> Unit) { answer(true) }
@@ -57,13 +54,15 @@ class GameSession(
         fun saveRecovery(why: String): Boolean = false
         fun pushSaveRam() {}
         fun recordSession() {}
+        /** Stops the host; false when the core didn't stop or the save RAM's last write failed. */
         fun stopHost(): Boolean = true
-        fun awaitWrites() {}
+        /** Waits for the states still being written; false when one that had to be isn't on disk. */
+        fun awaitWrites(): Boolean = true
         fun clearRecovery() {}
         fun releaseFolder() {}
-        fun hotkey(action: HotkeyAction, down: Boolean, repeat: Boolean) {}
-        fun openMenu() {}
         fun menuOpen(): Boolean = false
+        /** The game stopped by a hotkey, which a return to the screen leaves stopped. */
+        fun pauseHeld(): Boolean = false
         fun saveOnQuit(): Boolean = true
         fun startLoadFailed(): Boolean = false
     }
@@ -72,7 +71,7 @@ class GameSession(
 
     var phase = Phase.New
         private set
-    var started = false
+    @Volatile var started = false
         private set
     var quitting = false
         private set
@@ -82,38 +81,8 @@ class GameSession(
         private set
 
     val env = GameEnv(hooks.envSink, log)
-    val options = CoreOptions(host, log = log)
+    val options = CoreOptions(host, hooks.gpu::upscaleCap, log)
     val settingsLive = GameSettingsLive()
-    var hotkeys: Hotkeys = Hotkeys()
-        set(value) { field = value; hotkeyInput.hotkeys = value }
-
-    val router = PlayerRouter(hooks.pads, object : PlayerRouter.Events {})
-    val hotkeyInput = HotkeyInput(hotkeys, object : HotkeyInput.Callbacks {
-        override fun inGame() = started && phase == Phase.Running
-        override fun quitting() = quitting
-        override fun menuOpen() = work.menuOpen()
-        override fun openMenu() = work.openMenu()
-        override fun hotkeyEdge(action: HotkeyAction, down: Boolean, repeat: Boolean) {
-            if (action == HotkeyAction.Pause) pauseHotkeyHeld = down
-            work.hotkey(action, down, repeat)
-        }
-        override fun hotkeyButtonReleased() {
-            work.hotkey(HotkeyAction.FastForward, false, false)
-            work.hotkey(HotkeyAction.SlowMotion, false, false)
-            work.hotkey(HotkeyAction.Rewind, false, false)
-            work.hotkey(HotkeyAction.GameShark, false, false)
-            work.hotkey(HotkeyAction.VolumeUp, false, false)
-        }
-        override fun gameSharkHeld() = false
-        override fun gameSharkRelease() { work.hotkey(HotkeyAction.GameShark, false, false) }
-        override fun volumeHeld() = false
-        override fun volumeRelease() { work.hotkey(HotkeyAction.VolumeUp, false, false) }
-        override fun macroKeyUp(code: Int) = false
-        override fun macroKey(device: Int, code: Int, down: Boolean, withHotkey: Boolean) = false
-        override fun playerFor(device: Int) = router.playerOf(device)
-        override fun padHasNoBack(device: Int) =
-            (0 until router.players).mapNotNull { router.padOf(it) }.firstOrNull { it.id == device }?.hasBack == false
-    })
 
     private var surfaceUp = false
     private val sessionThread = Thread.currentThread()
@@ -129,17 +98,29 @@ class GameSession(
         if (!work.reserve()) { fail("move"); return }
         work.stores()
         val settingsEnv = work.settingsEnv()
-        val plan = GameEnv.phase1(launch, work.lastSettingsKeys(), settingsEnv, alreadySet = { work.alreadySet(it) },
+        val plan = GameEnv.phase1(launch, work.lastSettingsKeys(), settingsEnv, alreadySet = { env.view(it) != null },
             netplayRooms = com.joeysretro.joey64.platform.Online.env?.coreFeatures()?.netplay ?: true,
             log = log)
         env.apply(plan)
         val renderer = hooks.gpu.beforeCore()
-        host.setRenderer(renderer == "parallel")
         if (platform == GamePlatform.Linux) com.joeysretro.joey64.host.HostLibrary.load()
-        work.coreOptions(options)
+        host.setRenderer(renderer == "parallel")
+        gpuSettings(hooks.gpu.settings())
+        work.coreOptions(options, env, renderer == "parallel")
         if (!work.loadCore()) { fail("load"); return }
         phase = Phase.WaitingSurface
         if (surfaceUp) surfaceReady(true)
+    }
+
+    /** GpuRules' switches (MainActivity.applyGpuSettings): what the dev env or the settings already set stays. */
+    private fun gpuSettings(list: List<GpuRules.Setting>) {
+        for (st in list) if (st.coreOption) options.set(st.key, st.value)
+        val toSet = GpuRules.envToSet(list) { env.view(it) != null }
+        env.apply(toSet.flatMap { st ->
+            // The chip table's present lead, marked so the dev switch N64_PACE_DEADLINE=1 can set it aside.
+            listOf(EnvWrite(st.key, st.value)) + if (st.key == "N64_PACE_BASE_US") listOf(EnvWrite("N64_PACE_LEAD_TABLE", "1")) else emptyList()
+        })
+        if (list.isNotEmpty()) log("GPU settings: " + list.filter { it.coreOption || it in toSet }.joinToString { "${it.key}=${it.value}" })
     }
 
     fun surfaceReady(up: Boolean) {
@@ -161,15 +142,28 @@ class GameSession(
         work.warmGate {
             if (phase != Phase.Preparing) return@warmGate
             if (!work.launch(env, options)) { fail("refused"); return@warmGate }
-            host.start()
+            synchronized(startGate) {
+                if (cancelled) return@warmGate
+                host.start()
+                started = true
+            }
             env.markStarted(); options.markStarted()
-            started = true
             phase = Phase.Running
             hooks.gpu.afterStart(); hooks.gpu.watches()
             hooks.heldPicture.hide()
             work.started()
+            hooks.ticker.after(CORE_POLL_MS) { watchCore() }
         }
     }
+
+    private val startGate = Any()
+    private var cancelled = false
+
+    /**
+     * Any thread: the process is asked to end. True when no game runs and none will start from here on, so there is
+     * nothing to save; false when one runs, and [hidden] and [end] have to save it on the session thread.
+     */
+    fun cancelStart(): Boolean = synchronized(startGate) { cancelled = true; !started }
 
     private fun fail(why: String) {
         phase = Phase.Ended
@@ -184,7 +178,7 @@ class GameSession(
     }
 
     /** Quit (section 7): pause, release, quit-save rules on the state thread, then close. */
-    fun quit(quitTo: QuitTo = hotkeys.quitTo) {
+    fun quit(quitTo: QuitTo = QuitTo.Library) {
         checkThread()
         if (quitting) return
         if (!started) { quitWhilePreparing(); return }
@@ -192,11 +186,10 @@ class GameSession(
         phase = Phase.Quitting
         work.pause(true)
         work.releaseInputs()
-        hotkeyInput.releaseAll()
         work.stopRecoveryTick()
         val save = QuitRules.quitSave(env.roomPlay(), host.coreStuckMs(), work.startLoadFailed(), work.saveOnQuit())
-        val shot = work.quitSave(save)
-        keepRecovery = QuitRules.keepRecovery(save, shot)
+        work.quitSave(save)
+        keepRecovery = QuitRules.keepRecovery(save)
         if (!keepRecovery) work.clearRecovery()
         work.recordRecentlyPlayed()
         hooks.exit.close(QuitRules.endFor(quitTo))
@@ -218,73 +211,83 @@ class GameSession(
         restart(next)
     }
 
-    /** Lifecycle (section 8): hidden writes one recovery state and pushes the save RAM. */
-    fun hidden(): Future<Boolean>? {
+    /**
+     * Lifecycle (section 8): hidden writes one recovery state and pushes the save RAM. What a play that ends from here
+     * without a quit leaves is that state: only a quit clears it.
+     */
+    fun hidden(): Future<Boolean> {
         checkThread()
         work.pause(true)
         work.recordSession()
-        hotkeyInput.releaseAll()
-        for (p in 0 until router.players) hooks.rumble.set(p, false, 0)
-        if (!started || quitting) return null
+        work.releaseInputs()
+        if (!started || quitting) return CompletableFuture.completedFuture(true)
         val saved = work.saveRecovery("background")
-        keepRecovery = keepRecovery || saved
         work.pushSaveRam()
-        return java.util.concurrent.CompletableFuture.completedFuture(saved)
+        return CompletableFuture.completedFuture(saved)
     }
 
     fun shown() {
         checkThread()
-        if (started && !work.menuOpen() && !pauseHotkeyHeld && !menuHeld) work.pause(false)
+        if (!started || quitting) return
+        if (!work.menuOpen() && !work.pauseHeld() && !pauseHotkeyHeld && !menuHeld) work.pause(false)
+        else host.showAgain()
     }
 
-    /** onDestroy's logic (section 7), called by both shells on every ending path. */
-    fun end(finishing: Boolean) {
-        if (phase == Phase.Ended) return
+    private var ended = false
+    private var clean = true
+
+    /**
+     * onDestroy's logic (section 7), called by both shells on every ending path, once. True when everything this play
+     * had to save is on disk: only then may the shell call it a clean end. A step that fails doesn't stop the others.
+     */
+    fun end(finishing: Boolean = true): Boolean {
+        if (ended) return clean
+        ended = true
         phase = Phase.Ended
-        work.recordSession()
-        if (started && !work.stopHost()) endStuckProcess()
-        work.pushSaveRam()
-        if (!keepRecovery) work.clearRecovery()
-        work.releaseFolder()
+        fun step(what: String, job: () -> Boolean) {
+            val ok = try { job() } catch (e: Exception) { log("ending: $what: ${e.stackTraceToString()}"); false }
+            if (!ok) { clean = false; log("ending: $what FAILED") }
+        }
+        step("the session's record") { work.recordSession(); true }
+        var stopped = true
+        if (started) step("stopping the game") { stopped = false; stopped = work.stopHost(); stopped }
+        step("the data folder's save") { work.pushSaveRam(); true }
+        step("the states") { work.awaitWrites() }
+        step("the folder") { work.releaseFolder(); true }
+        if (!stopped) hooks.exit.endProcess()
+        return clean
     }
 
-    fun endStuckProcess() {
-        work.awaitWrites()
-        hooks.exit.endProcess()
+    private fun watchCore() {
+        if (quitting || ended) return
+        val code = host.coreShutDown()
+        if (code != 0) coreShutDown(code) else hooks.ticker.after(CORE_POLL_MS) { watchCore() }
     }
 
-    /** Core shut-down codes (MainActivity): 7 is GPU lost — pop-up, then close keeping recovery. */
+    /**
+     * The core stopped by itself (MainActivity.shutdownWatch): 7 is the GPU lost, said first; the others close at once.
+     * No state can be taken any more, so the recovery state from before stays to go on from.
+     */
     fun coreShutDown(code: Int) {
         if (code == 0 || quitting) return
-        if (code == 7) {
-            keepRecovery = true
+        quitting = true
+        keepRecovery = true
+        phase = Phase.Quitting
+        work.releaseInputs()
+        work.stopRecoveryTick()
+        log("the core stopped by itself: code $code")
+        val end = if (host.framesDrawn() == 0) SessionEnd.Failed("stopped: $code") else SessionEnd.Stopped(code)
+        if (code == GPU_LOST) {
             hooks.ui.popup("gpulost", "GPU lost", "")
-            hooks.ticker.after(GPU_LOST_CLOSE_MS) { if (!quitting) quit() }
-        } else {
-            log("core shut down: code $code")
-            quit()
-        }
+            hooks.ticker.after(GPU_LOST_CLOSE_MS) { hooks.exit.close(end) }
+        } else hooks.exit.close(end)
     }
 
-    fun key(e: PadKeyEvent): Boolean = hotkeyInput.key(e)
-
-    fun motion(e: PadMotionEvent): Boolean {
-        // Trigger axes as L2/R2 hotkeys (PadAxis ids: LTRIGGER/RTRIGGER).
-        val lt = e.axes[com.joeysretro.joey64.platform.PadAxis.LTRIGGER]
-        val rt = e.axes[com.joeysretro.joey64.platform.PadAxis.RTRIGGER]
-        return hotkeyInput.triggerAxes(e.device, lt, rt).isNotEmpty()
-    }
-
-    fun padAdded(pad: PadRef) { router.padConnected(pad) }
-    fun padRemoved(id: Int) { router.padGone(id); hotkeyInput.padGone(id) }
     fun back() { if (started) quit() else quitWhilePreparing() }
-
-    /** Rumble watcher result: a per-player mask to RumbleOut. */
-    fun rumbleMask(mask: Int, strengthPct: Int = 100) {
-        for (p in 0 until router.players) hooks.rumble.set(p, mask and (1 shl p) != 0, strengthPct)
-    }
 
     companion object {
         const val GPU_LOST_CLOSE_MS = 3_000L
+        const val GPU_LOST = 7
+        const val CORE_POLL_MS = 500L
     }
 }

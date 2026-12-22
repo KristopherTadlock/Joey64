@@ -80,31 +80,3 @@ fun ProofApp(
     }
 }
 
-/**
- * The stand-in game mode (design section 9): one Compose frame, a title
- * over a dark background, waiting for B. The real host is item 2/3.
- */
-@Composable
-fun GameProofApp(title: String, fonts: ProofFonts, onBack: () -> Unit) {
-    JoeyTheme(ThemeChoice.Dark) {
-        val c = JoeyTheme.colors
-        Box(
-            Modifier.fillMaxSize().background(c.page)
-                .onKeyEvent { event ->
-                    if (event.type == KeyEventType.KeyDown &&
-                        (event.key == Key.Back || event.key == Key.Escape)
-                    ) {
-                        onBack(); true
-                    } else false
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                title.ifBlank { "Joey64" },
-                style = JoeyTheme.type.pageTitle.copy(fontFamily = fonts.title),
-                color = c.text,
-                modifier = Modifier.padding(24.dp),
-            )
-        }
-    }
-}

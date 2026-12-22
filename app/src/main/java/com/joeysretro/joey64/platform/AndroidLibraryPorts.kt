@@ -161,8 +161,8 @@ private fun buildAndroidLibraryPorts(app: Context): LibraryPorts {
             }
         },
         settingsBroughtIn = SettingsMirror.broughtIn,
-        pushAllSaves = { SrmSync.pushAll(app) },
-        forgetSaveSync = { SrmSync.forget(app) },
+        pushAllSaves = { SrmSync.pushAll(AndroidJoeyPlatform(app)) },
+        forgetSaveSync = { SrmSync.forget { app.kv(it) } },
         paksLabel = { name -> com.joeysretro.joey64.launcher.screens.paksLabel(AndroidJoeyPlatform(app), name) },
         saveManager = { _, name -> com.joeysretro.joey64.saves.SaveManager(app, name) },
         settingsMoved = { old, onLoading -> SettingsMirror.moved(app, old, onLoading) },

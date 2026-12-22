@@ -13,6 +13,8 @@ sealed interface SessionEnd {
     data object Exit : SessionEnd
     /** The start failed; the library shows its start-failed card. */
     data class Failed(val why: String) : SessionEnd
+    /** The core stopped by itself mid-game ([code] is NativeBridge.coreShutDown's): nobody quit. */
+    data class Stopped(val code: Int) : SessionEnd
 }
 
 /** Exits and restarts: activities on Android, processes and exit codes on Linux (item 3). */
@@ -27,12 +29,12 @@ interface SessionExit {
 interface GpuSetup {
     /** Returns the renderer name ("parallel" or "gliden64"), as MainActivity.setupGpu does. */
     fun beforeCore(): String
+    /** GpuRules' switches for the renderer [beforeCore] picked; asked right after it. */
+    fun settings(): List<com.joeysretro.joey64.GpuRules.Setting> = emptyList()
+    /** The most parallel-RDP upscaling this GPU takes for a wanted factor; null: no cap. */
+    fun upscaleCap(factor: Int): Int? = null
     fun afterStart() {}
     fun watches() {}
-}
-
-fun interface RumbleOut {
-    fun set(player: Int, on: Boolean, strengthPct: Int)
 }
 
 /** Android system services; Linux no-ops all but keep-awake (item 13). */
@@ -43,24 +45,6 @@ interface SystemHooks {
     fun gameState(playing: Boolean) {}
     fun refreshVote() {}
     fun cutout() {}
-}
-
-/** A pad as the session sees it (item 5's PadRef shape). */
-data class PadRef(
-    val id: Int,
-    val identityKey: String,
-    val name: String,
-    val vendor: Int = 0,
-    val product: Int = 0,
-    val builtIn: Boolean = false,
-    val hasBack: Boolean = true,
-)
-
-interface PadIdentity {
-    fun seenBefore(pad: PadRef): Boolean
-    fun markSeen(pad: PadRef)
-    /** The identity key of the pad [player]'s saved choice names, or null. */
-    fun savedChoice(player: Int): String?
 }
 
 interface DeviceStats {
@@ -107,9 +91,7 @@ class GameHooks(
     val exit: SessionExit,
     val envSink: EnvSink,
     val gpu: GpuSetup,
-    val rumble: RumbleOut = RumbleOut { _, _, _ -> },
     val system: SystemHooks = object : SystemHooks {},
-    val pads: PadIdentity? = null,
     val stats: DeviceStats = object : DeviceStats {},
     val mic: MicAccess = object : MicAccess {},
     val ui: InGameUi = object : InGameUi {},
@@ -131,9 +113,11 @@ object QuitRules {
         else -> QuitSave.Take
     }
 
-    /** Recovery is kept when no quit save replaced it in a room or a stuck core, and until a taken one is written. */
-    fun keepRecovery(save: QuitSave, shotTaken: Boolean): Boolean =
-        shotTaken || save == QuitSave.Room || save == QuitSave.Stuck
+    /**
+     * Recovery goes at once only when the player wants no quit save; a quit save that's taken clears it once it's
+     * written, and one that couldn't be taken (or a start whose state didn't load) leaves it as the last good moment.
+     */
+    fun keepRecovery(save: QuitSave): Boolean = save != QuitSave.SaveOnQuitOff
 
     fun endFor(quitTo: QuitTo): SessionEnd = if (quitTo == QuitTo.Exit) SessionEnd.Exit else SessionEnd.Library
 }

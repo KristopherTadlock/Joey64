@@ -180,19 +180,20 @@ void glXSwapBuffers(void) {}
 /* Launcher window (game=0) and game window (game=1, design 03 section 3).
  * The game window carries the OpenGL or Vulkan flag and no shell GL context:
  * the host creates its context on its own thread through the ops seam
- * (sdl_window_linux.cpp). Game mode also inits audio and haptics. GL
+ * (sdl_window_linux.cpp). Game mode also inits audio; a device without a
+ * sound card plays on in silence. Rumble is evdev's, not SDL's. GL
  * attributes are the shared egl_config.h table (RGBA8, depth 24 for the
  * game, stencil 8, ES 3.x; the host tries the minor versions). */
 static jlong open_window(JNIEnv *env, jint flags, jint width, jint height,
                          int game, int vulkan) {
-    Uint32 subsystems = SDL_INIT_VIDEO | SDL_INIT_EVENTS;
-    if (game) subsystems |= SDL_INIT_AUDIO | SDL_INIT_HAPTIC;
-    if (SDL_Init(subsystems) != 0) {
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS) != 0) {
         char msg[512];
         snprintf(msg, sizeof msg, "SDL_Init failed: %s", SDL_GetError());
         throw(env, msg);
         return -1;
     }
+    if (game && SDL_InitSubSystem(SDL_INIT_AUDIO) != 0)
+        fprintf(stderr, "joey64: no sound: %s\n", SDL_GetError());
     const char *driver = SDL_GetCurrentVideoDriver();
     /* Fail with a message, not a black screen, when the driver is not
      * kmsdrm and no override is set (design section 2). */

@@ -2653,7 +2653,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Settings › Saves: a copy of the save RAM before the core can write it (Back up saves).
         val opts = com.joeysretro.joey64.saves.SavesStore(java.io.File(filesDir, com.joeysretro.joey64.saves.SavesStore.DIR)).read()
         // A picked data folder: its copy of the save RAM comes into files/saves, where the core reads it.
-        com.joeysretro.joey64.launcher.storage.SrmSync.pull(this, saveName)
+        com.joeysretro.joey64.launcher.storage.SrmSync.pull(com.joeysretro.joey64.platform.AndroidJoeyPlatform(this), saveName)
         com.joeysretro.joey64.saves.SaveBackups.maybeBackUp(com.joeysretro.joey64.launcher.storage.DataFolders.current(this).space,
             saveName, opts.backups, opts.backupsKeep)
         // A disk whose dump doesn't run as dumped gets its per-game bytes (DiskFixes): the unpacked copy and the core's
@@ -2699,7 +2699,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (p.pak != Pak.Transfer || game == null) return@mapIndexed "" to ""
             val rom = com.joeysretro.joey64.controls.GameBoyFiles.copyGame(com.joeysretro.joey64.platform.AndroidJoeyPlatform(this), game.uri, game.name, File(cacheDir, "tpak/p${i + 1}").apply { mkdirs() })
                 ?: return@mapIndexed "" to ""
-            val ram = com.joeysretro.joey64.controls.GameBoyFiles.saveCopy(com.joeysretro.joey64.platform.AndroidJoeyPlatform(this), saveName, game.name, p.gbSave?.uri, i + 1, tags[i]) { com.joeysretro.joey64.launcher.storage.SrmSync.retire(this, it) } ?: run {
+            val ram = com.joeysretro.joey64.controls.GameBoyFiles.saveCopy(com.joeysretro.joey64.platform.AndroidJoeyPlatform(this), saveName, game.name, p.gbSave?.uri, i + 1, tags[i]) { com.joeysretro.joey64.launcher.storage.SrmSync.retire(com.joeysretro.joey64.platform.AndroidJoeyPlatform(this), it) } ?: run {
                 // Not with another save in its place (code audit 3, M8): this player's Transfer Pak is empty this play, and says so.
                 val what = p.gbSave?.name ?: strText(Str.ingame_tpak_gb_save)
                 runOnUiThread { pop("tpak", InGamePopup.Kind.Problem, strText(Str.ingame_tpak_label), strText(Str.ingame_didnt_load, what), strText(Str.ingame_tpak_empty, i + 1)) }
@@ -3282,7 +3282,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val srmTick = object : Runnable {
         override fun run() {
             val st = states ?: return
-            com.joeysretro.joey64.launcher.storage.SrmSync.push(this@MainActivity, st.saveName)
+            com.joeysretro.joey64.launcher.storage.SrmSync.push(com.joeysretro.joey64.platform.AndroidJoeyPlatform(this@MainActivity), st.saveName)
             stateHandler.postDelayed(this, SRM_PUSH_MS)
         }
     }
@@ -4586,7 +4586,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             GameStates.awaitWrites(null, GameStates.WRITE_WAIT_MS)
             // RestartActivity can kill this process before onDestroy's asynchronous push runs.
             closing?.let { save ->
-                try { com.joeysretro.joey64.launcher.storage.SrmSync.push(this, save) }
+                try { com.joeysretro.joey64.launcher.storage.SrmSync.push(com.joeysretro.joey64.platform.AndroidJoeyPlatform(this), save) }
                 catch (e: Exception) { JLog.e(TAG, "switch: cannot push the closing game's saves: $e") }
             }
             val got = try { resolveRom() } catch (e: Exception) { JLog.e(TAG, "can't get the new game ready: $e"); null }
@@ -5593,7 +5593,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (recoveryEveryMs > 0 && !startLoadFailed && !roomPlay) stateHandler.post {
             if (stateAction("recovery") { st.saveRecovery("background") }) JLog.i(TAG, "recovery state: written on going to the background")
         }
-        stateHandler.post { com.joeysretro.joey64.launcher.storage.SrmSync.push(this, st.saveName) }
+        stateHandler.post { com.joeysretro.joey64.launcher.storage.SrmSync.push(com.joeysretro.joey64.platform.AndroidJoeyPlatform(this), st.saveName) }
     }
     override fun onResume() {
         super.onResume()
@@ -5721,7 +5721,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (!stopped) endStuckProcess()
         // The save RAM and a 64DD disk save written as the core stopped, into a picked data folder: on [gameIo], after
         // any start still copying and before the next one (a disk save is 64.9 MB; code audit 2, finding 1).
-        startSave?.let { save -> val app = applicationContext; gameIo.execute { com.joeysretro.joey64.launcher.storage.SrmSync.push(app, save) } }
+        startSave?.let { save -> val app = applicationContext; gameIo.execute { com.joeysretro.joey64.launcher.storage.SrmSync.push(com.joeysretro.joey64.platform.AndroidJoeyPlatform(app), save) } }
         // Closed on purpose (Back, or a frontend sending the next game): no recovery state is due.
         if (isFinishing && states != null) { stateHandler.removeCallbacks(recoveryTick); if (!keepRecovery && !roomPlay) states?.clearRecovery() }
         if (states != null) stateThread.quitSafely()

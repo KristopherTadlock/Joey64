@@ -136,6 +136,82 @@ jobs:
       - name: HostLoadTest in the JVM
         run: JOEY64_HOST_TEST_DIR="$PWD/build/linux-$(uname -m)/host" bash gradlew :linuxApp:test --tests '*HostLoadTest*' --console=plain
 
+  # The real program with the real core, playing a game of our own (linuxApp/src/test/e2e): the only
+  # job that runs bin/joey64 with a ROM. Software GL, sound to a file, controllers through uinput.
+  play:
+    name: Real game, headless, aarch64
+    if: github.repository == 'KristopherTadlock/Joey64'
+    runs-on: ubuntu-24.04-arm # the handhelds' CPU; joey64-core's Linux build is aarch64 only (rdp.cpp reads mcontext_t.pc)
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/build-setup
+      - name: Compilers, SDL2, Mesa
+        run: sudo apt-get update && sudo apt-get install -y clang lld llvm ninja-build libsdl2-dev libdrm-dev libegl-dev libgles-dev libvulkan-dev libgl1-mesa-dri libegl-mesa0 libgles2 libgl1 libfontconfig1
+      - name: Which core (core-version.txt)
+        id: core
+        run: |
+          echo "repo=$(sed -n 's/^repo: //p' core-version.txt | tr -d '\r')" >> "$GITHUB_OUTPUT"
+          echo "commit=$(sed -n 's/^commit: \([0-9a-f]*\).*/\1/p' core-version.txt)" >> "$GITHUB_OUTPUT"
+      - name: Built core (cached by its commit)
+        id: core-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: build/core
+          key: joey64-core-aarch64-${{ steps.core.outputs.commit }}-1
+      - name: Sysroot (cached by its pin)
+        if: steps.core-cache.outputs.cache-hit != 'true'
+        uses: actions/cache@v5
+        with:
+          path: |
+            build/sysroot-aarch64
+            build/sysroot-debs
+          key: joey64-sysroot-${{ hashFiles('devtools/linux/make_sysroot.py') }}
+      # Plain git: actions/checkout stops at the core's gitlink with no .gitmodules entry.
+      - name: Build the core as it ships (build-core.sh)
+        if: steps.core-cache.outputs.cache-hit != 'true'
+        env:
+          CORE_URL: https://github.com/${{ steps.core.outputs.repo }}.git
+          CORE_COMMIT: ${{ steps.core.outputs.commit }}
+        run: |
+          devtools/linux/make-sysroot.sh
+          git init -q build/core-src
+          git -C build/core-src fetch -q --depth 1 "$CORE_URL" "$CORE_COMMIT"
+          git -C build/core-src -c advice.detachedHead=false checkout -q FETCH_HEAD
+          CORE="$PWD/build/core-src" JOBS="$(nproc)" devtools/linux/build-core.sh
+          mkdir -p build/core && cp build/core-src/joey64_libretro.so build/core/
+          git checkout -q . # the bundled copy and its record are not this job's to change
+      - name: Keep the built core, whatever the play test says
+        if: steps.core-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: build/core
+          key: ${{ steps.core-cache.outputs.cache-primary-key }}
+      - name: Native host
+        env:
+          CC: clang
+          CXX: clang++
+          CMAKE_GENERATOR: Ninja
+        run: devtools/linux/build-host.sh native
+      - name: Dist with the host and the core in it
+        run: |
+          # The arm runner has no Android SDK. Nothing Android is built here: :app stays out (on demand), and :shared only
+          # wants the folder to exist.
+          export ANDROID_HOME="$RUNNER_TEMP/no-android-sdk"; mkdir -p "$ANDROID_HOME"
+          bash gradlew --configure-on-demand :linuxApp:proofDist --console=plain
+          D=linuxApp/build/proof; H=build/linux-$(uname -m)/host
+          cp "$H/libjoey64host.so" "$H/libjoey64sevenz.so" "$D/lib/native/"
+          mkdir -p "$D/lib/core" && cp build/core/joey64_libretro.so "$D/lib/core/"
+          cp -r app/src/main/assets/. "$D/share/joey64/assets/" # the tarball's data tables
+      - name: Controllers may be made and read (uinput)
+        run: |
+          sudo modprobe uinput || { sudo apt-get install -y "linux-modules-extra-$(uname -r)" && sudo modprobe uinput; }
+          printf 'KERNEL=="uinput", MODE="0666"\nSUBSYSTEM=="input", KERNEL=="event*", MODE="0666"\n' | sudo tee /etc/udev/rules.d/99-joey64.rules
+          sudo udevadm control --reload && sudo udevadm trigger && sudo udevadm settle
+          sudo chmod 666 /dev/uinput && sudo chmod a+rx /dev/input
+      - name: Play
+        run: bash .github/hang-guard.sh 900 python3 linuxApp/src/test/e2e/play_test.py linuxApp/build/proof
+
   cross:
     name: aarch64 cross build
     if: github.repository == 'KristopherTadlock/Joey64'

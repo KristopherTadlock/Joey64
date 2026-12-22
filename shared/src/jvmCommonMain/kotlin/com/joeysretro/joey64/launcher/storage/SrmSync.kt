@@ -1,9 +1,8 @@
 package com.joeysretro.joey64.launcher.storage
 
-import com.joeysretro.joey64.platform.kv
-
-import android.content.Context
 import com.joeysretro.joey64.JLog
+import com.joeysretro.joey64.launcher.host.JoeyPlatform
+import com.joeysretro.joey64.platform.KeyValueStore
 import java.io.File
 import java.io.IOException
 
@@ -13,6 +12,9 @@ import java.io.IOException
  * before the game loads, [push] puts the working copy back while and after it plays. A working copy
  * changed since it was last in step (Joey64 closed before it was pushed) is the newest, so [pull]
  * pushes it instead. Blocks: call it off the main thread (the game start's own wait is fine).
+ *
+ * Shared by Android (a picked document tree) and Linux (a picked path, [FileSpace.mayUnmount]); each keeps its stamps in
+ * its own "srm_sync" store.
  */
 object SrmSync {
     private const val TAG = "Joey64SrmSync"
@@ -30,14 +32,14 @@ object SrmSync {
         fun putText(key: String, value: String?)
     }
 
-    private fun stamps(context: Context) = object : Stamps {
-        val p = context.kv(PREFS)
+    private fun stamps(platform: JoeyPlatform) = object : Stamps {
+        val p = platform.kv(PREFS)
         override fun get(key: String) = p.getLong(key, -1L)
         override fun put(key: String, at: Long) { p.edit().putLong(key, at).commit() }
         override fun text(key: String): String? = p.getString(key, null)
         override fun putText(key: String, value: String?) { p.edit().putString(key, value).commit() }
     }
-    private fun workDir(context: Context) = File(context.filesDir, DataKind.Saves.dir)
+    private fun workDir(platform: JoeyPlatform) = File(platform.dirs.files, DataKind.Saves.dir)
 
     /**
      * A game's save files in `saves/`: its save RAM, and for a 64DD disk the core's disk save (the whole disk,
@@ -49,13 +51,13 @@ object SrmSync {
      * page): named after the Game Boy game picked in the game's controls (GameBoyFiles.saveFileFor, 2026-12-12), and the
      * old N64-named copies (always: one that only the folder has, or that comes back from a device on 0.2.15, comes in and moves).
      */
-    private fun syncNames(context: Context, saveName: String): List<String> {
+    private fun syncNames(platform: JoeyPlatform, saveName: String): List<String> {
         val gb = com.joeysretro.joey64.controls.GameBoyFiles
         // The old N64-named copies always: one that arrives after this device's move (another device on 0.2.15, a restored
         // backup) comes in and moves at the start (GameBoyFiles.saveCopy); a missing one costs a lookup.
         val legacy = (1..4).map { gb.saveFileName(saveName, it) }
         val now = try {
-            gb.copyNames(com.joeysretro.joey64.controls.ControlsStore(java.io.File(context.filesDir, "controls")).forGame(saveName).players, gb.keptTags(com.joeysretro.joey64.platform.AndroidJoeyPlatform(context))).filterNotNull()
+            gb.copyNames(com.joeysretro.joey64.controls.ControlsStore(File(platform.dirs.files, "controls")).forGame(saveName).players, gb.keptTags(platform)).filterNotNull()
         } catch (e: Exception) { emptyList() }
         return (names(saveName) + legacy + now).distinct()
     }
@@ -65,14 +67,14 @@ object SrmSync {
      * goes too, or a later pull would bring the old progress back under it.
      */
     @Synchronized
-    fun retire(context: Context, name: String) {
-        forgetFile(context, name)
-        val folder = DataFolders.current(context)
-        if (folder.isInternal) return
+    fun retire(platform: JoeyPlatform, name: String) {
+        forgetFile(platform::kv, name)
+        val folder = DataFolders.current(platform)
+        if (folder.isInternal || away(platform, folder)) return
         retireIn(folder.space, name)
     }
     /** [retire]'s data-folder side (unit tests). */
-    internal fun retireIn(space: FileSpace, name: String) {
+    fun retireIn(space: FileSpace, name: String) {
         try { space.delete(savePath(name)); JLog.i(TAG, "$name: moved, the data folder's copy removed") }
         catch (e: Exception) { JLog.e(TAG, "$name: can't remove the data folder's old copy: $e") }
     }
@@ -81,47 +83,76 @@ object SrmSync {
 
     /** Before the game loads. */
     @Synchronized
-    fun pull(context: Context, saveName: String) {
-        val folder = DataFolders.current(context)
-        if (folder.isInternal || saveName.isEmpty()) return
-        val st = stamps(context)
+    fun pull(platform: JoeyPlatform, saveName: String) {
+        val folder = DataFolders.current(platform)
+        if (folder.isInternal || saveName.isEmpty() || away(platform, folder)) return
+        val st = stamps(platform)
         // A replace in the folder cut off by a kill (FileCopy.swapIn) left the old copy aside: back under its name first.
         // The whole sweep once a process per folder (the two listings cost about 95 ms a start through the Duo's
         // provider, 2026-12-12, compat/dtime2.sh), and only marked done when the folder could be read and both listings
         // ran; a cut-off replace that turns up later (this process's own failed rename, another device sharing the
         // folder) is put back name by name in pullFile, where the game's copy isn't found.
-        val tree = DataFolders.treeUri(context)
+        val tree = folder.treeUri
         if (swapsSettledIn != tree) {
-            var ok = folder.space !is TreeSpace || (folder.space as TreeSpace).readable()
+            var ok = folder.space.readable()
             for (dir in listOf(listOf(DataKind.Saves.dir), listOf(DataKind.Saves.dir, com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR)))
                 try { FileCopy.settleSwaps(folder.space, dir).let { if (it > 0) JLog.i(TAG, "${dir.joinToString("/")}: $it copies a cut-off replace set aside put back") } }
                 catch (e: Exception) { ok = false; JLog.w(TAG, "can't settle cut-off replaces in ${dir.joinToString("/")}: $e") }
             if (ok) swapsSettledIn = tree
         }
         // The Transfer Pak's copy names first: the names below come from both devices' notes.
-        com.joeysretro.joey64.controls.GameBoyFiles.syncPorts(workDir(context), folder.space)
-        for (n in syncNames(context, saveName)) pullFile(folder.space, workDir(context), n, st)
+        com.joeysretro.joey64.controls.GameBoyFiles.syncPorts(workDir(platform), folder.space)
+        for (n in syncNames(platform, saveName)) pullFile(folder.space, workDir(platform), n, st)
+        noteThere(platform, folder)
     }
 
     /** Puts the game's working copies in the picked folder when they changed since the last time. */
     @Synchronized
-    fun push(context: Context, saveName: String) {
-        val folder = DataFolders.current(context)
-        if (folder.isInternal || saveName.isEmpty()) return
-        val st = stamps(context)
-        com.joeysretro.joey64.controls.GameBoyFiles.syncPorts(workDir(context), folder.space)
-        for (n in syncNames(context, saveName)) pushFile(folder.space, workDir(context), n, st)
+    fun push(platform: JoeyPlatform, saveName: String) {
+        val folder = DataFolders.current(platform)
+        if (folder.isInternal || saveName.isEmpty() || away(platform, folder)) return
+        val st = stamps(platform)
+        com.joeysretro.joey64.controls.GameBoyFiles.syncPorts(workDir(platform), folder.space)
+        for (n in syncNames(platform, saveName)) pushFile(folder.space, workDir(platform), n, st)
+        noteThere(platform, folder)
     }
 
     /** Every working copy that changed (before a backup or a move reads the picked folder). */
     @Synchronized
-    fun pushAll(context: Context): Boolean {
-        val folder = DataFolders.current(context)
+    fun pushAll(platform: JoeyPlatform): Boolean {
+        val folder = DataFolders.current(platform)
         if (folder.isInternal) return true
-        return pushAllIn(folder.space, workDir(context), stamps(context))
+        if (away(platform, folder)) return false
+        return pushAllIn(folder.space, workDir(platform), stamps(platform)).also { noteThere(platform, folder) }
     }
 
-    internal fun pushAllIn(space: FileSpace, work: File, st: Stamps): Boolean {
+    /**
+     * A folder on a card or a share that can go away (Linux: [FileSpace.mayUnmount]) and that isn't there now: not
+     * readable, or its bare mount point, an empty folder where saves were synced before. Writing there would put the
+     * save on the wrong disk and mark it in step, and the card's older copy would then come in over it. Nothing is
+     * synced and no stamp moves; the working copy is still the newest and goes out once the folder is back.
+     */
+    private fun away(platform: JoeyPlatform, folder: DataFolder): Boolean {
+        if (!folder.space.mayUnmount) return false
+        val gone = awayIn(folder.space, platform.kv(PREFS).getString(SEEN, null) == folder.treeUri)
+        if (gone) JLog.w(TAG, "the data folder isn't there now; the saves stay in Joey64's own copy")
+        return gone
+    }
+    /** [away]'s rule: [seen], a sync with this folder left something in it before. */
+    fun awayIn(space: FileSpace, seen: Boolean): Boolean = try {
+        !space.readable() || (seen && space.list(emptyList()).isEmpty())
+    } catch (e: Exception) { true }
+
+    private fun noteThere(platform: JoeyPlatform, folder: DataFolder) {
+        if (!folder.space.mayUnmount) return
+        val p = platform.kv(PREFS)
+        if (p.getString(SEEN, null) == folder.treeUri) return
+        if (try { folder.space.list(emptyList()).isEmpty() } catch (e: Exception) { true }) return
+        p.edit().putString(SEEN, folder.treeUri).commit()
+    }
+    private const val SEEN = "|folder"
+
+    fun pushAllIn(space: FileSpace, work: File, st: Stamps): Boolean {
         var ok = true
         fun pushDir(dir: File, prefix: String) {
             if (!dir.exists()) return
@@ -141,14 +172,14 @@ object SrmSync {
     }
 
     /** [name]'s working copy went (the Saves page restored or deleted it): nothing about it is in step any more. */
-    fun forgetFile(context: Context, name: String) {
+    fun forgetFile(kv: (String) -> KeyValueStore, name: String) {
         val k = key(name)
-        context.kv(PREFS).edit().remove(k).remove("$k|size").remove("$k|mod")
+        kv(PREFS).edit().remove(k).remove("$k|size").remove("$k|mod")
             .remove("$k|held").remove("$k|heldIn").remove("$k|sha").commit()
     }
 
     /** The folder changed: nothing is in step with the new one yet. */
-    fun forget(context: Context) { context.kv(PREFS).edit().clear().commit(); swapsSettledIn = null }
+    fun forget(kv: (String) -> KeyValueStore) { kv(PREFS).edit().clear().commit(); swapsSettledIn = null }
 
     /** The folder whose cut-off replaces this process has put back ([pull]); null: none yet. */
     @Volatile private var swapsSettledIn: String? = null
@@ -286,7 +317,7 @@ object SrmSync {
             if (input == null) {
                 // No copy, or the folder can't be read now: told apart in the log; pushFile never writes over a copy
                 // this device didn't pull (code audit 4, B-H1).
-                if (space is TreeSpace && !space.readable()) JLog.w(TAG, "$name: the data folder can't be read now; the game starts without its copy")
+                if (!space.readable()) JLog.w(TAG, "$name: the data folder can't be read now; the game starts without its copy")
                 if (f.isFile) pushFile(space, work, name, st); return
             }
             // Close the provider before publication. A short or failed read

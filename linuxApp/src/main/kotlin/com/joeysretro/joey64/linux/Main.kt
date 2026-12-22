@@ -3,27 +3,17 @@ package com.joeysretro.joey64.linux
 import com.joeysretro.joey64.controls.ConnectedPads
 import com.joeysretro.joey64.controls.LidTouch
 import com.joeysretro.joey64.controls.PadRules
-import com.joeysretro.joey64.controls.RumbleRouter
 import com.joeysretro.joey64.controls.TriggerKeys
 import com.joeysretro.joey64.launcher.controls.UiInput
 import com.joeysretro.joey64.linux.input.EvdevDevices
 import com.joeysretro.joey64.linux.input.EvdevReader
 import com.joeysretro.joey64.linux.input.InputAction
-import com.joeysretro.joey64.linux.input.LinuxVibrators
-import com.joeysretro.joey64.linux.proof.GameProofApp
 import com.joeysretro.joey64.linux.proof.ProofApp
 import com.joeysretro.joey64.linux.proof.ProofFonts
 import com.joeysretro.joey64.linux.proof.ProofScript
 import com.joeysretro.joey64.linux.proof.ProofState
 import com.joeysretro.joey64.linux.proof.loadProofGames
-import com.joeysretro.joey64.linux.game.GameInputRouter
-import com.joeysretro.joey64.linux.game.GameLifecycle
-import com.joeysretro.joey64.linux.game.GameModeSequencer
-import com.joeysretro.joey64.linux.game.NoOpLifecycleHooks
-import com.joeysretro.joey64.linux.game.OverlayPacer
-import com.joeysretro.joey64.linux.game.PaceDeadlineKms
-import com.joeysretro.joey64.linux.game.UiLayerBridge
-import com.joeysretro.joey64.linux.game.UiLayerProducer
+import com.joeysretro.joey64.linux.game.GameMode
 import com.joeysretro.joey64.linux.run.RunContract
 import com.joeysretro.joey64.linux.cli.ExitCode
 import com.joeysretro.joey64.linux.cli.LaunchArgs
@@ -159,6 +149,25 @@ private fun probeJson(args: Array<String>): String {
     return report.toJson().toString(2)
 }
 
+/**
+ * Game mode: the real game, in its own window, with none of the library's
+ * scene around it. A game that can't start says why on stderr and closes
+ * with exit 3 for a frontend, or goes back to the library.
+ */
+private fun runGame(args: Array<String>, next: RunContract.Next?, frontend: LaunchRequest.FrontendStart?): Int {
+    val launch = frontend?.launch() ?: next?.let(GameMode::launchOf)
+    val name = frontend?.path?.name ?: launch?.title ?: "the game"
+    val why = if (launch == null) "no game was named" else GameMode.missing()
+    if (launch == null || why != null) {
+        System.err.println("joey64: $name did not start: $why")
+        log("$name did not start: $why")
+        runCatching { RunContract.writeResult(RunContract.Result(RunContract.Ended.START_FAILED, why = why)) }
+        return if (frontend != null) ExitCode.INTERNAL_NOT_STARTED else RunContract.EXIT_START_LAUNCHER
+    }
+    log("game start: $name ${if (frontend != null) "from a frontend" else "from the library"}")
+    return GameMode(launch, frontend != null, args, ::log).run()
+}
+
 private fun runShell(mode: String, args: Array<String> = emptyArray(),
                      frontend: LaunchRequest.FrontendStart? = null): Int {
     val next = RunContract.readAndDeleteNext()
@@ -191,32 +200,9 @@ private fun runShell(mode: String, args: Array<String> = emptyArray(),
             return ExitCode.INTERNAL_NO_DISPLAY
         }
     }
-    // Item 14: a frontend start whose game cannot start (no core in this
-    // install) closes with exit 3 and a one-line reason, as Android's
-    // notStarted closes the game screen instead of leaving it black.
-    if (frontend != null && mode == RunContract.MODE_GAME) {
-        val launch = frontend.launch()
-        log("frontend start: ${frontend.path.path} outside=true saveName=${frontend.saveName} " +
-            "disk=${launch.isDisk} (Continue on Play is item 9's session controller)")
-        if (com.joeysretro.joey64.linux.video.LinuxGpu.coreFile(LinuxShell.dirs!!) == null) {
-            val why = "joey64: ${frontend.path.name} did not start: no core in this install"
-            System.err.println(why)
-            log(why)
-            runCatching {
-                RunContract.writeResult(RunContract.Result(
-                    RunContract.Ended.START_FAILED, why = "no core"))
-            }
-            return ExitCode.INTERNAL_NOT_STARTED
-        }
-        // Recently played at start (and again at quit, below).
-        runCatching {
-            com.joeysretro.joey64.RecentlyPlayed.record(
-                LinuxShell.dirs!!.files,
-                com.joeysretro.joey64.RecentlyPlayed.entryForFile(frontend.path))
-        }
-    }
     // Item 13 section 7: the language before any scene is built.
     LinuxSystemServicesHolder.language().applyAtStart()
+    if (mode == RunContract.MODE_GAME) return runGame(args, next, frontend)
     // Item 12: RA sign-in/queue in both modes, as Android's activities do.
     com.joeysretro.joey64.achievements.RaBridge.init(LinuxOnline.env(args))
     Sdl.open(flags, window?.getOrNull(0) ?: 0, window?.getOrNull(1) ?: 0)
@@ -224,7 +210,6 @@ private fun runShell(mode: String, args: Array<String> = emptyArray(),
     val dispatcher = ShellMainDispatcherFactory.dispatcher
 
     var exitCode = RunContract.EXIT_LEAVE
-    var keepAwake: AutoCloseable? = null
     var target: SkiaTarget? = null
     var host: SceneHost? = null
     var inputReader: EvdevReader? = null
@@ -241,9 +226,9 @@ private fun runShell(mode: String, args: Array<String> = emptyArray(),
             .services(displayState, network)
         LinuxSystemServicesHolder.services = systemServices
         var display = ShellDisplay.fromEnvironment(panelW, panelH, Sdl.panelRotation())
-        // Item 13 section 10: the library's turn at shell start (launcher
-        // only; a game's turn is item 11's). A change applies next start.
-        if (mode != RunContract.MODE_GAME && displayState.canTurn && !displayState.external &&
+        // Item 13 section 10: the library's turn at shell start (a game's
+        // turn is GameMode's). A change applies next start.
+        if (displayState.canTurn && !displayState.external &&
             System.getenv("JOEY64_ROTATION") == null) {
             val turn = runCatching {
                 val store = com.joeysretro.joey64.video.VideoStore(
@@ -261,10 +246,6 @@ private fun runShell(mode: String, args: Array<String> = emptyArray(),
                 log("library turn ${turn} degrees (rotation ${display.rotation})")
             }
         }
-        // Item 13: keep-awake for the game process; the launcher lets the
-        // firmware's idle policy run.
-        keepAwake = if (mode == RunContract.MODE_GAME)
-            systemServices.keepAwake.hold("a game is running") else null
         // System events are logged and wake the loop; the firmware owns
         // what power/lid/sleep actually do.
         Thread({
@@ -306,10 +287,8 @@ private fun runShell(mode: String, args: Array<String> = emptyArray(),
             "logical=${display.logicalWidth}x${display.logicalHeight} " +
             "(${display.widthDp.toInt()}x${display.heightDp.toInt()}dp) render=${if (raster) "raster" else "gl"}")
         Sdl.setSwapInterval(1)
-        // Item 11 section 11: modes/refresh/BFI from item 3's seam; game
-        // mode also asks for the top mode.
-        com.joeysretro.joey64.linux.video.LinuxGpu.updateDisplayModes(
-            gameMode = mode == RunContract.MODE_GAME)
+        // Item 11 section 11: modes/refresh/BFI from item 3's seam.
+        com.joeysretro.joey64.linux.video.LinuxGpu.updateDisplayModes(gameMode = false)
 
         val skia = SkiaTarget(display, raster).also { it.open() }
         target = skia
@@ -324,93 +303,6 @@ private fun runShell(mode: String, args: Array<String> = emptyArray(),
         val fonts = ProofFonts.load()
         val state = ProofState()
         var stop = false
-
-        // Game mode (design 03): sequencer/lifecycle/router/pacer seams around
-        // the proof scene until item 9's session and item 10's UI content land.
-        // The producer stays invisible (no in-game UI yet), so nothing renders
-        // or composites; the proof scene still presents through SkiaTarget.
-        var gameSequencer: GameModeSequencer? = null
-        var gameRouter: GameInputRouter<Int>? = null
-        var quitGame: () -> Unit = {}
-        if (mode == RunContract.MODE_GAME) {
-            PaceDeadlineKms.log(Sdl.refreshHz().takeIf { it > 0 }?.toDouble() ?: 60.0) { log(it) }
-            val producer = if (UiLayerBridge.available) {
-                UiLayerProducer(display.logicalWidth, display.logicalHeight,
-                    { canvas, ns -> sceneHost.render(canvas, ns) })
-                    .also { if (it.open()) it.setVisible(false) }
-            } else {
-                log("game: no host library in this dist; UI layer unavailable (proof only)")
-                null
-            }
-            val pacer = OverlayPacer(Sdl.refreshHz().takeIf { it > 0 } ?: 60)
-            pacer.invalidate() // item 10 drives this from scene invalidations
-            val sequencer = GameModeSequencer(
-                object : GameModeSequencer.Hooks {
-                    override fun stopUiProduction() { producer?.close() }
-                    // Session/audio/controller/window steps are item 9's; the
-                    // finally below still owns window + SDL_Quit for the proof.
-                },
-                log = { log(it) },
-            )
-            gameSequencer = sequencer
-            sequencer.startProgress { stats.framesPresented.toLong() }
-            val lifecycle = GameLifecycle(NoOpLifecycleHooks, onTeardown = {
-                sequencer.teardown(GameModeSequencer.Exit.LEAVE)
-                exitCode = RunContract.EXIT_LEAVE
-                stop = true
-                Sdl.wake()
-            }, log = { log(it) })
-            // SIGTERM/SIGINT: background (no quit save), teardown, exit 0 --
-            // inside the supervisor's 5-second grace (design 03 section 8).
-            for (signal in listOf("TERM", "INT")) {
-                runCatching {
-                    sun.misc.Signal.handle(sun.misc.Signal(signal)) {
-                        lifecycle.terminate("SIG$signal")
-                    }
-                }
-            }
-            quitGame = {
-                if (frontend != null) {
-                    // Quit after a frontend start returns to the caller with
-                    // 0; the library never opens (item 14 section 2).
-                    runCatching {
-                        com.joeysretro.joey64.RecentlyPlayed.record(
-                            LinuxShell.dirs!!.files,
-                            com.joeysretro.joey64.RecentlyPlayed.entryForFile(frontend.path))
-                    }
-                    exitCode = sequencer.teardown(
-                        GameModeSequencer.Exit.LEAVE,
-                        result = RunContract.Result(
-                            RunContract.Ended.QUIT,
-                            framesDrawn = stats.framesPresented.toLong(),
-                        ),
-                    )
-                } else {
-                    exitCode = sequencer.teardown(
-                        GameModeSequencer.Exit.QUIT_TO_LIBRARY,
-                        result = RunContract.Result(
-                            RunContract.Ended.QUIT,
-                            framesDrawn = stats.framesPresented.toLong(),
-                        ),
-                    )
-                }
-                stop = true
-            }
-            gameRouter = GameInputRouter(
-                hotkeys = { padKey ->
-                    if (padKey == PadKey.BUTTON_B) {
-                        quitGame()
-                        true
-                    } else {
-                        false
-                    }
-                },
-                uiCaptures = { false }, // item 10's UI captures when up
-                toUi = {},
-                toGame = { padKey -> sceneHost.sendKey(
-                    KeyMapping.composeKeyForPadKey(padKey) ?: return@GameInputRouter, true) },
-            )
-        }
 
         val screenTextEntry = com.joeysretro.joey64.launcher.keyboard.SharedTextEntry()
         val screenLifecycle = com.joeysretro.joey64.launcher.host.ShellLifecycleOwner()
@@ -434,55 +326,45 @@ private fun runShell(mode: String, args: Array<String> = emptyArray(),
             exitCode = RunContract.exitCodeFor(nextMode)
             stop = true
         }
-        when (mode) {
-            RunContract.MODE_GAME -> {
-                val title = frontend?.saveName ?: next?.extras?.get(RunContract.EXTRA_TITLE) as? String ?: ""
-                sceneHost.setContent {
-                    GameProofApp(title, fonts) { quitGame() }
-                }
-            }
-            else -> {
-                val games = loadProofGames()
-                log("proof library: ${games.size} games " +
-                    if (System.getenv("JOEY64_PROOF_LIBRARY") != null) "(fixture)" else "(synthetic)")
-                // Item 6: the screen host (popup layers, back, lifecycle,
-                // keyboard, browser) around the launcher composition.
-                SavedStateFile.readAndDelete()
-                screenLifecycle.create()
-                val screenPlatform = LinuxJoeyPlatform(connectedPads)
-                val launcherContent: @androidx.compose.runtime.Composable () -> Unit = {
-                    com.joeysretro.joey64.launcher.host.ScreenHost(
-                        platform = screenPlatform,
-                        textEntry = screenTextEntry,
-                        lifecycleOwner = screenLifecycle,
-                        viewModelStoreOwner = screenViewModels,
-                        onRootBack = { /* library root: B does nothing, as on Android */ },
-                    ) {
-                    // The real shared launcher; Settings/Controls are
-                    // shared (item 8), Netplay hides until item 12, and game
-                    // start is items 3+9 (NoGameStarter logs).
-                    val model = com.joeysretro.joey64.launcher.host.joeyViewModel { platform, saved ->
-                        com.joeysretro.joey64.launcher.LibraryModel(platform, saved) }
-                    val importModel = com.joeysretro.joey64.launcher.host.joeyViewModel { platform, _ ->
-                        com.joeysretro.joey64.launcher.ImportModel(platform) }
-                    val fzModel = com.joeysretro.joey64.launcher.host.joeyViewModel { platform, _ ->
-                        com.joeysretro.joey64.launcher.FzImportModel(platform) }
-                    val updates = com.joeysretro.joey64.launcher.host.joeyViewModel { platform, _ ->
-                        com.joeysretro.joey64.launcher.update.UpdateModel(platform) }
-                    com.joeysretro.joey64.launcher.LauncherApp(model, importModel, fzModel, updates)
-                    }
-                }
-                sceneHost.setContent(launcherContent)
-                // Item 13 section 7: a language pick rebuilds the scene
-                // (ViewModels are retained; the reopen flag opens Settings).
-                LinuxSystemServicesHolder.language().rebuild = {
-                    dispatcher.dispatch(kotlin.coroutines.EmptyCoroutineContext, Runnable {
-                        sceneHost.setContent(launcherContent)
-                    })
-                }
-                screenLifecycle.presented()
+        val games = loadProofGames()
+        log("proof library: ${games.size} games " +
+            if (System.getenv("JOEY64_PROOF_LIBRARY") != null) "(fixture)" else "(synthetic)")
+        // Item 6: the screen host (popup layers, back, lifecycle,
+        // keyboard, browser) around the launcher composition.
+        SavedStateFile.readAndDelete()
+        screenLifecycle.create()
+        val screenPlatform = LinuxJoeyPlatform(connectedPads)
+        val launcherContent: @androidx.compose.runtime.Composable () -> Unit = {
+            com.joeysretro.joey64.launcher.host.ScreenHost(
+                platform = screenPlatform,
+                textEntry = screenTextEntry,
+                lifecycleOwner = screenLifecycle,
+                viewModelStoreOwner = screenViewModels,
+                onRootBack = { /* library root: B does nothing, as on Android */ },
+            ) {
+            // The real shared launcher; Settings/Controls are
+            // shared (item 8), Netplay hides until item 12, and game
+            // start is items 3+9 (NoGameStarter logs).
+            val model = com.joeysretro.joey64.launcher.host.joeyViewModel { platform, saved ->
+                com.joeysretro.joey64.launcher.LibraryModel(platform, saved) }
+            val importModel = com.joeysretro.joey64.launcher.host.joeyViewModel { platform, _ ->
+                com.joeysretro.joey64.launcher.ImportModel(platform) }
+            val fzModel = com.joeysretro.joey64.launcher.host.joeyViewModel { platform, _ ->
+                com.joeysretro.joey64.launcher.FzImportModel(platform) }
+            val updates = com.joeysretro.joey64.launcher.host.joeyViewModel { platform, _ ->
+                com.joeysretro.joey64.launcher.update.UpdateModel(platform) }
+            com.joeysretro.joey64.launcher.LauncherApp(model, importModel, fzModel, updates)
             }
         }
+        sceneHost.setContent(launcherContent)
+        // Item 13 section 7: a language pick rebuilds the scene
+        // (ViewModels are retained; the reopen flag opens Settings).
+        LinuxSystemServicesHolder.language().rebuild = {
+            dispatcher.dispatch(kotlin.coroutines.EmptyCoroutineContext, Runnable {
+                sceneHost.setContent(launcherContent)
+            })
+        }
+        screenLifecycle.presented()
 
         // Kernel input (item 5): evdev reader thread -> queue -> this shell
         // thread -> registry -> shared UiInput -> scene. SDL is video only;
@@ -517,19 +399,8 @@ private fun runShell(mode: String, args: Array<String> = emptyArray(),
                 override fun removed(info: com.joeysretro.joey64.controls.PadInfo) {
                     uiInput.deviceGone(info.id)
                 }
-                override fun key(e: PadKeyEvent) {
-                    if (mode == RunContract.MODE_GAME) {
-                        // Item 9 wires game input onto PadRoster; until then
-                        // preserve the proof path (B quits) on raw codes.
-                        if (e.down) gameRouter?.padEvent(e.code)
-                        else sceneHost.sendPadKey(e.code, false)
-                    } else {
-                        uiInput.key(e)
-                    }
-                }
-                override fun motion(e: com.joeysretro.joey64.platform.PadMotionEvent) {
-                    if (mode != RunContract.MODE_GAME) uiInput.motion(e)
-                }
+                override fun key(e: PadKeyEvent) { uiInput.key(e) }
+                override fun motion(e: com.joeysretro.joey64.platform.PadMotionEvent) { uiInput.motion(e) }
                 override fun pointer(e: PointerEvent) {
                     when (lidTouch.verdict(e)) {
                         LidTouch.Verdict.PASS -> sceneHost.sendPointer(e)
@@ -556,9 +427,6 @@ private fun runShell(mode: String, args: Array<String> = emptyArray(),
             },
         )
         evdevDevices = devices
-        // Constructed here so the Linux rumble seam is wired to the same
-        // registry/rules; item 9's session calls setRumbling/stopAll.
-        val rumbleRouter = RumbleRouter(LinuxVibrators(devices, padRules))
         val reader = EvdevReader { Sdl.wake() }
         inputReader = reader
         runCatching { reader.start() }
@@ -578,14 +446,6 @@ private fun runShell(mode: String, args: Array<String> = emptyArray(),
 
         val proofDownTimes = HashMap<Int, Long>()
         fun injectPadKey(padKey: Int, down: Boolean) {
-            if (mode == RunContract.MODE_GAME && down) {
-                gameRouter?.padEvent(padKey) // hotkey, UI, or game: router decides
-                return
-            }
-            if (mode == RunContract.MODE_GAME) {
-                sceneHost.sendPadKey(padKey, down)
-                return
-            }
             val now = System.nanoTime() / 1_000_000L
             val downTime = if (down) now.also { proofDownTimes[padKey] = it }
                 else proofDownTimes.remove(padKey) ?: now
@@ -641,7 +501,7 @@ private fun runShell(mode: String, args: Array<String> = emptyArray(),
                     stats.sampleMilestone("first-frame")
                 }
                 stats.samplePeriodic(endNs)
-                if (state.gridFocused || mode == RunContract.MODE_GAME) {
+                if (state.gridFocused) {
                     stats.markInteractive(endNs)
                 }
             }
@@ -659,7 +519,7 @@ private fun runShell(mode: String, args: Array<String> = emptyArray(),
             },
             onEvent = ::onEvent,
             script = ProofScript.fromEnvironment(mode)
-                ?: if (autoScroll && mode != RunContract.MODE_GAME)
+                ?: if (autoScroll)
                     ProofScript.parse("hold down 3600000") else null,
             onScript = { injection ->
                 if (injection.quit) {
@@ -684,7 +544,6 @@ private fun runShell(mode: String, args: Array<String> = emptyArray(),
             },
         )
         loop.run()
-        rumbleRouter.stopAll()
 
         stats.sampleMilestone("end")
         val nonEmpty = frameCheck ||
@@ -713,7 +572,6 @@ private fun runShell(mode: String, args: Array<String> = emptyArray(),
         }
         return exitCode
     } finally {
-        runCatching { keepAwake?.close() }
         runCatching { inputReader?.stop() }
         runCatching { host?.close() }
         runCatching { target?.close() }

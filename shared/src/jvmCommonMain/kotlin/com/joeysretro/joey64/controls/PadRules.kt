@@ -43,12 +43,15 @@ class PadInfo(
  * pads (Android: InputDevice; Linux: the registry via ConnectedPads).
  */
 class PadRules(
-    private val pads: () -> List<PadInfo>,
+    pads: () -> List<PadInfo>,
     private val toggle: LayoutToggle = LayoutToggle.NEVER,
 ) {
+    // Not named as [pads]: inside that function its own name came first, and it called itself without end.
+    private val connected = pads
+
     fun isPad(d: PadInfo): Boolean = d.pad && !d.virtual
 
-    fun pads(): List<PadInfo> = pads().filter { isPad(it) }
+    fun pads(): List<PadInfo> = connected().filter { isPad(it) }
 
     fun isBuiltIn(d: PadInfo): Boolean = !d.external ||
         builtInId(d.vendor, d.product) && !AutoMap.passedOn(d.vendor, d.product, d.name)

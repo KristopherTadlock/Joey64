@@ -115,6 +115,9 @@ SDL's).
 python3 devtools/test_check_linux_deps.py
 # supervisor: host-compile linuxApp/src/main/cpp/joey64_run.c and run
 # linuxApp/src/test/cpp/joey64_run_test.sh <binary> (also a CTest test)
+# the whole program with the real core, playing a game made on the spot
+# (needs /dev/uinput; ci.yml's "Real game" job sets a dist up for it)
+python3 linuxApp/src/test/e2e/play_test.py <dist>
 ```
 
 ## Releasing

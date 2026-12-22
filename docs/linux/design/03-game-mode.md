@@ -316,3 +316,10 @@ Added to item 1's report (`docs/linux/measurements/`) on the same devices, with 
 ## Open questions
 
 1. **What SIGTERM does mid-game.** A frontend or firmware closing Joey64 sends SIGTERM. Decided by Kristopher on 2026-12-21: (a), as Android's background-then-kill (`MainActivity.kt:5599-5616`): recovery state and save RAM written (`onPause`/`onStop`), no quit save, and the next start offers to carry on, because the recovery state already covers the play and a closing frontend should not wait for a full quit save on a slow card. The option not taken was (b), as Quit game: the quit save under Settings › Saves' "Save on quit", then exit.
+
+## As built (Linux game session)
+
+- **`linux/game/GameMode.kt`** is the mode: the main thread is the session thread, waits on a lock (not in SDL, whose KMSDRM wait polls every millisecond) and pumps SDL twice a second. The window opens where Android has its surface, before the core loads.
+- **Suspend** only pauses and writes (no surface detach); a resume, the lid opening or a power key with no sleep within 3 s goes on. Nothing watches for the DRM master being lost yet.
+- **SIGTERM** and SIGINT are taken on their own thread and posted to the session: recovery state, save RAM, core stopped, exit 0. Exit 70 when a save could not be written, so the supervisor can say so. Before the game runs there is nothing to save and the exit is at once.
+- **CI** plays: `linuxApp/src/test/e2e/play_test.py` runs `bin/joey64` with the real core, software GL and controllers made with uinput, on a game `make_rom.py` writes, and reads that game's own save to see what reached it.

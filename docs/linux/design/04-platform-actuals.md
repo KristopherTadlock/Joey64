@@ -196,7 +196,7 @@ The Android actual wraps today's functions unchanged (`RomFolders.kt:53-93`, `Da
 
 A value that names something on one platform (a folder or a file) is written only by that platform and kept intact by the other. One naming rule for every file:
 
-- **Flat stores** (DataStore, SharedPreferences): Linux uses the Android key plus `_linux`. Android's keys do not change.
+- **Flat stores** (DataStore, SharedPreferences): Linux uses the same keys as Android (`rom_folders`, `gb_folders`, `data_folder`, `tree`). Each install has its own store, and nothing of Joey64's carries one to the other platform.
 - **JSON objects**: Linux puts its values in a `"linux"` object inside the object that holds Android's. Android's keys stay where they are.
 - **Reading**: each platform reads only its own; a missing value reads as "not set" on that platform (Linux never tries to use a `content://` URI, Android never a path).
 - **Writing**: a writer that replaces a whole object first copies the other platform's values from the file it replaces. `PlatformValues` (`jvmCommonMain`) does this: `split(o): Pair<Own, Other>` and `merge(own, other): JSONObject`, with `Platform.current` deciding which side is which.
@@ -205,8 +205,8 @@ Every platform value Joey64 writes today:
 
 | File | Android (unchanged) | Linux | Travels in |
 |---|---|---|---|
-| `datastore/launcher_settings` | `rom_folders`, `gb_folders`, `data_folder` | `rom_folders_linux`, `gb_folders_linux`, `data_folder_linux` | nothing of Joey64's (`NanoEmuSync.cpp:48-50` leaves it alone too) |
-| `shared_prefs/data_folder.xml` | `tree` | `tree_linux` | firmware copiers |
+| `datastore/launcher_settings` | `rom_folders`, `gb_folders`, `data_folder` | the same keys | nothing of Joey64's (`NanoEmuSync.cpp:48-50` leaves it alone too) |
+| `shared_prefs/data_folder.xml` | `tree` | `tree` | firmware copiers |
 | `video/slang/folder.json`, `video/overlays/folder.json` | `uri`, `name` | `linux: {uri, name}` | backups, settings copy |
 | `video/slang/index.json`, `video/overlays/index.json` | `uri` (cache key) | same key, own value | a cache: a mismatch rescans, as today (`Slang.kt:47`) |
 | `controls/all.json`, `controls/games/*.json` player | `gbGame`, `gbSave` (`ControlsModel.kt:232-233`) | `linux: {gbGame, gbSave}` | backups, settings copy |
@@ -360,7 +360,7 @@ On named hardware (the Thor and the Odin 2 Portal used for PR 1), upgrading from
 - [ ] Linux writes `shared_prefs/*.xml` that Android's SharedPreferences reads, and reads Android's (golden test with device fixtures).
 - [ ] `launcher_settings` and `signin` are DataStore files at `files/datastore/*.preferences_pb` on Linux.
 - [ ] `library.db` on Linux has schema v10, WAL, foreign keys; create and upgrade steps are shared code used by both platforms.
-- [ ] No Linux code stores or reads a `content://` value, and no Android code reads a `_linux` key or a `"linux"` object other than to keep it.
+- [ ] No Linux code stores or reads a `content://` value, and no Android code reads a `"linux"` object other than to keep it.
 - [ ] Every row of §7's table has a passing round-trip test.
 - [ ] The sign-in key is 0600 in `no_backup/`, never in a backup, the settings copy or the data folder.
 - [ ] `resPainter`, `resFontFamily` and `Words` have real JVM actuals; no stub remains in `ResTextJvm.kt`.

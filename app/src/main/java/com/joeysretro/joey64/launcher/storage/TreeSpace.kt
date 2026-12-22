@@ -221,7 +221,7 @@ class TreeSpace(
      * SD card is taken out, and a listing that fails reads as empty, so without this a scan with the
      * card out took every game on it for gone.
      */
-    fun readable(): Boolean = try {
+    override fun readable(): Boolean = try {
         resolver.query(documentUri(rootDocId), arrayOf(Document.COLUMN_DOCUMENT_ID), null, null, null)?.use { it.moveToFirst() } ?: false
     } catch (e: Exception) {
         JLog.w(TAG, "can't read the picked folder $rootDocId: $e")
