@@ -543,7 +543,7 @@ class GamePlay(
         if (opts.recoveryMinutes <= 0 || startLoadFailed || room) return false
         val ok = waitStates(RECOVERY_WAIT_MS, false) { states.saveRecovery(why) }
         // In its first moments a game has no state to give, and nothing to lose either.
-        if (!ok && host.framesRun() > STATE_FRAMES) stateLost = true
+        if (ok) stateLost = false else if (host.framesRun() > STATE_FRAMES) stateLost = true
         return ok
     }
 

@@ -1,0 +1,234 @@
+package com.joeysretro.joey64.game
+
+import com.joeysretro.joey64.audio.AudioStore
+import com.joeysretro.joey64.launcher.host.PartsJoeyPlatform
+import com.joeysretro.joey64.saves.ContinueOnPlay
+import com.joeysretro.joey64.saves.SavesOptions
+import com.joeysretro.joey64.saves.SavesStore
+import com.joeysretro.joey64.states.GameStates
+import com.joeysretro.joey64.states.StateFormat
+import com.joeysretro.joey64.states.StateSlots
+import com.joeysretro.joey64.testJoeyPlatform
+import org.junit.After
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.util.concurrent.Executor
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** A play from a file to its end, over a real data folder and a host that only answers. */
+class GamePlayTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    private val home by lazy { tmp.newFolder("home") }
+    private val roms by lazy { tmp.newFolder("roms") }
+    private val platform: PartsJoeyPlatform by lazy { testJoeyPlatform(home) }
+    private val files by lazy { platform.dirs.files }
+    private val answers = HashMap<String, Any?>()
+    private val fake = FakeGameHost(answers)
+    private val ticker = FakeTicker()
+    private var open: GamePlay? = null
+
+    @After fun close() { open?.releaseFolder() }
+
+    private fun play(rom: File, launch: GameLaunch = GameLaunch(rom = rom.absolutePath, outsideStart = true)): GamePlay {
+        open?.releaseFolder()
+        val now = Executor { it.run() }
+        val p = GamePlay(platform, launch, fake.host, object : GamePlay.Shell {
+            override fun core(): File? = null
+            override fun screen() = 640 to 480
+            override fun post(run: () -> Unit) = run()
+            override fun quit() {}
+        }, ticker, now, now)
+        open = p
+        assertTrue(p.reserve())
+        p.stores()
+        p.outsideStart { }
+        p.prepare()
+        return p
+    }
+
+    /** [play], running. */
+    private fun running(rom: File = game()): GamePlay = play(rom).also {
+        assertTrue(it.launch(GameEnv(FakeEnvSink()), CoreOptions(fake.host)), it.refused)
+        it.started()
+    }
+
+    private fun z64() = ByteArray(0x2000) { (it * 7).toByte() }.also {
+        byteArrayOf(0x80.toByte(), 0x37, 0x12, 0x40).copyInto(it)
+        "A GAME              ".toByteArray().copyInto(it, 0x20)
+        "NTSE".toByteArray().copyInto(it, 0x3B)
+    }
+    private fun swapped(b: ByteArray, n: Int) = ByteArray(b.size) { b[it / n * n + (n - 1 - it % n)] }
+    private fun game(name: String = "Game.z64", bytes: ByteArray = z64()) = File(roms, name).also { it.writeBytes(bytes) }
+    private fun loaded() = fake.calls.last { it.startsWith("loadGame(") }.removePrefix("loadGame(").removeSuffix(")").split(',')
+    private fun saves(o: SavesOptions) = SavesStore(File(files, SavesStore.DIR)).save(o)
+    private fun state(slot: Int, name: String = "Game") = File(files, "states/" + StateSlots.fileName(name, slot)).also {
+        it.parentFile.mkdirs(); it.writeBytes(StateFormat.wrap(byteArrayOf(1, 2, 3, 4)))
+    }
+    private fun recovery(name: String = "Game") = GameStates.Recovery.find(platform.dirs, name)
+    private fun statesLoaded() = fake.calls.count { it.startsWith("loadState(") }
+
+    // ---- the file ----
+
+    @Test fun everyByteOrderIsTheSameGameAndPlaysFromItsOwnFile() {
+        val md5s = listOf(game("a.z64"), game("b.v64", swapped(z64(), 2)), game("c.n64", swapped(z64(), 4))).map { f ->
+            val p = running(f)
+            assertEquals(listOf(f.absolutePath, f.nameWithoutExtension, "false"), loaded())
+            assertNotNull(p.md5)
+        }
+        assertEquals(1, md5s.toSet().size, "$md5s")
+    }
+
+    @Test fun aZipPlaysTheGameInItUnderTheZipsName() {
+        val zip = File(roms, "Packed.zip")
+        ZipOutputStream(zip.outputStream()).use { z ->
+            z.putNextEntry(ZipEntry("readme.txt")); z.write("hello".toByteArray()); z.closeEntry()
+            z.putNextEntry(ZipEntry("inside.z64")); z.write(z64()); z.closeEntry()
+        }
+        running(zip)
+        val (path, name) = loaded()
+        assertContentEquals(z64(), File(path).readBytes())
+        assertEquals("Packed", name)
+    }
+
+    @Test fun whatIsNoGameIsRefusedWithAReason() {
+        assertNotNull(play(File(roms, "gone.z64")).refused)
+        assertNotNull(play(game("text.z64", ByteArray(5000) { 'x'.code.toByte() })).refused)
+        assertNotNull(play(game("empty.z64", ByteArray(0))).refused)
+        assertFalse(open!!.launch(GameEnv(FakeEnvSink()), CoreOptions(fake.host)))
+        assertEquals(0, fake.calls.count { it.startsWith("loadGame(") })
+    }
+
+    /** The core would take it for a game never saved and write a new one over it. */
+    @Test fun aSaveThatIsThereAndCannotBeReadRefusesTheStart() {
+        File(files, "saves/Game.srm").mkdirs() // reading a folder fails for everyone, root too
+        val p = play(game())
+        assertTrue(p.refused!!.contains("Game.srm"), p.refused)
+        assertFalse(p.launch(GameEnv(FakeEnvSink()), CoreOptions(fake.host)))
+    }
+
+    // ---- where the game goes on from ----
+
+    @Test fun aFirstPlayStartsFresh() {
+        running()
+        assertEquals(0, statesLoaded())
+    }
+
+    @Test fun askGoesOnFromTheQuitSaveWhileThereIsNothingToAskWith() {
+        state(StateSlots.AUTO)
+        running()
+        assertEquals(1, statesLoaded())
+    }
+
+    @Test fun neverStartsFreshThoughThereIsAState() {
+        saves(SavesOptions(continueOnPlay = ContinueOnPlay.Never))
+        state(StateSlots.AUTO)
+        running()
+        assertEquals(0, statesLoaded())
+    }
+
+    @Test fun aRecoveryStateNewerThanTheQuitSaveIsTriedOnce() {
+        answers["saveState"] = byteArrayOf(9)
+        val first = running()
+        assertTrue(first.saveRecovery("background"))
+        assertTrue(first.stopHost()); assertTrue(first.awaitWrites())
+        assertEquals(0, statesLoaded())
+        running()
+        assertEquals(1, statesLoaded())
+        // That start ended without writing another: it isn't taken again.
+        running()
+        assertEquals(1, statesLoaded())
+    }
+
+    // ---- never lose a save ----
+
+    @Test fun aCleanEndIsClean() {
+        val p = running()
+        assertTrue(p.stopHost())
+        assertTrue(p.awaitWrites())
+    }
+
+    @Test fun aSaveTheCoreCouldNotWriteIsNoCleanEnd() {
+        val p = running()
+        answers["saveRamFailed"] = 32768L
+        assertFalse(p.stopHost())
+    }
+
+    @Test fun aCoreThatDoesNotStopIsNoCleanEnd() {
+        val p = running()
+        answers["stop"] = false
+        assertFalse(p.stopHost())
+    }
+
+    @Test fun aRecoveryStateThatFailsIsNoCleanEndUntilOneIsKept() {
+        val p = running()
+        answers["framesRun"] = 1000
+        assertFalse(p.saveRecovery("background"))
+        assertFalse(p.awaitWrites())
+        answers["saveState"] = byteArrayOf(1)
+        assertTrue(p.saveRecovery("background"))
+        assertTrue(p.awaitWrites())
+    }
+
+    @Test fun aGameInItsFirstMomentsHasNoStateToLose() {
+        val p = running()
+        answers["framesRun"] = 10
+        assertFalse(p.saveRecovery("background"))
+        assertTrue(p.awaitWrites())
+    }
+
+    @Test fun aQuitSaveTakesTheRecoveryStatesPlace() {
+        answers["saveState"] = byteArrayOf(5)
+        val p = running()
+        assertTrue(p.saveRecovery("background"))
+        assertNotNull(recovery())
+        assertTrue(p.quitSave(QuitRules.QuitSave.Take))
+        assertTrue(p.stopHost()); assertTrue(p.awaitWrites())
+        assertNull(recovery())
+        assertNotNull(GameStates(platform, "Game").savedAt(StateSlots.AUTO))
+    }
+
+    @Test fun aQuitSaveThatCannotBeWrittenKeepsTheRecoveryStateAndIsNoCleanEnd() {
+        answers["saveState"] = byteArrayOf(5)
+        val p = running()
+        assertTrue(p.saveRecovery("background"))
+        // Neither Joey64's own storage nor the data folder takes it: files stand where the folders go.
+        File(files, "states").let { it.deleteRecursively(); it.writeText("") }
+        File(files, "quitsave").let { it.deleteRecursively(); it.writeText("") }
+        p.quitSave(QuitRules.QuitSave.Take)
+        p.stopHost()
+        assertFalse(p.awaitWrites())
+        assertNotNull(recovery())
+    }
+
+    /** A failed write is tried again by the host; the play only asks how it stands. */
+    @Test fun theSaveRamIsAskedForWhileTheGameRuns() {
+        running()
+        val before = fake.calls.count { it == "saveRamFailed()" }
+        ticker.pass(9_100)
+        assertEquals(before + 3, fake.calls.count { it == "saveRamFailed()" })
+    }
+
+    // ---- hotkeys that change a setting ----
+
+    @Test fun theVolumeStepsByFiveAndIsKept() {
+        val p = running()
+        val store = AudioStore(File(files, "audio"))
+        val was = store.forGame("Game").volume
+        val select = com.joeysretro.joey64.platform.PadKey.BUTTON_SELECT
+        fun key(code: Int, down: Boolean) = p.controls.key(com.joeysretro.joey64.platform.PadKeyEvent(1, code, down, fromPad = true))
+        key(select, true)
+        key(com.joeysretro.joey64.platform.PadKey.DPAD_DOWN, true)
+        assertEquals(was - 5, store.forGame("Game").volume)
+        assertTrue(fake.calls.last { it.startsWith("setAudio(") }.startsWith("setAudio(${was - 5},"))
+    }
+}

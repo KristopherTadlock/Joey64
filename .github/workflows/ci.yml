@@ -163,7 +163,7 @@ jobs:
           echo "commit=$(sed -n 's/^commit: \([0-9a-f]*\).*/\1/p' core-version.txt)" >> "$GITHUB_OUTPUT"
       - name: Built core (cached by its commit)
         id: core-cache
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
           path: build/core
           key: joey64-core-${{ matrix.arch }}-${{ steps.core.outputs.commit }}-1
@@ -179,8 +179,14 @@ jobs:
           git -C build/core-src -c advice.detachedHead=false checkout -q FETCH_HEAD
           make -C build/core-src -j"$(nproc)" platform=unix ARCH=${{ matrix.arch }} WITH_DYNAREC=${{ matrix.arch }} \
             FORCE_GLES3=1 HAVE_PARALLEL_RDP=1 HAVE_PARALLEL_RSP=1 \
-            CC='clang -D_GNU_SOURCE' CXX='clang++ -D_GNU_SOURCE' CC_AS=clang
+            CC='clang -D_GNU_SOURCE' CXX='clang++ -D_GNU_SOURCE -include cstddef' CC_AS=clang
           mkdir -p build/core && cp build/core-src/joey64_libretro.so build/core/
+      - name: Keep the built core, whatever the play test says
+        if: steps.core-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: build/core
+          key: ${{ steps.core-cache.outputs.cache-primary-key }}
       - name: Native host
         env:
           CC: clang
