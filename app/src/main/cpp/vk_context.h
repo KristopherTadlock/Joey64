@@ -1,9 +1,11 @@
 #pragma once
+#if defined(__ANDROID__)
 #define VK_USE_PLATFORM_ANDROID_KHR
+#endif
 #define VK_NO_PROTOTYPES // all calls go through pointers from the loaded driver (system or Turnip)
 #include "pace_lead.h"
+#include "host_window.h"   // defines VK_NO_PROTOTYPES on Linux, before vulkan.h
 #include <vulkan/vulkan.h>
-#include <android/native_window.h>
 #include <atomic>
 #include <condition_variable>
 #include <mutex>
@@ -40,7 +42,7 @@ public:
 
     // Device + queue. negotiation may be null (frontend picks the device).
     bool init(const retro_hw_render_context_negotiation_interface_vulkan* negotiation);
-    void attachWindow(ANativeWindow* win); // nullptr detaches (swapchain + surface destroyed)
+    void attachWindow(HostWindow* win); // nullptr detaches (swapchain + surface destroyed)
     void resizeSwapchain();                // rebuild at the window's current size
     // The size Android's surfaceChanged gave (Fold 8 cover screen 2026-12-07: turned, the driver's currentExtent
     // sometimes still had the old orientation's size, so the swapchain was built at it and stretched to the screen).
@@ -180,7 +182,7 @@ private:
     std::mutex queueMutex_;
     VkCommandPool pool_ = VK_NULL_HANDLE;
 
-    ANativeWindow* window_ = nullptr;
+    HostWindow* window_ = nullptr;
     VkSurfaceKHR surface_ = VK_NULL_HANDLE;
     VkSwapchainKHR swapchain_ = VK_NULL_HANDLE;
     VkExtent2D extent_{};

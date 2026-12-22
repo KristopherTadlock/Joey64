@@ -1,6 +1,5 @@
 #include "joeylog.h"
 #include "perf_hint.h"
-#include <android/log.h>
 #include <cstdlib>
 #include <dlfcn.h>
 #include <time.h>

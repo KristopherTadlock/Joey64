@@ -252,6 +252,12 @@ val proofSmoke by tasks.registering {
 
 tasks.test {
     useJUnit()
+    // HostLoadTest (design 02 section 10): only with a built Linux host (build-host.sh native).
+    System.getenv("JOEY64_HOST_TEST_DIR")?.let { hostDir ->
+        systemProperty("java.library.path", hostDir)
+        environment("SDL_AUDIODRIVER", "disk")
+        environment("EGL_PLATFORM", "surfaceless")
+    }
     // The scene test renders with Skia raster; point it at the extracted
     // native lib if present, else Skiko loads from its runtime jar.
     systemProperty("java.awt.headless", "true")

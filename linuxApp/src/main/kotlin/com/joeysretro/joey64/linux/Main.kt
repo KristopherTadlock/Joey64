@@ -14,6 +14,7 @@ import com.joeysretro.joey64.linux.shell.KeyMapping
 import com.joeysretro.joey64.linux.shell.SceneHost
 import com.joeysretro.joey64.linux.shell.Sdl
 import com.joeysretro.joey64.linux.shell.SdlEventSource
+import com.joeysretro.joey64.linux.host.LinuxSevenZ
 import com.joeysretro.joey64.linux.shell.ShellDisplay
 import com.joeysretro.joey64.linux.shell.ShellEvent
 import com.joeysretro.joey64.linux.shell.ShellLoop
@@ -58,6 +59,7 @@ private fun runShell(mode: String): Int {
     val window = System.getenv("JOEY64_WINDOW")?.split('x')?.mapNotNull { it.toIntOrNull() }
     val flags = (if (allowDesktop) Sdl.FLAG_ALLOW_DESKTOP else 0)
 
+    LinuxSevenZ.install()   // native 7z reader for the library scan (design 02 section 8)
     Sdl.open(flags, window?.getOrNull(0) ?: 0, window?.getOrNull(1) ?: 0)
     ShellMainDispatcherFactory.install { Sdl.wake() }
     val dispatcher = ShellMainDispatcherFactory.dispatcher
