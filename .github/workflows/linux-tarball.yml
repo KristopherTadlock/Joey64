@@ -198,6 +198,20 @@ jobs:
           $AS_NANO /opt/joey64-e2e/play_test.py /usr/bin/joey64 | tee play.log
         if: ${{ !cancelled() }}
         timeout-minutes: 15
+      - name: Temporary, start time with a class archive in the JRE
+        if: ${{ !cancelled() }}
+        run: |
+          for kind in base app; do
+            sudo cp -r /usr/lib/joey64 /opt/$kind; sudo chmod -R u+w /opt/$kind
+            time sudo /opt/$kind/jre/bin/java -Xshare:dump | tail -3
+            ls -l /opt/$kind/jre/lib/server
+          done
+          sudo sed -i '/AutoCreateSharedArchive/d;/SharedArchiveFile/d' /opt/base/joey64.jvmopts
+          sudo find /opt/base /opt/app -exec touch -h -d @1600000000 {} +
+          for kind in base app; do
+            echo "== $kind"; $AS_NANO /opt/joey64-e2e/play_test.py /opt/$kind/bin/joey64 how_long_a_start_takes_and_what_it_uses
+          done
+        timeout-minutes: 8
       - name: What it took
         if: ${{ !cancelled() }}
         run: grep -hs '^MEASURED ' thimsy.log play.log | sed 's/^MEASURED /- /' | tee -a "$GITHUB_STEP_SUMMARY"
