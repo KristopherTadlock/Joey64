@@ -122,8 +122,8 @@ class GamePlay(
     var md5: String? = knownMd5
         private set
 
-    val picture = GamePicture(platform, host, io, shell::post, shell::screen, { gone }, { listOfNotNull(saveName, launch.title) })
-    val controls = GameControls(
+    val picture: GamePicture = GamePicture(platform, host, io, shell::post, shell::screen, { gone }, { listOfNotNull(saveName, launch.title) })
+    val controls: GameControls = GameControls(
         host, ControlsStore(File(files, "controls")), platform.padRules, platform.connectedPads::byId,
         { platform.connectedPads.pads() }, platform.kv("sticks"), ticker,
         object : GameControls.Play {
@@ -131,14 +131,13 @@ class GamePlay(
             override fun quitting() = quitting
             override fun shown() = !paused
             /** No pause menu yet: its button stops the game and lets it go on. */
-            override fun openMenu() { togglePause() }
+            override fun openMenu() = controls.togglePause()
             override fun hotkey(action: HotkeyAction) = this@GamePlay.hotkey(action)
             override fun volume(step: Int) = stepVolume(step)
             override fun refused(action: HotkeyAction) { JLog.i(TAG, "$action: off in Hardcore") }
         },
         vibrators, log = { JLog.i(TAG, it) },
     )
-    private fun togglePause() = controls.togglePause()
 
     // ---- before the core ---------------------------------------------------------------------------------
 
