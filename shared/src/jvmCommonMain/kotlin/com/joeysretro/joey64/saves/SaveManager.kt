@@ -24,7 +24,7 @@ import java.io.IOException
 class SaveManager(
     private val platform: JoeyPlatform,
     val saveName: String,
-    /** The picked-folder working-copy sync and Transfer Pak picks (Android's SrmSync/GameBoyFiles; Linux's arrive with item 9). */
+    /** The picked-folder working-copy sync and Transfer Pak picks ([syncedSaveManager]). */
     private val hooks: Hooks = Hooks(),
 ) {
     class Hooks(
@@ -173,3 +173,20 @@ class SaveManager(
         }
     }
 }
+
+/** A game's Saves page data with the picked folder's working copies ([SrmSync]) and its Transfer Pak picks: both platforms'. */
+fun syncedSaveManager(platform: JoeyPlatform, saveName: String): SaveManager = SaveManager(
+    platform, saveName,
+    SaveManager.Hooks(
+        push = { com.joeysretro.joey64.launcher.storage.SrmSync.push(platform, it) },
+        forgetFile = { com.joeysretro.joey64.launcher.storage.SrmSync.forgetFile(platform::kv, it) },
+        picks = { name ->
+            val gb = com.joeysretro.joey64.controls.GameBoyFiles
+            val players = com.joeysretro.joey64.controls.ControlsStore(File(platform.dirs.files, "controls")).forGame(name).players
+            gb.copyNames(players, gb.keptTags(platform)).mapIndexedNotNull { index, path ->
+                path?.let { TransferBackups.Pick(it, players[index].gbSave?.uri ?: "new") }
+            }
+        },
+        lock = com.joeysretro.joey64.launcher.storage.SrmSync,
+    ),
+)

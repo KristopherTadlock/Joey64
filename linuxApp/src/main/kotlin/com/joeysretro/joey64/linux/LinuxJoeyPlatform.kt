@@ -82,6 +82,10 @@ class LinuxJoeyPlatform(
             ?.rules?.takeReopen() ?: false },
         device = DeviceInfoLinux,
         pickerStarts = PickerStartsLinux { StorageRoots.roots(dataFolder = null) },
+        // A picked data folder's working copies, by the shared rules.
+        pushAllSaves = { com.joeysretro.joey64.launcher.storage.SrmSync.pushAll(this) },
+        forgetSaveSync = { com.joeysretro.joey64.launcher.storage.SrmSync.forget(::kv) },
+        saveManager = { platform, name -> com.joeysretro.joey64.saves.syncedSaveManager(platform, name) },
         paksLabel = { name -> com.joeysretro.joey64.launcher.screens.paksLabel(this, name) },
         // Item 12: the online features, shared with Android over the env.
         achievements = com.joeysretro.joey64.launcher.ports.onlineAchievements(LinuxOnline.env()),

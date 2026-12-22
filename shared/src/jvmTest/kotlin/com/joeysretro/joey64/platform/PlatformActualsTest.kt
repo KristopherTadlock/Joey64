@@ -107,8 +107,6 @@ class PlatformActualsTest {
         val rewritten = PlatformValues.preserving(
             JSONObject().put("uri", "content://tree/2").put("name", "S2"), merged, PlatformKind.Android)
         assertEquals("/card/shaders", rewritten.getJSONObject("linux").getString("uri"))
-        assertEquals("rom_folders_linux", PlatformValues.flatKey("rom_folders", PlatformKind.Linux))
-        assertEquals("rom_folders", PlatformValues.flatKey("rom_folders", PlatformKind.Android))
         assertTrue(PlatformValues.validLinuxFolders(listOf("/a/b")))
         assertFalse(PlatformValues.validLinuxFolders(listOf("relative", "/a/../b")))
     }

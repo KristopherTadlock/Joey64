@@ -53,6 +53,12 @@ interface FileSpace {
     /** Puts a cut-off write's `.old` copy of [name] in [dir] back under its name. */
     fun recoverOld(dir: List<String>, name: String): Boolean = rename(dir + "$name.old", name)
 
+    /** Whether the folder itself can be read now: a card that's out lists as empty, or not at all. */
+    fun readable(): Boolean = true
+
+    /** The folder is a path on a disk that can be unmounted, leaving an empty folder in its place (Linux). */
+    val mayUnmount: Boolean get() = false
+
     /** Drops any cached listing after another handle may have changed the tree. */
     fun invalidateAfterSync() {}
 

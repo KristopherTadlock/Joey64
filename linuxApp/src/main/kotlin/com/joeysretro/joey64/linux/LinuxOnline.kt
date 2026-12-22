@@ -88,7 +88,7 @@ object LinuxOnline {
             gameRunning = { LinuxShell.gameRunning },
             scrubRoots = {
                 val roots = mutableListOf(dirs.files.absolutePath)
-                kv("data_folder").getString("tree_linux", null)?.let { roots += it }
+                com.joeysretro.joey64.launcher.storage.DataFolders.treeUri(::kv)?.let { roots += it }
                 roots
             },
         )

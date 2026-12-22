@@ -156,10 +156,8 @@ interface ImageCodec {
     fun encode(img: ImageBitmap, format: Format): ByteArray
 }
 
-/** Per-platform values (design §7): Linux flat key = Android key + _linux; JSON under "linux". */
+/** Per-platform values in shared JSON files (design §7): Linux's live under "linux". Flat stores use the same key on both. */
 object PlatformValues {
-    fun flatKey(androidKey: String, kind: PlatformKind) =
-        if (kind == PlatformKind.Linux) androidKey + "_linux" else androidKey
     /** Split [o] into (own view without other platform's part, other platform's part or null). */
     fun split(o: JSONObject, kind: PlatformKind): Pair<JSONObject, JSONObject?> {
         val copy = JSONObject(o.toString())
