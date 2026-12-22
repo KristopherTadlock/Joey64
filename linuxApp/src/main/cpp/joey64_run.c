@@ -39,13 +39,39 @@
 #include <dirent.h>
 
 static pid_t g_child = -1;
-/* When SIGTERM/SIGINT was forwarded: the child gets a 5 s grace to run
- * its teardown (design 03 section 9), then SIGKILL. */
+/* How long a mode may take to save and leave after a close signal, then
+ * SIGKILL (design 03 section 9). A save on a slow card takes seconds;
+ * thimsy-os kills the supervisor itself after 15 s, so stay below that. */
+#define CLOSE_GRACE_S 12
+/* When the close signal came: monotonic seconds + 1, 0 = none yet. Never
+ * reset: after it no other mode starts. */
 static volatile sig_atomic_t g_term_at = 0;
 
+static sig_atomic_t term_clock(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts); /* async-signal-safe */
+    return (sig_atomic_t)(ts.tv_sec + 1);
+}
+
 static void forward_signal(int sig) {
-    if (sig == SIGTERM || sig == SIGINT) g_term_at = (sig_atomic_t)time(NULL);
-    if (g_child > 0) kill(g_child, sig);
+    if (!g_term_at) g_term_at = term_clock(); /* a repeat does not extend the grace */
+    /* The JVM saves on SIGTERM and SIGINT; its SIGHUP would leave without saving. */
+    if (g_child > 0) kill(g_child, sig == SIGHUP ? SIGTERM : sig);
+}
+
+/* The supervisor's exit code once a close signal came: 0 when the mode left
+ * by itself or by that signal (the JVM without a handler exits 128 + n),
+ * else what cut it short, so a lost save never looks like a clean end. */
+static int closed_exit(int code, int signalled) {
+    if (signalled) return signalled == SIGTERM || signalled == SIGINT ? 0 : 128 + signalled;
+    switch (code) {
+        case 0: case 10: case 11: case 12:
+        case 128 + SIGTERM: case 128 + SIGINT: return 0;
+        case 2: return 2;
+        case 13: return 3;
+        case 14: return 5;
+        default: return 70;
+    }
 }
 
 /* The child's last stderr lines, for last-crash.txt. The supervisor
@@ -819,13 +845,25 @@ int main(int argc, char **argv) {
          * unchanged, last 50 lines kept for last-crash.txt. */
         int err_pipe[2];
         if (pipe(err_pipe) != 0) { err_pipe[0] = err_pipe[1] = -1; }
-        g_term_at = 0;
+        /* A close signal from here to g_child being set waits, so it is
+         * neither lost between two modes nor left unforwarded. */
+        sigset_t closing, before;
+        sigemptyset(&closing);
+        sigaddset(&closing, SIGTERM);
+        sigaddset(&closing, SIGINT);
+        sigaddset(&closing, SIGHUP);
+        sigprocmask(SIG_BLOCK, &closing, &before);
+        if (g_term_at) return 0; /* closed between two modes: start no other */
         pid_t pid = fork();
         if (pid < 0) {
             fprintf(stderr, "joey64: fork failed: %s\n", strerror(errno));
             return 70;
         }
         if (pid == 0) {
+            signal(SIGTERM, SIG_DFL);
+            signal(SIGINT, SIG_DFL);
+            signal(SIGHUP, SIG_DFL);
+            sigprocmask(SIG_SETMASK, &before, NULL);
             if (err_pipe[1] >= 0) {
                 dup2(err_pipe[1], STDERR_FILENO);
                 close(err_pipe[0]);
@@ -836,6 +874,7 @@ int main(int argc, char **argv) {
             _exit(127);
         }
         g_child = pid;
+        sigprocmask(SIG_SETMASK, &before, NULL);
         if (err_pipe[1] >= 0) close(err_pipe[1]);
         int status = 0, reaped = 0, killed = 0;
         char line[512];
@@ -874,9 +913,9 @@ int main(int argc, char **argv) {
                 struct timespec ts = {0, 50 * 1000 * 1000};
                 nanosleep(&ts, NULL);
             }
-            /* 5 s grace after a forwarded SIGTERM/SIGINT, then SIGKILL. */
-            if (g_term_at && !killed && time(NULL) - g_term_at >= 5) {
-                fprintf(stderr, "joey64: %s mode did not exit within 5 s of the signal; killing it\n", mode);
+            if (g_term_at && !killed && term_clock() - g_term_at >= CLOSE_GRACE_S) {
+                fprintf(stderr, "joey64: %s mode did not exit within %d s of the signal; "
+                                "killing it (its last save may be lost)\n", mode, CLOSE_GRACE_S);
                 kill(pid, SIGKILL);
                 killed = 1;
             }
@@ -892,9 +931,8 @@ int main(int argc, char **argv) {
         int code = WIFEXITED(status) ? WEXITSTATUS(status) : 1;
         append_exit(run, home_arg, pid, code, signalled);
         t0 = monotonic_ns();
-        /* A forwarded SIGTERM/SIGINT that killed the child (or the grace
-         * SIGKILL after it) is a shutdown, not a crash to relaunch from. */
-        if (g_term_at && signalled) return 0;
+        /* After a close signal the end is a shutdown, not a crash to relaunch from. */
+        if (g_term_at) return closed_exit(code, signalled);
         if (!signalled) {
             if (code == 0) return 0;
             if (code == 2) return 2;

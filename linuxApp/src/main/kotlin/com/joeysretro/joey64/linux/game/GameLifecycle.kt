@@ -12,7 +12,7 @@ import java.util.concurrent.Future
  *
  * SIGTERM/SIGINT mirror Android background-then-kill: Pausing, Backgrounded
  * (recovery state and save RAM written, no quit save), then teardown and
- * exit 0 inside the supervisor's 5-second grace.
+ * exit 0 inside the supervisor's close grace (12 s).
  */
 class GameLifecycle(
     private val hooks: Hooks,

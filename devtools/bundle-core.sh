@@ -40,6 +40,7 @@ if [ "$TARGET" = "android-arm64" ] || [ "$TARGET" = "android" ]; then
     rm -f "$(dirname "$DST")/libmupen64plus_next_libretro_android.so" # upstream's file name, used before the Joey64 rename
 fi
 dirty=$(git -C "$CORE" status --short --untracked-files=no 2>/dev/null | awk '{print $2}' | tr '\n' ' ')
+new=$(mktemp)
 {
   echo "$HEADER"
   echo "repo: ${CORE_REPO:-JoeysRetroHandhelds/joey64-core}"
@@ -55,5 +56,12 @@ dirty=$(git -C "$CORE" status --short --untracked-files=no 2>/dev/null | awk '{p
       esac
   fi
   echo "md5: $(md5sum "$DST" | cut -d' ' -f1)"
-} > "$RECORD"
+} > "$new"
+# A rebuild that gave the recorded bytes leaves the committed record as it is.
+if [ -f "$RECORD" ] && [ "$(grep -v '^built:' "$RECORD")" = "$(grep -v '^built:' "$new")" ]; then
+    echo "same core as recorded"
+else
+    cp "$new" "$RECORD"
+fi
+rm -f "$new"
 cat "$RECORD"

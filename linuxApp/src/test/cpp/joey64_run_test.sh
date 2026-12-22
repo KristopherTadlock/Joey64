@@ -50,6 +50,19 @@ case "$*" in *--mode=game*)
 esac
 if [ "$code" = "sig" ]; then kill -TERM $$; fi
 if [ "$code" = "sleep" ]; then sleep 30 >/dev/null 2>&1; exit 0; fi
+# on-term:N exits N on SIGTERM; on-term:save takes 7 s to write its save first;
+# on-term:never ignores it.
+case "$code" in on-term:*)
+    case "${code#on-term:}" in
+        save) trap 'sleep 7; echo saved > "$JOEY64_TEST_LOG.save"; exit 0' TERM ;;
+        never) trap '' TERM ;;
+        *) trap "exit ${code#on-term:}" TERM ;;
+    esac
+    echo ready > "$JOEY64_TEST_LOG.ready"
+    i=0
+    while [ $i -lt 30 ]; do sleep 1 > /dev/null 2>&1 & wait $! || true; i=$((i + 1)); done
+    exit 0 ;;
+esac
 exit "$code"
 EOF
 chmod +x "$WORK/fake-java"
@@ -217,6 +230,46 @@ printf '7\n' > "$WORK/seq"
 set +e; run_supervisor "$WORK/Game One.z64" 2>/dev/null; code=$?; set -e
 [ "$code" = "70" ] || fail "frontend crash should exit 70, got $code"
 echo "ok: frontend start + exit codes 0/3/5/70"
+
+# 7b. Closing: what the supervisor returns after a forwarded signal, and how
+# long it waits. close_run SIGNAL SEQUENCE [ARGS]: sets $code and $took (s).
+close_run() {
+    sig=$1; printf "$2" > "$WORK/seq"; shift 2
+    : > "$WORK/log"; rm -f "$WORK/log.ready" "$WORK/log.save"
+    env JOEY64_JAVA="$WORK/fake-java" XDG_CACHE_HOME="$WORK/cache" \
+        XDG_CONFIG_HOME="$WORK/config" JOEY64_TEST_LOG="$WORK/log" \
+        JOEY64_TEST_SEQ="$WORK/seq" JOEY64_MEMINFO="$WORK/meminfo" \
+        "$WORK/bin/joey64" "$@" 2> "$WORK/close.err" &
+    pid=$!
+    tries=0
+    while [ ! -e "$WORK/log.ready" ]; do
+        tries=$((tries + 1)); [ $tries -le 200 ] || fail "the mode to close never started"
+        sleep 0.1
+    done
+    from=$(date +%s)
+    kill -"$sig" $pid
+    set +e; wait $pid; code=$?; set -e
+    took=$(($(date +%s) - from))
+}
+close_run TERM 'on-term:save\n' "$WORK/Game One.z64"
+[ -s "$WORK/log.save" ] || fail "a save that takes 7 s was cut short"
+[ "$code" = "0" ] || fail "a save inside the grace should exit 0, got $code"
+close_run TERM 'on-term:never\n' "$WORK/Game One.z64"
+[ "$code" = "137" ] || fail "a killed game should exit 137, got $code"
+[ "$took" -ge 11 ] && [ "$took" -lt 15 ] || fail "killed after $took s, want about 12"
+grep -q 'did not exit within 12 s' "$WORK/close.err" || fail "the kill was not reported"
+close_run TERM 'on-term:7\n' "$WORK/Game One.z64"
+[ "$code" = "70" ] || fail "a crash while closing should exit 70, got $code"
+# The JVM's own default for the signal, and a mode switch asked for at that
+# moment: neither starts anything else.
+for answer in 143 10; do
+    close_run TERM "on-term:$answer\n0\n"
+    [ "$code" = "0" ] || fail "closing the library (exit $answer) should exit 0, got $code"
+    [ "$(wc -l < "$WORK/log")" = "1" ] || fail "a mode was started after SIGTERM (exit $answer)"
+done
+close_run HUP 'on-term:save\n' "$WORK/Game One.z64"
+[ -s "$WORK/log.save" ] && [ "$code" = "0" ] || fail "SIGHUP should save and exit 0, got $code"
+echo "ok: closing waits for a slow save, kills at 12 s, tells the caller"
 
 # 8. linux.json tier override and stale CDS cleanup.
 mkdir -p "$WORK/config/joey64" "$WORK/cache/joey64"
