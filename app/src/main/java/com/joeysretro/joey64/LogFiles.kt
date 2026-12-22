@@ -1,4 +1,5 @@
 package com.joeysretro.joey64
+import com.joeysretro.joey64.reports.keepJavaCrash
 
 import com.joeysretro.joey64.platform.kv
 
@@ -6,8 +7,6 @@ import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
-import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
 import android.os.Process
@@ -59,21 +58,12 @@ object LogFiles {
         if (started) { logIntent(intent); return }
         started = true
         val dir = dir(ctx)
-        session = "${stamp.format(Date())}-${Process.myPid()}"
-        prune(dir)
-        NativeBridge.openLog(File(dir, "$session-app.log").absolutePath)
+        session = com.joeysretro.joey64.platform.LogSessions.sessionName(Date(), Process.myPid().toLong())
+        com.joeysretro.joey64.platform.LogSessions.open(dir, session)
         captureLogcat(File(dir, "$session-system.log"))
         catchUncaught(ctx.applicationContext)
         header(ctx, intent)
         previousExits(ctx, dir)
-    }
-
-    /** Sessions sorted oldest first; keeps the newest KEEP - 1 plus the one starting now. */
-    private fun prune(dir: File) {
-        val sessions = dir.listFiles().orEmpty().filter { it.isFile }.groupBy { it.name.split('-').take(3).joinToString("-") }
-            .toSortedMap()
-        val drop = sessions.size - (KEEP - 1)
-        if (drop > 0) sessions.values.take(drop).flatten().forEach { it.delete() }
     }
 
     /**
@@ -121,12 +111,9 @@ object LogFiles {
         JLog.i(TAG, "memory: ${mem.totalMem shr 20} MB total, ${mem.availMem shr 20} MB free, low ${mem.lowMemory}, app limit ${am.memoryClass}/${am.largeMemoryClass} MB")
         val storage = ctx.filesDir.usableSpace shr 20
         JLog.i(TAG, "storage: $storage MB free for app data")
-        val bat = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        if (bat != null) {
-            val level = bat.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) * 100 / maxOf(1, bat.getIntExtra(BatteryManager.EXTRA_SCALE, 100))
-            val plugged = bat.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
-            JLog.i(TAG, "battery: $level%, ${if (plugged) "charging" else "on battery"}, ${bat.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10.0} C")
-        }
+        // Item 13: the battery line is built from the shared Battery model.
+        com.joeysretro.joey64.platform.AndroidPowerInfo(ctx).battery()?.logLine()
+            ?.let { JLog.i(TAG, it) }
         val pm = ctx.getSystemService(PowerManager::class.java)
         JLog.i(TAG, "power: thermal status ${pm.currentThermalStatus}, power save ${pm.isPowerSaveMode}, sustained mode supported ${pm.isSustainedPerformanceModeSupported}")
         @Suppress("DEPRECATION") val display = (ctx.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay

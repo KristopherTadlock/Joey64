@@ -1,12 +1,13 @@
 #include "libra.h"
+#include "libra_egl.h"
 #include "joeylog.h"
 #include "host_events.h"
+#include "host_window.h"
 #include <EGL/egl.h>
 #include <chrono>
 #include <dlfcn.h>
 #include <cstdlib>
 #include <cstring>
-#include <android/log.h>
 
 #define LIBRA_RUNTIME_VULKAN
 #define LIBRA_RUNTIME_OPENGL
@@ -28,6 +29,7 @@ struct Api {
 };
 
 std::mutex g_apiMutex;
+std::string g_libraryPath; // Libra::setLibraryPath, before the first api()
 
 Api* api() {
     static Api a;
@@ -35,8 +37,12 @@ Api* api() {
     std::lock_guard<std::mutex> lk(g_apiMutex);
     if (state == 0) {
         state = -1;
-        // Next to the app's own libraries (jniLibs); it needs libc++_shared.so beside it.
-        void* lib = dlopen("liblibrashader_capi.so", RTLD_NOW | RTLD_LOCAL);
+        // The name to open comes from init (item 11 section 7): Android leaves
+        // JOEY64_LIBRASHADER unset and the bare name finds it next to the app's
+        // own libraries (jniLibs; it needs libc++_shared.so beside it); Linux's
+        // shell sets the full path in the library folder, so no LD_LIBRARY_PATH.
+        const char* path = g_libraryPath.empty() ? getenv("JOEY64_LIBRASHADER") : g_libraryPath.c_str();
+        void* lib = dlopen(path && *path ? path : "liblibrashader_capi.so", RTLD_NOW | RTLD_LOCAL);
         if (!lib) { LOGE("librashader: can't load: %s", dlerror()); return nullptr; }
         bool ok = true;
 #define LOAD(f) a.f = reinterpret_cast<PFN_##f>(dlsym(lib, #f)); if (!a.f) { LOGE("librashader: no %s", #f); ok = false; }
@@ -130,6 +136,11 @@ std::string Libra::status() {
 }
 
 bool Libra::available() { return api() != nullptr; }
+
+void Libra::setLibraryPath(const char* path) {
+    std::lock_guard<std::mutex> lk(g_apiMutex);
+    if (path && *path) g_libraryPath = path;
+}
 
 bool Libra::params(const char* path, std::vector<ParamInfo>& out, std::string& err) {
     libra_shader_preset_t preset = nullptr;
@@ -418,17 +429,7 @@ void LibraGl::destroy() {
 // ---- Settings' previews: an offscreen GLES context of their own ------------
 
 namespace {
-struct Preview {
-    EGLDisplay d = EGL_NO_DISPLAY;
-    EGLContext c = EGL_NO_CONTEXT;
-    EGLSurface s = EGL_NO_SURFACE;
-    libra_gl_filter_chain_t chain = nullptr;
-    std::string path;
-    std::vector<std::pair<std::string, float>> applied;
-    GLuint inTex = 0, outTex = 0, outFbo = 0;
-    int inW = 0, inH = 0, outW = 0, outH = 0;
-    size_t frames = 0;
-};
+using Preview = LibraEgl::Preview;
 std::mutex g_prevMutex;
 Preview g_prev;
 
@@ -446,45 +447,16 @@ void prevDestroy(bool current) {
     Preview& p = g_prev;
     if (current) prevFreeGl();
     else { p.chain = nullptr; p.path.clear(); p.applied.clear(); p.inTex = p.outTex = p.outFbo = 0; p.inW = p.inH = p.outW = p.outH = 0; }
-    if (p.d != EGL_NO_DISPLAY) {
-        eglMakeCurrent(p.d, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
-        if (p.s != EGL_NO_SURFACE) eglDestroySurface(p.d, p.s);
-        if (p.c != EGL_NO_CONTEXT) eglDestroyContext(p.d, p.c);
-    }
-    // The display isn't terminated: the game's own GLES context may share it.
-    p.d = EGL_NO_DISPLAY; p.c = EGL_NO_CONTEXT; p.s = EGL_NO_SURFACE;
+    LibraEgl::destroyEgl(p);
 }
 
-bool prevMakeCurrent(std::string& err) {
-    Preview& p = g_prev;
-    for (int attempt = 0; attempt < 2; ++attempt) {
-        if (p.c == EGL_NO_CONTEXT) {
-            p.d = eglGetDisplay(EGL_DEFAULT_DISPLAY);
-            if (p.d == EGL_NO_DISPLAY || !eglInitialize(p.d, nullptr, nullptr)) { err = "no EGL display"; return false; }
-            const EGLint cfgAttr[] = {EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT, EGL_SURFACE_TYPE, EGL_PBUFFER_BIT,
-                                      EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8, EGL_NONE};
-            EGLConfig cfg; EGLint n = 0;
-            if (!eglChooseConfig(p.d, cfgAttr, &cfg, 1, &n) || n < 1) { err = "no EGL config"; return false; }
-            const EGLint ctxAttr[] = {EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE};
-            p.c = eglCreateContext(p.d, cfg, EGL_NO_CONTEXT, ctxAttr);
-            const EGLint pbAttr[] = {EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE};
-            p.s = eglCreatePbufferSurface(p.d, cfg, pbAttr);
-            if (p.c == EGL_NO_CONTEXT || p.s == EGL_NO_SURFACE) { err = "no EGL context"; prevDestroy(false); return false; }
-        }
-        if (eglMakeCurrent(p.d, p.s, p.s, p.c)) return true;
-        // The display was terminated under it (a GLES game ended): start again.
-        prevDestroy(false);
-    }
-    err = "can't use the EGL context";
-    return false;
-}
 } // namespace
 
 bool Libra::preview(const char* path, const std::vector<std::pair<std::string, float>>& params, const uint8_t* rgba, int w, int h,
                     int outW, int outH, std::vector<uint8_t>& out, std::string& err) {
     std::lock_guard<std::mutex> lk(g_prevMutex);
     if (!api()) { err = "librashader isn't in this build"; return false; }
-    if (!prevMakeCurrent(err)) return false;
+    if (!LibraEgl::makeCurrent(g_prev, err)) return false;
     Preview& p = g_prev;
     // Same preset with settings only added or changed: onto the chain; else a new chain.
     bool keep = p.chain && p.path == path;

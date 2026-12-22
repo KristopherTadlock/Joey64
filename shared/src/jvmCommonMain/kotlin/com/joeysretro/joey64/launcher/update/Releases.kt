@@ -12,7 +12,11 @@ import org.json.JSONObject
  * as GitHub pre-releases.
  */
 object Releases {
-    private val ASSET = Regex("""Joey64-v?(\d+(?:\.\d+)*)\.apk""", RegexOption.IGNORE_CASE)
+    /** Android's asset: the signed APK. */
+    val APK_ASSET = Regex("""Joey64-v?(\d+(?:\.\d+)*)\.apk""", RegexOption.IGNORE_CASE)
+    /** Linux's asset (item 12 section 8): the aarch64 tarball, either compression. */
+    val LINUX_ASSET = Regex("""joey64-v?(\d+(?:\.\d+)*)-linux-aarch64\.tar\.(?:zst|gz)""", RegexOption.IGNORE_CASE)
+    private val ASSET get() = APK_ASSET
     /** An asset's `digest` (GitHub since 2025; older uploads have none). */
     private val DIGEST = Regex("sha256:([0-9a-fA-F]{64})")
 
@@ -31,15 +35,15 @@ object Releases {
     fun isTesting(version: String) = version.split('.').size >= 4
 
     /** The APK in one release object, or null when it has none. */
-    fun parse(release: JSONObject): Release? = parse(release, allowTesting = true)
+    fun parse(release: JSONObject, asset: Regex = APK_ASSET): Release? = parse(release, allowTesting = true, asset = asset)
 
-    private fun parse(release: JSONObject, allowTesting: Boolean): Release? {
+    private fun parse(release: JSONObject, allowTesting: Boolean, asset: Regex = APK_ASSET): Release? {
         if (!allowTesting && release.optBoolean("prerelease")) return null
         if (release.optBoolean("draft")) return null
         val assets = release.optJSONArray("assets") ?: return null
         for (i in 0 until assets.length()) {
             val a = assets.optJSONObject(i) ?: continue
-            val v = ASSET.matchEntire(a.optString("name"))?.groupValues?.get(1) ?: continue
+            val v = asset.matchEntire(a.optString("name"))?.groupValues?.get(1) ?: continue
             // A public release can also carry a testing APK. Keep looking for the public asset.
             if (!allowTesting && isTesting(v)) continue
             val url = a.optString("browser_download_url").ifEmpty { continue }
@@ -54,10 +58,10 @@ object Releases {
      * [json] is `releases/latest` (one object) for public builds, or `releases?per_page=20` (a list)
      * with testing builds on, where the newest of them counts, pre-release or not.
      */
-    fun newer(json: String, installed: String, testing: Boolean): Release? {
-        val newest = if (!testing) parse(JSONObject(json), allowTesting = false) else {
+    fun newer(json: String, installed: String, testing: Boolean, asset: Regex = APK_ASSET): Release? {
+        val newest = if (!testing) parse(JSONObject(json), allowTesting = false, asset = asset) else {
             val all = JSONArray(json)
-            (0 until all.length()).mapNotNull { all.optJSONObject(it)?.let(::parse) }
+            (0 until all.length()).mapNotNull { all.optJSONObject(it)?.let { o -> parse(o, asset) } }
                 .maxWithOrNull { a, b -> compare(a.version, b.version) }
         } ?: return null
         return newest.takeIf { compare(it.version, installed) > 0 }

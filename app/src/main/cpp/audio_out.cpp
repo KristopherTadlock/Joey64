@@ -1,8 +1,8 @@
 #include "joeylog.h"
 #include "audio_out.h"
+#include "play_effect.h"
 #include "hitch_monitor.h"
 #include "display_opts.h"
-#include <android/log.h>
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
@@ -22,6 +22,111 @@ int64_t nowNs() {
 }
 }
 
+#if defined(__ANDROID__)
+#include <aaudio/AAudio.h>
+namespace {
+// The AAudio backend: builder, error callback, plain/exclusive modes, buffer growth and the
+// pause-then-stop close (endStream's logic) stay here; everything else is AudioOut's.
+class AAudioBackend : public AudioBackend {
+public:
+    explicit AAudioBackend(AudioOut& out) : out_(out) {}
+    bool open(bool plain, Opened& opened) override {
+        AAudioStreamBuilder* b = nullptr;
+        AAudio_createStreamBuilder(&b);
+        // No sample rate set: AAudio picks the device's native rate.
+        AAudioStreamBuilder_setChannelCount(b, 2);
+        AAudioStreamBuilder_setFormat(b, AAUDIO_FORMAT_PCM_FLOAT);
+        AAudioStreamBuilder_setPerformanceMode(b, plain ? AAUDIO_PERFORMANCE_MODE_NONE : AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
+        // A game's sound, matching the audio focus MainActivity takes (Settings > Audio, Play alongside other apps).
+        const char* usage = getenv("N64_AUDIO_USAGE");
+        if (!usage || *usage != '0') {
+            AAudioStreamBuilder_setUsage(b, AAUDIO_USAGE_GAME);
+            AAudioStreamBuilder_setContentType(b, AAUDIO_CONTENT_TYPE_SONIFICATION);
+        }
+        // Exclusive = AAudio's MMAP path where the device allows it, else AAudio falls back to shared (Flip).
+        // Device latency: Duo 14-16 -> 10 ms, Odin 3 14 -> 9 ms. N64_AUDIO_EXCLUSIVE=0 turns it off.
+        const char* excl = getenv("N64_AUDIO_EXCLUSIVE");
+        if ((!excl || *excl != '0') && !plain) AAudioStreamBuilder_setSharingMode(b, AAUDIO_SHARING_MODE_EXCLUSIVE);
+        AAudioStreamBuilder_setDataCallback(b, reinterpret_cast<AAudioStream_dataCallback>(&AudioOut::cb), &out_);
+        AAudioStreamBuilder_setErrorCallback(b, reinterpret_cast<AAudioStream_errorCallback>(&AudioOut::onError), &out_);
+        aaudio_result_t res = AAudioStreamBuilder_openStream(b, &stream_);
+        AAudioStreamBuilder_delete(b);
+        if (res != AAUDIO_OK) { LOGE("AAudio open failed: %d", res); stream_ = nullptr; return false; }
+        opened.rate = AAudioStream_getSampleRate(stream_);
+        opened.burstFrames = AAudioStream_getFramesPerBurst(stream_);
+        // AAudio defaults the buffer to its whole capacity (8 bursts on the Flip and the Portal: 43 and
+        // 32 ms of extra latency). Start at 2 bursts; takeStats adds a burst per xrun.
+        AAudioStream_setBufferSizeInFrames(stream_, 2 * opened.burstFrames);
+        char buf[160];
+        snprintf(buf, sizeof buf, "perf mode %d, sharing %d, burst %d, buffer %d of %d",
+                 AAudioStream_getPerformanceMode(stream_), AAudioStream_getSharingMode(stream_), opened.burstFrames,
+                 AAudioStream_getBufferSizeInFrames(stream_), AAudioStream_getBufferCapacityInFrames(stream_));
+        opened.describe = buf;
+        return true;
+    }
+    void start() override { if (stream_) AAudioStream_requestStart(stream_); }
+    void pause(bool p) override {
+        if (stream_) p ? AAudioStream_requestPause(stream_) : AAudioStream_requestStart(stream_);
+    }
+    // [pauseFirst]: a started stream that never asked for sound, or a broken one, is paused, not
+    // stopped, before it closes (reports 1268/2418: requestStop aborted in the clock model).
+    void close(bool pauseFirst) override {
+        if (!stream_) return;
+        const aaudio_stream_state_t st = AAudioStream_getState(stream_);
+        if (pauseFirst && (st == AAUDIO_STREAM_STATE_STARTING || st == AAUDIO_STREAM_STATE_STARTED)) {
+            if (AAudioStream_requestPause(stream_) == AAUDIO_OK) {
+                aaudio_stream_state_t next = AAUDIO_STREAM_STATE_UNINITIALIZED;
+                AAudioStream_waitForStateChange(stream_, AAUDIO_STREAM_STATE_PAUSING, &next, 200000000LL);
+            }
+        } else if (!pauseFirst) {
+            AAudioStream_requestStop(stream_);
+        }
+        AAudioStream_close(stream_);
+        stream_ = nullptr;
+    }
+    int xruns() override { return stream_ ? AAudioStream_getXRunCount(stream_) : -1; }
+    bool growBuffer() override {
+        if (!stream_) return false;
+        int32_t size = AAudioStream_getBufferSizeInFrames(stream_) + AAudioStream_getFramesPerBurst(stream_);
+        if (size > AAudioStream_getBufferCapacityInFrames(stream_)) return false;
+        AAudioStream_setBufferSizeInFrames(stream_, size);
+        LOGI("audio: buffer now %d frames", size);
+        return true;
+    }
+    double latencyMs() override {
+        if (!stream_) return -1;
+        int64_t pos = 0, ns = 0;
+        if (AAudioStream_getTimestamp(stream_, CLOCK_MONOTONIC, &pos, &ns) != AAUDIO_OK) return -1;
+        timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts);
+        int64_t now = ts.tv_sec * 1000000000LL + ts.tv_nsec;
+        // The frame written now plays after the ones queued ahead of it.
+        int64_t playedNow = pos + (now - ns) * out_.dstRate() / 1000000000LL;
+        return (AAudioStream_getFramesWritten(stream_) - playedNow) * 1000.0 / out_.dstRate();
+    }
+    bool lostNow() override { return false; }   // the error callback flags it
+    int stateCode() override { return stream_ ? (int)AAudioStream_getState(stream_) : -1; }
+private:
+    AudioOut& out_;
+    AAudioStream* stream_ = nullptr;
+};
+} // namespace
+std::unique_ptr<AudioBackend> makeAudioBackend(AudioOut& out) { return std::make_unique<AAudioBackend>(out); }
+int AudioOut::cb(AAudioStream*, void* user, void* data, int32_t frames) {
+    return static_cast<AudioOut*>(user)->render(static_cast<float*>(data), frames)
+               ? AAUDIO_CALLBACK_RESULT_CONTINUE : AAUDIO_CALLBACK_RESULT_STOP;
+}
+void AudioOut::onError(AAudioStream*, void* user, int error) {
+    LOGE("audio: stream error %d (%s), reopening it", error, AAudio_convertResultToText((aaudio_result_t)error));
+    // Every error, not only DISCONNECTED: after AAUDIO_ERROR_TIMEOUT (report 357) the stream played nothing again.
+    static_cast<AudioOut*>(user)->noteBackendError(error == AAUDIO_ERROR_TIMEOUT);
+}
+#endif // __ANDROID__
+
+void AudioOut::noteBackendError(bool timeout) {
+    if (timeout) timeouts_.fetch_add(1, std::memory_order_relaxed);
+    lost_ = true;
+}
+
 bool AudioOut::open(int srcRate) {
     std::lock_guard<std::mutex> lk(streamMutex_);
     // A second open (another game in this process) closes the stream it had first.
@@ -38,13 +143,6 @@ bool AudioOut::open(int srcRate) {
     return openStream();
 }
 
-void AudioOut::onError(AAudioStream*, void* user, aaudio_result_t error) {
-    LOGE("audio: stream error %d (%s), reopening it", error, AAudio_convertResultToText(error));
-    // Every error, not only DISCONNECTED: after AAUDIO_ERROR_TIMEOUT (report 357) the stream played nothing again.
-    if (error == AAUDIO_ERROR_TIMEOUT) static_cast<AudioOut*>(user)->timeouts_.fetch_add(1, std::memory_order_relaxed);
-    static_cast<AudioOut*>(user)->lost_ = true;
-}
-
 // A started stream that never asked for sound since its start or resume is paused, not stopped, before it closes: on
 // an exclusive (MMAP) stream a stop first works out when the DSP has read what was written, from a clock model that
 // never got a timestamp, and Android aborted there (report 1268, Retroid Pocket Duo, 0.2.12: SIGABRT "ubsan:
@@ -53,21 +151,15 @@ void AudioOut::onError(AAudioStream*, void* user, aaudio_result_t error) {
 // A stream being reopened ([broken]: an error callback or the stall watchdog) is closed that way too, whatever it played
 // before: report 2418 (Duo, 0.2.14, Mario Golf) aborted the same way in requestStop on a stream that had played 22
 // minutes, then stopped asking for sound and timed out, so its clock model was as stale as a silent stream's.
+// The backend's close() takes that pause-first decision; SDL just closes (joining its audio thread).
 void AudioOut::endStream(bool broken) {
-    if (!stream_) return;
-    const aaudio_stream_state_t st = AAudioStream_getState(stream_);
+    if (!backend_) return;
     const bool silent = broken || cbNs_.load(std::memory_order_relaxed) < startedNs_;
-    if (silent && (st == AAUDIO_STREAM_STATE_STARTING || st == AAUDIO_STREAM_STATE_STARTED)) {
-        if (AAudioStream_requestPause(stream_) == AAUDIO_OK) {
-            aaudio_stream_state_t next = AAUDIO_STREAM_STATE_UNINITIALIZED;
-            AAudioStream_waitForStateChange(stream_, AAUDIO_STREAM_STATE_PAUSING, &next, 200000000LL);
-        }
-        LOGI("audio: a %s stream (state %d) paused before closing, not stopped", broken ? "lost" : "silent", (int)st);
-    } else if (!broken) {
-        AAudioStream_requestStop(stream_);
-    }
-    AAudioStream_close(stream_);
-    stream_ = nullptr;
+    if (silent) LOGI("audio: a %s stream (state %d) paused before closing, not stopped", broken ? "lost" : "silent",
+                     backend_->stateCode());
+    backend_->close(silent);
+    backend_.reset();
+    PlayEffect::setGameStreamOpen(false);
 }
 
 void AudioOut::reopenIfLost() {
@@ -91,7 +183,7 @@ void AudioOut::reopenIfLost() {
     if (openStream()) {
         retryNs_ = 0;
         LOGI("audio: stream reopened");
-        if (paused_) AAudioStream_requestPause(stream_);
+        if (paused_) backend_->pause(true);
     } else {
         retryNs_ = nowNs() + 1000000000LL;
     }
@@ -99,29 +191,11 @@ void AudioOut::reopenIfLost() {
 
 bool AudioOut::openStream() {
     const int srcRate = srcRate_;
-    AAudioStreamBuilder* b = nullptr;
-    AAudio_createStreamBuilder(&b);
-    // No sample rate set: AAudio picks the device's native rate.
-    AAudioStreamBuilder_setChannelCount(b, 2);
-    AAudioStreamBuilder_setFormat(b, AAUDIO_FORMAT_PCM_FLOAT);
-    AAudioStreamBuilder_setPerformanceMode(b, plain_ ? AAUDIO_PERFORMANCE_MODE_NONE : AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
-    // A game's sound, matching the audio focus MainActivity takes (Settings › Audio, Play alongside other apps).
-    const char* usage = getenv("N64_AUDIO_USAGE");
-    if (!usage || *usage != '0') {
-        AAudioStreamBuilder_setUsage(b, AAUDIO_USAGE_GAME);
-        AAudioStreamBuilder_setContentType(b, AAUDIO_CONTENT_TYPE_SONIFICATION);
-    }
-    // Exclusive = AAudio's MMAP path where the device allows it, else AAudio falls back to shared (Flip).
-    // Device latency: Duo 14-16 -> 10 ms, Odin 3 14 -> 9 ms. N64_AUDIO_EXCLUSIVE=0 turns it off.
-    const char* excl = getenv("N64_AUDIO_EXCLUSIVE");
-    if ((!excl || *excl != '0') && !plain_) AAudioStreamBuilder_setSharingMode(b, AAUDIO_SHARING_MODE_EXCLUSIVE);
-    AAudioStreamBuilder_setDataCallback(b, &AudioOut::cb, this);
-    AAudioStreamBuilder_setErrorCallback(b, &AudioOut::onError, this);
-    aaudio_result_t res = AAudioStreamBuilder_openStream(b, &stream_);
-    AAudioStreamBuilder_delete(b);
-    if (res != AAUDIO_OK) { LOGE("AAudio open failed: %d", res); stream_ = nullptr; return false; }
-
-    int dstRate = AAudioStream_getSampleRate(stream_);
+    backend_ = makeAudioBackend(*this);
+    AudioBackend::Opened opened;
+    if (!backend_->open(plain_, opened)) { backend_.reset(); return false; }
+    PlayEffect::setGameStreamOpen(true);
+    int dstRate = opened.rate;
     dstRate_ = dstRate;
     baseStep_ = step_ = (double)srcRate / dstRate;
     drcI_ = 0; frames_ = 0;
@@ -163,7 +237,7 @@ bool AudioOut::openStream() {
     // taken while the next frame's sound arrives. Only bursts of 15 ms or more: our devices' low-latency bursts are 2-10 ms
     // and keep today's start.
     // N64_AUDIO_BURST_START=0 (dev): the old start.
-    const int burstFrames = AAudioStream_getFramesPerBurst(stream_);
+    const int burstFrames = opened.burstFrames;
     const int burstMs = dstRate > 0 ? (burstFrames * 1000 + dstRate - 1) / dstRate : 0;
     const char* bs = getenv("N64_AUDIO_BURST_START");
     const bool burstStart = !(bs && *bs == '0') && !(sm && atoi(sm) > 0) && burstMs >= 15;
@@ -207,39 +281,36 @@ bool AudioOut::openStream() {
     { const char* sm = getenv("N64_AUDIO_SMOOTH"); smoothMode_ = sm && *sm == '1' ? 1 : sm && *sm == '0' ? 0 : -1; }
     smooth_ = smoothMode_ == 1;
     if (smoothMode_ >= 0) LOGI("audio: smoothed audio wait forced %s (N64_AUDIO_SMOOTH)", smooth_ ? "on" : "off");
-    // AAudio defaults the buffer to its whole capacity (8 bursts on the Flip and the Portal: 43 and
-    // 32 ms of extra latency). Start at 2 bursts; takeStats adds a burst per xrun.
-    AAudioStream_setBufferSizeInFrames(stream_, 2 * AAudioStream_getFramesPerBurst(stream_));
     xruns_ = 0;
-    LOGI("audio: core %d Hz -> device %d Hz, perf mode %d, sharing %d, burst %d, buffer %d of %d, latency %s (target %d ms)", srcRate, dstRate,
-         AAudioStream_getPerformanceMode(stream_), AAudioStream_getSharingMode(stream_), AAudioStream_getFramesPerBurst(stream_),
-         AAudioStream_getBufferSizeInFrames(stream_), AAudioStream_getBufferCapacityInFrames(stream_),
+    LOGI("audio: core %d Hz -> device %d Hz, %s, latency %s (target %d ms)", srcRate, dstRate, opened.describe.c_str(),
          mode == 1 ? "low" : mode == 2 ? "safe" : "auto", startMs);
     {
         const char* sw = getenv("N64_AUDIO_STALL_WATCH"); stallWatch_ = !(sw && *sw == '0');
+        { const char* e = getenv("N64_AUDIO_STALL_MS"); stallNs_ = e && atoi(e) > 0 ? atoi(e) * 1000000LL : kStallNs; }
+        { const char* e = getenv("N64_AUDIO_FIRST_MS"); firstNs_ = e && atoi(e) > 0 ? atoi(e) * 1000000LL : kFirstNs; }
         const char* st = getenv("N64_AUDIO_STALL_TEST"); stallTestS_ = st ? atof(st) : 0;
         { const char* lt = getenv("N64_AUDIO_LOSE_TEST"); loseTestS_ = lt ? atof(lt) : 0; }
     }
     cbNs_.store(0, std::memory_order_relaxed);
     startedNs_ = nowNs();
-    AAudioStream_requestStart(stream_);
+    backend_->start();
     return true;
 }
 
 void AudioOut::close() {
     std::lock_guard<std::mutex> lk(streamMutex_);
     retryNs_ = 0;
-    if (!stream_) return;
+    if (!backend_) return;
     endStream();
 }
 
 void AudioOut::setPaused(bool p) {
     std::lock_guard<std::mutex> lk(streamMutex_);
     paused_ = p;
-    if (!stream_) return;
+    if (!backend_) return;
     if (!p && resumeDropOn_) resumeDrop_.store(true, std::memory_order_release);
     if (!p) startedNs_ = nowNs();
-    p ? AAudioStream_requestPause(stream_) : AAudioStream_requestStart(stream_);
+    backend_->pause(p);
 }
 
 void AudioOut::setPanelRefreshNs(uint64_t ns) {
@@ -252,19 +323,23 @@ void AudioOut::setPanelRefreshNs(uint64_t ns) {
 }
 
 void AudioOut::keepAlive() {
-    if (stallWatch_ && !watchGaveUp_ && stream_ && !paused_ && !lost_) {
+    // SDL has no error callback: a device that stopped while not paused is lost (design section 5).
+    if (backend_ && !paused_ && !lost_ && backend_->lostNow()) {
+        LOGE("audio: the output device went away, reopening it");
+        lost_ = true;
+    }
+    if (stallWatch_ && !watchGaveUp_ && backend_ && !paused_ && !lost_) {
         const int64_t now = nowNs(), cb = cbNs_.load(std::memory_order_relaxed);
         const bool started = cb >= startedNs_;   // a callback since the start or resume
         if (started) silentReopens_ = 0;
         const int64_t since = started ? cb : startedNs_;
-        if (now - since > (started ? kStallNs : kFirstNs)) {
+        if (now - since > (started ? stallNs_ : firstNs_)) {
             if (!started && ++silentReopens_ > kSilentReopens) {
                 watchGaveUp_ = true;
                 LOGE("audio: no sound asked for after %d reopens in a row; the stall watchdog is off for this play",
                      kSilentReopens);
             } else {
-                LOGE("audio: no sound asked for in %.0f ms (stream state %d%s), reopening it", (now - since) / 1e6,
-                     (int)AAudioStream_getState(stream_), started ? "" : ", never started");
+                LOGE("audio: no sound asked for in %.0f ms (stream state %d%s), reopening it", (now - since) / 1e6, backend_->stateCode(), started ? "" : ", never started");
                 lost_ = true;
             }
         }
@@ -274,7 +349,7 @@ void AudioOut::keepAlive() {
 
 void AudioOut::waitForRoom() {
     keepAlive();
-    if (!stream_) return;
+    if (!backend_) return;
     if (resumeDrop_.load(std::memory_order_acquire)) {
         // Resumed, and the callback hasn't run yet: no wait (see resumeDrop_). Half a second without a callback
         // (a stream that didn't start): back to the normal wait.
@@ -348,25 +423,14 @@ void AudioOut::waitForRoom() {
 }
 
 double AudioOut::outputLatencyMs() {
-    if (!stream_) return -1;
-    int64_t pos = 0, ns = 0;
-    if (AAudioStream_getTimestamp(stream_, CLOCK_MONOTONIC, &pos, &ns) != AAUDIO_OK) return -1;
-    timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts);
-    int64_t now = ts.tv_sec * 1000000000LL + ts.tv_nsec;
-    // The frame written now plays after the ones queued ahead of it.
-    int64_t playedNow = pos + (now - ns) * dstRate_ / 1000000000LL;
-    return (AAudioStream_getFramesWritten(stream_) - playedNow) * 1000.0 / dstRate_;
+    return backend_ ? backend_->latencyMs() : -1;
 }
 
 void AudioOut::takeStats(bool keepingUp, double& fillMs, double& targetMs, int& underruns, double emulatedSecs) {
-    if (stream_) {
-        int x = AAudioStream_getXRunCount(stream_);
+    if (backend_) {
+        int x = backend_->xruns();   // -1 where the backend has no count (SDL): no buffer growth
         if (x > xruns_) {
-            int32_t size = AAudioStream_getBufferSizeInFrames(stream_) + AAudioStream_getFramesPerBurst(stream_);
-            if (size <= AAudioStream_getBufferCapacityInFrames(stream_)) {
-                AAudioStream_setBufferSizeInFrames(stream_, size);
-                LOGI("audio: %d xruns, buffer now %d frames", x - xruns_, size);
-            }
+            if (backend_->growBuffer()) LOGI("audio: %d xruns, buffer grown a burst", x - xruns_);
             xruns_ = x;
         }
     }
@@ -449,7 +513,7 @@ void AudioOut::takeRates(double secs, double& inHz, double& outHz) {
 }
 
 void AudioOut::write(const int16_t* frames, size_t frameCount) {
-    if (!stream_) return;
+    if (!backend_) return;
     srcFrames_.fetch_add((long long)frameCount, std::memory_order_relaxed);
     srcWin_.fetch_add((long long)frameCount, std::memory_order_relaxed);
     // Linear interpolation between prev_ and each new source frame.
@@ -466,7 +530,7 @@ void AudioOut::write(const int16_t* frames, size_t frameCount) {
 }
 
 void AudioOut::writeFast(const int16_t* frames, size_t frameCount, double speed, float gain) {
-    if (!stream_ || !cap_) return;
+    if (!backend_ || !cap_) return;
     // Steer around the target: up to half again faster when the ring fills, slower when it empties.
     const size_t f = fill();
     fillSum_ += f; ++fillCount_; // the stats line's fill, as waitForRoom keeps it outside fast-forward
@@ -550,9 +614,9 @@ void AudioOut::setMix(int volumePct, bool mute, bool mono) {
     LOGI("audio: volume %d%%%s%s", volumePct, mute ? ", muted" : "", mono ? ", mono" : "");
 }
 
-aaudio_data_callback_result_t AudioOut::cb(AAudioStream*, void* user, void* data, int32_t frames) {
-    auto* self = static_cast<AudioOut*>(user);
-    auto* out = static_cast<float*>(data);
+bool AudioOut::render(float* out, int frames) {
+    AudioOut* self = this;
+    void* data = out;
     size_t samples = (size_t)frames * 2;
     self->outFrames_.fetch_add(frames, std::memory_order_relaxed);
     self->outWin_.fetch_add(frames, std::memory_order_relaxed);
@@ -562,7 +626,7 @@ aaudio_data_callback_result_t AudioOut::cb(AAudioStream*, void* user, void* data
         if (self->stallTestFrames_ > self->stallTestS_ * self->dstRate_) {
             stallTestDone_.store(true, std::memory_order_relaxed);
             memset(data, 0, samples * sizeof(float));
-            return AAUDIO_CALLBACK_RESULT_STOP;
+            return false;   // stop (the stall test)
         }
     }
     if (self->loseTestS_ > 0 && !loseTestDone_.load(std::memory_order_relaxed)) {
@@ -633,6 +697,8 @@ aaudio_data_callback_result_t AudioOut::cb(AAudioStream*, void* user, void* data
     } else if (g != 1.0f) {
         for (size_t i = 0; i < samples; ++i) out[i] *= g;
     }
+    // The unlock sound, mixed after the game samples (item 12 section 2).
+    PlayEffect::mixInto(out, frames, self->dstRate_);
     if (!self->cap_buf_.empty() && self->fed_.load(std::memory_order_relaxed)) {
         size_t n = self->capN_.load(std::memory_order_relaxed), room = self->cap_buf_.size() - n;
         if (room) {
@@ -641,5 +707,5 @@ aaudio_data_callback_result_t AudioOut::cb(AAudioStream*, void* user, void* data
             self->capN_.store(n + c, std::memory_order_release);
         }
     }
-    return AAUDIO_CALLBACK_RESULT_CONTINUE;
+    return true;
 }

@@ -1,0 +1,8 @@
+Noto Sans CJK - https://github.com/notofonts/noto-cjk
+Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+
+Joey64 for Linux bundles one Noto Sans CJK face as the font fallback for
+Chinese and Japanese text (Rubik has no CJK glyphs). It is licensed
+under the SIL Open Font License, Version 1.1, whose text ships with the
+Rubik font's notice (rubik-ofl.txt). The font is fetched by
+devtools/linux/fetch-cjk-font.sh at a pinned SHA-256.

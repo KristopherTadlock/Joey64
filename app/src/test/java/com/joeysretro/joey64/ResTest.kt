@@ -29,6 +29,16 @@ class ResTest {
 
     private fun read(path: String): String = file(path).readText()
 
+    /** Every main (shipping) source root: :app's and each :shared *Main set. */
+    private fun mainRoots(): List<File> = listOf(
+        "src/main/java",
+        "../shared/src/commonMain/kotlin",
+        "../shared/src/jvmCommonMain/kotlin",
+        "../shared/src/androidMain/kotlin",
+        "../shared/src/jvmMain/kotlin",
+        "../linuxApp/src/main/kotlin",
+    ).map { file(it) }
+
     private fun names(pattern: String, text: String): List<String> =
         Regex(pattern).findAll(text).map { it.groupValues[1] }.toList()
 
@@ -48,14 +58,19 @@ class ResTest {
             .map { it.groupValues[1] to it.groupValues[2].toInt() }.toList()
     }
 
-    /** One sorted lookup table: `hash, // name` keys and the parallel values. */
-    private fun sortedKeys(text: String, field: String): List<Pair<Int, String>> {
-        val start = Regex("val $field(?:: IntArray)? = intArrayOf\\(").find(text)
-            ?: return emptyList()
-        val body = text.substring(start.range.last + 1).substringBefore("\n    )")
-        return Regex("""(\d+), // (\w+)""").findAll(body)
-            .map { it.groupValues[1].toInt() to it.groupValues[2] }.toList()
-    }
+    /**
+     * One sorted lookup table: `hash, // name` keys and the parallel values.
+     * The strings table is chunked across private chunk objects (the
+     * 64 KB <clinit> limit; see devtools/gen-res.py), so every
+     * `val <field> = intArrayOf(...)` in the file contributes, in file
+     * order, which is the table's hash order.
+     */
+    private fun sortedKeys(text: String, field: String): List<Pair<Int, String>> =
+        Regex("val $field(?:: IntArray)? = intArrayOf\\(").findAll(text).flatMap { start ->
+            val body = text.substring(start.range.last + 1).substringBefore("\n    )")
+            Regex("""(\d+), // (\w+)""").findAll(body)
+                .map { it.groupValues[1].toInt() to it.groupValues[2] }
+        }.toList()
 
     private fun folderNames(dir: String): List<String> {
         val folder = listOf(File("src/main/res/$dir"), File("app/src/main/res/$dir"))
@@ -136,7 +151,10 @@ class ResTest {
      */
     @Test fun noDeadResources() {
         val xml = read("src/main/res/values/strings.xml")
-        val roots = listOf("src/main/java", "../shared/src").map { file(it) }
+        // Main source sets only: a reference from a test (jvmTest,
+        // androidUnitTest, app/src/test) must not keep a dead resource
+        // alive, and neither must the debug source set.
+        val roots = mainRoots()
         val sources = roots.flatMap { it.walkTopDown() }
             .filter { it.isFile && it.extension == "kt" && it.name != "Res.kt" && it.name != "ResJvm.kt" }
             .joinToString("\n") { it.readText() }
@@ -164,7 +182,7 @@ class ResTest {
      * getString/setSmallIcon fed a shared id) without anyone noticing.
      */
     @Test fun noAndroidIdSinksOutsideActuals() {
-        val roots = listOf("src/main/java", "../shared/src").map { file(it) }
+        val roots = mainRoots()
         val allowed = setOf("ResTextAndroid.kt", "ResTextJvm.kt", "Res.kt", "Words.kt")
         val sinks = Regex(
             """\bstringResource\(|\bpluralStringResource\(|\bpainterResource\(|""" +

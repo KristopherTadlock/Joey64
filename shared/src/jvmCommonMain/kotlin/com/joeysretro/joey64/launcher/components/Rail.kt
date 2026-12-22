@@ -77,12 +77,12 @@ class BarFocus {
  */
 @Composable
 fun LauncherRail(selected: RailPlace, focus: BarFocus, modifier: Modifier = Modifier, enabled: Boolean = true,
-                 showAchievements: Boolean = false, bottom: Boolean = false,
+                 showAchievements: Boolean = false, bottom: Boolean = false, hidden: Set<RailPlace> = emptySet(),
                  onFocused: (Boolean) -> Unit = {}, onPlaceFocused: (RailPlace) -> Unit = {}, onSelect: (RailPlace) -> Unit = {}) {
     val c = JoeyTheme.colors
     val requesters = focus.requesters
     // Search isn't a place on the bar (2026-11-12): it's the Library's Search chip, and Y.
-    val places = RailPlace.entries.filter { (it != RailPlace.Achievements || showAchievements) && it != RailPlace.Search }
+    val places = RailPlace.entries.filter { (it != RailPlace.Achievements || showAchievements) && it != RailPlace.Search && it !in hidden }
     val group = Modifier
         .onFocusChanged { onFocused(it.hasFocus) }
         .focusProperties { onEnter = { requesters.getValue(if (selected in places) selected else places.first()).requestFocus() } }

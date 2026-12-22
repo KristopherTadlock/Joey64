@@ -1,0 +1,223 @@
+#!/bin/sh
+# Supervisor test (design 03 Testing/Host): tier from a fake /proc/meminfo,
+# second instance refused (exit 4, pid named), exit codes 0/10/11/12, a
+# game crash writing result.json and returning to the launcher, a
+# frontend game's crash exiting, and three launcher crashes in 60 s
+# stopping with last-crash.txt.
+# Usage: joey64_run_test.sh <path-to-joey64-binary>
+set -eu
+BIN="$1"
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+mkdir -p "$WORK/bin" "$WORK/lib/native/stubs" "$WORK/cache"
+cp "$BIN" "$WORK/bin/joey64"
+# Real shell library if present (the supervisor LD_PRELOADs it).
+if [ -f "$(dirname "$BIN")/libjoey64shell.so" ]; then
+    cp "$(dirname "$BIN")/libjoey64shell.so" "$WORK/lib/native/"
+else
+    touch "$WORK/lib/native/libjoey64shell.so"
+fi
+cat > "$WORK/joey64.jvmopts" <<'EOF'
+[common]
+-Dcommon=1
+[constrained]
+-Xmx128m
+[standard]
+-Xmx256m
+[roomy]
+-Xmx384m
+EOF
+
+# Fake java: logs its arguments, then exits with the next code from the
+# sequence file (or kills itself with SIGTERM when the code is "sig").
+cat > "$WORK/fake-java" <<'EOF'
+#!/bin/sh
+echo "$@" >> "$JOEY64_TEST_LOG"
+code=$(head -n 1 "$JOEY64_TEST_SEQ")
+tail -n +2 "$JOEY64_TEST_SEQ" > "$JOEY64_TEST_SEQ.tmp"
+mv "$JOEY64_TEST_SEQ.tmp" "$JOEY64_TEST_SEQ"
+echo "fake-java stderr line" >&2
+# In game mode, report progress as game mode does each second.
+case "$*" in *--mode=game*)
+    if [ -n "${JOEY64_TEST_PROGRESS:-}" ]; then
+        mkdir -p "$XDG_CACHE_HOME/joey64/run"
+        printf '%s\n' "$JOEY64_TEST_PROGRESS" > "$XDG_CACHE_HOME/joey64/run/progress"
+    fi ;;
+esac
+if [ "$code" = "sig" ]; then kill -TERM $$; fi
+if [ "$code" = "sleep" ]; then sleep 30 >/dev/null 2>&1; exit 0; fi
+exit "$code"
+EOF
+chmod +x "$WORK/fake-java"
+
+run_supervisor() {
+    JOEY64_JAVA="$WORK/fake-java" \
+    XDG_CACHE_HOME="$WORK/cache" \
+    XDG_CONFIG_HOME="$WORK/config" \
+    JOEY64_TEST_LOG="$WORK/log" \
+    JOEY64_TEST_SEQ="$WORK/seq" \
+    JOEY64_MEMINFO="$WORK/meminfo" \
+        "$WORK/bin/joey64" "$@"
+}
+
+fail() { echo "FAIL: $1" >&2; cat "$WORK/log" 2>/dev/null >&2; exit 1; }
+
+# 1. Tier: 1 GB -> constrained flags; exit 10 -> game, 11 -> launcher, 0 -> leave.
+printf 'MemTotal:        1048576 kB\n' > "$WORK/meminfo"
+printf '10\n11\n0\n' > "$WORK/seq"
+: > "$WORK/log"
+run_supervisor || fail "round trip should exit 0"
+grep -q -- '-Xmx128m' "$WORK/log" || fail "constrained tier flags not passed"
+grep -q -- '--mode=launcher' "$WORK/log" || fail "launcher mode not started"
+grep -q -- '--mode=game' "$WORK/log" || fail "game mode not started after exit 10"
+[ "$(grep -c -- '--mode=launcher' "$WORK/log")" = "2" ] || fail "launcher not restarted after exit 11"
+echo "ok: tier + 10/11/0 round trip"
+
+# 2. Tier: 8 GB -> roomy.
+printf 'MemTotal:        8388608 kB\n' > "$WORK/meminfo"
+printf '0\n' > "$WORK/seq"
+: > "$WORK/log"
+run_supervisor || fail "roomy run should exit 0"
+grep -q -- '-Xmx384m' "$WORK/log" || fail "roomy tier flags not passed"
+echo "ok: roomy tier"
+
+# 3. Exit 12 restarts game mode; 11 returns to the library.
+printf '10\n12\n11\n0\n' > "$WORK/seq"
+: > "$WORK/log"
+run_supervisor || fail "restart round trip should exit 0"
+[ "$(grep -c -- '--mode=game' "$WORK/log")" = "2" ] || fail "exit 12 should restart game mode"
+echo "ok: exit 12 restarts game mode"
+
+# 4. A game crash writes result.json (framesDrawn from progress) and
+#    starts the launcher, which can then leave cleanly.
+printf '10\n7\n0\n' > "$WORK/seq"
+: > "$WORK/log"
+JOEY64_TEST_PROGRESS=4242 run_supervisor || fail "game crash should return to launcher, then exit 0"
+grep -q '"ended":"crash"' "$WORK/cache/joey64/run/result.json" || fail "crash result.json missing"
+grep -q '"framesDrawn":4242' "$WORK/cache/joey64/run/result.json" || fail "crash framesDrawn not from progress"
+[ "$(grep -c -- '--mode=launcher' "$WORK/log")" = "2" ] || fail "launcher not restarted after game crash"
+echo "ok: game crash -> result.json + launcher"
+
+# 4b. A signal-killed game takes the same crash path.
+printf '10\nsig\n0\n' > "$WORK/seq"
+: > "$WORK/log"
+run_supervisor || fail "signal-killed game should return to launcher"
+grep -q '"ended":"crash"' "$WORK/cache/joey64/run/result.json" || fail "signal crash result.json missing"
+echo "ok: signal game crash -> launcher"
+
+# 4c. A frontend-started game's crash exits instead (returnTo frontend).
+mkdir -p "$WORK/cache/joey64/run"
+printf '{"v":1,"mode":"game","kind":"start","returnTo":"frontend","extras":{}}\n' \
+    > "$WORK/cache/joey64/run/next.json"
+printf '10\n7\n0\n' > "$WORK/seq"
+: > "$WORK/log"
+set +e; run_supervisor; code=$?; set -e
+[ "$code" = "70" ] || fail "frontend game crash should exit 70, got $code"
+[ "$(wc -l < "$WORK/log")" = "2" ] || fail "frontend game crash should not start the launcher"
+echo "ok: frontend game crash exits"
+
+# 4d. Three launcher crashes within 60 s stop with last-crash.txt
+#     (exit codes and the child's last stderr lines).
+printf '7\n7\n7\n0\n' > "$WORK/seq"
+: > "$WORK/log"
+set +e; run_supervisor; code=$?; set -e
+[ "$code" = "70" ] || fail "launcher crash loop should stop with 70, got $code"
+[ "$(wc -l < "$WORK/log")" = "3" ] || fail "launcher should be tried exactly 3 times"
+grep -q 'exit codes: 7 7 7' "$WORK/cache/joey64/run/last-crash.txt" || fail "last-crash.txt codes missing"
+grep -q 'fake-java stderr line' "$WORK/cache/joey64/run/last-crash.txt" || fail "last-crash.txt log lines missing"
+echo "ok: launcher crash-loop guard"
+
+# 5. Second instance refused while the lock is held.
+printf '0\n' > "$WORK/seq"
+mkdir -p "$WORK/cache/joey64/run"
+# Hold the lock from a background process.
+python3 -c "
+import fcntl, time, sys
+import os
+f = open(sys.argv[1], 'w')
+fcntl.flock(f, fcntl.LOCK_EX)
+f.write(str(os.getpid()) + '\n'); f.flush()
+print('locked', flush=True)
+time.sleep(10)
+" "$WORK/cache/joey64/run/joey64.lock" > "$WORK/lock.out" &
+LOCK_PID=$!
+sleep 1
+set +e
+run_supervisor 2> "$WORK/second.err"
+code=$?
+set -e
+kill $LOCK_PID 2>/dev/null || true
+[ "$code" = "4" ] || fail "second instance should exit 4, got $code"
+grep -q 'Joey64 is already running (pid ' "$WORK/second.err" || fail "second instance message missing"
+echo "ok: second instance refused"
+
+# SIGTERM to the supervisor: forwarded to the child; its death by that
+# signal is a shutdown (exit 0), not a crash to relaunch from.
+printf 'sleep\n' > "$WORK/seq"
+: > "$WORK/log"
+JOEY64_JAVA="$WORK/fake-java" XDG_CACHE_HOME="$WORK/cache" \
+JOEY64_TEST_LOG="$WORK/log" JOEY64_TEST_SEQ="$WORK/seq" \
+JOEY64_MEMINFO="$WORK/meminfo" "$WORK/bin/joey64" &
+SUP_PID=$!
+sleep 1
+kill -TERM $SUP_PID
+set +e
+wait $SUP_PID
+code=$?
+set -e
+[ "$code" = "0" ] || fail "SIGTERM shutdown should exit 0, got $code"
+[ "$(grep -c -- '--mode=launcher' "$WORK/log")" = "1" ] || fail "launcher relaunched after SIGTERM"
+echo "ok: SIGTERM shutdown"
+
+# 6. Public CLI (item 14): --help/--version answer without a JVM; bad
+# arguments and unreadable/wrong-type files exit 2; no game-data options.
+mkdir -p "$WORK/share/joey64"
+printf 'Joey64 for Linux, built from the KristopherTadlock fork; not an official Joey64 release\nversion: 9.9.9\ncommit: abc123\ncore: def456\n' \
+    > "$WORK/share/joey64/VERSION"
+printf '0\n' > "$WORK/seq"; : > "$WORK/log"
+run_supervisor --help > "$WORK/help.out" || fail "--help should exit 0"
+grep -q 'not an official' "$WORK/help.out" || fail "--help lacks the not-official notice"
+[ ! -s "$WORK/log" ] || fail "--help started a JVM"
+run_supervisor --version > "$WORK/version.out" || fail "--version should exit 0"
+grep -q 'version: 9.9.9' "$WORK/version.out" || fail "--version lacks the version"
+grep -q 'core: def456' "$WORK/version.out" || fail "--version lacks the core commit"
+for bad in "--state=slot:1" "--cart" "--nope" "$WORK/missing.z64" "$WORK" "$WORK/notes.txt"; do
+    touch "$WORK/notes.txt"
+    set +e; run_supervisor "$bad" 2>/dev/null; code=$?; set -e
+    [ "$code" = "2" ] || fail "argument $bad should exit 2, got $code"
+done
+echo "ok: --help/--version/bad arguments"
+
+# 7. Frontend start: straight to game mode with --frontend, quit (11)
+# returns 0 without the library; internal 13 -> 3, 14 -> 5, crash -> 70.
+printf 'rom' > "$WORK/Game One.z64"
+printf '11\n' > "$WORK/seq"; : > "$WORK/log"
+run_supervisor "$WORK/Game One.z64" || fail "frontend quit should exit 0"
+grep -q -- '--mode=game' "$WORK/log" || fail "frontend start did not enter game mode"
+grep -q -- "--frontend=$WORK/Game One.z64" "$WORK/log" || fail "--frontend path not passed"
+if grep -q -- '--mode=launcher' "$WORK/log"; then fail "frontend start opened the library"; fi
+printf '13\n' > "$WORK/seq"
+set +e; run_supervisor "$WORK/Game One.z64" 2>/dev/null; code=$?; set -e
+[ "$code" = "3" ] || fail "not-started should exit 3, got $code"
+printf '14\n' > "$WORK/seq"
+set +e; run_supervisor "$WORK/Game One.z64" 2>/dev/null; code=$?; set -e
+[ "$code" = "5" ] || fail "no-display should exit 5, got $code"
+printf '7\n' > "$WORK/seq"
+set +e; run_supervisor "$WORK/Game One.z64" 2>/dev/null; code=$?; set -e
+[ "$code" = "70" ] || fail "frontend crash should exit 70, got $code"
+echo "ok: frontend start + exit codes 0/3/5/70"
+
+# 8. linux.json tier override and stale CDS cleanup.
+mkdir -p "$WORK/config/joey64" "$WORK/cache/joey64"
+printf '{"tier":"roomy"}' > "$WORK/config/joey64/linux.json"
+printf 'MemTotal:        1048576 kB\n' > "$WORK/meminfo"
+touch "$WORK/cache/joey64/joey64-1.0.0-launcher.jsa" "$WORK/cache/joey64/joey64-9.9.9-game.jsa"
+printf '0\n' > "$WORK/seq"; : > "$WORK/log"
+run_supervisor || fail "linux.json run should exit 0"
+grep -q -- '-Xmx384m' "$WORK/log" || fail "linux.json roomy tier not used"
+[ ! -e "$WORK/cache/joey64/joey64-1.0.0-launcher.jsa" ] || fail "old-version CDS not deleted"
+[ -e "$WORK/cache/joey64/joey64-9.9.9-game.jsa" ] || fail "current-version CDS deleted"
+rm "$WORK/config/joey64/linux.json"
+echo "ok: linux.json tier + CDS cleanup"
+
+echo "joey64_run_test: all passed"

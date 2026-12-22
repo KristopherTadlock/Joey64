@@ -1,0 +1,4 @@
+dr_wav v0.14.7, dr_mp3 v0.7.5, dr_flac (mackron/dr_libs, master 2026-12-21):
+single-file WAV/MP3/FLAC decoders for the unlock sound (item 12 section 2).
+Choice of public domain or MIT-0; the licence statements are at the end of
+each header. Unmodified.

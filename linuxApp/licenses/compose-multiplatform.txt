@@ -1,0 +1,9 @@
+Kotlin, Compose Multiplatform and kotlinx - https://kotlinlang.org
+Copyright 2010-2025 JetBrains s.r.o. and Kotlin Programming Language contributors.
+Copyright The Android Open Source Project (Compose runtime and UI).
+
+Joey64's shared UI and logic are Kotlin, drawn on Linux with Compose
+Multiplatform and the kotlinx libraries (coroutines, serialization).
+They are licensed under the Apache License, Version 2.0 (apache-2.0.txt,
+after this notice). AndroidX, which the Android build uses, is not part
+of the Linux tarball.

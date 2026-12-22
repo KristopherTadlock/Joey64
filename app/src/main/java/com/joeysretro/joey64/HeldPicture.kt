@@ -2,34 +2,49 @@ package com.joeysretro.joey64
 
 import android.app.Activity
 import android.graphics.Bitmap
-import android.graphics.Color
 import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.ViewTreeObserver
 import android.view.WindowManager
-import android.widget.FrameLayout
-import android.widget.ImageView
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asImageBitmap
+import com.joeysretro.joey64.launcher.ingame.HeldPictureFrame
+import com.joeysretro.joey64.launcher.ingame.HeldPictureLayer
+import com.joeysretro.joey64.launcher.ingame.HeldRect
 
 /**
- * The picture of the state a game starts from, held on screen from the moment the ROM is found until the game's own
- * frames from that state are up (queue "Never lose progress when Android kills the app": hold the last frame over the
- * resume). Without it, carrying on after Android ended the process, or Continue, showed about a second of black
- * between Android's splash and the game (Duo, recovery state, 2026-11-13).
- *
- * The game draws straight into the activity's window (MainActivity, window.takeSurface), so views there don't draw:
- * this is its own panel window, as the pop-ups are. The picture sits where the game's will (NativeBridge.pictureRect,
- * the host's own placement with the display settings now), on black, so the game takes over without a jump.
+ * The Android host of the held picture (item 10 section 11): the shared [HeldPictureLayer] in its
+ * own panel window. The picture of the state a game starts from, held on screen from the moment the
+ * ROM is found until the game's own frames from that state are up. Without it, carrying on after
+ * Android ended the process, or Continue, showed about a second of black between Android's splash
+ * and the game. The picture sits where the game's will (NativeBridge.pictureRect, the host's own
+ * placement with the display settings now), on black, so the game takes over without a jump.
  */
 class HeldPicture(private val activity: Activity, private val picture: Bitmap,
                   /** The game's border saved with the picture (FramePicture.trimOf), cut off as the game's will be. */
                   private val trim: IntArray? = null) {
     private val handler = Handler(Looper.getMainLooper())
-    private val root = FrameLayout(activity).apply { setBackgroundColor(Color.BLACK) }
-    private val image = ImageView(activity).apply { scaleType = ImageView.ScaleType.FIT_XY; setImageBitmap(picture) }
+    private val owner = OverlayOwner()
+    private var frame by mutableStateOf(
+        HeldPictureFrame(picture.asImageBitmap(), HeldRect(0, 0, picture.width, picture.height)))
+    private var fading by mutableStateOf(false)
+    private val root = activity.overlayComposeView(owner).apply {
+        setContent {
+            val alpha by animateFloatAsState(
+                targetValue = if (fading) 0f else 1f,
+                animationSpec = tween(HeldPictureFrame.FADE_MS.toInt()),
+                label = "heldPictureFade",
+            ) { if (it == 0f) removeWindow() }
+            HeldPictureLayer(frame.copy(alpha = alpha))
+        }
+    }
     private var added = false
-    private var shownCut = listOf(0, 0, 0, 0)
     private var gone = false
     private val onDrawn = mutableListOf<() -> Unit>()
 
@@ -40,7 +55,6 @@ class HeldPicture(private val activity: Activity, private val picture: Bitmap,
     /** Adds the window. False when it can't be (no window token yet): the start goes on without it. */
     fun show(): Boolean {
         val token = activity.window.decorView.windowToken ?: return false
-        root.addView(image)
         place()
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
@@ -52,9 +66,9 @@ class HeldPicture(private val activity: Activity, private val picture: Bitmap,
             this.token = token
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             windowAnimations = 0
-            // The whole screen, as the game's surface: a new window fits inside the system bars by default, so with
-            // the bars still up from the launcher the picture sat in a smaller window and grew when the game took
-            // over (Thor 2026-11-17, Paper Mario at 2x: 1282x956 at y 60, then 1440x1080).
+            // The whole screen, as the game's surface: a new window fits inside the system bars by
+            // default, so with the bars still up from the launcher the picture sat in a smaller
+            // window and grew when the game took over.
             flags = flags or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
             if (android.os.Build.VERSION.SDK_INT >= 30) setFitInsetsTypes(0)
         }
@@ -64,7 +78,7 @@ class HeldPicture(private val activity: Activity, private val picture: Bitmap,
             override fun onDraw() {
                 if (drawn) return
                 drawn = true
-                // After this draw has gone out: the start that waits for it may block the main thread (loadGame).
+                // After this draw has gone out: the start that waits for it may block the main thread.
                 handler.post {
                     root.viewTreeObserver.takeIf { it.isAlive }?.removeOnDrawListener(this)
                     val run = onDrawn.toList(); onDrawn.clear(); run.forEach { it() }
@@ -74,7 +88,7 @@ class HeldPicture(private val activity: Activity, private val picture: Bitmap,
         return try {
             activity.windowManager.addView(root, lp)
             added = true
-            handler.postDelayed({ hide() }, MAX_MS)
+            handler.postDelayed({ hide() }, HeldPictureFrame.MAX_MS)
             JLog.i(MainActivity.TAG, "held picture: ${picture.width}x${picture.height} up")
             true
         } catch (e: Exception) {
@@ -98,26 +112,20 @@ class HeldPicture(private val activity: Activity, private val picture: Bitmap,
         val dv = activity.window.decorView
         var w = dv.width; var h = dv.height
         if (w <= 0 || h <= 0) {
-            // Not laid out yet: the whole screen, as the game's surface will be (displayMetrics leaves the bars out).
+            // Not laid out yet: the whole screen, as the game's surface will be.
             if (android.os.Build.VERSION.SDK_INT >= 30) activity.windowManager.currentWindowMetrics.bounds.let { w = it.width(); h = it.height() }
             else activity.resources.displayMetrics.let { w = it.widthPixels; h = it.heightPixels }
         }
         val r = NativeBridge.pictureRect(w, h, picture.width, picture.height, trim)
-        // The part the game shows: its border (Smash) and Crop edges off, as the presents cut them.
+        // The part the game shows: its border and Crop edges off, as the presents cut them.
         val cut = if (r.size >= 8) listOf(r[4], r[5], r[6], r[7]) else listOf(0, 0, 0, 0)
-        if (cut != shownCut) {
-            val (cl, ct, cr, cb) = cut
-            val kw = picture.width - cl - cr; val kh = picture.height - ct - cb
-            image.setImageBitmap(if (cut.all { it == 0 } || kw <= 0 || kh <= 0) picture else Bitmap.createBitmap(picture, cl, ct, kw, kh))
-            shownCut = cut
-        }
-        image.layoutParams = FrameLayout.LayoutParams(r[2], r[3]).apply { leftMargin = r[0]; topMargin = r[1] }
+        frame = frame.copy(rect = HeldRect(r[0], r[1], r[2], r[3]), cut = cut)
         JLog.i(MainActivity.TAG, "held picture: placed ${r[2]}x${r[3]} at ${r[0]},${r[1]} in ${w}x$h, cut $cut")
     }
 
     /**
-     * Takes it away once the game has drawn [frames] more frames than now (the loaded state's own pictures are then
-     * being shown), checked every 16 ms.
+     * Takes it away once the game has drawn [frames] more frames than now (the loaded state's own
+     * pictures are then being shown), checked every 16 ms.
      */
     fun hideAfterFrames(frames: Int = 2) {
         val until = NativeBridge.framesDrawn() + frames
@@ -137,19 +145,21 @@ class HeldPicture(private val activity: Activity, private val picture: Bitmap,
         handler.removeCallbacksAndMessages(null)
         activity.window.decorView.removeOnLayoutChangeListener(relayout)
         val run = onDrawn.toList(); onDrawn.clear()
-        if (!added) { run.forEach { it() }; return }
-        fun remove() {
-            try { activity.windowManager.removeViewImmediate(root) } catch (e: Exception) { }
-            added = false
-            JLog.i(MainActivity.TAG, "held picture: gone")
-        }
-        if (fade) root.animate().alpha(0f).setDuration(FADE_MS).withEndAction { remove() }.start() else remove()
+        if (!added) { run.forEach { it() }; owner.destroy(); return }
+        if (fade) fading = true else removeWindow()
         run.forEach { it() }
     }
 
+    private fun removeWindow() {
+        if (!added) return
+        try { activity.windowManager.removeViewImmediate(root) } catch (e: Exception) { }
+        added = false
+        JLog.i(MainActivity.TAG, "held picture: gone")
+        owner.destroy()
+    }
+
     companion object {
-        /** The longest it stays: a start that never gets its frames (paused, a load that hangs) isn't covered for good. */
-        const val MAX_MS = 10_000L
-        const val FADE_MS = 120L
+        const val MAX_MS = HeldPictureFrame.MAX_MS
+        const val FADE_MS = HeldPictureFrame.FADE_MS
     }
 }

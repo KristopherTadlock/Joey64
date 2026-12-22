@@ -1,7 +1,7 @@
 #pragma once
 #include <EGL/egl.h>
 #include <GLES3/gl3.h>
-#include <android/native_window.h>
+#include "host_window.h"
 #include <cstdint>
 #include <mutex>
 #include <string>
@@ -12,8 +12,10 @@
 // Each frame the FBO is blitted to the window surface (handles scaling/letterbox).
 class EglContext {
 public:
-    bool init();                              // display + context + pbuffer, no window yet
-    bool attachWindow(ANativeWindow* win);    // nullptr detaches
+    // Display + context + pbuffer, no window yet. On Linux an SDL window (item 3) owns
+    // the EGL display/context instead: pass it and init delegates to its ops.
+    bool init(HostWindow* win = nullptr);
+    bool attachWindow(HostWindow* win);    // nullptr detaches
     bool makeCurrent();
     void setSwapInterval(int interval);       // 1 = vsync, 0 = unthrottled (fast-forward)
     void ensureFbo(int w, int h);             // (re)create FBO at core's max size
@@ -25,6 +27,9 @@ public:
     bool hasWindow() const { return window_ != EGL_NO_SURFACE; }
     // GL_RENDERER and GL_VERSION as init() read them, "renderer|version"; "" before the first init.
     static std::string glInfo();
+    // Item 11 section 2 (Linux only; Android never calls it and gets ""):
+    // "renderer|version|extensions" from a throwaway surfaceless context.
+    static std::string probeGl();
 
 private:
     static std::mutex& glInfoLock();
@@ -37,6 +42,28 @@ private:
     GLuint fbo_ = 0, color_ = 0, depth_ = 0;
     int fboW_ = 0, fboH_ = 0;
     int swapInterval_ = 1;
+    // Item 3: the attached window (not owned; the host holds the reference), its panel
+    // rotation, and whether SDL owns the context (ops eglInit). finalTarget_ is where
+    // the picture passes draw: framebuffer 0, or the turn FBO when the panel is rotated
+    // (the UI layer composites there, then one rotated quad turns it to the window).
+    HostWindow* win_ = nullptr;
+    int rotation_ = 0;
+    bool sdlContext_ = false;
+    GLuint finalTarget_ = 0;
+    // The UI layer's texture and program (ui_layer.h), made on first visible frame.
+    GLuint uiTex_ = 0, uiProg_ = 0, uiVao_ = 0;
+    int uiTexW_ = 0, uiTexH_ = 0;
+    GLint uiSrc_ = -1, uiTurn_ = -1, uiFlipY_ = -1, uiBlend_ = -1;
+    bool uiFailed_ = false;
+    bool ensureUi();
+    void drawUi(int winW, int winH);          // logical size; after look/librashader
+    void destroyUi();
+    // Panel rotation's turn target (logical size), drawn to framebuffer 0 rotated.
+    GLuint turnTex_ = 0, turnFbo_ = 0;
+    int turnW_ = 0, turnH_ = 0;
+    bool ensureTurn(int w, int h);
+    void drawTurn(int panelW, int panelH);
+    bool swap();                              // SDL_GL_SwapWindow or eglSwapBuffers
 
     // Settings › Video's colour and sharpening (shaders/post_gl.frag): made on first use, only while
     // one of them is changed. Passes: 0 colour only, 1 CAS, 2 FSR EASU (into mid), 3 FSR RCAS.

@@ -1,7 +1,7 @@
 package com.joeysretro.joey64.launcher.screens
 
 import com.joeysretro.joey64.TestWords
-import com.joeysretro.joey64.staterequest.StateRequests
+import com.joeysretro.joey64.launcher.ports.StateRequestsPort as StateRequests
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

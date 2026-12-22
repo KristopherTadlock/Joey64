@@ -2,59 +2,27 @@ package com.joeysretro.joey64.launcher.storage
 
 import android.content.Context
 import android.net.Uri
-import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import androidx.core.net.toUri
+import com.joeysretro.joey64.platform.AndroidAppDirs
+import com.joeysretro.joey64.platform.AndroidStorage
+import com.joeysretro.joey64.platform.kv
 
-/**
- * Where saves, states and screenshots live: Joey64's own storage until the user picks a folder
- * ("Use app storage"), then that folder. Same subfolders either way, with RetroArch's file
- * names. Joey64's own storage is the app's files dir, so the saves the emulator already writes to
- * `files/saves/` are the data that moves when a folder is picked.
- *
- * Note for the emulator side: the core opens its saves by path today (`files/saves`). Once data
- * can live in a picked folder, it takes them as descriptors from [openFd] instead; until then
- * nothing calls [moveTo], so saves stay where the core looks for them.
- */
-class DataFolder private constructor(val space: FileSpace, val treeUri: Uri?) {
+/** Android's DataFolder/DataFolders entry points over the shared ref-based ones (item 7). */
+fun DataFolder.Companion.internal(context: Context) = DataFolder(DirSpace(context.filesDir), null)
+fun DataFolder.Companion.picked(context: Context, treeUri: Uri) =
+    DataFolder(TreeSpace(context.contentResolver, treeUri), treeUri.toString(), AndroidStorage(context))
+fun DataFolder.Companion.of(context: Context, treeUri: String?) =
+    if (treeUri == null) internal(context) else picked(context, treeUri.toUri())
 
-    val isInternal get() = treeUri == null
+fun DataFolders.treeUri(context: Context): String? = treeUri { context.kv(it) }
+fun DataFolders.current(context: Context): DataFolder = DataFolder.of(context, treeUri(context))
+fun DataFolders.set(context: Context, treeUri: String?): Boolean =
+    set({ context.kv(it) }, treeUri) { SrmSync.forget(context) }
 
-    fun list(kind: DataKind) = space.list(listOf(kind.dir)).filter { !it.isDir && it.name != DataKind.NO_MEDIA }
-
-    /** Puts the `.nomedia` file in every folder hidden from the gallery; called before writing into one, and after a move. */
-    fun hideFromGallery() = DataFolderRules.hideFromGallery(space)
-
-    /** A descriptor for native code; see [NativeFdSpace.openFd]. */
-    fun openFd(kind: DataKind, name: String, mode: String): ParcelFileDescriptor? =
-        space.openFd(listOf(kind.dir, name), mode)
-
-    /**
-     * False when [target] is this folder, or one is inside the other (a move would walk into its
-     * own copies). Joey64's own storage can't overlap a picked folder: the picker can't reach it.
-     */
-    fun canMoveTo(target: DataFolder): Boolean {
-        val a = treeUri ?: return target.treeUri != null
-        val b = target.treeUri ?: return true
-        return !TreeRules.overlaps(a.authority, DocumentsContract.getTreeDocumentId(a), b.authority, DocumentsContract.getTreeDocumentId(b))
-    }
-
-    /** Moves everything here to [target]; the caller switches to [target] when the result is complete (or the user accepts what's left). */
-    fun moveTo(target: DataFolder): MoveResult {
-        require(canMoveTo(target)) { "data folders overlap" }
-        return DataMover.move(space, target.space).also { target.hideFromGallery() }
-    }
-
-    companion object {
-        fun internal(context: Context) = DataFolder(DirSpace(context.filesDir), null)
-
-        fun picked(context: Context, treeUri: Uri) = DataFolder(TreeSpace(context.contentResolver, treeUri), treeUri)
-
-        /** From the saved setting: a tree URI string, or null for Joey64's own storage. */
-        fun of(context: Context, treeUri: String?) =
-            if (treeUri == null) internal(context) else picked(context, treeUri.toUri())
-    }
-}
+/** A descriptor for native code; see [NativeFdSpace.openFd]. */
+fun DataFolder.openFd(kind: DataKind, name: String, mode: String): android.os.ParcelFileDescriptor? =
+    (space as? NativeFdSpace)?.openFd(listOf(kind.dir, name), mode)
 
 /** Rules about picked folders, apart from Android so they're unit tested (TreeRulesTest). */
 object TreeRules {
@@ -75,13 +43,3 @@ object TreeRules {
     }
 }
 
-/** Data folder rules that only need a [FileSpace], so they're unit tested (DataMoverTest). */
-object DataFolderRules {
-    /** [kinds]: only these folders (a move of some kinds shouldn't make empty folders for the rest). */
-    fun hideFromGallery(space: FileSpace, kinds: Collection<DataKind> = DataKind.entries) {
-        for (kind in kinds.filter { it.hiddenFromGallery }) {
-            val path = listOf(kind.dir, DataKind.NO_MEDIA)
-            if (!space.exists(path)) runCatching { space.openWrite(path).close() }
-        }
-    }
-}

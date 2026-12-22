@@ -143,6 +143,8 @@ data class PlayerSetup(
      * mockup A, 2026-11-17): up to [MAX_INPUTS] in all. Any of them presses it ("A or R2").
      */
     val extra: Map<N64Button, List<PadInput>> = emptyMap(),
+    /** Other platform's gbGame/gbSave object, kept intact (item 4); never read here. */
+    val foreignGb: JSONObject? = null,
 ) {
     /**
      * The game sees this player's controller: they have one, or a Transfer Pak with a Game Boy game in it (no controller
@@ -229,8 +231,16 @@ data class PlayerSetup(
         if (extra.isNotEmpty()) put("extra", JSONObject().apply {
             for (b in N64Button.entries) extra[b]?.takeIf { it.isNotEmpty() }?.let { l -> put(b.name, JSONArray().apply { l.forEach { put(it.encode()) } }) }
         })
-        gbGame?.let { put("gbGame", JSONObject().put("uri", it.uri).put("name", it.name)) }
-        gbSave?.let { put("gbSave", JSONObject().put("uri", it.uri).put("name", it.name)) }
+        val own = JSONObject()
+        gbGame?.let { own.put("gbGame", JSONObject().put("uri", it.uri).put("name", it.name)) }
+        gbSave?.let { own.put("gbSave", JSONObject().put("uri", it.uri).put("name", it.name)) }
+        if (com.joeysretro.joey64.platform.Platform.kind == com.joeysretro.joey64.platform.PlatformKind.Linux) {
+            if (own.length() > 0) put("linux", own)
+            foreignGb?.let { for (k in it.keys()) put(k, it.opt(k)) }
+        } else {
+            for (k in own.keys()) put(k, own.opt(k))
+            foreignGb?.takeIf { it.length() > 0 }?.let { put("linux", it) }
+        }
     }
 
     companion object {
@@ -244,6 +254,18 @@ data class PlayerSetup(
             GbFound(it, o.optString("name"))
         }
 
+        private fun gbOwn(o: JSONObject, key: String, fallback: GbFound?): GbFound? {
+            val linux = com.joeysretro.joey64.platform.Platform.kind == com.joeysretro.joey64.platform.PlatformKind.Linux
+            val holder = if (linux) o.optJSONObject("linux") else o
+            return if (holder != null && holder.has(key)) found(holder.optJSONObject(key)) else fallback
+        }
+        private fun gbForeign(o: JSONObject): JSONObject? {
+            val linux = com.joeysretro.joey64.platform.Platform.kind == com.joeysretro.joey64.platform.PlatformKind.Linux
+            if (!linux) return o.optJSONObject("linux")
+            val out = JSONObject()
+            for (k in listOf("gbGame", "gbSave")) o.optJSONObject(k)?.let { out.put(k, it) }
+            return out.takeIf { it.length() > 0 }
+        }
         fun fromJson(o: JSONObject, fallback: PlayerSetup): PlayerSetup {
             val d = o.optJSONObject("device")
             val device = when (d?.optString("kind")) {
@@ -287,8 +309,9 @@ data class PlayerSetup(
                 rumbleOn = RumbleOn.entries.firstOrNull { it.name == o.optString("rumbleOn") } ?: fallback.rumbleOn,
                 rumbleStrength = o.optInt("rumbleStrength", fallback.rumbleStrength).takeIf { it in RUMBLE_STRENGTHS } ?: fallback.rumbleStrength,
                 cHold = if (o.has("cHold")) PadInput.decode(o.optString("cHold")) as? PadInput.Key else fallback.cHold,
-                gbGame = if (o.has("gbGame")) found(o.optJSONObject("gbGame")) else fallback.gbGame,
-                gbSave = if (o.has("gbSave")) found(o.optJSONObject("gbSave")) else fallback.gbSave,
+                gbGame = gbOwn(o, "gbGame", fallback.gbGame),
+                gbSave = gbOwn(o, "gbSave", fallback.gbSave),
+                foreignGb = gbForeign(o) ?: fallback.foreignGb,
             )
         }
     }

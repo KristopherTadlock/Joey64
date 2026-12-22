@@ -1,0 +1,126 @@
+package com.joeysretro.joey64.video
+
+import com.joeysretro.joey64.StrId
+import com.joeysretro.joey64.Str
+import java.io.File
+
+/**
+ * The note in Settings › Video › Resolution (resnote layout A, 2026-11-16; picked by specs, never by model name): one
+ * box under the panel's text when this device's memory or GPU
+ * makes the higher sizes slow. It never changes the setting; Native stays the default everywhere.
+ *
+ * - 2 GB of memory or less (total RAM up to 2.2 GB as Android reports it): [RAM]. Pocket Block (1934 MB): every test
+ *   game below 60 fps at 2x, and 4x died at start twice.
+ * - A GPU in the lower tier: an Adreno below 730 but the 722, or a Mali below the G610: G31/G51/G52/G57 (the Flip's G52:
+ *   every bench game below 60 at 2x), and since 2026-12-14 the G71/G72/G76 and G68/G77/G78 too (players' 4x reports: a
+ *   Mali-G76 ran NNSE at 40 fps with 15779 underruns; Adreno 613 and 710 players, already in this tier, 12-13 fps): [GPU].
+ * - Both: the 2 GB text, the stronger one.
+ * - A GPU in the middle tier: an Adreno 730-749 (8 Gen 1, 8 Gen 2, 2026-11-17: 2x with Sharp looks
+ *   as good as 4x where 4x runs slow; Thor reports 53-57 4x: Mario Tennis
+ *   51.3 fps with 320 slow frames in 72 s, Smash 50.8): [GPU4X], with "Use 2x and the Sharp look" in the box
+ *   (approved resnote2 mockup A). The 750 isn't measured, so it has none. The Duo's Adreno 722 too since 2026-12-09
+ *   (it was in the lower tier: GoldenEye's mission folder 53.8 fps at 2x; now 2x holds full speed in 22 of the 23
+ *   short-list games, only The New Tetris misses, and 4x on the system driver in 13 of 23). Run-ahead's note stays on
+ *   it ([runAhead]: 4 frames 54-65 fps).
+ * - Adreno 830 (Odin 3 and Portal): [GPU8X_HEAVIER]. Both reached 59.5 fps in 21/23 short uncapped 8x tests (2026-12-19).
+ * - An Adreno 840 or 850: [GPU8X_HEAVIER] (2026-11-30, then "Yes, that wording": only one game
+ *   measured, player report 200, Red Magic NX819J, Adreno 850: GoldenEye at 8x 35-40 fps; 4x not measured on either).
+ * - None of these: no note.
+ *
+ * The launcher doesn't open Vulkan, so the GPU comes from what the game screen found at its last start ([remember],
+ * "gpu_family" in the "device" prefs), else from kgsl's gpu_model (Adreno only); a Mali shows its note after the
+ * first game has started.
+ */
+object ResNote {
+    val GPU = Str.resnote_gpu
+    val GPU1X = Str.resnote_gpu1x
+    val RAM = Str.resnote_ram
+    // 4x and 8x stay choosable on a 2 GB device (2026-12-11; greyed and capped at 2x from 2026-12-06): the [RAM] note
+    // says they will run out of memory (2026-12-12: the Pocket Block closed all 5 games at 4x on both builds). Pocket Block: Perfect Dark 4x killed at ~1.2 GB on every build, RG353P 4x 8 fps in swap.
+
+    /** Whether [totalMem] bytes is a 2 GB device (the note's [RAM_LIMIT] rule). */
+    fun lowRam(totalMem: Long) = totalMem in 1..RAM_LIMIT
+
+    /** This device's total memory (the platform's device info; 0 when unknown, so no RAM note). */
+    fun totalMem(platform: com.joeysretro.joey64.launcher.host.JoeyPlatform): Long = platform.ports.device.totalMemBytes()
+
+    fun lowRam(platform: com.joeysretro.joey64.launcher.host.JoeyPlatform) = lowRam(totalMem(platform))
+    val GPU4X = Str.resnote_gpu4x
+    /** Warn about demanding games without guaranteeing a speed at a lower resolution. */
+    val GPU8X_HEAVIER = Str.resnote_gpu8x_heavier
+    val SHARP_LINK = Str.resnote_sharp_link
+    /**
+     * Settings › Emulation › Run-ahead's note (approved runahead mockup screen 2, 2026-11-17): the
+     * same lower tier as [GPU] and [RAM] (Flip 2 frames 27-34 fps uncapped), and the Duo's Adreno 722 (4 frames 54-65),
+     * which left that tier for [GPU4X]; not the rest of the middle tier.
+     */
+    val RUN_AHEAD = Str.resnote_run_ahead
+
+    /** Run-ahead's note for this device's Resolution [note] and GPU [familyKey], or null. */
+    fun runAhead(note: StrId?, familyKey: String? = null): StrId? =
+        if (note == GPU || note == GPU1X || note == RAM || duo(familyKey)) RUN_AHEAD else null
+
+    /** Run-ahead's note for this device ([of]'s memory and GPU). */
+    fun runAhead(platform: com.joeysretro.joey64.launcher.host.JoeyPlatform): StrId? = runAhead(of(platform), family(platform))
+
+    /** Whether the GPU of [familyKey] is the Duo's Adreno 722 (middle tier for Resolution, run-ahead note kept). */
+    fun duo(familyKey: String?): Boolean = familyKey == "adreno722"
+
+    fun gpu8xHeavier(familyKey: String?): Boolean =
+        familyKey == "adreno830" || familyKey == "adreno840" || familyKey == "adreno850"
+
+    /** Whether the GPU of [familyKey] is in the middle tier (8 Gen 1 / 8 Gen 2, and the Duo's 722: 4x slows in heavier games). */
+    fun midGpu(familyKey: String?): Boolean {
+        val k = familyKey ?: return false
+        if (duo(k)) return true
+        return k.startsWith("adreno") && (k.removePrefix("adreno").toIntOrNull() ?: return false) in 730..749
+    }
+
+    /** Whether [note] gets the "Use 2x and the Sharp look" line, shown while the setting isn't already 2x + Sharp. */
+    fun sharpLink(note: StrId?, resolution: String, look: String) = note == GPU4X && !(resolution == "2" && (look == "sharp" || look == "auto"))
+
+    /** 2.2 GB, in bytes, as ActivityManager's totalMem counts them. */
+    const val RAM_LIMIT = 2_200L * 1024 * 1024
+
+    private val LOW_MALI = setOf(31, 51, 52, 57, 68, 71, 72, 76, 77, 78)
+
+    /** Whether the GPU of [familyKey] (GpuRules.familyKey: "adreno722", "mali52") is in the lower tier. */
+    fun lowGpu(familyKey: String?): Boolean {
+        val k = familyKey ?: return false
+        val n = k.dropWhile { !it.isDigit() }.toIntOrNull() ?: return false
+        return when {
+            k.startsWith("adreno") -> n in 1..729 && !duo(k)
+            k.startsWith("mali") -> n in LOW_MALI
+            else -> false
+        }
+    }
+
+    /** The note (a string resource) for a device with [totalMem] bytes and the GPU [familyKey], or null for none. */
+    fun text(totalMem: Long, familyKey: String?): StrId? = when {
+        lowRam(totalMem) -> RAM
+        familyKey == "adreno610" || familyKey == "adreno613" -> GPU1X
+        lowGpu(familyKey) -> GPU
+        midGpu(familyKey) -> GPU4X
+        gpu8xHeavier(familyKey) -> GPU8X_HEAVIER
+        else -> null
+    }
+
+    /** This device's note (reads the memory and the kept GPU; cheap enough for the main thread). */
+    fun of(platform: com.joeysretro.joey64.launcher.host.JoeyPlatform): StrId? = text(totalMem(platform), family(platform))
+
+    /** This device's GPU family key: the one the game screen kept, else kgsl's. */
+    fun family(platform: com.joeysretro.joey64.launcher.host.JoeyPlatform): String? =
+        platform.kv("device").getString(PREF, null) ?: kgslFamily()
+
+    /** The game screen keeps the GPU it found ([com.joeysretro.joey64.GpuRules.familyKey]) for [of]. */
+    fun remember(platform: com.joeysretro.joey64.launcher.host.JoeyPlatform, familyKey: String) {
+        platform.kv("device").edit().putString(PREF, familyKey).apply()
+    }
+
+    private fun kgslFamily(): String? = try {
+        File("/sys/class/kgsl/kgsl-3d0/gpu_model").readText().trim().takeIf { it.isNotEmpty() }
+            ?.let { com.joeysretro.joey64.GpuRules.familyKey(com.joeysretro.joey64.GpuRules.family(0x5143, "", it)) }
+    } catch (e: Exception) { null }
+
+    private const val PREF = "gpu_family"
+}

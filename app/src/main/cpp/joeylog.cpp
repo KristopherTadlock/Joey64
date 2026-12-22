@@ -11,6 +11,15 @@ namespace {
 std::mutex g_mutex;
 FILE* g_file = nullptr;
 int g_fd = -1; // g_file's descriptor, for joeyLogRaw
+#if !defined(__ANDROID__)
+// JOEY64_LOG_STDERR, read at load: getenv and static initialization are not async-signal-safe,
+// and platformLogWrite is the crash handler's path. The launcher sets it before exec.
+int g_stderrOn = 1;
+__attribute__((constructor)) void readStderrEnv() {
+    const char* e = getenv("JOEY64_LOG_STDERR");
+    g_stderrOn = !(e && *e == '0');
+}
+#endif
 
 // Read on every line, not cached: the first lines (LogFiles' header) are logged before MainActivity sets the
 // intent's --es env, and a cached answer kept N64_LOG_ERR off for the whole run (Duo bench lost its stats, 2026-11-06)
@@ -70,6 +79,22 @@ void maskAddresses(const char* in, char* out, size_t cap) {
     }
     out[o] = 0;
 }
+// The platform log sink: logcat on Android, one write(2, ...) to stderr on Linux (one syscall, so
+// joeyLogRaw stays async-signal-safe). [msg] may or may not end in a newline.
+void platformLogWrite(int prio, const char* tag, const char* msg) {
+#if defined(__ANDROID__)
+    __android_log_write(prio, tag, msg);
+#else
+    if (!g_stderrOn) return;
+    char buf[2200];
+    size_t o = 0;
+    auto put = [&](const char* s) { while (*s && o + 2 < sizeof buf) buf[o++] = *s++; };
+    buf[o++] = prioChar(prio); buf[o++] = '/'; put(tag); put(": "); put(msg);
+    if (o == 0 || buf[o - 1] != '\n') buf[o++] = '\n';
+    size_t n = o; const char* p = buf;
+    while (n > 0) { ssize_t w = write(2, p, n); if (w <= 0) break; p += w; n -= (size_t)w; }
+#endif
+}
 } // namespace
 
 void joeyLogOpen(const char* path) {
@@ -80,7 +105,7 @@ void joeyLogOpen(const char* path) {
 }
 
 void joeyLogRaw(const char* line) {
-    __android_log_write(ANDROID_LOG_ERROR, "joey64host", line);
+    platformLogWrite(ANDROID_LOG_ERROR, "joey64host", line);
     int fd = g_fd;
     if (fd < 0) return;
     size_t n = strlen(line);
@@ -95,7 +120,7 @@ void joeyLogV(int prio, const char* tag, const char* fmt, va_list ap) {
     va_end(copy);
     char msg[2048 + 64];
     maskAddresses(raw, msg, sizeof msg);
-    __android_log_write(prio < ANDROID_LOG_WARN && raiseInfo() ? ANDROID_LOG_ERROR : prio, tag, msg);
+    platformLogWrite(prio < ANDROID_LOG_WARN && raiseInfo() ? ANDROID_LOG_ERROR : prio, tag, msg);
     std::lock_guard<std::mutex> lock(g_mutex);
     if (!g_file) return;
     timeval tv; gettimeofday(&tv, nullptr);

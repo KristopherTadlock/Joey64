@@ -1,9 +1,11 @@
 #pragma once
+#if defined(__ANDROID__)
 #define VK_USE_PLATFORM_ANDROID_KHR
+#endif
 #define VK_NO_PROTOTYPES // all calls go through pointers from the loaded driver (system or Turnip)
 #include "pace_lead.h"
+#include "host_window.h"   // defines VK_NO_PROTOTYPES on Linux, before vulkan.h
 #include <vulkan/vulkan.h>
-#include <android/native_window.h>
 #include <atomic>
 #include <condition_variable>
 #include <mutex>
@@ -15,6 +17,7 @@
 #include "libretro_vulkan.h"
 #include "vk_post.h"
 #include "vk_look.h"
+#include "vk_ui.h"
 #include "libra.h"
 
 // Vulkan frontend for libretro cores that render with RETRO_HW_CONTEXT_VULKAN (parallel-RDP).
@@ -40,7 +43,7 @@ public:
 
     // Device + queue. negotiation may be null (frontend picks the device).
     bool init(const retro_hw_render_context_negotiation_interface_vulkan* negotiation);
-    void attachWindow(ANativeWindow* win); // nullptr detaches (swapchain + surface destroyed)
+    void attachWindow(HostWindow* win); // nullptr detaches (swapchain + surface destroyed)
     void resizeSwapchain();                // rebuild at the window's current size
     // The size Android's surfaceChanged gave (Fold 8 cover screen 2026-12-07: turned, the driver's currentExtent
     // sometimes still had the old orientation's size, so the swapchain was built at it and stretched to the screen).
@@ -180,7 +183,7 @@ private:
     std::mutex queueMutex_;
     VkCommandPool pool_ = VK_NULL_HANDLE;
 
-    ANativeWindow* window_ = nullptr;
+    HostWindow* window_ = nullptr;
     VkSurfaceKHR surface_ = VK_NULL_HANDLE;
     VkSwapchainKHR swapchain_ = VK_NULL_HANDLE;
     VkExtent2D extent_{};
@@ -322,6 +325,26 @@ private:
     VkPost post_;
     // Settings › Video's Shader, Sides of the picture, Overlay and colour-blind help (vk_look.h).
     VkLook look_;
+    // The UI layer + panel-rotation turn pass (design 03 sections 4 and 6), inert on
+    // Android. rotation_ is the panel's quarter turn; when the swapchain's preTransform
+    // cannot do it, the picture and UI draw into turnImage_ (logical size) and the turn
+    // pass draws it onto the swapchain. extent_ is the logical size either way;
+    // swapExtent_ is the swapchain image's.
+    VkUi ui_;
+    int rotation_ = 0;
+    bool turnPass_ = false;
+    VkExtent2D swapExtent_{};
+    VkImage turnImage_ = VK_NULL_HANDLE;
+    VkDeviceMemory turnMem_ = VK_NULL_HANDLE;
+    VkImageView turnView_ = VK_NULL_HANDLE;
+    VkFramebuffer turnFb_ = VK_NULL_HANDLE;
+    std::vector<VkImageView> swapViews_;
+    std::vector<VkFramebuffer> swapFbs_;
+    uint32_t uiGenSeen_ = 0;
+    bool ensureTurnImage();
+    void destroyTurnImage();
+    bool ensureSwapViews(); // views/framebuffers for the UI pass, made with the swapchain
+    void destroySwapViews();
     // Your own RetroArch preset through librashader (libra.h), drawn into libraImage_ at the picture's shown
     // size, then blitted in or drawn by the Picture pass (Sides, Overlay).
     LibraVk libra_;

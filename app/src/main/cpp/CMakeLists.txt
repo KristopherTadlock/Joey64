@@ -1,10 +1,15 @@
 cmake_minimum_required(VERSION 3.22)
 project(joey64host C CXX)
 
+# Android (Gradle externalNativeBuild) vs Linux (linux.cmake, design 02 section 1): the Android
+# lines below are unchanged apart from the if(ANDROID) wrapper; no new source or flag there.
+if(ANDROID)
 add_library(joey64host SHARED
     libretro_host.cpp
     egl_context.cpp
+    ui_layer.cpp
     audio_out.cpp
+    play_effect.cpp
     perf_hint.cpp
     gpu_clock_pin.cpp
     gpu_counters.cpp
@@ -13,7 +18,9 @@ add_library(joey64host SHARED
     vk_context.cpp
     vk_post.cpp
     vk_look.cpp
+    vk_ui.cpp
     libra.cpp
+    libra_egl_android.cpp
     host_events.cpp
     rewind_test.cpp
     rewind.cpp
@@ -26,6 +33,9 @@ add_library(joey64host SHARED
     vru.cpp)
 
 add_subdirectory(third_party/libadrenotools)
+else()
+include(${CMAKE_CURRENT_SOURCE_DIR}/linux.cmake)
+endif()
 
 # rcheevos v12.5.0 (MIT, RetroAchievements; copied from RAOfflineProxy's third_party/rcheevos, commit
 # 1433173). Without its hashing code (rhash) except md5.c: the host hashes the ROM it already holds.
@@ -57,7 +67,9 @@ target_compile_definitions(natpmp PUBLIC NATPMP_STATICLIB ENABLE_STRNATPMPERR)
 target_compile_options(natpmp PRIVATE -O2 -w)
 
 target_include_directories(joey64host PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+if(ANDROID)
 target_link_libraries(joey64host android log EGL GLESv3 aaudio dl adrenotools rcheevos miniupnpc natpmp z)
+endif()
 # Optimized even in debug builds (the only kind so far): at -O0 the host's audio resampler and
 # ring took 4-7% of all CPU on the Retroid Flip.
 target_compile_options(joey64host PRIVATE -O2)
@@ -72,4 +84,10 @@ add_library(joey64sevenz SHARED sevenz_jni.c
 target_include_directories(joey64sevenz PRIVATE ${LZ})
 target_compile_definitions(joey64sevenz PRIVATE Z7_PPMD_SUPPORT)
 target_compile_options(joey64sevenz PRIVATE -O2 -w)
+if(ANDROID)
 target_link_libraries(joey64sevenz log)
+endif()
+
+if(NOT ANDROID)
+joey64_linux_link()
+endif()
