@@ -139,23 +139,15 @@ jobs:
   # The real program with the real core, playing a game of our own (linuxApp/src/test/e2e): the only
   # job that runs bin/joey64 with a ROM. Software GL, sound to a file, controllers through uinput.
   play:
-    name: Real game, headless, ${{ matrix.arch }}
+    name: Real game, headless, aarch64
     if: github.repository == 'KristopherTadlock/Joey64'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: x86_64
-            runner: ubuntu-24.04
-          - arch: aarch64
-            runner: ubuntu-24.04-arm
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-24.04-arm # the handhelds' CPU; joey64-core's Linux build is aarch64 only (rdp.cpp reads mcontext_t.pc)
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/build-setup
       - name: Compilers, SDL2, Mesa
-        run: sudo apt-get update && sudo apt-get install -y clang ninja-build nasm libsdl2-dev libdrm-dev libegl-dev libgles-dev libvulkan-dev libgl1-mesa-dri libegl-mesa0 libgles2 libgl1 libfontconfig1
+        run: sudo apt-get update && sudo apt-get install -y clang lld llvm ninja-build libsdl2-dev libdrm-dev libegl-dev libgles-dev libvulkan-dev libgl1-mesa-dri libegl-mesa0 libgles2 libgl1 libfontconfig1
       - name: Which core (core-version.txt)
         id: core
         run: |
@@ -166,21 +158,29 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: build/core
-          key: joey64-core-${{ matrix.arch }}-${{ steps.core.outputs.commit }}-1
+          key: joey64-core-aarch64-${{ steps.core.outputs.commit }}-1
+      - name: Sysroot (cached by its pin)
+        if: steps.core-cache.outputs.cache-hit != 'true'
+        uses: actions/cache@v5
+        with:
+          path: |
+            build/sysroot-aarch64
+            build/sysroot-debs
+          key: joey64-sysroot-${{ hashFiles('devtools/linux/make_sysroot.py') }}
       # Plain git: actions/checkout stops at the core's gitlink with no .gitmodules entry.
-      - name: Build the core for this machine (build-core.sh's flags)
+      - name: Build the core as it ships (build-core.sh)
         if: steps.core-cache.outputs.cache-hit != 'true'
         env:
           CORE_URL: https://github.com/${{ steps.core.outputs.repo }}.git
           CORE_COMMIT: ${{ steps.core.outputs.commit }}
         run: |
+          devtools/linux/make-sysroot.sh
           git init -q build/core-src
           git -C build/core-src fetch -q --depth 1 "$CORE_URL" "$CORE_COMMIT"
           git -C build/core-src -c advice.detachedHead=false checkout -q FETCH_HEAD
-          make -C build/core-src -j"$(nproc)" platform=unix ARCH=${{ matrix.arch }} WITH_DYNAREC=${{ matrix.arch }} \
-            FORCE_GLES3=1 HAVE_PARALLEL_RDP=1 HAVE_PARALLEL_RSP=1 \
-            CC='clang -D_GNU_SOURCE' CXX='clang++ -D_GNU_SOURCE -include cstddef' CC_AS=clang
+          CORE="$PWD/build/core-src" JOBS="$(nproc)" devtools/linux/build-core.sh
           mkdir -p build/core && cp build/core-src/joey64_libretro.so build/core/
+          git checkout -q . # the bundled copy and its record are not this job's to change
       - name: Keep the built core, whatever the play test says
         if: steps.core-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
