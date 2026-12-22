@@ -114,9 +114,10 @@ class SceneHost(
 
     /**
      * True when a frame should be presented: invalidated, or an animation awaits the clock.
-     * State written since the last call counts: Compose hands writes to the scene from AWT's
-     * event thread, so without the send here a write on the shell thread missed this turn's
-     * frame whenever that thread was slower. Shell thread only.
+     * Compose hands state writes to the scene from AWT's event thread; the send here delivers
+     * those still waiting, so a write on the shell thread does not wait for that thread. (One
+     * AWT is delivering at this moment invalidates, and so wakes the loop, when it is done.)
+     * Shell thread only.
      */
     fun frameWanted(): Boolean {
         Snapshot.sendApplyNotifications()

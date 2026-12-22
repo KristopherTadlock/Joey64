@@ -1,11 +1,12 @@
 package com.joeysretro.joey64.linux.shell
 
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeCanvas
@@ -14,18 +15,25 @@ import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.ImageInfo
 import org.jetbrains.skia.Surface
+import java.awt.EventQueue
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SceneHostTest {
-    @Test fun `a write on the shell thread wants a frame at once, every time`() {
-        val display = ShellDisplay.of(640, 480, panelRotation = 0)
+    private class Harness {
         val dispatcher = ShellMainDispatcher(Thread.currentThread()) {}
-        val host = SceneHost(display, dispatcher) {}
-        val surface = Surface.makeRaster(ImageInfo(640, 480, ColorType.RGBA_8888, ColorAlphaType.PREMUL))
+        val host = SceneHost(ShellDisplay.of(640, 480, panelRotation = 0), dispatcher) {}
+        private val surface = Surface.makeRaster(
+            ImageInfo(640, 480, ColorType.RGBA_8888, ColorAlphaType.PREMUL))
         var width by mutableStateOf(1)
-        host.setContent { Box(Modifier.size(width.dp, 10.dp).background(Color.Red)) }
+
+        init { host.setContent { Box(Modifier.size(width.dp, 10.dp).background(Color.Red)) } }
+
         fun settle() {
             var frames = 0
             while (host.frameWanted()) {
@@ -34,17 +42,46 @@ class SceneHostTest {
                 host.render(surface.canvas.asComposeCanvas(), System.nanoTime())
             }
         }
+
+        fun close() { host.close(); surface.close() }
+    }
+
+    @Test fun `a write on the shell thread wants a frame without AWT's event thread`() {
+        val h = Harness()
+        EventQueue.invokeAndWait {}
+        h.settle()
+        val parked = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        EventQueue.invokeLater { parked.countDown(); release.await() }
+        assertTrue(parked.await(5, TimeUnit.SECONDS))
         try {
-            settle()
-            repeat(50) { i ->
-                assertFalse(host.frameWanted(), "nothing changed")
-                width = i + 2
-                assertTrue(host.frameWanted(), "write $i not seen on this turn")
-                settle()
+            repeat(10) { i ->
+                assertFalse(h.host.frameWanted(), "nothing changed")
+                h.width = i + 2
+                assertTrue(h.host.frameWanted(), "write $i not seen on this turn")
+                h.settle()
             }
         } finally {
-            host.close()
-            surface.close()
+            release.countDown()
+            h.close()
+        }
+    }
+
+    /** What InGameSceneUpdateTest's harness and frameWanted's comment rely on. */
+    @Test fun `Compose delivers state writes from AWT's event thread`() {
+        val h = Harness()
+        EventQueue.invokeAndWait {}
+        h.settle()
+        val onEventThread = ArrayBlockingQueue<Boolean>(100)
+        val observer = Snapshot.registerApplyObserver { _, _ ->
+            onEventThread.offer(EventQueue.isDispatchThread())
+        }
+        try {
+            h.width = 99
+            assertEquals(true, onEventThread.poll(5, TimeUnit.SECONDS))
+        } finally {
+            observer.dispose()
+            h.close()
         }
     }
 }

@@ -81,6 +81,9 @@ class InGameSceneUpdateTest {
         )
 
         fun tick(nano: Long = nowMs * 1_000_000) {
+            // Compose delivers state writes from AWT's event thread (SceneHostTest); the real
+            // loop is woken when it has. Let it finish, or a turn may come too early.
+            java.awt.EventQueue.invokeAndWait {}
             dispatcher.drain()
             scene.tick(nano)
             dispatcher.drain()
