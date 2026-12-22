@@ -99,7 +99,7 @@ def display_list(step):
         w.extend((0xF7000000, c, 0xF6000000 | (x1 - 1) * 4 << 12 | (y1 - 1) * 4, x0 * 4 << 12 | y0 * 4, 0xE7000000, 0))
     for i in range(8):
         fill(40 * i, 0, 40 * i + 40, 240, colour(4 * i, 31 - 4 * i))
-    fill(40 + 60 * step, 100, 80 + 60 * step, 140, colour(31, 31))
+    fill(40 + 60 * step, 40, 80 + 60 * step, 80, colour(31, 31))  # above the middle: which way is up shows
     w += (0xE9000000, 0)                               # sync full
     out = struct.pack('>%dI' % len(w), *w)
     assert len(out) <= LIST_SIZE

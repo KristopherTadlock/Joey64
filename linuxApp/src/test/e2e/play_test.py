@@ -205,6 +205,13 @@ class Screen:
         s = self.shot()
         return sum(1 for b, g, r in zip(s[0::4], s[1::4], s[2::4]) if b < 40 and g + r > 230)
 
+    def middle(self, colour, inside=lambda x, y: True):
+        """Where on the screen, from its middle, the pixels are that [colour] (blue, green, red) says yes to."""
+        s = self.shot()
+        at = [(i % 640, i // 640) for i, (b, g, r) in enumerate(zip(s[0::4], s[1::4], s[2::4])) if colour(b, g, r) and inside(i % 640, i // 640)]
+        assert len(at) > 50, 'only %d of them' % len(at)
+        return sum(x for x, _ in at) / len(at) - 320, sum(y for _, y in at) / len(at) - 240
+
     def colours(self):
         s = self.shot()
         return len({s[i:i + 3] for i in range(0, len(s), 4 * 7)})
@@ -584,15 +591,66 @@ def settings(**values):
                     for k, v in values.items())
 
 
+def library_there(play):
+    """The first run is over, and its games folder is the test's."""
+    data = os.path.join(play.env()['JOEY64_HOME'], 'files/datastore')
+    os.makedirs(data)
+    with open(data + '/launcher_settings.preferences_pb', 'wb') as f:
+        f.write(settings(rom_folders=[play.roms], import_asked=True, data_asked=True, setup_done=True))
+
+
+@test
+def everything_is_the_right_way_up():
+    """The game, the menu's hints and the library's tabs, with GL and Vulkan, as the panel is turned."""
+    def yellow(b, g, r):
+        return b < 60 and g > 150 and r > 200
+
+    def light(b, g, r):
+        return b > 150 and g > 150 and r > 150
+
+    def edge(x, y):
+        return x < 32 or x >= 608 or y < 32 or y >= 448
+
+    # Where the picture's top is: across or down, and to which side.
+    for turn, axis, sign in ((0, 1, -1), (180, 1, 1), (90, 0, None)):
+        found = {}
+        for name, env in (('gl', {}), ('vulkan', LAVAPIPE)):
+            with built_in() as pad, Screen() as screen, Play() as play:
+                play.start(play.rom('rdp test.z64'), **screen.env, **env, JOEY64_ROTATION=str(turn))
+                assert ('renderer: parallel' in play.output()) == (name == 'vulkan')
+                wait('the game on the screen', lambda: screen.colours() >= 6)
+                time.sleep(5)
+                screen.sketch()
+                found[name + ' game'] = screen.middle(yellow)[axis]
+                pad.press(P.SELECT, P.Y)
+                wait('the menu on the screen', lambda: screen.blue() > 1000)
+                time.sleep(1)
+                screen.sketch()
+                found[name + ' menu'] = -screen.middle(light, edge)[axis]  # the hints are at the bottom
+                pad.press(P.B)
+                assert play.close()[0] == 0
+        with built_in() as pad, Screen() as screen, Play() as play:
+            play.rom('rdp test.z64')
+            library_there(play)
+            play.start(running=False, **screen.env, JOEY64_ROTATION=str(turn))
+            wait('the library', lambda: 'first frame presented' in play.output())
+            time.sleep(4)
+            pad.press(P.B)  # "Help make Joey64 better?": no
+            time.sleep(1)
+            screen.sketch()
+            found['library'] = screen.middle(yellow, edge)[axis]
+            assert play.close()[0] == 0
+        print(turn, found)
+        ways = {v > 0 for v in found.values()}
+        assert len(ways) == 1 and (sign is None or ways == {sign > 0}), '%d: %s' % (turn, found)
+
+
 @test
 def the_library_starts_a_game_and_is_there_after_it():
     """Its own library lists the ROMs folder; A plays; the quit hotkey is back in the library, which goes on from there."""
     with built_in() as pad, Screen() as screen, Play() as play:
         play.rom('rdp test.z64')
-        data = os.path.join(play.env()['JOEY64_HOME'], 'files/datastore')
-        os.makedirs(data)
-        with open(data + '/launcher_settings.preferences_pb', 'wb') as f:
-            f.write(settings(rom_folders=[play.roms], import_asked=True, data_asked=True, setup_done=True))
+        library_there(play)
         play.start(running=False, **screen.env)
 
         def frames(n):

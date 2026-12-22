@@ -188,7 +188,8 @@ python3 linuxApp/src/test/e2e/play_test.py <dist or program>
 screen where what is seen matters: it reads the pixels. It covers the
 save and the states, the file types, Continue on Play's question, a
 second controller coming and going, the pause menu over the game with a
-state saved from it, fast-forward and the stats hotkey, the library
+state saved from it, all of it the right way up on a turned panel with
+GL and with Vulkan, fast-forward and the stats hotkey, the library
 starting a game and being there again after it, parallel-RDP on
 lavapipe, four ways for Vulkan to fail, a save that cannot be written, a
 crash and the exit codes. With `JOEY64_SHOTS=<folder>` it keeps pictures
