@@ -1,6 +1,9 @@
 #include "joeylog.h"
 #include "egl_context.h"
 #include "display_opts.h"
+#include "egl_config.h"
+#include "panel_rotation.h"
+#include "ui_layer.h"
 #include "post_consts.h"
 #include "shaders/post_gl.h"
 #include "shaders/look_gl.h"
@@ -11,7 +14,31 @@
 #define LOGE(...) joeyLog(ANDROID_LOG_ERROR, "joey64host", __VA_ARGS__)
 #define LOGI(...) joeyLog(ANDROID_LOG_INFO, "joey64host", __VA_ARGS__)
 
-bool EglContext::init() {
+bool EglContext::init(HostWindow* win) {
+#if !defined(__ANDROID__)
+    // SDL's KMSDRM window owns the EGL display, GBM surface and page flips (design 03
+    // section 3): creating our own would mean doing SDL's flipping too. The context is
+    // made current here and on the emulation thread from then on; the shell thread
+    // never touches GL in game mode.
+    if (win && hostWindowOps(win) && hostWindowOps(win)->eglInit) {
+        win_ = win;
+        rotation_ = PanelRotation::normalize(hostWindowRotation(win));
+        sdlContext_ = true;
+        if (!hostWindowOps(win)->eglInit(hostWindowUser(win))) {
+            LOGE("egl: SDL context creation failed");
+            sdlContext_ = false;
+            win_ = nullptr;
+            return false;
+        }
+        auto glStr = [](GLenum e) { const char* s = (const char*)glGetString(e); return std::string(s ? s : ""); };
+        const std::string renderer = glStr(GL_RENDERER), version = glStr(GL_VERSION);
+        LOGI("egl: GL renderer %s, version %s (SDL window, rotation %d)",
+             renderer.c_str(), version.c_str(), rotation_);
+        std::lock_guard<std::mutex> lock(glInfoLock());
+        glInfoText() = renderer + "|" + version;
+        return true;
+    }
+#endif
     display_ = hostEglDisplay();
     if (!eglInitialize(display_, nullptr, nullptr)) { LOGE("eglInitialize failed"); return false; }
 
@@ -22,8 +49,10 @@ bool EglContext::init() {
         const EGLint attrs[] = {
             EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
             EGL_SURFACE_TYPE, surf,
-            EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8,
-            EGL_DEPTH_SIZE, 24, EGL_STENCIL_SIZE, 8, EGL_NONE };
+            EGL_RED_SIZE, EglConfig::kRedBits, EGL_GREEN_SIZE, EglConfig::kGreenBits,
+            EGL_BLUE_SIZE, EglConfig::kBlueBits,
+            EGL_DEPTH_SIZE, EglConfig::kDepthBits, EGL_STENCIL_SIZE, EglConfig::kStencilBits,
+            EGL_NONE };
         if (eglChooseConfig(display_, attrs, &config_, 1, &n) && n > 0) break;
         n = 0;
     }
@@ -31,8 +60,9 @@ bool EglContext::init() {
 
     // Ask for the newest ES 3.x: drivers may hide extensions (framebuffer fetch, dual source
     // blending) from a plain "3" context, and GLideN64 needs them for N64 coverage emulation.
-    for (EGLint minor : {2, 1, 0}) {
-        const EGLint ctxAttrs[] = { EGL_CONTEXT_MAJOR_VERSION, 3, EGL_CONTEXT_MINOR_VERSION, minor, EGL_NONE };
+    for (EGLint minor : EglConfig::kEsMinors) {
+        const EGLint ctxAttrs[] = { EGL_CONTEXT_MAJOR_VERSION, EglConfig::kEsMajor,
+                                    EGL_CONTEXT_MINOR_VERSION, minor, EGL_NONE };
         context_ = eglCreateContext(display_, config_, EGL_NO_CONTEXT, ctxAttrs);
         if (context_ != EGL_NO_CONTEXT) break;
     }
@@ -60,11 +90,36 @@ std::string EglContext::glInfo() {
 }
 
 bool EglContext::attachWindow(HostWindow* win) {
+#if !defined(__ANDROID__)
+    if (sdlContext_) {
+        // SDL owns the surface: attach is make-current on this (emulation) thread,
+        // detach is make-none. The context itself lives until the shell closes the
+        // window, after the host has detached (teardown order, design section 2).
+        if (win_ && hostWindowOps(win_) && hostWindowOps(win_)->eglDetach)
+            hostWindowOps(win_)->eglDetach(hostWindowUser(win_));
+        win_ = win;
+        window_ = EGL_NO_SURFACE;
+        if (!win) return true;
+        rotation_ = PanelRotation::normalize(hostWindowRotation(win));
+        const HostWindowOps* ops = hostWindowOps(win);
+        if (!ops || !ops->eglMakeCurrent || !ops->eglMakeCurrent(hostWindowUser(win))) {
+            LOGE("egl: SDL makeCurrent failed");
+            return false;
+        }
+        window_ = (EGLSurface)(uintptr_t)1; // sentinel: hasWindow(), never passed to EGL
+        if (ops->eglSetSwapInterval) ops->eglSetSwapInterval(hostWindowUser(win), swapInterval_);
+        LOGE("egl: SDL window surface %dx%d rotation %d", hostWindowWidth(win),
+             hostWindowHeight(win), rotation_);
+        return true;
+    }
+#endif
     if (window_ != EGL_NO_SURFACE) {
         eglMakeCurrent(display_, pbuffer_, pbuffer_, context_);
         eglDestroySurface(display_, window_);
         window_ = EGL_NO_SURFACE;
     }
+    win_ = win;
+    rotation_ = PanelRotation::normalize(hostWindowRotation(win));
     if (win) {
 #if defined(__ANDROID__)
         window_ = eglCreateWindowSurface(display_, config_, win, nullptr);
@@ -82,10 +137,34 @@ bool EglContext::attachWindow(HostWindow* win) {
 
 void EglContext::setSwapInterval(int interval) {
     swapInterval_ = interval;
-    if (window_ != EGL_NO_SURFACE) eglSwapInterval(display_, interval);
+    if (window_ == EGL_NO_SURFACE) return;
+#if !defined(__ANDROID__)
+    if (sdlContext_) {
+        const HostWindowOps* ops = win_ ? hostWindowOps(win_) : nullptr;
+        if (ops && ops->eglSetSwapInterval) ops->eglSetSwapInterval(hostWindowUser(win_), interval);
+        return;
+    }
+#endif
+    eglSwapInterval(display_, interval);
+}
+
+bool EglContext::swap() {
+#if !defined(__ANDROID__)
+    if (sdlContext_) {
+        const HostWindowOps* ops = win_ ? hostWindowOps(win_) : nullptr;
+        return ops && ops->eglSwap && ops->eglSwap(hostWindowUser(win_));
+    }
+#endif
+    return eglSwapBuffers(display_, window_) == EGL_TRUE;
 }
 
 bool EglContext::makeCurrent() {
+#if !defined(__ANDROID__)
+    if (sdlContext_) {
+        const HostWindowOps* ops = win_ ? hostWindowOps(win_) : nullptr;
+        return ops && ops->eglMakeCurrent && ops->eglMakeCurrent(hostWindowUser(win_));
+    }
+#endif
     EGLSurface s = window_ != EGL_NO_SURFACE ? window_ : pbuffer_;
     return eglMakeCurrent(display_, s, s, context_) == EGL_TRUE;
 }
@@ -114,9 +193,22 @@ void EglContext::ensureFbo(int w, int h) {
 void EglContext::present(int srcW, int srcH, bool bottomLeftOrigin) {
     static int noWindow = 0, swapFails = 0;
     if (window_ == EGL_NO_SURFACE) { if (noWindow++ % 600 == 0) LOGE("egl: present with no window (%d)", noWindow); return; }
-    EGLint winW = 0, winH = 0;
-    eglQuerySurface(display_, window_, EGL_WIDTH, &winW);
-    eglQuerySurface(display_, window_, EGL_HEIGHT, &winH);
+    EGLint panelW = 0, panelH = 0;
+    if (sdlContext_) {
+        panelW = hostWindowWidth(win_);
+        panelH = hostWindowHeight(win_);
+    } else {
+        eglQuerySurface(display_, window_, EGL_WIDTH, &panelW);
+        eglQuerySurface(display_, window_, EGL_HEIGHT, &panelH);
+    }
+    if (panelW <= 0 || panelH <= 0) return;
+    // Logical geometry for every pass below; a rotated panel gets the turn FBO as the
+    // final target and one rotated quad at the end (design section 6). No rotation:
+    // finalTarget_ is framebuffer 0 and nothing extra runs.
+    const int winW = PanelRotation::logicalWidth(panelW, panelH, rotation_);
+    const int winH = PanelRotation::logicalHeight(panelW, panelH, rotation_);
+    finalTarget_ = 0;
+    if (rotation_ != 0 && ensureTurn(winW, winH)) finalTarget_ = turnFbo_;
 
     // Crop edges (Settings › Video): the kept part becomes the picture for everything below, the core's own
     // framebuffer swapped back in when this returns. Paused, showAgain draws it again with a new amount at once.
@@ -141,7 +233,8 @@ void EglContext::present(int srcW, int srcH, bool bottomLeftOrigin) {
     int x, y, dstW, dstH;
     Display::fit(winW, winH, srcW, srcH, x, y, dstW, dstH, shape);
 
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, finalTarget_);
+    glViewport(0, 0, winW, winH);
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo_);
@@ -149,7 +242,9 @@ void EglContext::present(int srcW, int srcH, bool bottomLeftOrigin) {
     // at its next frame, glsm rebinds it); else the plain blit.
     const Display::Opts& o = Display::opts();
     if (drawLibra(srcW, srcH, bottomLeftOrigin, winW, winH, x, y, dstW, dstH)) {
-        if (!eglSwapBuffers(display_, window_) && swapFails++ % 600 == 0)
+        drawUi(winW, winH);
+        if (finalTarget_) drawTurn(panelW, panelH);
+        if (!swap() && swapFails++ % 600 == 0)
             LOGE("egl: swap failed: 0x%x (%d times)", eglGetError(), swapFails);
         return;
     }
@@ -163,7 +258,7 @@ void EglContext::present(int srcW, int srcH, bool bottomLeftOrigin) {
     bool look = o.lookOn() && dstW > 0 && dstH > 0 && ensureLook() && ensureLookTargets(winW, winH) &&
                 (!post || ensurePic(picW, picH));
     if (post) {
-        GLuint target = look ? picFbo_ : 0;
+        GLuint target = look ? picFbo_ : finalTarget_;
         int px = look ? 0 : x, py = look ? 0 : y;
         int pw = look ? picW : dstW, ph = look ? picH : dstH;
         uint32_t c[16] = {};
@@ -190,11 +285,18 @@ void EglContext::present(int srcW, int srcH, bool bottomLeftOrigin) {
     } else if (look) {
         const float uv[4] = {(float)srcW / (float)fboW_, (float)srcH / (float)fboH_, bottomLeftOrigin ? 1.0f : 0.0f, 0.0f};
         drawLook(color_, uv, srcW, srcH, srcH, winW, winH, x, y, dstW, dstH);
-    } else if (bottomLeftOrigin)
+    } else if (bottomLeftOrigin) {
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, finalTarget_);
         glBlitFramebuffer(0, 0, srcW, srcH, x, y, x + dstW, y + dstH, GL_COLOR_BUFFER_BIT, GL_LINEAR);
-    else
+    } else {
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, finalTarget_);
         glBlitFramebuffer(0, srcH, srcW, 0, x, y, x + dstW, y + dstH, GL_COLOR_BUFFER_BIT, GL_LINEAR);
-    if (!eglSwapBuffers(display_, window_) && swapFails++ % 600 == 0)
+    }
+    // The UI layer over everything, unfiltered, then rotation, then present
+    // (design sections 4 and 6). Inert on Android: never configured there.
+    drawUi(winW, winH);
+    if (finalTarget_) drawTurn(panelW, panelH);
+    if (!swap() && swapFails++ % 600 == 0)
         LOGE("egl: swap failed: 0x%x (%d times)", eglGetError(), swapFails);
 }
 
@@ -486,7 +588,7 @@ void EglContext::drawLook(GLuint picTex, const float* picUv, int imgW, int imgH,
     glUseProgram(0);
     for (int i = 3; i >= 0; --i) { glActiveTexture(GL_TEXTURE0 + i); glBindTexture(GL_TEXTURE_2D, 0); }
     glBindFramebuffer(GL_READ_FRAMEBUFFER, lookFbo_[cur]);
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, finalTarget_);
     glBlitFramebuffer(0, 0, winW, winH, 0, 0, winW, winH, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     lookCur_ = cur ^ 1;
 }
@@ -552,7 +654,7 @@ bool EglContext::drawLibra(int srcW, int srcH, bool bottomLeftOrigin, int winW, 
         drawLook(libraOutTex_, uv, dstW, dstH, srcH, winW, winH, x, y, dstW, dstH);
     } else {
         glBindFramebuffer(GL_READ_FRAMEBUFFER, libraOutFbo_);
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, finalTarget_);
         glBlitFramebuffer(0, 0, dstW, dstH, x, y, x + dstW, y + dstH, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     }
     static bool told = false;
@@ -586,10 +688,33 @@ bool EglContext::capture(int srcW, int srcH, bool bottomLeftOrigin, std::vector<
 }
 
 void EglContext::destroy() {
+#if !defined(__ANDROID__)
+    if (sdlContext_) {
+        // SDL owns the display/context/surface: free our GL objects while current,
+        // then make none current. The shell deletes the context and window after
+        // this (teardown order, design section 2).
+        if (win_) makeCurrent();
+        destroyPost();
+        destroyLook();
+        destroyLibra();
+        destroyUi();
+        freeTarget(cropTex_, cropFbo_);
+        cropW_ = cropH_ = 0;
+        postFailed_ = false;
+        lookFailed_ = false;
+        if (win_ && hostWindowOps(win_) && hostWindowOps(win_)->eglDetach)
+            hostWindowOps(win_)->eglDetach(hostWindowUser(win_));
+        win_ = nullptr;
+        window_ = EGL_NO_SURFACE;
+        sdlContext_ = false;
+        return;
+    }
+#endif
     if (display_ == EGL_NO_DISPLAY) return;
     destroyPost(); // the context is still current here
     destroyLook();
     destroyLibra();
+    destroyUi();
     freeTarget(cropTex_, cropFbo_);
     cropW_ = cropH_ = 0;
     postFailed_ = false;
@@ -601,4 +726,181 @@ void EglContext::destroy() {
     eglTerminate(display_);
     display_ = EGL_NO_DISPLAY; context_ = EGL_NO_CONTEXT;
     window_ = pbuffer_ = EGL_NO_SURFACE;
+}
+
+// ---- The UI layer and panel rotation (design 03 sections 4 and 6) ----------
+
+bool EglContext::ensureUi() {
+    if (uiProg_) return true;
+    if (uiFailed_) return false;
+    uiFailed_ = true; // until made
+    // One full-screen triangle from the vertex index, as the post/look passes.
+    // uTurn rotates the sampled image (panel rotation's turn pass, no blending);
+    // uFlipY for the UI texture, whose first row is the top of the UI.
+    static const char* vs = "#version 310 es\n"
+        "uniform int uTurn;\n"
+        "out vec2 vUv;\n"
+        "void main() { vec2 p = vec2(float((gl_VertexID & 1) << 2), float((gl_VertexID & 2) << 1)) - 1.0;\n"
+        " vec2 q = p;\n"
+        " if (uTurn == 90) q = vec2(p.y, -p.x);\n"
+        " else if (uTurn == 180) q = -p;\n"
+        " else if (uTurn == 270) q = vec2(-p.y, p.x);\n"
+        " vUv = q * 0.5 + 0.5;\n"
+        " gl_Position = vec4(p, 0.0, 1.0); }\n";
+    static const char* fs = "#version 310 es\n"
+        "precision mediump float;\n"
+        "uniform sampler2D uSrc;\n"
+        "uniform int uFlipY;\n"
+        "uniform int uBlend;\n"
+        "in vec2 vUv;\n"
+        "out vec4 oColor;\n"
+        "void main() { vec2 uv = vUv; if (uFlipY != 0) uv.y = 1.0 - uv.y;\n"
+        " vec4 c = texture(uSrc, uv);\n"
+        " oColor = uBlend != 0 ? c : vec4(c.rgb, 1.0); }\n";
+    GLuint v = compile(GL_VERTEX_SHADER, vs);
+    if (!v) return false;
+    GLuint f = compile(GL_FRAGMENT_SHADER, fs);
+    if (!f) { glDeleteShader(v); return false; }
+    GLuint prog = glCreateProgram();
+    glAttachShader(prog, v); glAttachShader(prog, f);
+    glLinkProgram(prog);
+    glDeleteShader(v); glDeleteShader(f);
+    GLint ok = 0;
+    glGetProgramiv(prog, GL_LINK_STATUS, &ok);
+    if (!ok) {
+        char log[1024] = {};
+        glGetProgramInfoLog(prog, sizeof(log), nullptr, log);
+        LOGE("egl: ui pass link failed: %s", log);
+        glDeleteProgram(prog);
+        return false;
+    }
+    uiProg_ = prog;
+    uiSrc_ = glGetUniformLocation(prog, "uSrc");
+    uiTurn_ = glGetUniformLocation(prog, "uTurn");
+    uiFlipY_ = glGetUniformLocation(prog, "uFlipY");
+    uiBlend_ = glGetUniformLocation(prog, "uBlend");
+    if (!uiVao_) glGenVertexArrays(1, &uiVao_);
+    uiFailed_ = false;
+    LOGI("egl: ui layer pass ready");
+    return true;
+}
+
+void EglContext::drawUi(int winW, int winH) {
+    Display::UiLayer& layer = Display::uiLayer();
+    if (!layer.configured() || !layer.visible()) return; // one atomic load while playing
+    if (!ensureUi()) return; // before take(): a failure must not eat the dirty mask
+    int slot = -1;
+    std::vector<uint64_t> dirty;
+    if (!layer.take(slot, dirty)) return;
+    struct Release { Display::UiLayer& l; int slot; ~Release() { l.release(slot); } } rel{layer, slot};
+    const int lw = layer.width(), lh = layer.height();
+    bool fullUpload = false;
+    if (!uiTex_ || uiTexW_ != lw || uiTexH_ != lh) {
+        if (uiTex_) glDeleteTextures(1, &uiTex_);
+        glGenTextures(1, &uiTex_);
+        glBindTexture(GL_TEXTURE_2D, uiTex_);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, lw, lh);
+        // 1:1 at the window's logical size is NEAREST; a half-size tier layer is LINEAR.
+        const GLint filter = (lw == winW && lh == winH) ? GL_NEAREST : GL_LINEAR;
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        uiTexW_ = lw; uiTexH_ = lh;
+        fullUpload = true;
+    }
+    // Upload each dirty tile run as one glTexSubImage2D per horizontal band.
+    const uint8_t* pixels = layer.buffer(slot);
+    if (pixels) {
+        glBindTexture(GL_TEXTURE_2D, uiTex_);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, lw);
+        const int tilesX = layer.tilesX(), tilesY = layer.tilesY();
+        for (int ty = 0; ty < tilesY; ty++) {
+            int tx = 0;
+            while (tx < tilesX) {
+                auto isDirty = [&](int x) {
+                    if (fullUpload) return true;
+                    int t = ty * tilesX + x;
+                    return t / 64 < (int)dirty.size() && (dirty[t / 64] >> (t % 64)) & 1ull;
+                };
+                if (!isDirty(tx)) { tx++; continue; }
+                int runEnd = tx;
+                while (runEnd + 1 < tilesX && isDirty(runEnd + 1)) runEnd++;
+                const int x0 = tx * Display::UiLayer::kTile;
+                const int y0 = ty * Display::UiLayer::kTile;
+                const int w = std::min(lw, (runEnd + 1) * Display::UiLayer::kTile) - x0;
+                const int h = std::min(lh, (ty + 1) * Display::UiLayer::kTile) - y0;
+                glTexSubImage2D(GL_TEXTURE_2D, 0, x0, y0, w, h, GL_RGBA, GL_UNSIGNED_BYTE,
+                                pixels + ((size_t)y0 * lw + x0) * 4);
+                tx = runEnd + 1;
+            }
+        }
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+    }
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, finalTarget_);
+    glDisable(GL_DEPTH_TEST); glDisable(GL_STENCIL_TEST); glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_CULL_FACE);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA); // premultiplied
+    glViewport(0, 0, winW, winH);
+    glUseProgram(uiProg_);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, uiTex_);
+    glBindSampler(0, 0);
+    glUniform1i(uiSrc_, 0);
+    glUniform1i(uiTurn_, 0);
+    glUniform1i(uiFlipY_, 1);
+    glUniform1i(uiBlend_, 1);
+    glBindVertexArray(uiVao_);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glBindVertexArray(0);
+    glUseProgram(0);
+    glDisable(GL_BLEND);
+    glBindTexture(GL_TEXTURE_2D, 0);
+}
+
+bool EglContext::ensureTurn(int w, int h) {
+    if (turnFbo_ && w == turnW_ && h == turnH_) return true;
+    freeTarget(turnTex_, turnFbo_);
+    turnW_ = turnH_ = 0;
+    if (!makeTarget(turnTex_, turnFbo_, w, h, GL_NEAREST)) { freeTarget(turnTex_, turnFbo_); return false; }
+    turnW_ = w; turnH_ = h;
+    LOGI("egl: panel rotation %d, turn target %dx%d", rotation_, w, h);
+    return true;
+}
+
+void EglContext::drawTurn(int panelW, int panelH) {
+    if (!turnTex_ || !ensureUi()) return;
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    glDisable(GL_BLEND); glDisable(GL_DEPTH_TEST); glDisable(GL_STENCIL_TEST);
+    glDisable(GL_SCISSOR_TEST); glDisable(GL_CULL_FACE);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glViewport(0, 0, panelW, panelH);
+    glUseProgram(uiProg_);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, turnTex_);
+    glBindSampler(0, 0);
+    glUniform1i(uiSrc_, 0);
+    glUniform1i(uiTurn_, rotation_);
+    glUniform1i(uiFlipY_, 0);
+    glUniform1i(uiBlend_, 0);
+    glBindVertexArray(uiVao_);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glBindVertexArray(0);
+    glUseProgram(0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+}
+
+void EglContext::destroyUi() {
+    if (uiProg_) glDeleteProgram(uiProg_);
+    if (uiTex_) glDeleteTextures(1, &uiTex_);
+    if (uiVao_) glDeleteVertexArrays(1, &uiVao_);
+    uiProg_ = uiTex_ = uiVao_ = 0;
+    uiTexW_ = uiTexH_ = 0;
+    uiFailed_ = false;
+    freeTarget(turnTex_, turnFbo_);
+    turnW_ = turnH_ = 0;
+    finalTarget_ = 0;
 }

@@ -176,9 +176,17 @@ void glXSwapBuffers(void) {}
 
 #define JNI_FN(name) Java_com_joeysretro_joey64_linux_shell_Sdl_##name
 
-JNIEXPORT jlong JNICALL JNI_FN(open)(JNIEnv *env, jobject thiz, jint flags, jint width, jint height) {
-    (void)thiz;
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS) != 0) {
+/* Launcher window (game=0) and game window (game=1, design 03 section 3).
+ * The game window carries the OpenGL or Vulkan flag and no shell GL context:
+ * the host creates its context on its own thread through the ops seam
+ * (sdl_window_linux.cpp). Game mode also inits audio and haptics. GL
+ * attributes are the shared egl_config.h table (RGBA8, depth 24 for the
+ * game, stencil 8, ES 3.x; the host tries the minor versions). */
+static jlong open_window(JNIEnv *env, jint flags, jint width, jint height,
+                         int game, int vulkan) {
+    Uint32 subsystems = SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS;
+    if (game) subsystems |= SDL_INIT_AUDIO | SDL_INIT_HAPTIC;
+    if (SDL_Init(subsystems) != 0) {
         char msg[512];
         snprintf(msg, sizeof msg, "SDL_Init failed: %s", SDL_GetError());
         throw(env, msg);
@@ -196,18 +204,20 @@ JNIEXPORT jlong JNICALL JNI_FN(open)(JNIEnv *env, jobject thiz, jint flags, jint
         SDL_Quit();
         return -1;
     }
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
-    SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
-    SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
-    SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
-    SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 8);
-    SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8); /* Skia needs it */
-    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
-    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+    if (!vulkan) {
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+        SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
+        SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
+        SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
+        SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 8);
+        SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8); /* Skia / host need it */
+        SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, game ? 24 : 0);
+        SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+    }
 
-    Uint32 window_flags = SDL_WINDOW_OPENGL;
+    Uint32 window_flags = vulkan ? SDL_WINDOW_VULKAN : SDL_WINDOW_OPENGL;
     int w = width, h = height;
     if (w <= 0 || h <= 0) {
         window_flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
@@ -225,25 +235,44 @@ JNIEXPORT jlong JNICALL JNI_FN(open)(JNIEnv *env, jobject thiz, jint flags, jint
         SDL_Quit();
         return -1;
     }
-    g_context = SDL_GL_CreateContext(g_window);
-    if (!g_context) {
-        char msg[512];
-        snprintf(msg, sizeof msg, "SDL_GL_CreateContext failed: %s", SDL_GetError());
-        throw(env, msg);
-        SDL_DestroyWindow(g_window);
-        g_window = NULL;
-        SDL_Quit();
-        return -1;
-    }
-    if (!load_gl()) {
-        throw(env, "could not resolve GLES entry points through SDL_GL_GetProcAddress");
-        return -1;
+    if (!game) {
+        g_context = SDL_GL_CreateContext(g_window);
+        if (!g_context) {
+            char msg[512];
+            snprintf(msg, sizeof msg, "SDL_GL_CreateContext failed: %s", SDL_GetError());
+            throw(env, msg);
+            SDL_DestroyWindow(g_window);
+            g_window = NULL;
+            SDL_Quit();
+            return -1;
+        }
+        if (!load_gl()) {
+            throw(env, "could not resolve GLES entry points through SDL_GL_GetProcAddress");
+            return -1;
+        }
     }
     /* Open every pad already attached; hotplug opens the rest. */
     for (int i = 0; i < SDL_NumJoysticks(); i++)
         if (SDL_IsGameController(i)) SDL_GameControllerOpen(i);
     g_wake_event = SDL_RegisterEvents(1);
-    return 0;
+    return (jlong)(intptr_t)g_window;
+}
+
+JNIEXPORT jlong JNICALL JNI_FN(open)(JNIEnv *env, jobject thiz, jint flags, jint width, jint height) {
+    (void)thiz;
+    return open_window(env, flags, width, height, 0, 0);
+}
+
+/* Game-mode window: returns the SDL_Window pointer for GameWindow.create. */
+JNIEXPORT jlong JNICALL JNI_FN(openGame)(JNIEnv *env, jobject thiz, jint flags, jint width,
+                                         jint height, jboolean vulkan) {
+    (void)thiz;
+    return open_window(env, flags, width, height, 1, vulkan == JNI_TRUE);
+}
+
+JNIEXPORT jlong JNICALL JNI_FN(windowPtr)(JNIEnv *env, jobject thiz) {
+    (void)env; (void)thiz;
+    return (jlong)(intptr_t)g_window;
 }
 
 JNIEXPORT jstring JNICALL JNI_FN(driverName)(JNIEnv *env, jobject thiz) {
@@ -272,7 +301,10 @@ JNIEXPORT jlong JNICALL JNI_FN(glProcAddress)(JNIEnv *env, jobject thiz) {
 JNIEXPORT jintArray JNICALL JNI_FN(drawableSize)(JNIEnv *env, jobject thiz) {
     (void)thiz;
     int w = 0, h = 0;
-    if (g_window) SDL_GL_GetDrawableSize(g_window, &w, &h);
+    if (g_window) {
+        SDL_GL_GetDrawableSize(g_window, &w, &h);
+        if (w <= 0 || h <= 0) SDL_GetWindowSize(g_window, &w, &h); /* Vulkan window */
+    }
     jintArray out = (*env)->NewIntArray(env, 2);
     jint values[2] = {w, h};
     (*env)->SetIntArrayRegion(env, out, 0, 2, values);
@@ -350,7 +382,8 @@ JNIEXPORT jint JNICALL JNI_FN(panelRotation)(JNIEnv *env, jobject thiz) {
 
 /* Event kinds; must match EventKind in Sdl.kt. */
 enum { EV_BUTTON_DOWN = 1, EV_BUTTON_UP = 2, EV_AXIS = 3, EV_QUIT = 4,
-       EV_WAKE = 5, EV_KEY_DOWN = 6, EV_KEY_UP = 7 };
+       EV_WAKE = 5, EV_KEY_DOWN = 6, EV_KEY_UP = 7,
+       EV_AUDIO_REMOVED = 8, EV_AUDIO_ADDED = 9 };
 
 JNIEXPORT jint JNICALL JNI_FN(waitEvents)(JNIEnv *env, jobject thiz, jint timeout_ms, jobject out) {
     (void)thiz;
@@ -383,6 +416,12 @@ JNIEXPORT jint JNICALL JNI_FN(waitEvents)(JNIEnv *env, jobject thiz, jint timeou
                 break;
             case SDL_KEYUP:
                 kind = EV_KEY_UP; code = event.key.keysym.scancode; break;
+            case SDL_AUDIODEVICEREMOVED:
+                kind = EV_AUDIO_REMOVED; code = (int)event.adevice.which;
+                value = event.adevice.iscapture; break;
+            case SDL_AUDIODEVICEADDED:
+                kind = EV_AUDIO_ADDED; code = (int)event.adevice.which;
+                value = event.adevice.iscapture; break;
             default:
                 if (event.type == g_wake_event) kind = EV_WAKE;
                 break;

@@ -26,16 +26,31 @@ OBJECTS = [
      "Java_com_joeysretro_joey64_video_TexBuild_", "host"),
     ("shared/src/jvmCommonMain/kotlin/com/joeysretro/joey64/launcher/library/NativeSevenZ.kt",
      "Java_com_joeysretro_joey64_launcher_library_NativeSevenZ_", "sevenz"),
+    # Linux game mode (design 03): in the host library, Linux only.
+    ("linuxApp/src/main/kotlin/com/joeysretro/joey64/linux/game/UiLayerBridge.kt",
+     "Java_com_joeysretro_joey64_linux_game_UiLayerBridge_", "host"),
+    ("linuxApp/src/main/kotlin/com/joeysretro/joey64/linux/game/GameWindow.kt",
+     "Java_com_joeysretro_joey64_linux_game_GameWindow_", "host"),
 ]
 LINUX_ONLY = {"Java_com_joeysretro_joey64_NativeBridge_setSurfaceHandle",
-              "Java_com_joeysretro_joey64_launcher_library_NativeSevenZ_openPath"}
+              "Java_com_joeysretro_joey64_launcher_library_NativeSevenZ_openPath",
+              "Java_com_joeysretro_joey64_linux_game_UiLayerBridge_configure",
+              "Java_com_joeysretro_joey64_linux_game_UiLayerBridge_buffer",
+              "Java_com_joeysretro_joey64_linux_game_UiLayerBridge_acquire",
+              "Java_com_joeysretro_joey64_linux_game_UiLayerBridge_publish",
+              "Java_com_joeysretro_joey64_linux_game_UiLayerBridge_setVisible",
+              "Java_com_joeysretro_joey64_linux_game_UiLayerBridge_clear",
+              "Java_com_joeysretro_joey64_linux_game_UiLayerBridge_gen",
+              "Java_com_joeysretro_joey64_linux_game_GameWindow_create",
+              "Java_com_joeysretro_joey64_linux_game_GameWindow_releaseHandle",
+              "Java_com_joeysretro_joey64_linux_game_GameWindow_vulkanAvailable"}
 ANDROID_ONLY = {"Java_com_joeysretro_joey64_NativeBridge_setSurface"}
 UNDECLARED_OK = {"Java_com_joeysretro_joey64_launcher_library_NativeSevenZ_size"}
 TEST_HOOK = "Java_com_joeysretro_joey64_linux_HostTestHooks_offscreenSurface"
 
 KT_TO_JNI = {"Int": "jint", "Long": "jlong", "Boolean": "jboolean", "Float": "jfloat",
              "Double": "jdouble", "String": "jstring", "ByteArray": "jbyteArray",
-             "IntArray": "jintArray", "FloatArray": "jfloatArray", "DoubleArray": "jdoubleArray",
+             "IntArray": "jintArray", "FloatArray": "jfloatArray", "DoubleArray": "jdoubleArray", "LongArray": "jlongArray",
              "Any": "jobject", "ByteBuffer": "jobject"}
 
 def kotlin_decls():

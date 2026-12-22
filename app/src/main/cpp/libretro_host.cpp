@@ -7,6 +7,7 @@
 #include "gpu_counters.h"
 #include "thermal.h"
 #include "display_opts.h"
+#include "ui_layer.h"
 #include "libra.h"
 #include "rewind_test.h"
 #include "rewind.h"
@@ -1726,6 +1727,20 @@ StateRequest* g_stateReq = nullptr;
 std::atomic<bool> g_statePending{false};
 // Paused: draw the last picture again (NativeBridge.showAgain, the in-game Picture panel).
 std::atomic<bool> g_showAgain{false};
+// The UI layer (design 03 section 4): a publish while paused wakes the paused loop and
+// presents the held frame again with the new layer, as showAgain does. While running,
+// the Vulkan path's repaint flag is set from the layer's gen in present(). Inert on
+// Android: the layer is never configured there, so this never fires.
+void ensureUiWake() {
+    static std::once_flag once;
+    std::call_once(once, [] {
+        Display::uiLayer().setWakeCallback([] {
+            if (!g_paused) return;
+            { std::lock_guard<std::mutex> pl(g_pauseMutex); g_showAgain = true; }
+            g_pauseCv.notify_all();
+        });
+    });
+}
 // mupen64plus-next can't serialize before its emulation has started, so a request waits for the first
 // frame. 1 frame (2026-11-06, was 30 like the dev N64_STATE load, which keeps 30): the Thor's
 // 14-game test loaded all 56 Continues either way, done ~400 ms sooner. Dev env N64_STATE_READY=<frames>.
@@ -3729,6 +3744,7 @@ JNIEXPORT void JNICALL JNI(setTransferPak)(JNIEnv* env, jobject, jobjectArray ro
 }
 
 JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstring saveName, jboolean rg353p) {
+    ensureUiWake();
     rg353pPending = false;
     rg353pRead = rg353pInvalid = false;
     resetSessionStats();
@@ -3744,7 +3760,7 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     g_netplayWaitingFor = 0;
     g_netplayJoinFailed = 0;
     if (!g_vulkan) {
-        if (!g_egl.init()) return JNI_FALSE;
+        if (!g_egl.init(g_pendingWindow)) return JNI_FALSE;
         applySurfaceIfChanged();
     }
 

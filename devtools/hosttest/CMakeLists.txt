@@ -68,3 +68,9 @@ set_tests_properties(mic_sdl_test PROPERTIES ENVIRONMENT "SDL_AUDIODRIVER=disk")
 add_library(joey64_fakecore SHARED fakecore/fake_core.c)
 target_include_directories(joey64_fakecore PRIVATE ${CPP})
 target_link_libraries(joey64_fakecore PRIVATE ${JOEY64_GLES_LIB} m Threads::Threads)
+
+# UI layer (design 03 section 4) + present-clock/rotation helpers.
+add_executable(ui_layer_test ${DEV}/ui_layer_test.cpp ${CPP}/ui_layer.cpp)
+target_include_directories(ui_layer_test PRIVATE ${CPP})
+target_link_libraries(ui_layer_test PRIVATE Threads::Threads)
+add_test(NAME ui_layer_test COMMAND ui_layer_test)
