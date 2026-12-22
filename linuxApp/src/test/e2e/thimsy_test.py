@@ -143,6 +143,11 @@ def nano_starts_it_again_and_closes_it():
         pad.press(P.A)
         T.wait('running game', lambda: 'game: running' in nano.output())
         assert 'first-run questions' not in nano.output()
+        # Player 2's controller, of the last play, isn't there, and the game says so before it starts. Down, A: without it.
+        T.wait('the card', lambda: "isn't connected at the start" in nano.output())
+        time.sleep(1.5)
+        pad.push(P.HAT_Y, 1)
+        pad.press(P.A)
         T.wait('100 pictures', lambda: nano.drawn() >= 100)
         pad.press(P.A)
         T.wait('one more press on the old save', lambda: nano.save().presses == before + 1)

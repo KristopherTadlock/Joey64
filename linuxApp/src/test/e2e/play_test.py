@@ -200,6 +200,11 @@ class Screen:
         """How many pixels have blue in them: not the RDP game's, but what is drawn over it."""
         return sum(1 for b in self.shot()[0::4] if b > 120)
 
+    def bright(self):
+        """How many pixels are the RDP game's at full strength, not dimmed under a menu."""
+        s = self.shot()
+        return sum(1 for b, g, r in zip(s[0::4], s[1::4], s[2::4]) if b < 40 and g + r > 230)
+
     def colours(self):
         s = self.shot()
         return len({s[i:i + 3] for i in range(0, len(s), 4 * 7)})
@@ -512,6 +517,20 @@ def the_menu(pad, screen, play):
             pad.press(P.B)
     moving(play)
     wait('the picture without the menu', lambda: screen.blue() < 300)
+    # The slots again: the first has the game's picture, the one thing there as bright as the game was.
+    pad.press(P.SELECT, P.Y)
+    wait('the menu again', lambda: screen.blue() > 1000)
+    stopped(play)
+    pad.push(P.HAT_Y, 1)
+    pad.press(P.A)
+    time.sleep(1)
+    screen.sketch()
+    assert screen.bright() > 500, "no picture of the state: %d" % screen.bright()
+    for _ in range(3):
+        if not is_moving(play):
+            pad.press(P.B)
+    moving(play)
+    wait('the picture without the menu', lambda: screen.blue() < 300)
     time.sleep(1)
     assert play.save('rdp test.srm').presses == before, 'a press in the menu reached the game'
     pad.press(P.A)
@@ -590,6 +609,8 @@ def the_library_starts_a_game_and_is_there_after_it():
         pad.press(P.A)
         time.sleep(1.5)
         screen.sketch()
+        print('files:', play.files('states/*'), play.files('quitsave/**/*'))
+        assert screen.bright() > 300, "no picture of the quit save: %d" % screen.bright()
         if play.output().count('game start: ') < 2:
             pad.press(P.A)
         games(2)
