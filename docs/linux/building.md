@@ -10,6 +10,23 @@ symlinking `bin/joey64` onto the path; the install may be read-only.
 Data, config and cache live in the XDG folders (or `$JOEY64_HOME`);
 `linux.json` (the tier override) sits in the config folder.
 
+The version is `<versionName>-linux<n>` (`joey64.versionName` and
+`joey64.linuxRevision` in `gradle.properties`), so it is never taken for
+upstream's: in the file names, `VERSION`, `--version`, About, and the
+tag `v<version>`.
+
+`.github/workflows/linux-tarball.yml` does everything below on GitHub's
+runners at each push to `linux/**`, then unpacks the result on an
+aarch64 runner and starts it (`devtools/linux/verify_tarball.py`: both
+archives, `--version`, `--probe`, every library, the library screen
+offscreen). Then it installs the `.tar.gz` as a Thimsy image has it
+(`linuxApp/src/test/e2e/thimsy/image.sh`: read-only in `/usr/lib/joey64`,
+`/usr/bin/joey64`, a user of its own, a FAT games drive) and plays the
+homebrew game with it: `thimsy_test.py` as Nano starts it, on the
+runner's own KMS display and inside a memory limit, and all of
+`play_test.py`. Its run page has the tarball as an artifact, its sizes
+and the measurements.
+
 ## Prerequisites
 
 - JDK 17 to run Gradle (the gate JDK); JDK 21's `jlink` for the tarball
@@ -18,12 +35,11 @@ Data, config and cache live in the XDG folders (or `$JOEY64_HOME`);
 - The pinned aarch64 JDK whose jmods jlink trims: Eclipse Temurin
   21.0.13.1+2, linux/aarch64, from api.adoptium.net, tarball sha256
   `8c72816a6b308842d5ed1f13e5826b69c567da4784f7238d7e800efa71fe54b1`
-  (recorded in `gradle/libs.versions.toml`). Point `JOEY64_TARGET_JDK`
-  at the unpacked JDK (only its `jmods/` is read; cross jlink cannot
-  run the target `java`, so no base CDS archive is generated at build
-  time — the supervisor's per-mode dynamic CDS archives are made on
-  first runs in the cache, and failing to write one is non-fatal).
-- clang + lld, cmake, python3, zstd, gzip, tar.
+  (recorded in `gradle/libs.versions.toml`).
+  `devtools/linux/fetch-target-jdk.sh` unpacks it to
+  `build/linux-aarch64/jdk`; point `JOEY64_TARGET_JDK` there (only its
+  `jmods/` is read).
+- clang + lld + llvm (`llvm-strip`, `llvm-ar`), cmake, python3, zstd, gzip, tar.
 - The aarch64 sysroot (glibc 2.31 baseline): `devtools/linux/make-sysroot.sh`
   unpacks it to `build/sysroot-aarch64` (`JOEY64_SYSROOT` overrides).
   Debian's SDL there is 2.0.14; the script lays the headers of SDL
@@ -49,7 +65,7 @@ JAVA_HOME=<jdk17> devtools/linux/build-shell.sh aarch64
 TARGET=linux-aarch64 sh devtools/build-librashader.sh <librashader checkout>
 
 # vosk (records/checks its md5), CJK font (sha256-checked)
-TARGET=linux-aarch64 sh devtools/fetch-vosk.sh
+TARGET=linux-aarch64 devtools/fetch-vosk.sh
 devtools/linux/fetch-cjk-font.sh
 
 # the core (below)
@@ -101,12 +117,44 @@ for every bundled component, no Android-only files; and
 `.tar.zst` + `.tar.gz` (sorted names, root ownership, fixed mtime from
 `SOURCE_DATE_EPOCH` or the commit time) and `SHA256SUMS` beside them.
 
+Size on 2026-12-22 (0.2.18-linux1; each workflow run prints its own):
+112.9 MiB `.tar.gz`, 100.7 MiB `.tar.zst`, 192.8 MiB unpacked. thimsy-os
+has a 1 GiB root slot for the whole system, compressed.
+
+| MiB | Part |
+|---|---|
+| 56.9 | `jre/`: `libjvm.so` 24.6, `modules` 24.9 |
+| 45.4 | `lib/native`: Skiko 24.6, librashader 10.4, Vosk 7.1, host 2.0 |
+| 35.5 | `lib/app`: `shared-jvm.jar` 9.6, Compose and Kotlin the rest |
+| 27.4 | `lib/core` |
+| 16.2 | `lib/fonts`: Noto Sans CJK 15.7 |
+| 11.3 | `share/joey64`: 78 block lists, licences, tables |
+
 Known deviation: `linuxApp/runtime-modules.txt` includes `java.desktop`
 (Compose desktop/Skiko reference `java.awt`), so the runtime is not as
 trimmed as a pure headless image would be; the allowlist check in
 `runtimeModules` is what keeps it from growing silently. `libawt_xawt`
 and `libjsound` are pruned from the image (headless KMSDRM; audio is
 SDL's).
+
+## Start time and memory
+
+Measured by the tarball workflow on GitHub's aarch64 runner, 2026-12-22:
+4 server cores, software GL, the 1 GB devices' JVM settings. A handheld's
+A55 cores are several times slower and its GPU's memory is counted
+elsewhere, so these say what changed from one commit to the next, not
+what a handheld does; that is device check work.
+
+| What | Measured |
+|---|---|
+| First start ever, first-run seed included, nothing cached: to the first picture | 4.2 s |
+| Start to the first picture of a game: fresh home, then again | 1.7 s, then 1.4 s |
+| SIGTERM to exit, everything saved | 1.1 to 1.7 s (12 s allowed) |
+| Memory in a game, PSS; of it Joey64's own written pages | 340 MiB; 237 MiB |
+| Memory in the library, PSS: first start, later starts | 390 MiB, 290 MiB |
+
+The Thimsy run is inside a 600 MiB limit without swap (`MemoryMax`, page
+cache included).
 
 ## Host tests
 
@@ -116,18 +164,20 @@ python3 devtools/test_check_linux_deps.py
 # supervisor: host-compile linuxApp/src/main/cpp/joey64_run.c and run
 # linuxApp/src/test/cpp/joey64_run_test.sh <binary> (also a CTest test)
 # the whole program with the real core, playing a game made on the spot
-# (needs /dev/uinput; ci.yml's "Real game" job sets a dist up for it)
-python3 linuxApp/src/test/e2e/play_test.py <dist>
+# (needs /dev/uinput; ci.yml's "Real game" job sets a dist up for it);
+# <program> is an installed one's bin/joey64
+python3 linuxApp/src/test/e2e/play_test.py <dist or program>
 ```
 
 ## Releasing
 
 Linux tarballs go on the KristopherTadlock fork's GitHub releases for
 every tagged version, from the first release on, without waiting for
-device checks. For a release: build from the tagged commit, let
-`:linuxApp:linuxTarball`'s checks pass, then attach the `.tar.zst`,
-`.tar.gz`, `SHA256SUMS`, and a joey64-core source archive at the commit
-`core-version-linux.txt` records. Title and notes say "Joey64 for
+device checks. To make one, push the tag `v<version>` on the commit to
+release: the workflow builds from that commit, verifies, and leaves a
+draft release with the `.tar.zst`, `.tar.gz`, `SHA256SUMS`, and a
+joey64-core source archive at the commit `core-version-linux.txt`
+records. A person publishes the draft. Title and notes say "Joey64 for
 Linux, built from the KristopherTadlock fork; not an official Joey64
 release" (the tarball, `--version`, About and README say the same).
 Verify by downloading, unpacking, and running `bin/joey64 --version`
@@ -136,12 +186,19 @@ by SHA-256. No upstream contact: the fork's releases only.
 
 ## Gaps
 
+- No base CDS archive is in the tarball: cross jlink cannot run the
+  target `java`. Without one the JVM cannot write the per-mode archives
+  the supervisor asks for (`-XX:+AutoCreateSharedArchive`), so every
+  start loads its classes the slow way. Measured on the aarch64 runner
+  (a start of 1.3 s): 1.2 s with a base archive (`java -Xshare:dump`,
+  13 MB), 1.0 s with the per-mode one too, which the first quit then
+  writes (0.1 to 0.5 s there). Left out until a device says what that
+  first quit costs an A55 against the 12 s a close may take.
 - No device checks yet (RG ARC-S / ARC-D): `docs/linux/parity-checklist.md`
   is host evidence only.
-- Linux game mode is still the proof scene: a frontend start validates
-  the core, records recently played and maps exit codes, but real
-  Continue-on-Play / play-time / in-game UI wiring through the item 9
-  session controller is owed, as is library game start.
+- `joey64 <game>` plays; Joey64's own library cannot start a game yet,
+  and the in-game menu is not there: a frontend's menu, the hotkeys and
+  SIGTERM are what a player has.
 - The probe does not itself open the display; a fatal display result is
   classified from SDL's open failure in `Main.kt`, and the on-panel
   fatal message is not implemented (stderr/log/console instead).

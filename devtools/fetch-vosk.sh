@@ -39,7 +39,7 @@ linux-aarch64)
     LIB_MD5=db80b672b898f2f4db80342bc0551e1a
     URL=https://github.com/alphacep/vosk-api/releases/download/v$VER/vosk-linux-aarch64-$VER.zip
     DST=${OUT:-$APP/build/linux-aarch64/host}/libvosk.so
-    if [ -n "$ZIP" ]; then cp "$ZIP" "$TMP/vosk.zip"; else curl -fsSL -o "$TMP/vosk.zip" "$URL"; fi
+    if [ -n "$ZIP" ]; then cp "$ZIP" "$TMP/vosk.zip"; else curl -fsSL --retry 5 -o "$TMP/vosk.zip" "$URL"; fi
     got=$(sha256sum "$TMP/vosk.zip" | cut -d' ' -f1)
     [ "$got" = "$ZIP_SHA256" ] || { echo "vosk-linux-aarch64-$VER.zip: sha256 $got, expected $ZIP_SHA256"; exit 1; }
     unzip -q -o "$TMP/vosk.zip" -d "$TMP"

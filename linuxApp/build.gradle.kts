@@ -1,5 +1,7 @@
 import java.util.Properties
+import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 // :linuxApp -- the Linux handheld shell (docs/linux/design/01-shell-proof.md).
 // Depends on :shared's JVM target; :shared never depends back (port design
 // section 4.4: handheld actuals are injected from here).
@@ -47,6 +49,15 @@ configurations.all {
         force("org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.8.0")
     }
 }
+
+// Material 2: only Compose Desktop's own window theme asks for it, which this shell never opens.
+configurations.runtimeClasspath {
+    exclude(group = "org.jetbrains.compose.material", module = "material")
+}
+
+// The Linux build's own version (gradle.properties): never upstream's bare number.
+val linuxVersionName = providers.gradleProperty("joey64.versionName").get() +
+    "-linux" + providers.gradleProperty("joey64.linuxRevision").get()
 
 // ---- native parts (libjoey64shell.so + bin/joey64 supervisor) ----
 // Host build by default. Cross-build: -Pjoey64.cmakeToolchain=<file> with a
@@ -144,7 +155,7 @@ val proofDist by tasks.registering {
         val fonts = File(lib, "fonts").apply { mkdirs() }
 
         File(nativeOutDir.get().asFile, "joey64").copyTo(File(bin, "joey64"), overwrite = true)
-        File(bin, "joey64").setExecutable(true)
+        File(bin, "joey64").setExecutable(true, false)
         File(nativeOutDir.get().asFile, "libjoey64shell.so")
             .copyTo(File(native, "libjoey64shell.so"), overwrite = true)
         // Stub libGL/libX11/libfontconfig (Skiko's DT_NEEDED on a
@@ -225,7 +236,7 @@ val proofDist by tasks.registering {
         File(proof, "share/joey64/VERSION").writeText(
             "Joey64 for Linux, built from the KristopherTadlock fork; " +
             "not an official Joey64 release\n" +
-            "version: ${providers.gradleProperty("joey64.versionName").get()}\n" +
+            "version: $linuxVersionName\n" +
             "commit: proof\ncore: $coreCommit\n")
 
         if (!skipRuntime) {
@@ -349,11 +360,12 @@ val buildInfoProps by tasks.registering {
         val dir = outDir.get().asFile.apply { mkdirs() }
         File(dir, "joey64-build.properties").writeText(buildString {
             appendLine("debug=false")
-            appendLine("versionName=" + providers.gradleProperty("joey64.versionName").get())
+            appendLine("versionName=$linuxVersionName")
             appendLine("versionCode=" + providers.gradleProperty("joey64.versionCode").get())
             appendLine("gitCommit=" + git("rev-parse", "--short=10", "HEAD").ifEmpty { "unknown" })
             appendLine("gitDirty=" + git("status", "--porcelain", "--untracked-files=no").isNotEmpty())
-            appendLine("buildTime=" + System.currentTimeMillis())
+            appendLine("buildTime=" + (System.getenv("SOURCE_DATE_EPOCH")?.toLongOrNull()?.times(1000)
+                ?: System.currentTimeMillis()))
             appendLine("translations=" + translations.joinToString(","))
             appendLine("ssDevId=" + scramble(local.getProperty("screenscraper.devId", "")))
             appendLine("ssDevPassword=" + scramble(local.getProperty("screenscraper.devPassword", "")))
@@ -370,7 +382,6 @@ sourceSets.main { resources.srcDir(buildInfoProps) }
 // REQUIREMENTS, SOURCE.txt, VERSION. Inputs that are built or fetched
 // separately (docs/linux/building.md) are named in the failure when absent,
 // so an unchecked or incomplete tarball cannot be built.
-val linuxVersionName = providers.gradleProperty("joey64.versionName").get()
 val linuxArchSuffix = if (targetArch == "arm64") "aarch64" else "x86_64"
 val linuxDistName = "joey64-$linuxVersionName-linux-$linuxArchSuffix"
 val linuxDistDir = layout.buildDirectory.dir("dist/$linuxDistName")
@@ -440,7 +451,7 @@ val linuxDist by tasks.registering {
         val assets = File(share, "assets").apply { mkdirs() }
 
         supervisor.copyTo(File(bin, "joey64"), overwrite = true)
-        File(bin, "joey64").setExecutable(true)
+        File(bin, "joey64").setExecutable(true, false)
         for (lib in listOf(shellLib, hostLib, sevenzLib, libraLib, voskLib))
             lib.copyTo(File(native, lib.name), overwrite = true)
         // Stub libGL/libX11/libfontconfig for GLES-only images (item 1).
@@ -459,9 +470,30 @@ val linuxDist by tasks.registering {
         val otherArch = if (targetArch == "arm64") "linux-x64" else "linux-arm64"
         val jars = listOf(tasks.jar.get().archiveFile.get().asFile) +
             configurations.runtimeClasspath.get().files.filter { it.name.endsWith(".jar") }
+        // A jar whose native library is unpacked below ships without it: the
+        // loaders take lib/native's copy (skiko.library.path,
+        // org.sqlite.lib.path), and sqlite's jar holds every other system's too.
+        fun copyWithoutNatives(jar: File, native: (String) -> Boolean) {
+            ZipFile(jar).use { zip ->
+                ZipOutputStream(File(libApp, jar.name).outputStream().buffered()).use { out ->
+                    for (entry in zip.entries()) {
+                        if (entry.isDirectory || native(entry.name)) continue
+                        out.putNextEntry(ZipEntry(entry.name).apply { time = entry.time })
+                        zip.getInputStream(entry).copyTo(out)
+                        out.closeEntry()
+                    }
+                }
+            }
+        }
         for (jar in jars) {
-            if (otherArch in jar.name) continue
-            jar.copyTo(File(libApp, jar.name), overwrite = true)
+            when {
+                otherArch in jar.name -> Unit
+                jar.name.startsWith("skiko-awt-runtime-linux-") ->
+                    copyWithoutNatives(jar) { ".so" in it }
+                jar.name.startsWith("sqlite-jdbc-") ->
+                    copyWithoutNatives(jar) { it.startsWith("org/sqlite/native/") }
+                else -> jar.copyTo(File(libApp, jar.name), overwrite = true)
+            }
         }
         fun unpackNative(jarNamePart: String, entryName: String, destName: String) {
             val jar = jars.firstOrNull { jarNamePart in it.name }
@@ -762,7 +794,9 @@ val linuxTarball by tasks.registering {
             check(p.waitFor() == 0) { "${command.joinToString(" ")} failed: $out" }
         }
         val tarArgs = arrayOf("tar", "--sort=name", "--owner=0", "--group=0",
-            "--numeric-owner", "--mtime=@$epoch", "-cf", "-", linuxDistName)
+            // The same modes whatever the build's umask was: everyone reads and runs it (thimsy-os's games run as
+            // a user of their own), only the owner writes.
+            "--mode=u+rw,go-w,a+rX", "--numeric-owner", "--mtime=@$epoch", "-cf", "-", linuxDistName)
         run("bash", "-c", "set -o pipefail; " + tarArgs.joinToString(" ") +
             " | zstd -q -19 -f -o $linuxDistName.tar.zst")
         run("bash", "-c", "set -o pipefail; " + tarArgs.joinToString(" ") +

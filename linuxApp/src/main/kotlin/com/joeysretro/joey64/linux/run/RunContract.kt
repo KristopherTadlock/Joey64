@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.linux.run
 
+import com.joeysretro.joey64.platform.JvmAppDirs
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -127,11 +128,8 @@ object RunContract {
         val why: String? = null,
     )
 
-    fun cacheDir(): File {
-        val xdg = System.getenv("XDG_CACHE_HOME")?.takeIf { it.isNotBlank() }
-        val base = if (xdg != null) File(xdg) else File(System.getProperty("user.home"), ".cache")
-        return File(base, "joey64")
-    }
+    /** The app's cache, where the supervisor looks too (joey64_run.c's cache_dir). */
+    fun cacheDir(): File = JvmAppDirs.resolve().cache
 
     fun runDir(cache: File = cacheDir()): File = File(cache, "run")
     fun nextFile(cache: File = cacheDir()): File = File(runDir(cache), "next.json")

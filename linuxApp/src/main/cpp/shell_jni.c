@@ -196,8 +196,9 @@ static jlong open_window(JNIEnv *env, jint flags, jint width, jint height,
         fprintf(stderr, "joey64: no sound: %s\n", SDL_GetError());
     const char *driver = SDL_GetCurrentVideoDriver();
     /* Fail with a message, not a black screen, when the driver is not
-     * kmsdrm and no override is set (design section 2). */
-    if ((!driver || strcmp(driver, "kmsdrm") != 0) && !(flags & 1)) {
+     * kmsdrm and no override is set (design section 2). SDL2 names it
+     * KMSDRM, SDL3 (sdl2-compat) kmsdrm. */
+    if ((!driver || SDL_strcasecmp(driver, "kmsdrm") != 0) && !(flags & 1)) {
         char msg[512];
         snprintf(msg, sizeof msg,
                  "SDL video driver is '%s', not kmsdrm; set JOEY64_ALLOW_DESKTOP=1 for host testing",

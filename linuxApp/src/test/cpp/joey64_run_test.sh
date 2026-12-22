@@ -41,15 +41,31 @@ code=$(head -n 1 "$JOEY64_TEST_SEQ")
 tail -n +2 "$JOEY64_TEST_SEQ" > "$JOEY64_TEST_SEQ.tmp"
 mv "$JOEY64_TEST_SEQ.tmp" "$JOEY64_TEST_SEQ"
 echo "fake-java stderr line" >&2
+# Joey64's own answer to where its cache is (JvmAppDirs.resolve).
+cache=${JOEY64_HOME:+$JOEY64_HOME/cache}; cache=${cache:-$XDG_CACHE_HOME/joey64}
+[ -z "${JOEY64_TEST_SESSION:-}" ] || printf '%s\n' "$JOEY64_TEST_SESSION" > "$cache/run/session"
 # In game mode, report progress as game mode does each second.
 case "$*" in *--mode=game*)
     if [ -n "${JOEY64_TEST_PROGRESS:-}" ]; then
-        mkdir -p "$XDG_CACHE_HOME/joey64/run"
-        printf '%s\n' "$JOEY64_TEST_PROGRESS" > "$XDG_CACHE_HOME/joey64/run/progress"
+        mkdir -p "$cache/run"
+        printf '%s\n' "$JOEY64_TEST_PROGRESS" > "$cache/run/progress"
     fi ;;
 esac
 if [ "$code" = "sig" ]; then kill -TERM $$; fi
 if [ "$code" = "sleep" ]; then sleep 30 >/dev/null 2>&1; exit 0; fi
+# on-term:N exits N on SIGTERM; on-term:save takes 7 s to write its save first;
+# on-term:never ignores it.
+case "$code" in on-term:*)
+    case "${code#on-term:}" in
+        save) trap 'sleep 7; echo saved > "$JOEY64_TEST_LOG.save"; exit 0' TERM ;;
+        never) trap '' TERM ;;
+        *) trap "exit ${code#on-term:}" TERM ;;
+    esac
+    echo ready > "$JOEY64_TEST_LOG.ready"
+    i=0
+    while [ $i -lt 30 ]; do sleep 1 > /dev/null 2>&1 & wait $! || true; i=$((i + 1)); done
+    exit 0 ;;
+esac
 exit "$code"
 EOF
 chmod +x "$WORK/fake-java"
@@ -218,6 +234,46 @@ set +e; run_supervisor "$WORK/Game One.z64" 2>/dev/null; code=$?; set -e
 [ "$code" = "70" ] || fail "frontend crash should exit 70, got $code"
 echo "ok: frontend start + exit codes 0/3/5/70"
 
+# 7b. Closing: what the supervisor returns after a forwarded signal, and how
+# long it waits. close_run SIGNAL SEQUENCE [ARGS]: sets $code and $took (s).
+close_run() {
+    sig=$1; printf "$2" > "$WORK/seq"; shift 2
+    : > "$WORK/log"; rm -f "$WORK/log.ready" "$WORK/log.save"
+    env JOEY64_JAVA="$WORK/fake-java" XDG_CACHE_HOME="$WORK/cache" \
+        XDG_CONFIG_HOME="$WORK/config" JOEY64_TEST_LOG="$WORK/log" \
+        JOEY64_TEST_SEQ="$WORK/seq" JOEY64_MEMINFO="$WORK/meminfo" \
+        "$WORK/bin/joey64" "$@" 2> "$WORK/close.err" &
+    pid=$!
+    tries=0
+    while [ ! -e "$WORK/log.ready" ]; do
+        tries=$((tries + 1)); [ $tries -le 200 ] || fail "the mode to close never started"
+        sleep 0.1
+    done
+    from=$(date +%s)
+    kill -"$sig" $pid
+    set +e; wait $pid; code=$?; set -e
+    took=$(($(date +%s) - from))
+}
+close_run TERM 'on-term:save\n' "$WORK/Game One.z64"
+[ -s "$WORK/log.save" ] || fail "a save that takes 7 s was cut short"
+[ "$code" = "0" ] || fail "a save inside the grace should exit 0, got $code"
+close_run TERM 'on-term:never\n' "$WORK/Game One.z64"
+[ "$code" = "137" ] || fail "a killed game should exit 137, got $code"
+[ "$took" -ge 11 ] && [ "$took" -lt 15 ] || fail "killed after $took s, want about 12"
+grep -q 'did not exit within 12 s' "$WORK/close.err" || fail "the kill was not reported"
+close_run TERM 'on-term:7\n' "$WORK/Game One.z64"
+[ "$code" = "70" ] || fail "a crash while closing should exit 70, got $code"
+# The JVM's own default for the signal, and a mode switch asked for at that
+# moment: neither starts anything else.
+for answer in 143 10; do
+    close_run TERM "on-term:$answer\n0\n"
+    [ "$code" = "0" ] || fail "closing the library (exit $answer) should exit 0, got $code"
+    [ "$(wc -l < "$WORK/log")" = "1" ] || fail "a mode was started after SIGTERM (exit $answer)"
+done
+close_run HUP 'on-term:save\n' "$WORK/Game One.z64"
+[ -s "$WORK/log.save" ] && [ "$code" = "0" ] || fail "SIGHUP should save and exit 0, got $code"
+echo "ok: closing waits for a slow save, kills at 12 s, tells the caller"
+
 # 8. linux.json tier override and stale CDS cleanup.
 mkdir -p "$WORK/config/joey64" "$WORK/cache/joey64"
 printf '{"tier":"roomy"}' > "$WORK/config/joey64/linux.json"
@@ -230,5 +286,26 @@ grep -q -- '-Xmx384m' "$WORK/log" || fail "linux.json roomy tier not used"
 [ -e "$WORK/cache/joey64/joey64-9.9.9-game.jsa" ] || fail "current-version CDS deleted"
 rm "$WORK/config/joey64/linux.json"
 echo "ok: linux.json tier + CDS cleanup"
+
+# 9. JOEY64_HOME, or --home over it, holds everything: the cache the JVM and the
+# supervisor share, and the exit records. Nothing goes to the XDG folders.
+for how in env option; do
+    root="$WORK/root-$how"
+    rm -rf "$WORK/cache" "$WORK/data"
+    printf '10\n7\n0\n' > "$WORK/seq"; : > "$WORK/log"
+    if [ $how = env ]; then
+        JOEY64_HOME="$root" JOEY64_TEST_PROGRESS=4242 JOEY64_TEST_SESSION=play.log run_supervisor ||
+            fail "a run under JOEY64_HOME should exit 0"
+    else
+        JOEY64_HOME="$WORK/other" JOEY64_TEST_PROGRESS=4242 JOEY64_TEST_SESSION=play.log run_supervisor --home "$root" ||
+            fail "a run with --home should exit 0"
+        [ ! -e "$WORK/other" ] || fail "JOEY64_HOME was used over --home"
+    fi
+    grep -q '"framesDrawn":4242' "$root/cache/run/result.json" || fail "$how: the game's progress was not found"
+    grep -q 'play.log' "$root/files/logs/exits.json" || fail "$how: the exit record does not name the session's log"
+    grep -q -- "-Djava.io.tmpdir=$root/cache/tmp" "$WORK/log" || fail "$how: temporary files elsewhere"
+    [ ! -e "$WORK/cache" ] && [ ! -e "$WORK/data" ] || fail "$how: something was written outside the root"
+done
+echo "ok: one root for JOEY64_HOME and --home"
 
 echo "joey64_run_test: all passed"

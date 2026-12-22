@@ -26,7 +26,7 @@ RG ARC-S / RG ARC-D checks are owed for every row.
 | Pause menu and every sub-page | 10 | same | host tests item 10; device check owed | none yet (ARC-S/ARC-D owed) |
 | In-game pop-ups, challenge badges, stats overlay, net chip, held picture | 10 | same | host tests item 10; device check owed | none yet (ARC-S/ARC-D owed) |
 | Hotkeys and their dispatch, fast-forward, slow motion, rewind, frame advance | 9 | same | host tests item 9; device check owed | none yet (ARC-S/ARC-D owed) |
-| States, quit save, recovery, Continue on Play, undo | 9 | same | host tests item 9; device check owed; Linux game-session wiring owed | none yet (ARC-S/ARC-D owed) |
+| States, quit save, recovery, Continue on Play, undo | 9 | same | host tests item 9; play_test.py; device check owed | none yet (ARC-S/ARC-D owed) |
 | Restart flows (settings, Hardcore, trial), one game per process | 3, 9 | same | host tests item 3, 9; device check owed | none yet (ARC-S/ARC-D owed) |
 | Cheats in game, GameShark button | 9, 10 | same | host tests item 9, 10; device check owed | none yet (ARC-S/ARC-D owed) |
 | RetroAchievements, hardcore, offline unlocks, leaderboards, unlock sounds | 12, 9 | same | host tests item 12, 9; device check owed | none yet (ARC-S/ARC-D owed) |
@@ -38,7 +38,7 @@ RG ARC-S / RG ARC-D checks are owed for every row.
 | Opt-in reports, share logs, state requests | 12 | same | host tests item 12; device check owed | none yet (ARC-S/ARC-D owed) |
 | About, licences, credits, device info | 8, 14 | same | host tests items 8/14, LinuxLicences list; device check owed | none yet (ARC-S/ARC-D owed) |
 | Language, theme, docked/TV layout | 13 | same | host tests item 13; device check owed | none yet (ARC-S/ARC-D owed) |
-| Frontend launches (`joey64 <rom>`) | 14 | same | host test CliTest + joey64_run_test.sh; device check owed; real session/Continue-on-Play wiring owed (game mode is still the proof scene) | none yet (ARC-S/ARC-D owed) |
+| Frontend launches (`joey64 <rom>`) | 14 | same | host test CliTest + joey64_run_test.sh; the shipped tarball plays a homebrew game on an aarch64 runner (play_test.py, thimsy_test.py); device check owed | none yet (ARC-S/ARC-D owed) |
 | Battery, brightness, volume, suspend, lid, Wi-Fi state, thermal stats | 13 | same | host tests item 13; device check owed | none yet (ARC-S/ARC-D owed) |
 | Packaging, capability probe, tiers | 14 | same | host test ProbeTest, CliTest, check-linux-deps test, supervisor test; tarball check; device check owed | none yet (ARC-S/ARC-D owed) |
-| thimsy-os package and Nano integration | 15 | Linux way: Joey64-side kit prepared (definitions, hotkey profiles, first-run seed, Buildroot templates, pin script in docs/linux/thimsy-os/); thimsy-os T1/T2/T3 not started | devtools/test_thimsy_os_kit.py + ThimsyOsKitTest pass; no thimsy-os branch, no device checks | none yet (ARC-S/ARC-D owed) |
+| thimsy-os package and Nano integration | 15 | Linux way: thimsy-os#143 is the packaging source; docs/linux/thimsy-os/ says what it relies on here | devtools/test_thimsy_os_kit.py + ThimsyOsKitTest pass; no device checks | none yet (ARC-S/ARC-D owed) |

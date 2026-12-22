@@ -33,14 +33,20 @@ class GameModeSequencer(
     private var progressThread: Thread? = null
     @Volatile private var progressRunning = false
 
-    /** Rewrite <cache>/run/progress each second so a crash reports frames drawn. */
-    fun startProgress(framesDrawn: () -> Long) {
+    /** From the first picture on ([onFirst]), rewrite <cache>/run/progress each second so a crash reports frames drawn. */
+    fun startProgress(framesDrawn: () -> Long, onFirst: () -> Unit = {}) {
         progressRunning = true
         progressThread = thread(name = "joey64-progress", isDaemon = true) {
+            var first = true
             while (progressRunning) {
-                runCatching { RunContract.writeProgress(framesDrawn(), cacheDir) }
+                val drawn = runCatching(framesDrawn).getOrDefault(0L)
+                if (drawn > 0) {
+                    if (first) runCatching(onFirst)
+                    first = false
+                    runCatching { RunContract.writeProgress(drawn, cacheDir) }
+                }
                 try {
-                    Thread.sleep(1000)
+                    Thread.sleep(if (first) 20 else 1000)
                 } catch (_: InterruptedException) {
                     break
                 }
