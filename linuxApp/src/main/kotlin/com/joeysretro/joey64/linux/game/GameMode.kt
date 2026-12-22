@@ -269,8 +269,8 @@ class GameMode(
         Sdl.openGame(flags, size?.getOrNull(0) ?: 0, size?.getOrNull(1) ?: 0, vulkan)
         window = true
         val (w, h) = Sdl.drawableSize().let { it[0] to it[1] }
-        val panel = Sdl.panelRotation()
-        val state = linuxDisplayState(w, h, panel.coerceAtLeast(0))
+        val turned = Sdl.panelRotation()
+        val state = linuxDisplayState(w, h, turned.coerceAtLeast(0))
         LinuxSystemServicesHolder.services = LinuxSystem.services(state,
             LinuxOnline.env(args).network as? LinuxNetworkState ?: LinuxNetworkState())
         LinuxSystem.controls?.onVolume = { percent -> log("volume $percent%"); loop.post { shell.showVolume(percent) } }
@@ -278,7 +278,7 @@ class GameMode(
         // The game's own Screen orientation, else All games'. A TV stays as it is.
         val turn = if (state.canTurn && !state.external && System.getenv("JOEY64_ROTATION") == null)
             ScreenTurn.linuxRotation(ScreenTurn.game(video.all(), video.game(play.saveName))) else 0
-        val d = ShellDisplay.fromEnvironment(w, h, panel).let { it.copy(rotation = (it.rotation + turn) % 360) }
+        val d = ShellDisplay.fromEnvironment(w, h, turned).let { it.copy(rotation = (it.rotation + turn) % 360) }
         logical = d.logicalWidth to d.logicalHeight
         panel = d
         LinuxShell.screen = Triple(w, h, (d.density * 160).toInt())
