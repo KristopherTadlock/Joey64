@@ -480,14 +480,17 @@ private fun runShell(mode: String, args: Array<String> = emptyArray(),
         val autoScroll = System.getenv("JOEY64_PROOF_SCROLL") == "1"
 
         var frameCheck = false
+        val checking = maxFrames > 0 || System.getenv("JOEY64_REPORT") != null || System.getenv("JOEY64_PROOF_PNG") != null
         val renderer = object : FrameRenderer {
             override fun frameWanted(): Boolean = sceneHost.frameWanted()
             override fun renderFrame() {
                 val startNs = System.nanoTime()
                 sceneHost.render(skia.canvas(), startNs)
                 // Check before present: after swap the back buffer is
-                // undefined, so a post-swap snapshot can read black.
-                if (stats.framesPresented == 9) {
+                // undefined, so a post-swap snapshot can read black (it
+                // does on KMS). The last of the first ten counts: a small
+                // library has all its frames drawn before that.
+                if (checking && stats.framesPresented < 10) {
                     frameCheck = runCatching { skia.frameNonEmpty() }.getOrDefault(false)
                     System.getenv("JOEY64_PROOF_PNG")?.let { path ->
                         runCatching { skia.dumpPng(File(path)) }
@@ -546,10 +549,8 @@ private fun runShell(mode: String, args: Array<String> = emptyArray(),
         loop.run()
 
         stats.sampleMilestone("end")
-        val nonEmpty = frameCheck ||
-            runCatching { skia.frameNonEmpty() }.getOrDefault(false)
         val extra = mapOf(
-            "FRAMECHECK" to "nonEmpty=$nonEmpty",
+            "FRAMECHECK" to "nonEmpty=$frameCheck",
             "FOCUSED_INDEX" to state.focusedIndex.toString(),
             "COLUMNS" to state.columns.toString(),
             "DRIVER" to Sdl.driverName(),
@@ -558,7 +559,7 @@ private fun runShell(mode: String, args: Array<String> = emptyArray(),
         System.getenv("JOEY64_REPORT")?.let { path ->
             stats.writeReport(File(path), t0, skia.modeName, extra)
         }
-        if (maxFrames > 0 && !nonEmpty) {
+        if (maxFrames > 0 && !frameCheck) {
             System.err.println("joey64: proof run drew an empty frame")
             exitCode = 1
         }

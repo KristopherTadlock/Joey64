@@ -145,8 +145,8 @@ class Play:
             shutil.rmtree(self.home, ignore_errors=True)
 
 
-def png_colours(path):
-    """The different colours in a PNG (8 bits a channel, no interlace)."""
+def png(path):
+    """A PNG's width, height, bytes a pixel and lines (8 bits a channel, no interlace)."""
     with open(path, 'rb') as f:
         raw = f.read()
     at, idat, head = 8, b'', None
@@ -161,7 +161,7 @@ def png_colours(path):
     w, h, bits, colour, _, _, lace = head
     assert bits == 8 and lace == 0 and colour in (2, 6), head
     bpp = 3 if colour == 2 else 4
-    data, stride, prev, seen = zlib.decompress(idat), w * bpp, bytearray(w * bpp), set()
+    data, stride, prev, lines = zlib.decompress(idat), w * bpp, bytearray(w * bpp), []
     for y in range(h):
         kind, line = data[y * (stride + 1)], bytearray(data[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
         for i in range(stride):
@@ -175,9 +175,23 @@ def png_colours(path):
                 p = a + b - c
                 pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
                 line[i] = line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c) & 255
-        seen.update(bytes(line[i:i + 3]) for i in range(0, stride, bpp))
+        lines.append(line)
         prev = line
-    return w, h, len(seen)
+    return w, h, bpp, lines
+
+
+def png_colours(path):
+    w, h, bpp, lines = png(path)
+    return w, h, len({bytes(line[i:i + 3]) for line in lines for i in range(0, w * bpp, bpp)})
+
+
+def sketch(path, across=96, down=30):
+    """The picture in letters, for the log: how bright each part is."""
+    w, h, bpp, lines = png(path)
+    for y in range(down):
+        green = [r[1::bpp] for r in lines[y * h // down:(y + 1) * h // down]]
+        parts = [b''.join(g[x * w // across:(x + 1) * w // across] for g in green) for x in range(across)]
+        print('|' + ''.join(' .:-=+*#%@'[sum(p) // len(p) * 9 // 255] for p in parts) + '|')
 
 
 def picture_of(play, pattern):

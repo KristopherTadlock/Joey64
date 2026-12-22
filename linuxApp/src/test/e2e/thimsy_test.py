@@ -142,7 +142,7 @@ def nano_opens_the_library():
         report = nano.home + '/report.txt'
         # It draws only when something changes: Down is held, and it leaves by itself after so many pictures.
         nano.start(running=False, JOEY64_PROOF_FRAMES='120', JOEY64_PROOF_SCROLL='1', JOEY64_PROOF_TIMEOUT_MS='30000',
-                   JOEY64_REPORT=report)
+                   JOEY64_REPORT=report, JOEY64_PROOF_PNG=nano.home + '/library.png')
         used = T.Memory(nano)
         assert nano.ends(90) == 0, 'exit %s' % nano.proc.returncode
         use = used.end()
@@ -150,6 +150,9 @@ def nano_opens_the_library():
             text = f.read()
         print(text)
         assert re.findall(r'FRAMECHECK nonEmpty=(\w+)', text) == ['true'], text
+        T.sketch(nano.home + '/library.png')
+        w, h, n = T.png_colours(nano.home + '/library.png')
+        assert n > 16, 'the picture is blank: %dx%d, %d colours' % (w, h, n)
         for db in glob.glob(HOME + '/files/library.db*'):
             with open(db, 'rb') as f:
                 if b'play test.z64' in f.read():
