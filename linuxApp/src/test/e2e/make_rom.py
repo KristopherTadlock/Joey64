@@ -194,7 +194,7 @@ def program():
 
 def rom():
     head = struct.pack('>IIIIIII', 0x80371240, 0xF, 0x80001000, 0x1444, 0x4A6F6579, 0x36342045, 0) + b'\0' * 4
-    head += b'JOEY64 PLAY TEST    ' + b'\0' * 7 + b'N' + b'ED' + b'E' + b'\x30'  # homebrew header: SRAM
+    head += b'JOEY64 PLAY TEST    ' + b'\0' * 7 + b'X' + b'ED' + b'E' + b'\x30'  # homebrew header: SRAM
     assert len(head) == 0x40
     b = boot()
     assert len(b) <= 0xFC0

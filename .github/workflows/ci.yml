@@ -202,6 +202,7 @@ jobs:
           D=linuxApp/build/proof; H=build/linux-$(uname -m)/host
           cp "$H/libjoey64host.so" "$H/libjoey64sevenz.so" "$D/lib/native/"
           mkdir -p "$D/lib/core" && cp build/core/joey64_libretro.so "$D/lib/core/"
+          cp -r app/src/main/assets/. "$D/share/joey64/assets/" # the tarball's data tables
       - name: Controllers may be made and read (uinput)
         run: |
           sudo modprobe uinput || { sudo apt-get install -y "linux-modules-extra-$(uname -r)" && sudo modprobe uinput; }

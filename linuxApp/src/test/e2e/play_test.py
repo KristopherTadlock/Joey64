@@ -194,11 +194,11 @@ def test(f):
 
 
 def built_in():
-    return P.Pad('Test handheld controls', 0x2020, 0x0111)
+    return P.Pad('Test handheld controls', P.BUS_HOST, 0x2020, 0x0111)
 
 
 def second():
-    return P.Pad('Test second controller', 0x045E, 0x028E)
+    return P.Pad('Test second controller', P.BUS_USB, 0x045E, 0x028E)
 
 
 @test
@@ -247,15 +247,16 @@ def the_save_is_there_the_next_time():
         # Select + Start: quit. The quit save is a state with a picture, and the recovery state goes.
         pad.press(P.SELECT, P.START)
         assert play.ends() == 0
-        autos = [p for p in play.files('*') if 'auto' in os.path.basename(p) and '/states/' in p]
-        assert autos, 'no quit save'
-        pic = picture_of(play, 'states/**/*auto*.png')
+        # In Joey64's own storage; the next start (or the library) puts it with the other states.
+        assert play.files('quitsave/**/mem') or play.files('states/*.state.auto'), 'no quit save'
         assert not play.files('recovery/**/state'), 'the recovery state is still there after a quit'
         play.start(play.rom('play test.z64'))
         out = wait('Continue on Play', lambda: re.search(r'Continue on Play: .*', play.output()))
         assert 'slot 0' in out.group(0), out.group(0)
         pad.press(P.A)
         wait('the third press', lambda: play.save().presses == 3)
+        wait('the quit save among the states', lambda: play.files('states/*.state.auto'))
+        pic = picture_of(play, 'states/*.state.auto.png')
         assert play.close()[0] == 0
         return 'quit save picture %s' % pic
 

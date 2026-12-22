@@ -9,10 +9,11 @@ A, B, X, Y, L1, R1, SELECT, START, GUIDE, L3, R3 = 304, 305, 307, 308, 310, 311,
 LX, LY, LT, RX, RY, RT, HAT_X, HAT_Y = 0, 1, 2, 3, 4, 5, 16, 17
 UI_SET_EVBIT, UI_SET_KEYBIT, UI_SET_ABSBIT = 0x40045564, 0x40045565, 0x40045567
 UI_DEV_CREATE, UI_DEV_DESTROY = 0x5501, 0x5502
+BUS_USB, BUS_HOST = 3, 0x19  # a pad plugged in; a handheld's own controls
 
 
 class Pad:
-    def __init__(self, name, vendor, product):
+    def __init__(self, name, bus, vendor, product):
         self.fd = os.open('/dev/uinput', os.O_WRONLY | os.O_NONBLOCK)
         for kind in (KEY, ABS):
             fcntl.ioctl(self.fd, UI_SET_EVBIT, kind)
@@ -28,7 +29,7 @@ class Pad:
         for axis in (LX, LY, LT, RX, RY, RT, HAT_X, HAT_Y):
             fcntl.ioctl(self.fd, UI_SET_ABSBIT, axis)
         none = [0] * 64
-        os.write(self.fd, struct.pack('80sHHHHI', name.encode(), 3, vendor, product, 0x110, 0)
+        os.write(self.fd, struct.pack('80sHHHHI', name.encode(), bus, vendor, product, 0x110, 0)
                  + struct.pack('256i', *hi, *lo, *none, *none))
         fcntl.ioctl(self.fd, UI_DEV_CREATE)
 
