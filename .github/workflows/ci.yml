@@ -136,6 +136,72 @@ jobs:
       - name: HostLoadTest in the JVM
         run: JOEY64_HOST_TEST_DIR="$PWD/build/linux-$(uname -m)/host" bash gradlew :linuxApp:test --tests '*HostLoadTest*' --console=plain
 
+  # The real program with the real core, playing a game of our own (linuxApp/src/test/e2e): the only
+  # job that runs bin/joey64 with a ROM. Software GL, sound to a file, controllers through uinput.
+  play:
+    name: Real game, headless, ${{ matrix.arch }}
+    if: github.repository == 'KristopherTadlock/Joey64'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/build-setup
+      - name: Compilers, SDL2, Mesa
+        run: sudo apt-get update && sudo apt-get install -y clang ninja-build nasm libsdl2-dev libdrm-dev libegl-dev libgles-dev libvulkan-dev libgl1-mesa-dri libegl-mesa0 libgles2 libgl1 libfontconfig1
+      - name: Which core (core-version.txt)
+        id: core
+        run: |
+          echo "repo=$(sed -n 's/^repo: //p' core-version.txt | tr -d '\r')" >> "$GITHUB_OUTPUT"
+          echo "commit=$(sed -n 's/^commit: \([0-9a-f]*\).*/\1/p' core-version.txt)" >> "$GITHUB_OUTPUT"
+      - name: Built core (cached by its commit)
+        id: core-cache
+        uses: actions/cache@v5
+        with:
+          path: build/core
+          key: joey64-core-${{ matrix.arch }}-${{ steps.core.outputs.commit }}-1
+      # Plain git: actions/checkout stops at the core's gitlink with no .gitmodules entry.
+      - name: Build the core for this machine (build-core.sh's flags)
+        if: steps.core-cache.outputs.cache-hit != 'true'
+        env:
+          CORE_URL: https://github.com/${{ steps.core.outputs.repo }}.git
+          CORE_COMMIT: ${{ steps.core.outputs.commit }}
+        run: |
+          git init -q build/core-src
+          git -C build/core-src fetch -q --depth 1 "$CORE_URL" "$CORE_COMMIT"
+          git -C build/core-src -c advice.detachedHead=false checkout -q FETCH_HEAD
+          make -C build/core-src -j"$(nproc)" platform=unix ARCH=${{ matrix.arch }} WITH_DYNAREC=${{ matrix.arch }} \
+            FORCE_GLES3=1 HAVE_PARALLEL_RDP=1 HAVE_PARALLEL_RSP=1 \
+            CC='clang -D_GNU_SOURCE' CXX='clang++ -D_GNU_SOURCE' CC_AS=clang
+          mkdir -p build/core && cp build/core-src/joey64_libretro.so build/core/
+      - name: Native host
+        env:
+          CC: clang
+          CXX: clang++
+          CMAKE_GENERATOR: Ninja
+        run: devtools/linux/build-host.sh native
+      - name: Dist with the host and the core in it
+        run: |
+          bash gradlew :linuxApp:proofDist --console=plain
+          D=linuxApp/build/proof; H=build/linux-$(uname -m)/host
+          cp "$H/libjoey64host.so" "$H/libjoey64sevenz.so" "$D/lib/native/"
+          mkdir -p "$D/lib/core" && cp build/core/joey64_libretro.so "$D/lib/core/"
+      - name: Controllers may be made and read (uinput)
+        run: |
+          sudo modprobe uinput || { sudo apt-get install -y "linux-modules-extra-$(uname -r)" && sudo modprobe uinput; }
+          printf 'KERNEL=="uinput", MODE="0666"\nSUBSYSTEM=="input", KERNEL=="event*", MODE="0666"\n' | sudo tee /etc/udev/rules.d/99-joey64.rules
+          sudo udevadm control --reload && sudo udevadm trigger && sudo udevadm settle
+          sudo chmod 666 /dev/uinput && sudo chmod a+rx /dev/input
+      - name: Play
+        run: bash .github/hang-guard.sh 900 python3 linuxApp/src/test/e2e/play_test.py linuxApp/build/proof
+
   cross:
     name: aarch64 cross build
     if: github.repository == 'KristopherTadlock/Joey64'
