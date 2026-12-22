@@ -1,14 +1,15 @@
 package com.joeysretro.joey64.linux.game
 
-import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Future
 
 /**
  * Suspend/resume and signal lifecycle (design 03 section 8). This machine
  * holds only the Linux triggers and their order; the work -- pause, save RAM,
- * recovery state, surface detach/attach, pad and audio re-enumeration -- is
- * the shared session's, through [Hooks] (item 9 implements it; item 13 adds
- * the power/lid signal sources).
+ * recovery state -- is the shared session's, through [Hooks].
+ *
+ * A suspend only pauses the game: the window and its GL context live through
+ * it, and letting the surface go would end the context with every texture of
+ * the game. Only a lost DRM master takes the surface away.
  *
  * SIGTERM/SIGINT mirror Android background-then-kill: Pausing, Backgrounded
  * (recovery state and save RAM written, no quit save), then teardown and
@@ -28,30 +29,26 @@ class GameLifecycle(
         /** Surface is back and shown; unpause unless a menu/hotkey pause holds. */
         fun shown()
 
-        fun detachSurface()
-        fun attachSurface()
-
-        /** Whether a menu or hotkey pause should survive a resume. */
-        fun pauseHeld(): Boolean = false
+        fun detachSurface() {}
+        fun attachSurface() {}
     }
 
     @Volatile
     var state: State = State.RUNNING
         private set
 
-    private var wasPausedByMenu = false
-
     @Synchronized
-    fun suspendNotice(deadlineMs: Long) {
+    fun suspendNotice(why: String) {
         if (state != State.RUNNING && state != State.DETACHED) return
-        log("lifecycle: suspend notice (deadline ${deadlineMs}ms)")
+        log("lifecycle: suspend notice ($why)")
+        surfaceGone = state == State.DETACHED
         state = State.PAUSING
-        wasPausedByMenu = hooks.pauseHeld()
         awaitHidden()
-        hooks.detachSurface()
         state = State.SUSPENDED
         log("lifecycle: suspended")
     }
+
+    private var surfaceGone = false
 
     @Synchronized
     fun resumedNotice() = resume("resumed notice")
@@ -64,9 +61,10 @@ class GameLifecycle(
         if (state != State.SUSPENDED && state != State.DETACHED &&
             state != State.BACKGROUNDED
         ) return
-        log("lifecycle: resuming ($why), menu pause held=$wasPausedByMenu")
+        log("lifecycle: resuming ($why)")
+        if (state == State.DETACHED || surfaceGone) hooks.attachSurface()
+        surfaceGone = false
         state = State.RESUMING
-        hooks.attachSurface()
         hooks.shown()
         state = State.RUNNING
     }
@@ -103,7 +101,8 @@ class GameLifecycle(
         try {
             hooks.hidden().get()
         } catch (t: Throwable) {
-            // A failed save must not wedge suspend or the supervisor's grace.
+            // It must not wedge suspend or the supervisor's grace; whether the
+            // play ends clean is the session's end() to say (GameSession.end).
             log("lifecycle: hidden() failed: ${t.message}")
         }
     }
@@ -116,12 +115,4 @@ class GameLifecycle(
         fun resumeJumped(bootDeltaNs: Long, monoDeltaNs: Long): Boolean =
             bootDeltaNs - monoDeltaNs > RESUME_JUMP_NS
     }
-}
-
-/** No-op hooks until item 9's session; records nothing, saves nothing. */
-object NoOpLifecycleHooks : GameLifecycle.Hooks {
-    override fun hidden(): Future<*> = CompletableFuture.completedFuture(Unit)
-    override fun shown() {}
-    override fun detachSurface() {}
-    override fun attachSurface() {}
 }

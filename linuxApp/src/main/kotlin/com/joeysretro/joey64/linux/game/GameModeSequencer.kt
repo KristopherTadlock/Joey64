@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.linux.game
 
+import com.joeysretro.joey64.linux.cli.ExitCode
 import com.joeysretro.joey64.linux.run.RunContract
 import java.io.File
 import kotlin.concurrent.thread
@@ -17,7 +18,8 @@ class GameModeSequencer(
     private val cacheDir: File = RunContract.cacheDir(),
 ) {
     interface Hooks {
-        fun sessionEnd() {}
+        /** Ends the session; false when something the play had to save isn't on disk. */
+        fun sessionEnd(): Boolean = true
         fun stopUiProduction() {}
         fun detachSurface() {}
         fun closeAudio() {}
@@ -54,7 +56,9 @@ class GameModeSequencer(
 
     /**
      * Run teardown in design order and write the contract files; returns the
-     * process exit code for the supervisor.
+     * process exit code for the supervisor. Leaving is only a clean end (0)
+     * when the session saved everything: else it is a crash's code, and what
+     * the library reads says so too.
      */
     fun teardown(
         exit: Exit,
@@ -62,7 +66,11 @@ class GameModeSequencer(
         result: RunContract.Result? = null,
     ): Int {
         stopProgress()
-        step("session end") { hooks.sessionEnd() }
+        var saved = false
+        step("session end") { saved = hooks.sessionEnd() }
+        if (!saved) log("game teardown: the session did NOT save everything")
+        val result = if (saved || result?.ended != RunContract.Ended.QUIT) result
+            else result.copy(ended = RunContract.Ended.CRASH, why = result.why ?: "the last save may be missing")
         step("stop UI production") { hooks.stopUiProduction() }
         step("detach surface") { hooks.detachSurface() }
         step("close audio") { hooks.closeAudio() }
@@ -84,7 +92,7 @@ class GameModeSequencer(
                 result?.let { RunContract.writeResult(it, cacheDir) }
                 RunContract.EXIT_START_LAUNCHER
             }
-            Exit.LEAVE -> RunContract.EXIT_LEAVE
+            Exit.LEAVE -> if (saved) RunContract.EXIT_LEAVE else ExitCode.CRASH
         }
         log("game teardown: $exit -> exit $code")
         return code

@@ -287,11 +287,11 @@ object GameCrop {
     fun percentOf(value: String): Int = CropMath.percentOf(value)
 
     /** What the game plays with to the host: Zoom, else its own edges ([edges]), else the amount ([value]). */
-    fun send(gameCode: String?, v: VideoSettings) {
+    fun send(gameCode: String?, v: VideoSettings, host: com.joeysretro.joey64.host.GameHost = com.joeysretro.joey64.NativeBridge) {
         val e = edges(gameCode, v)
-        com.joeysretro.joey64.NativeBridge.setCrop(if (e != null) 0 else tenthsOf(value(gameCode, v)))
-        if (e != null) com.joeysretro.joey64.NativeBridge.setCropEdges(e[0], e[1], e[2], e[3])
-        com.joeysretro.joey64.NativeBridge.setZoom(if (zoomed(v)) zoomOf(v) else 100)
+        host.setCrop(if (e != null) 0 else tenthsOf(value(gameCode, v)))
+        if (e != null) host.setCropEdges(e[0], e[1], e[2], e[3])
+        host.setZoom(if (zoomed(v)) zoomOf(v) else 100)
     }
 
     /** The Crop edges value in use: [v]'s, or [gameCode]'s default (lines) when [v] doesn't set it. */

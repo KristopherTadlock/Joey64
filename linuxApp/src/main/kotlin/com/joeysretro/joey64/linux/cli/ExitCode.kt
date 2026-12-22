@@ -27,6 +27,7 @@ object ExitCode {
         is SessionEnd.Library -> OK // quit-to-library returns to the frontend; B on the pick too
         is SessionEnd.Exit -> OK
         is SessionEnd.Failed -> NOT_STARTED
+        is SessionEnd.Stopped -> CRASH // the core gave up mid-game: nobody quit
     }
 
     /** A session end as the JVM exits to the supervisor. */
@@ -35,6 +36,7 @@ object ExitCode {
         is SessionEnd.Exit -> OK
         is SessionEnd.Library -> if (frontendStart) OK
             else com.joeysretro.joey64.linux.run.RunContract.EXIT_START_LAUNCHER
+        is SessionEnd.Stopped -> CRASH // the supervisor writes the crash's result file
     }
 
     /** Supervisor translation of a JVM exit that ends the whole process. */

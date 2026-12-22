@@ -150,19 +150,25 @@ class CoreOptionsTest {
 }
 
 class SessionTest {
-    private class Harness(val launch: GameLaunch = GameLaunch(trusted = true, romPath = "/r")) {
-        val fake = FakeGameHost()
+    private class Harness(
+        val launch: GameLaunch = GameLaunch(trusted = true, romPath = "/r"),
+        answers: Map<String, Any?> = emptyMap(),
+        val gpuSettings: List<com.joeysretro.joey64.GpuRules.Setting> = emptyList(),
+    ) {
+        val fake = FakeGameHost(answers)
         val sink = FakeEnvSink()
         val ends = ArrayList<SessionEnd>()
         val order = ArrayList<String>()
         var loadCoreOk = true
         var launchOk = true
+        var stopOk = true
+        var writesOk = true
+        val timers = ArrayList<() -> Unit>()
         val work = object : GameSession.Work {
             override fun reserve() = true.also { order += "reserve" }
             override fun stores() { order += "stores" }
             override fun settingsEnv() = mapOf("N64_RUNAHEAD" to "1")
-            override fun alreadySet(key: String) = sink.get(key) != null
-            override fun coreOptions(options: CoreOptions) { order += "coreOptions"; options.set("k", "v") }
+            override fun coreOptions(options: CoreOptions, env: GameEnv, parallel: Boolean) { order += "coreOptions"; options.set("k", "v") }
             override fun loadCore() = loadCoreOk.also { order += "loadCore" }
             override fun prepare() { order += "prepare" }
             override fun launch(env: GameEnv, options: CoreOptions): Boolean {
@@ -172,6 +178,13 @@ class SessionTest {
             }
             override fun started() { order += "started" }
             override fun pause(paused: Boolean) { order += "pause($paused)" }
+            override fun saveRecovery(why: String) = true.also { order += "recovery($why)" }
+            override fun quitSave(save: QuitRules.QuitSave) = true.also { order += "quitSave($save)" }
+            override fun clearRecovery() { order += "clearRecovery" }
+            override fun pushSaveRam() { order += "push" }
+            override fun stopHost() = stopOk.also { order += "stop" }
+            override fun awaitWrites() = writesOk.also { order += "awaitWrites" }
+            override fun releaseFolder() { order += "release" }
         }
         val hooks = GameHooks(
             exit = object : SessionExit {
@@ -180,10 +193,14 @@ class SessionTest {
                 override fun endProcess() { order += "endProcess" }
             },
             envSink = sink,
-            gpu = object : GpuSetup { override fun beforeCore() = "parallel".also { order += "gpu" } },
+            gpu = object : GpuSetup {
+                override fun beforeCore() = "parallel".also { order += "gpu" }
+                override fun settings() = gpuSettings
+            },
             ticker = object : Ticker {
-                override fun after(delayMs: Long, run: () -> Unit) = object : Ticker.Handle {
-                    override fun cancel() {}
+                override fun after(delayMs: Long, run: () -> Unit): Ticker.Handle {
+                    timers += run
+                    return object : Ticker.Handle { override fun cancel() { timers -= run } }
                 }
             },
         )
@@ -230,6 +247,76 @@ class SessionTest {
         h.session.pauseHotkeyHeld = true
         h.order.clear(); h.session.hidden(); h.session.shown()
         assertFalse(h.order.contains("pause(false)"))
+    }
+
+    private fun running(answers: Map<String, Any?> = emptyMap()) =
+        Harness(answers = answers).also { it.session.begin(); it.session.surfaceReady(true); it.order.clear() }
+
+    @Test fun aStopByTheSystemSavesThenStopsAndEndsClean() {
+        val h = running()
+        h.session.hidden().get()
+        assertTrue(h.session.end())
+        assertEquals(listOf("pause(true)", "recovery(background)", "push", "stop", "push", "awaitWrites", "release"), h.order)
+        // Asked again (a second signal), it does nothing twice.
+        assertTrue(h.session.end())
+        assertEquals(1, h.order.count { it == "stop" })
+    }
+
+    @Test fun aFailedLastSaveIsNoCleanEnd() {
+        val h = running(); h.stopOk = false
+        assertFalse(h.session.end())
+        // What's left is still done, and the process is ended for a core that is stuck.
+        assertEquals(listOf("stop", "push", "awaitWrites", "release", "endProcess"), h.order)
+        val w = running(); w.writesOk = false
+        assertFalse(w.session.end())
+        assertFalse("endProcess" in w.order)
+    }
+
+    @Test fun quitKeepsTheRecoveryStateUntilItsOwnSaveIsIn() {
+        val h = running()
+        h.session.quit(QuitTo.Library)
+        assertTrue("quitSave(Take)" in h.order)
+        assertFalse("clearRecovery" in h.order) // the write clears it, once it's done
+        assertTrue(h.session.keepRecovery)
+        // Going to the background while it quits saves nothing over it.
+        h.order.clear(); h.session.hidden()
+        assertFalse(h.order.any { it.startsWith("recovery") })
+        assertTrue(QuitRules.keepRecovery(QuitRules.QuitSave.StartLoadFailed))
+        assertTrue(QuitRules.keepRecovery(QuitRules.QuitSave.Stuck))
+        assertFalse(QuitRules.keepRecovery(QuitRules.QuitSave.SaveOnQuitOff))
+    }
+
+    @Test fun theCoreStoppingByItselfEndsThePlay() {
+        val h = running(mapOf("coreShutDown" to 3, "framesDrawn" to 500))
+        h.timers.toList().forEach { it() }
+        assertEquals(listOf<SessionEnd>(SessionEnd.Stopped(3)), h.ends)
+        assertFalse(h.order.any { it.startsWith("quitSave") }) // no state can be taken from it
+        assertTrue(h.session.keepRecovery)
+        val black = running(mapOf("coreShutDown" to 3))
+        black.timers.toList().forEach { it() }
+        assertEquals(listOf<SessionEnd>(SessionEnd.Failed("stopped: 3")), black.ends)
+    }
+
+    @Test fun aSignalBeforeTheGameRunsStartsNothing() {
+        val h = Harness()
+        h.session.begin()
+        assertTrue(h.session.cancelStart())
+        h.session.surfaceReady(true)
+        assertFalse(h.session.started)
+        assertFalse(h.fake.calls.contains("start()"))
+        assertFalse(running().session.cancelStart())
+    }
+
+    @Test fun gpuSettingsLeaveWhatIsSet() {
+        fun st(k: String, v: String, core: Boolean = false) =
+            com.joeysretro.joey64.GpuRules.Setting(key = k, value = v, rule = "test", coreOption = core)
+        val h = Harness(gpuSettings = listOf(st("N64_RUNAHEAD", "9"), st("N64_PACE_BASE_US", "900"), st("core-key", "x", core = true)))
+        h.session.begin()
+        assertEquals("1", h.sink.env["N64_RUNAHEAD"]) // the player's setting
+        assertEquals("900", h.sink.env["N64_PACE_BASE_US"])
+        assertEquals("1", h.sink.env["N64_PACE_LEAD_TABLE"])
+        assertTrue(h.fake.calls.contains("setOption(core-key,x)"))
+        assertNull(h.sink.env["core-key"])
     }
 
     @Test fun restartLaunchRules() {
@@ -289,34 +376,6 @@ class HotkeyInputTest {
         input.key(ev(PadKey.BUTTON_SELECT, true))
         assertTrue(input.key(ev(PadKey.BUTTON_Y, true)))
         assertEquals(1, cb.menu)
-    }
-}
-
-class PlayerRouterTest {
-    private fun pad(id: Int, key: String, builtIn: Boolean = false) =
-        PadRef(id, key, "pad$id", builtIn = builtIn)
-
-    @Test fun routing() {
-        val seen = HashSet<String>()
-        val identity = object : PadIdentity {
-            override fun seenBefore(pad: PadRef) = pad.identityKey in seen
-            override fun markSeen(pad: PadRef) { seen += pad.identityKey }
-            override fun savedChoice(player: Int) = if (player == 1) "saved" else null
-        }
-        val router = PlayerRouter(identity, object : PlayerRouter.Events {})
-        router.connectAtStart(listOf(pad(1, "builtin", builtIn = true), pad(2, "saved")))
-        assertEquals(0, router.playerOf(1)); assertEquals(1, router.playerOf(2))
-        // A new pad raises a card and stays unclaimed; claiming takes a free player.
-        assertEquals(-1, router.padConnected(pad(3, "new")))
-        assertTrue(router.nextCard() is PlayerRouter.Card.NewPad)
-        assertEquals(2, router.claimFreePlayer(pad(3, "new")))
-        // Gone and back.
-        router.padGone(3)
-        assertTrue(router.nextCard() is PlayerRouter.Card.Disconnected)
-        assertEquals(2, router.padConnected(pad(9, "new")))
-        // A pad seen before stays unused.
-        seen += "old"
-        assertEquals(-1, router.padConnected(pad(4, "old")))
     }
 }
 

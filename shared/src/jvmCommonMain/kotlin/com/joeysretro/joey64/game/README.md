@@ -10,15 +10,16 @@
 | Quit, endings, GPU lost, stuck process | `QuitRules`, `GameSession.quit/end/coreShutDown` | state thread writes, finish/finishAffinity |
 | Lifecycle edges | `GameSession.hidden/shown` | audio focus, Wi-Fi lock, GameManager (`SystemHooks`) |
 | Hotkey dispatch, macros, trigger keys | `HotkeyInput` over `TriggerKeys` | KeyEvent/MotionEvent forwarding, handlers |
-| Player routing | `PlayerRouter` over `PadRef`/`PadIdentity` | `InputDevice` identity, saved choices |
+| Player routing, paks, turbo, macros, hotkey handlers, rumble | `GameControls` over `ConnectedPads`, `PlayerInput`, `RumbleRouter` | still its own copy, cards |
+| Prepare, launch, states, saves, volume, quit save | `GamePlay` over `JoeyPlatform` and `GameHost` | still its own copy |
+| Shader, look, crop | `GamePicture` | still its own copy |
 | States, screenshots, cheats | already shared (`states/`, `saves/`, `cheats/`) | — |
 | Pause/pop-up models | `InGameUi` interface (item 10 implements) | `GameOverlay`, `PauseScreens` composables |
-| RA/netplay/stats in game, rumble | hooks (`DeviceStats`, `RumbleOut`, `MicAccess`) | RA bridge (item 12), vibrators, stats sources |
+| RA/netplay/stats in game, rumble | hooks (`DeviceStats`, `MicAccess`) | RA bridge (item 12), vibrators, stats sources |
 | Debug receivers | `DevControl` verbs | broadcast receivers; Linux dev socket in `:linuxApp` |
 | Host interface, library loading | `host/GameHost`, `HostLibrary`, `NativeBridge : GameHost` | `setSurface(Surface)`; Linux `setSurfaceHandle` |
 
-Not yet extracted: the bulk of MainActivity's handler bodies (hotkey
-handlers, pause actions, prepare/launch internals, GPU trial) still run
-in the Android shell behind `GameSession.Work`; moving them line-for-line
-is design section 14 steps 5-9, gated on item 10's `InGameUi` and item
-12's RA move. MainActivity is therefore not yet under 1,500 lines.
+Linux runs every game through `GameSession`, `GamePlay`, `GameControls` and
+`GamePicture` (`linuxApp` `game/GameMode.kt` is its shell). MainActivity
+still runs its own copy of the same rules: a rule changed in one of them is
+changed in the other, until the Android shell moves onto these too.

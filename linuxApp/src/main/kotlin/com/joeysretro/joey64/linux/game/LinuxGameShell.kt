@@ -6,10 +6,7 @@ import com.joeysretro.joey64.game.DevControl
 import com.joeysretro.joey64.game.EnvSink
 import com.joeysretro.joey64.game.GameHooks
 import com.joeysretro.joey64.game.GameLaunch
-import com.joeysretro.joey64.game.GamePlatform
-import com.joeysretro.joey64.game.GameSession
 import com.joeysretro.joey64.game.GpuSetup
-import com.joeysretro.joey64.game.RumbleOut
 import com.joeysretro.joey64.game.SessionEnd
 import com.joeysretro.joey64.game.SessionExit
 import com.joeysretro.joey64.game.Ticker
@@ -19,32 +16,20 @@ import java.net.UnixDomainSocketAddress
 import java.nio.channels.ServerSocketChannel
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 /**
  * Item 9's Linux layer: the hooks [GameSession] needs on Linux, fed by
  * item 3's game-mode edges. Exits are item 3's exit codes / re-exec
  * (through [onClose]/[onRestart] the game mode owns), env goes through
- * item 1's JNI shim, GPU is item 11's Linux profile (no trial, D6),
- * rumble is item 5's, the UI is item 10's shared model (hosted by
- * InGameScene); system hooks are item 13's Linux actuals (keep-awake,
- * stats, the no-microphone pop-up).
+ * item 1's JNI shim, GPU is item 11's Linux profile (no trial, D6), the UI
+ * is item 10's shared model (hosted by InGameScene, not in the game yet);
+ * system hooks are item 13's Linux actuals (keep-awake, stats, the
+ * no-microphone pop-up).
  */
 class LinuxGameShell(
     private val envSink: EnvSink,
-    private val renderer: () -> String = {
-        // Item 11 section 1: Auto from the probe (features only, no trial).
-        val dirs = com.joeysretro.joey64.linux.LinuxShell.dirs
-        if (dirs == null) "gliden64" else {
-            val device = com.joeysretro.joey64.platform.JvmKeyValueStore(dirs.sharedPrefs, "device")
-            val video = com.joeysretro.joey64.video.VideoStore(
-                java.io.File(dirs.files, "video"), preservePlatformOwned = true).forGame(null)
-            com.joeysretro.joey64.linux.video.LinuxGpu.resolveRenderer(
-                dirs, device, video[com.joeysretro.joey64.video.VideoKey.Renderer], md5 = null).value
-        }
-    },
-    private val rumble: RumbleOut = RumbleOut { _, _, _ -> },
+    private val gpu: GpuSetup,
+    private val ticker: Ticker,
     private val onClose: (SessionEnd) -> Unit,
     private val onRestart: (GameLaunch) -> Unit,
     private val onEndProcess: () -> Unit,
@@ -57,19 +42,17 @@ class LinuxGameShell(
     private var keepAwakeHandle: AutoCloseable? = null
     private var micNoneShown = false
     private var micWatching = false
-    private val scheduler = Executors.newSingleThreadScheduledExecutor { r ->
-        Thread(r, "joey64-ticker").apply { isDaemon = true }
-    }
+    /** Built once the display is known, which a session's start comes to by itself. */
+    private val services get() = com.joeysretro.joey64.linux.LinuxSystemServicesHolder.services
 
-    val ticker = object : Ticker {
-        override fun after(delayMs: Long, run: () -> Unit): Ticker.Handle {
-            val f = scheduler.schedule(run, delayMs, TimeUnit.MILLISECONDS)
-            return object : Ticker.Handle { override fun cancel() { f.cancel(false) } }
-        }
+    fun keepAwake(on: Boolean) {
+        try {
+            if (!on) { keepAwakeHandle?.close(); keepAwakeHandle = null }
+            else if (keepAwakeHandle == null) keepAwakeHandle = services?.keepAwake?.hold("a game is running")
+        } catch (e: Exception) { log("keep awake: $e") }
     }
 
     fun hooks(): GameHooks {
-        val services = com.joeysretro.joey64.linux.LinuxSystemServicesHolder.services
         // Item 13 section 5: the opt-in volume keys show Joey64's pop-up.
         com.joeysretro.joey64.linux.system.LinuxSystem.controls?.onVolume = { percent ->
             val words = com.joeysretro.joey64.launcher.text.JvmWords
@@ -86,35 +69,24 @@ class LinuxGameShell(
                 override fun endProcess() = onEndProcess()
             },
             envSink = envSink,
-            gpu = object : GpuSetup {
-                override fun beforeCore(): String = renderer()
-            },
-            rumble = rumble,
+            gpu = gpu,
             system = object : com.joeysretro.joey64.game.SystemHooks {
-                override fun keepAwake(on: Boolean) {
-                    if (on) {
-                        if (keepAwakeHandle == null)
-                            keepAwakeHandle = services?.keepAwake?.hold("a game is running")
-                    } else {
-                        runCatching { keepAwakeHandle?.close() }
-                        keepAwakeHandle = null
-                    }
-                }
+                override fun keepAwake(on: Boolean) = this@LinuxGameShell.keepAwake(on)
                 // Audio focus, wifi lock, game state, refresh vote and
                 // cutout have no Linux counterpart (caps say so); the
                 // firmware owns them.
             },
             stats = object : com.joeysretro.joey64.game.DeviceStats {
                 override fun sample(): Map<String, String> {
-                    if (services == null) return emptyMap()
-                    val readings = services.stats.read(wantLoad = true, wantRam = true)
-                    val battery = services.power.battery()
+                    val s = services ?: return emptyMap()
+                    val readings = s.stats.read(wantLoad = true, wantRam = true)
+                    val battery = s.power.battery()
                     val out = LinkedHashMap<String, String>()
                     readings.cpuBusy?.let { out["cpu"] = "$it%" }
                     readings.gpuBusy?.let { out["gpu"] = "$it%" }
                     battery?.percent?.let { out["battery"] = "$it%" }
                     battery?.tempC?.let { out["batteryTemp"] = "%.0f C".format(it) }
-                    services.thermal.hottestC()?.let { out["temp"] = "%.0f C".format(it) }
+                    s.thermal.hottestC()?.let { out["temp"] = "%.0f C".format(it) }
                     if (readings.ramUsedGb != null && readings.ramTotalGb != null)
                         out["ram"] = "%.1f/%.1f GB".format(readings.ramUsedGb, readings.ramTotalGb)
                     return out
@@ -155,24 +127,6 @@ class LinuxGameShell(
             ticker = ticker,
         )
     }
-
-    companion object {
-        /**
-         * Item 13 section 2: the N64_VRU_MODEL value for [code] — the
-         * downloaded model's directory under the shared
-         * files/system/vru/<lang>/, or null (unset) when none is ready,
-         * as MainActivity sets it on Android.
-         */
-        fun vruModelEnv(code: String?, filesDir: File): String? {
-            val model = com.joeysretro.joey64.voice.SpeechModels.forCode(code) ?: return null
-            return if (com.joeysretro.joey64.voice.SpeechModels.ready(filesDir, model))
-                com.joeysretro.joey64.voice.SpeechModels.dir(filesDir, model).path
-            else null
-        }
-    }
-
-    fun session(launch: GameLaunch, work: GameSession.Work): GameSession =
-        GameSession(launch, GamePlatform.Linux, NativeBridge, hooks(), work, log)
 }
 
 /**
@@ -186,14 +140,7 @@ class DevSocket(
     private val runtimeDir: File,
     private val handle: (DevCommand) -> Unit,
     private val log: (String) -> Unit = {},
-    /** Item 10's shared in-game UI model, hosted by InGameScene; null keeps the no-op UI. */
-    private val ui: com.joeysretro.joey64.game.InGameUi? = null,
-    /** The game's code, for the VRU pop-up's wording (Pikachu or the game). */
-    private val gameCode: () -> String? = { null },
 ) {
-    private var keepAwakeHandle: AutoCloseable? = null
-    private var micNoneShown = false
-    private var micWatching = false
     @Volatile private var server: ServerSocketChannel? = null
     private var thread: Thread? = null
 

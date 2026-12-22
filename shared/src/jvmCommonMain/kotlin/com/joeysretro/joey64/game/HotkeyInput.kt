@@ -30,6 +30,8 @@ class HotkeyInput(
         fun openMenu()
         /** A hotkey edge: [down] is a fresh press (no repeat). */
         fun hotkeyEdge(action: HotkeyAction, down: Boolean, repeat: Boolean)
+        /** A hat direction's hotkey, with no release to come (Left / Right, and Up / Down but for the volume). */
+        fun hotkeyTap(action: HotkeyAction) = hotkeyEdge(action, down = true, repeat = false)
         /** The hotkey button was released: held hotkeys (FF, slow, rewind, GameShark, volume) let go. */
         fun hotkeyButtonReleased()
         fun gameSharkHeld(): Boolean
@@ -50,7 +52,10 @@ class HotkeyInput(
         private set
     private val hotkeyPresses = HashSet<Int>()
     private val triggerKeys = TriggerKeys()
+    /** L2 / R2 pressed as a hotkey through their axis, with the action that press started (its release ends that one). */
     private val axisHotkeys = HashMap<Int, HotkeyAction>()
+    private var hatX = 0
+    private var hatY = 0
     /** Dev N64_HOTKEY_RELEASE=0: the old way, every release while held is the hotkey's. */
     var oldHotkeyRelease = false
 
@@ -68,7 +73,7 @@ class HotkeyInput(
         if (!e.down && cb.macroKeyUp(code)) return true
         if (inGame && code == hotkeys.button) {
             if (e.down) {
-                if (e.repeatCount == 0) hotkeyHeld = true
+                if (e.repeatCount == 0) { hotkeyHeld = true; hatX = 0; hatY = 0 }
             } else {
                 hotkeyHeld = false; hotkeyPresses.clear(); cb.hotkeyButtonReleased()
             }
@@ -110,22 +115,57 @@ class HotkeyInput(
     /**
      * Trigger depths from a motion event: axis presses/releases become
      * hotkey edges while the hotkey button is held (or alone), through
-     * [TriggerKeys]. Returns the (code, down) pairs taken as hotkeys.
+     * [TriggerKeys]. A release ends the action its press started, also
+     * when the hotkey button was let go first. Returns the (code, down)
+     * pairs taken as hotkeys.
      */
     fun triggerAxes(device: Int, lt: Float, rt: Float): List<Pair<Int, Boolean>> {
+        val edges = triggerKeys.axes(device, lt, rt)
+        if (edges.isEmpty()) return emptyList()
         val taken = ArrayList<Pair<Int, Boolean>>()
-        for ((code, down) in triggerKeys.axes(device, lt, rt)) {
-            val action = when {
-                hotkeyHeld -> hotkeys.actionFor(code, alone = false)
-                else -> hotkeys.actionFor(code, alone = true)
-            }
-            if (action != null && cb.inGame()) {
-                if (down) axisHotkeys[code] = action else axisHotkeys.remove(code)
-                cb.hotkeyEdge(action, down, repeat = false)
-                taken += code to down
-            }
+        for ((code, down) in edges) {
+            val action = if (!down) axisHotkeys.remove(code)
+                else if (!cb.inGame()) null
+                else (if (hotkeyHeld) hotkeys.actionFor(code, alone = false) else null)
+                    ?: hotkeys.actionFor(code, alone = true)
+            if (action == null) continue
+            if (down) axisHotkeys[code] = action
+            cb.hotkeyEdge(action, down, repeat = false)
+            taken += code to down
         }
         return taken
+    }
+
+    /** L2 / R2 is a hotkey through its axis now: the game doesn't see the trigger meanwhile. */
+    fun axisHotkey(code: Int): Boolean = code in axisHotkeys
+
+    /**
+     * A hat D-pad while the hotkey button is held: its directions are the
+     * D-pad keys' hotkeys, once per push (MainActivity.hotkeyHat). Up and
+     * Down on the volume repeat until the hat is let go.
+     */
+    fun hat(hx: Float, hy: Float) {
+        if (!hotkeyHeld) return
+        val x = if (hx < -0.5f) -1 else if (hx > 0.5f) 1 else 0
+        if (x != 0 && x != hatX && !cb.quitting())
+            hotkeys.actionFor(if (x < 0) PadKey.DPAD_LEFT else PadKey.DPAD_RIGHT, alone = false)?.let { cb.hotkeyTap(it) }
+        hatX = x
+        val y = if (hy < -0.5f) -1 else if (hy > 0.5f) 1 else 0
+        if (y != hatY) {
+            if (cb.volumeHeld()) cb.volumeRelease()
+            if (y != 0 && !cb.quitting())
+                hotkeys.actionFor(if (y < 0) PadKey.DPAD_UP else PadKey.DPAD_DOWN, alone = false)?.let {
+                    if (it == HotkeyAction.VolumeUp || it == HotkeyAction.VolumeDown) cb.hotkeyEdge(it, down = true, repeat = false)
+                    else cb.hotkeyTap(it)
+                }
+        }
+        hatY = y
+    }
+
+    /** The hotkey button let go without its key (the pad or the window went): what it held lets go too. */
+    fun buttonLost() {
+        if (!hotkeyHeld) return
+        hotkeyHeld = false; hotkeyPresses.clear(); cb.hotkeyButtonReleased()
     }
 
     fun padGone(device: Int) { triggerKeys.forget(device) }

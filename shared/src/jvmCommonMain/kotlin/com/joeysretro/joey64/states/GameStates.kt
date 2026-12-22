@@ -28,6 +28,8 @@ class GameStates(
     /** The ROM's file name without extension, as the save is named ([saveNameOf]). */
     val saveName: String,
     private val space: FileSpace = com.joeysretro.joey64.launcher.storage.DataFolders.current(platform).space,
+    /** The running core; asked for only by the calls that need one, so the library reads states with no host loaded. */
+    private val host: () -> com.joeysretro.joey64.host.GameHost = { NativeBridge },
 ) {
     private val recoveryDir = Recovery.dirOf(platform.dirs, saveName)
     /** A quit save waiting to go into the data folder ([writeQuit], [commitStaged]). */
@@ -85,7 +87,7 @@ class GameStates(
     fun undoLoad(): Int? {
         val u = undoLoad ?: return null
         if (platform.ports.achievements.hardcoreOn) { JLog.w(TAG, "undo load: refused, Hardcore"); return null }
-        val ok = NativeBridge.loadState(u.mem, u.achv, u.vru, TIMEOUT_MS)
+        val ok = host().loadState(u.mem, u.achv, u.vru, TIMEOUT_MS)
         if (!ok) { JLog.e(TAG, "undo load: FAILED"); return null }
         undoLoad = null
         JLog.i(TAG, "undo load: back to before ${StateSlots.logName(u.slot)} was loaded")
@@ -140,11 +142,11 @@ class GameStates(
     // them here a save held the game 0.2-0.4 s on the Thor at 4x).
     private fun take(slot: Int): Shot? {
         val t0 = elapsedRealtimeMs()
-        val data = NativeBridge.saveState(TIMEOUT_MS) ?: return null.also { JLog.e(TAG, "slot $slot: the core gave no state") }
-        val achv = NativeBridge.stateProgress()
-        val vru = NativeBridge.stateVru()
+        val data = host().saveState(TIMEOUT_MS) ?: return null.also { JLog.e(TAG, "slot $slot: the core gave no state") }
+        val achv = host().stateProgress()
+        val vru = host().stateVru()
         // The same moment's picture (the game is paused or between frames, so it's the frame the state holds).
-        val capture = NativeBridge.captureFrame(2000)
+        val capture = host().captureFrame(2000)
         return Shot(data, achv, capture, elapsedRealtimeMs() - t0, vru)
     }
 
@@ -489,9 +491,9 @@ class GameStates(
             }
         }
         if (bytes == null && staged == null) return false.also { JLog.e(TAG, "no $name") }
-        val before = if (undoable) NativeBridge.saveState(TIMEOUT_MS)?.let { UndoLoad(slot, it, NativeBridge.stateProgress(), NativeBridge.stateVru()) } else null
+        val before = if (undoable) host().saveState(TIMEOUT_MS)?.let { UndoLoad(slot, it, host().stateProgress(), host().stateVru()) } else null
         val ok = staged?.let { p ->
-            NativeBridge.loadState(p.mem, p.achv, p.vru, TIMEOUT_MS).also {
+            host().loadState(p.mem, p.achv, p.vru, TIMEOUT_MS).also {
                 if (it) JLog.i(TAG, "load $name (staged): done (${p.mem.size} bytes)") else JLog.e(TAG, "load $name (staged): FAILED")
             }
         } ?: loadBytes(name, bytes!!)
@@ -502,7 +504,7 @@ class GameStates(
     private fun loadBytes(name: String, bytes: ByteArray): Boolean {
         val parts = StateFormat.read(bytes) ?: return false.also { JLog.e(TAG, "$name isn't a state Joey64 can read (${bytes.size} bytes)") }
         val data = parts.mem
-        val ok = NativeBridge.loadState(data, parts.achv, parts.vru, TIMEOUT_MS)
+        val ok = host().loadState(data, parts.achv, parts.vru, TIMEOUT_MS)
         val achv = parts.achv?.let { ", achievements ${it.size} bytes" } ?: ""
         if (ok) JLog.i(TAG, "load $name: done (${data.size} bytes$achv)") else JLog.e(TAG, "load $name: FAILED (${data.size} bytes)")
         return ok
@@ -539,12 +541,12 @@ class GameStates(
 
     fun saveRecovery(trigger: String): Boolean {
         JLog.i(TAG, "recovery state: starting ($trigger)")
-        val data = NativeBridge.saveState(TIMEOUT_MS) ?: return false
-        val achv = NativeBridge.stateProgress()
-        val vru = NativeBridge.stateVru()
+        val data = host().saveState(TIMEOUT_MS) ?: return false
+        val achv = host().stateProgress()
+        val vru = host().stateVru()
         return try {
             Recovery.write(recoveryDir, saveName, StateFormat.wrap(data, achv, vru = vru)) {
-                NativeBridge.captureFrame(2000)?.let {
+                host().captureFrame(2000)?.let {
                     JLog.i(TAG, "recovery state: encoding picture (${it.size} bytes)")
                     FramePicture.encodePng(it, PICTURE_MAX_WIDTH)
                 }

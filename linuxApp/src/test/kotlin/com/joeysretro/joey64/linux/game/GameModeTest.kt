@@ -119,27 +119,58 @@ class GameInputRouterTest {
 class GameLifecycleTest {
     private class FakeHooks : GameLifecycle.Hooks {
         val calls = mutableListOf<String>()
-        var menuPause = false
+        var hiddenFails = false
         override fun hidden(): Future<*> {
             calls += "hidden"
+            if (hiddenFails) error("the disk is full")
             return CompletableFuture.completedFuture(Unit)
         }
         override fun shown() { calls += "shown" }
         override fun detachSurface() { calls += "detach" }
         override fun attachSurface() { calls += "attach" }
-        override fun pauseHeld() = menuPause
     }
 
     @Test
-    fun `suspend and resume order`() {
+    fun `a suspend saves and keeps the game's surface`() {
         val hooks = FakeHooks()
         val lifecycle = GameLifecycle(hooks, onTeardown = {})
-        lifecycle.suspendNotice(2000)
+        lifecycle.suspendNotice("power key")
         assertEquals(GameLifecycle.State.SUSPENDED, lifecycle.state)
-        assertEquals(listOf("hidden", "detach"), hooks.calls)
+        lifecycle.suspendNotice("going to sleep") // the second notice of one sleep saves nothing twice
+        assertEquals(listOf("hidden"), hooks.calls)
+        lifecycle.resumedNotice()
         lifecycle.resumedNotice()
         assertEquals(GameLifecycle.State.RUNNING, lifecycle.state)
-        assertEquals(listOf("hidden", "detach", "attach", "shown"), hooks.calls)
+        assertEquals(listOf("hidden", "shown"), hooks.calls)
+    }
+
+    @Test
+    fun `sigterm in a suspend still tears down`() {
+        val hooks = FakeHooks()
+        var tornDown = 0
+        val lifecycle = GameLifecycle(hooks, onTeardown = { tornDown++ })
+        lifecycle.suspendNotice("power key")
+        lifecycle.terminate("SIGTERM")
+        lifecycle.terminate("SIGTERM") // sent twice: once is enough
+        assertEquals(1, tornDown)
+    }
+
+    @Test
+    fun `a failed save on sigterm still ends the play`() {
+        val hooks = FakeHooks().apply { hiddenFails = true }
+        var tornDown = false
+        GameLifecycle(hooks, onTeardown = { tornDown = true }).terminate("SIGTERM")
+        assertTrue(tornDown)
+    }
+
+    @Test
+    fun `a suspend with the display lost gives the surface back`() {
+        val hooks = FakeHooks()
+        val lifecycle = GameLifecycle(hooks, onTeardown = {})
+        lifecycle.masterLost()
+        lifecycle.suspendNotice("power key")
+        lifecycle.resumedNotice()
+        assertEquals(listOf("detach", "hidden", "attach", "shown"), hooks.calls)
     }
 
     @Test
@@ -178,7 +209,7 @@ class GameModeSequencerTest {
         val dir = Files.createTempDirectory("joey64-seq-test").toFile()
         val order = mutableListOf<String>()
         val hooks = object : GameModeSequencer.Hooks {
-            override fun sessionEnd() { order += "session" }
+            override fun sessionEnd(): Boolean { order += "session"; return true }
             override fun stopUiProduction() { order += "ui" }
             override fun detachSurface() { order += "detach" }
             override fun closeAudio() { order += "audio" }
@@ -197,6 +228,30 @@ class GameModeSequencerTest {
         val result = RunContract.readAndDeleteResult(dir)
         assertEquals(RunContract.Ended.QUIT, result?.ended)
         assertEquals(123L, result?.framesDrawn)
+    }
+
+    private fun endWith(saved: () -> Boolean, exit: GameModeSequencer.Exit): Pair<Int, RunContract.Result?> {
+        val dir = Files.createTempDirectory("joey64-seq-test").toFile()
+        val sequencer = GameModeSequencer(object : GameModeSequencer.Hooks {
+            override fun sessionEnd() = saved()
+        }, cacheDir = dir)
+        val code = sequencer.teardown(exit, result = RunContract.Result(RunContract.Ended.QUIT, framesDrawn = 9))
+        return code to RunContract.readAndDeleteResult(dir)
+    }
+
+    @Test
+    fun `leaving is only clean with everything saved`() {
+        assertEquals(0, endWith({ true }, GameModeSequencer.Exit.LEAVE).first)
+        assertEquals(70, endWith({ false }, GameModeSequencer.Exit.LEAVE).first)
+        assertEquals(70, endWith({ error("no space left") }, GameModeSequencer.Exit.LEAVE).first)
+    }
+
+    @Test
+    fun `the library is told of a save that may be missing`() {
+        val (code, result) = endWith({ false }, GameModeSequencer.Exit.QUIT_TO_LIBRARY)
+        assertEquals(RunContract.EXIT_START_LAUNCHER, code)
+        assertEquals(RunContract.Ended.CRASH, result?.ended)
+        assertEquals("the last save may be missing", result?.why)
     }
 
     @Test
