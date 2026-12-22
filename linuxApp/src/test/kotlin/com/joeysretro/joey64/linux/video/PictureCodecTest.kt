@@ -28,6 +28,8 @@ class PictureCodecTest {
             assertEquals(Color.Red, px[1, 1])
             assertEquals(Color.Green, px[back.width - 2, back.height - 2])
         }
+        val raw = assertNotNull(codec.decodeRgba(ImageSource.OfBytes(png), 1))
+        assertEquals(listOf<Byte>(-1, 0, 0, -1), raw.pixels.take(4))
         val small = codec.scale(codec.fromRgba(w, h, rgba, 8), 320, 240).toPixelMap()
         assertEquals(Color.Green, small[318, 238])
     }

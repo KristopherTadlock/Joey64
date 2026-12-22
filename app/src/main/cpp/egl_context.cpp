@@ -749,6 +749,8 @@ bool EglContext::capture(int srcW, int srcH, bool bottomLeftOrigin, std::vector<
     std::vector<uint8_t> raw((size_t)srcW * srcH * 4);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo_);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    // An error the core's own drawing left behind is not this read's (GLideN64 on Mesa leaves 0x500).
+    for (int i = 0; i < 8 && glGetError() != GL_NO_ERROR; ++i) {}
     glReadPixels(0, 0, srcW, srcH, GL_RGBA, GL_UNSIGNED_BYTE, raw.data());
     if (GLenum e = glGetError()) { LOGE("egl: capture: glReadPixels 0x%x", e); return false; }
     // glReadPixels starts at the bottom row; a bottom-left-origin frame is then upright when flipped.

@@ -3,6 +3,7 @@ package com.joeysretro.joey64.platform
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import com.joeysretro.joey64.JLog
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Codec
 import org.jetbrains.skia.ColorAlphaType
@@ -25,16 +26,22 @@ class SkiaImageCodec : ImageCodec {
     private fun codec(src: ImageSource): Codec? = bytes(src)?.let {
         runCatching { Codec.makeFromData(Data.makeFromBytes(it)) }.getOrNull() }
     override fun bounds(src: ImageSource): ImageSize? = codec(src)?.let { ImageSize(it.width, it.height) }
+    /** Read whole and then made smaller: Skia's PNG reader refuses any other size than the picture's own. */
     private fun skiaImage(src: ImageSource, sample: Int): Image? {
         val c = codec(src) ?: return null
-        val s = sample.coerceAtLeast(1)
-        val w = (c.width / s).coerceAtLeast(1); val h = (c.height / s).coerceAtLeast(1)
-        val bmp = Bitmap(); bmp.allocPixels(ImageInfo(w, h, ColorType.RGBA_8888, ColorAlphaType.PREMUL))
-        c.readPixels(bmp, 0, 0)
-        return Image.makeFromBitmap(bmp)
+        val bmp = Bitmap(); bmp.allocPixels(ImageInfo(c.width, c.height, ColorType.RGBA_8888, ColorAlphaType.PREMUL))
+        c.readPixels(bmp)
+        val whole = Image.makeFromBitmap(bmp.setImmutable())
+        return if (sample <= 1) whole else scaled(whole, (c.width / sample).coerceAtLeast(1), (c.height / sample).coerceAtLeast(1))
+    }
+    private fun scaled(src: Image, w: Int, h: Int): Image {
+        val surface = org.jetbrains.skia.Surface.makeRasterN32Premul(w, h)
+        surface.canvas.drawImageRect(src, org.jetbrains.skia.Rect.makeWH(src.width.toFloat(), src.height.toFloat()),
+            org.jetbrains.skia.Rect.makeWH(w.toFloat(), h.toFloat()), SamplingMode.LINEAR, null, true)
+        return surface.makeImageSnapshot()
     }
     override fun decode(src: ImageSource, sample: Int): ImageBitmap? =
-        runCatching { skiaImage(src, sample)?.toComposeImageBitmap() }.getOrNull()
+        runCatching { skiaImage(src, sample)?.toComposeImageBitmap() }.onFailure { JLog.w("Joey64Images", "picture: $it") }.getOrNull()
     override fun decodeRgba(src: ImageSource, sample: Int): Rgba? = runCatching {
         val img = skiaImage(src, sample) ?: return null
         val bmp = Bitmap(); bmp.allocPixels(ImageInfo(img.width, img.height, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL))
@@ -50,10 +57,7 @@ class SkiaImageCodec : ImageCodec {
     }
     override fun scale(img: ImageBitmap, w: Int, h: Int): ImageBitmap {
         val src = Image.makeFromBitmap(img.asSkiaBitmap())
-        val surface = org.jetbrains.skia.Surface.makeRasterN32Premul(w, h)
-        surface.canvas.drawImageRect(src, org.jetbrains.skia.Rect.makeWH(src.width.toFloat(), src.height.toFloat()),
-            org.jetbrains.skia.Rect.makeWH(w.toFloat(), h.toFloat()), SamplingMode.LINEAR, null, true)
-        return surface.makeImageSnapshot().toComposeImageBitmap()
+        return scaled(src, w, h).toComposeImageBitmap()
     }
     override fun encode(img: ImageBitmap, format: ImageCodec.Format): ByteArray {
         val src = Image.makeFromBitmap(img.asSkiaBitmap())
