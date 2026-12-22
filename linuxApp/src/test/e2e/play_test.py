@@ -14,6 +14,7 @@ a save that was kept and a save that was lost all show in the file.
 """
 import array
 import glob
+import itertools
 import json
 import os
 import re
@@ -52,12 +53,23 @@ def wait(what, get, seconds=40.0):
     raise AssertionError('no %s in %g s' % (what, seconds))
 
 
+def presses(play, n, name='play test.srm'):
+    try:
+        wait('press %d' % n, lambda: play.save(name).presses == n)
+    except AssertionError as e:
+        raise AssertionError('%s: %r' % (e, play.save(name))) from None
+
+
 class Save:
     """The game's save as it stands in Joey64's folder."""
     def __init__(self, raw):
         words = struct.unpack('>8I', raw)
         self.presses, self.boots, stick, self.seen = words[1], words[2], words[3], words[4:]
+        self.raw = raw
         self.stick = struct.unpack('>bb', struct.pack('>H', stick & 0xFFFF))
+
+    def __repr__(self):
+        return self.raw.hex(' ', 4)
 
 
 class Play:
@@ -151,6 +163,9 @@ class Play:
             shutil.rmtree(self.home, ignore_errors=True)
 
 
+SHOTS = itertools.count(1)
+
+
 class Screen:
     """An X screen of 640x480 whose picture can be read; [env] is for a game shown on it."""
     def __enter__(self):
@@ -190,7 +205,18 @@ class Screen:
         return len({s[i:i + 3] for i in range(0, len(s), 4 * 7)})
 
     def sketch(self):
+        """The screen in the log, and as a picture in the folder JOEY64_SHOTS names."""
         s = self.shot()
+        if os.environ.get('JOEY64_SHOTS'):
+            os.makedirs(os.environ['JOEY64_SHOTS'], exist_ok=True)
+            rgb = bytearray(640 * 480 * 3)
+            for c in range(3):
+                rgb[c::3] = s[2 - c::4]
+            lines = b''.join(b'\0' + rgb[at:at + 1920] for at in range(0, len(rgb), 1920))
+            with open('%s/%02d-%s.png' % (os.environ['JOEY64_SHOTS'], next(SHOTS), sys._getframe(1).f_code.co_name), 'wb') as f:
+                f.write(b'\x89PNG\r\n\x1a\n')
+                for kind, body in ((b'IHDR', struct.pack('>IIBBBBB', 640, 480, 8, 2, 0, 0, 0)), (b'IDAT', zlib.compress(lines)), (b'IEND', b'')):
+                    f.write(struct.pack('>I', len(body)) + kind + body + struct.pack('>I', zlib.crc32(kind + body)))
         for y in range(30):
             row = [s[2560 * y0:2560 * (y0 + 1)] for y0 in range(16 * y, 16 * y + 16, 4)]
             out = ''
@@ -364,12 +390,12 @@ def the_save_is_there_the_next_time():
         play.start(play.rom('play test.z64'))
         wait('first save', play.save)
         pad.press(P.A)
-        wait('the press', lambda: play.save().presses == 1)
+        presses(play, 1)
         assert play.close()[0] == 0
         play.start(play.rom('play test.z64'))
         assert 'going on from its recovery state' in play.output()
         pad.press(P.A)
-        wait('the second press', lambda: play.save().presses == 2)
+        presses(play, 2)
         # Select + Start: quit. The quit save is a state with a picture, and the recovery state goes.
         pad.press(P.SELECT, P.START)
         assert play.ends() == 0
@@ -394,7 +420,7 @@ def the_save_is_there_the_next_time():
         assert 'picked auto' in play.output()
         wait('100 pictures', lambda: play.drawn() >= 100)
         pad.press(P.A)
-        wait('the third press', lambda: play.save().presses == 3)
+        presses(play, 3)
         wait('the quit save among the states', lambda: play.files('states/*.state.auto'))
         pic = picture_of(play, 'states/*.state.auto.png')
         assert play.close()[0] == 0
@@ -416,15 +442,18 @@ def every_kind_of_file_plays():
 
 @test
 def a_second_controller_joins_and_leaves():
-    with built_in() as pad, Play() as play:
-        play.start(play.rom('play test.z64'))
+    with built_in() as pad, Screen() as screen, Play() as play:
+        play.start(play.rom('play test.z64'), **screen.env)
         wait('first save', play.save)
         with second() as two:
             # A card asks which player it is, over the paused game. Down, A: Player 2.
             wait('the card', lambda: 'asking which player' in play.output())
             stopped(play)
             time.sleep(0.5)
+            screen.sketch()
             two.push(P.HAT_Y, 1)
+            time.sleep(0.3)
+            screen.sketch()
             two.press(P.A)
             wait('the answer', lambda: 'Test second controller is player 2' in play.output(), 10)
             moving(play)
@@ -436,6 +465,7 @@ def a_second_controller_joins_and_leaves():
         wait('it leaving', lambda: 'disconnected, the game waits for it' in play.output())
         stopped(play)
         time.sleep(0.5)
+        screen.sketch()
         pad.push(P.HAT_Y, 1)
         pad.press(P.A)
         moving(play)
@@ -491,6 +521,70 @@ def the_menu(pad, screen, play):
     assert is_moving(play), 'a pop-up stopped the game'
     screen.sketch()
     wait('the pop-up gone', lambda: screen.blue() < 300)
+
+
+def settings(**values):
+    """Joey64's settings file (an Android DataStore): True, or a list of one string."""
+    def field(kind, body):
+        assert len(body) < 128
+        return bytes([kind, len(body)]) + body
+    return b''.join(field(10, field(10, k.encode()) + field(18, b'\x08\x01' if v is True else field(50, field(10, v[0].encode()))))
+                    for k, v in values.items())
+
+
+@test
+def the_library_starts_a_game_and_is_there_after_it():
+    """Its own library lists the ROMs folder; A plays; the quit hotkey is back in the library, which goes on from there."""
+    with built_in() as pad, Screen() as screen, Play() as play:
+        play.rom('rdp test.z64')
+        data = os.path.join(play.env()['JOEY64_HOME'], 'files/datastore')
+        os.makedirs(data)
+        with open(data + '/launcher_settings.preferences_pb', 'wb') as f:
+            f.write(settings(rom_folders=[play.roms], import_asked=True, data_asked=True, setup_done=True))
+        play.start(running=False, **screen.env)
+
+        def frames(n):
+            wait('library %d' % n, lambda: play.output().count('first frame presented') >= n)
+
+        def listed():
+            return any(b'rdp test.z64' in open(f, 'rb').read() for f in glob.glob(play.env()['JOEY64_HOME'] + '/files/library.db*'))
+
+        def games(n):
+            wait('game %d' % n, lambda: play.output().count('game: running') >= n, 20)
+        frames(1)
+        wait('the game in the library', listed)
+        time.sleep(3)
+        screen.sketch()
+        pad.press(P.A)
+        try:
+            games(1)
+        except AssertionError:
+            screen.sketch()
+            raise
+        assert 'from the library' in play.output()
+        wait('the game on the screen', lambda: screen.blue() < 300 and screen.colours() >= 6)
+        wait('first save', lambda: play.save('rdp test.srm'))
+        wait('100 pictures', lambda: play.drawn() >= 100)
+        pad.press(P.A)
+        wait('the press', lambda: play.save('rdp test.srm').presses == 1)
+        pad.press(P.SELECT, P.START)
+        frames(2)
+        assert play.proc.poll() is None
+        assert play.files('quitsave/**/mem') or play.files('states/*.state.auto*'), 'no quit save'
+        time.sleep(3)
+        screen.sketch()
+        # The library has the same question as a frontend's start; its first answer is the quit save.
+        pad.press(P.A)
+        time.sleep(1.5)
+        screen.sketch()
+        if play.output().count('game start: ') < 2:
+            pad.press(P.A)
+        games(2)
+        wait('100 pictures', lambda: play.drawn() >= 100)
+        pad.press(P.A)
+        wait('one press more', lambda: play.save('rdp test.srm').presses == 2)
+        code, _ = play.close()
+        assert code == 0, 'exit %d' % code
 
 
 def differs(a, b):

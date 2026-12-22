@@ -151,7 +151,7 @@ class GameMenuTest {
         menu.restartNow()
         val again = assertNotNull(restarted)
         assertEquals(GameLaunch.STATE_RECOVERY, again.loadState)
-        assertFalse(again.outsideStart)
+        assertNull(StartPick.toAsk(platform, again), "a restart asks nothing")
         assertEquals("Game", again.saveName)
     }
 

@@ -210,7 +210,12 @@ jobs:
           sudo udevadm control --reload && sudo udevadm trigger && sudo udevadm settle
           sudo chmod 666 /dev/uinput && sudo chmod a+rx /dev/input
       - name: Play
-        run: bash .github/hang-guard.sh 1500 python3 linuxApp/src/test/e2e/play_test.py linuxApp/build/proof
+        run: JOEY64_SHOTS=$PWD/linuxApp/build/screens bash .github/hang-guard.sh 1500 python3 linuxApp/src/test/e2e/play_test.py linuxApp/build/proof
+      - uses: actions/upload-artifact@v5
+        if: ${{ !cancelled() }}
+        with:
+          name: play-screens
+          path: linuxApp/build/screens
 
   cross:
     name: aarch64 cross build

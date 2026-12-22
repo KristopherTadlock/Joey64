@@ -725,6 +725,7 @@ class GamePlay(
         // A quit save that didn't get written: while the game is still there, its place is kept as a recovery state.
         if (!GameStates.awaitWrites(saveName, WRITE_WAIT_MS)) quitUnwritten = true
         if (quitUnwritten) st?.let { s -> if (!waitStates(RECOVERY_WAIT_MS, false) { s.saveRecovery("the quit save wasn't written") }) stateLost = true }
+        if (host.framesDrawn() == 0) host.corePrepareSkip() // or the core first builds all of the game's pipelines
         val stopped = host.stop()
         RaHardcore.gameEnded()
         val unsaved = host.saveRamFailed()

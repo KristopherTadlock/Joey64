@@ -108,6 +108,7 @@ internal class GameMenu(private val play: GamePlay, private val ui: InGameUiMode
             return ((w - minOf(w.toDouble(), h.toDouble() * aw / ah)) / 2).toInt()
         }
     })
+    private val prepare = GamePrepare(host, ui, ticker, { ui.title }, { controls.hotkeys.button }, { play.gone || play.quitting }) { isOpen }
     private val scope = CoroutineScope(Dispatchers.Default)
     private var raPopups: RaPopups? = null
 
@@ -132,6 +133,7 @@ internal class GameMenu(private val play: GamePlay, private val ui: InGameUiMode
         }
         stats.apply(ui.onScreen)
         room?.start()
+        if (play.picture.parallel) prepare.watch()
         shell.post { if (play.playing) cards.atStart() }
     }
 
@@ -368,7 +370,7 @@ internal class GameMenu(private val play: GamePlay, private val ui: InGameUiMode
         play.reset { close() }
     }
     override fun quit() { ui.screen = null; shell.quit() }
-    override fun prepareQuit() = shell.quit()
+    override fun prepareQuit() { prepare.skip(); shell.quit() }
     override val quitLabel: String get() = word(controls.hotkeys.quitTo.menuRow)
 
     override fun backToMenu(from: MenuRow) { ui.screen = PauseScreen.Menu(from) }

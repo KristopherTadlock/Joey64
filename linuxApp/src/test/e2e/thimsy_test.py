@@ -50,10 +50,10 @@ class Nano(T.Play):
                 **SCREEN, 'LIBGL_ALWAYS_SOFTWARE': '1', 'SDL_AUDIODRIVER': 'disk', 'SDL_DISKAUDIOFILE': self.sound,
                 'JOEY64_MEMINFO': '/run/thimsy/meminfo', **LAUNCH['env'], **more}
 
-    def play(self, rom):
+    def play(self, rom, **more):
         argv = [a.replace('{file.path}', rom) for a in LAUNCH['argv']]
         assert argv[0] == T.PROGRAM, argv
-        return self.start(*argv[1:])
+        return self.start(*argv[1:], **more)
 
     def srm(self, name='play test.srm'):
         """The copy the core writes; the card's follows it (SrmSync)."""
@@ -136,8 +136,14 @@ def nano_starts_it_again_and_closes_it():
     """The save is found, the seed says nothing, and Close Game (the definition's signal and time) loses nothing."""
     with built_in() as pad, keys(), Nano() as nano:
         before = nano.on_card().presses
-        nano.play(ROMS + '/play test.z64')
+        # Quit left a quit save, and Continue on Play is at Ask, as on Android: A, its first answer.
+        nano.play(ROMS + '/play test.z64', running=False)
+        T.wait('the question', lambda: 'first frame presented' in nano.output())
+        time.sleep(1)
+        pad.press(P.A)
+        T.wait('running game', lambda: 'game: running' in nano.output())
         assert 'first-run questions' not in nano.output()
+        T.wait('100 pictures', lambda: nano.drawn() >= 100)
         pad.press(P.A)
         T.wait('one more press on the old save', lambda: nano.save().presses == before + 1)
         pad.press(P.A)
