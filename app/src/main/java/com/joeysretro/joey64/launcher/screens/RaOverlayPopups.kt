@@ -1,5 +1,9 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.PickerTick
+
+import com.joeysretro.joey64.launcher.files.rememberFolderPicker
+
 import com.joeysretro.joey64.launcher.text.strText
 
 import com.joeysretro.joey64.Plurals
@@ -8,8 +12,6 @@ import com.joeysretro.joey64.launcher.components.landFocus
 import com.joeysretro.joey64.R
 import android.net.Uri
 import android.view.KeyEvent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -140,7 +142,8 @@ internal fun RaOverlayPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
     var errFor by remember { mutableStateOf<Pair<String, String>?>(null) }
     var otherOpen by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+    val picker = rememberFolderPicker(needWrite = false) { ref ->
+        val uri = ref?.value?.let { Uri.parse(it) }
         if (uri != null) {
             scope.launch {
                 val old = store.folder()?.uri
@@ -250,7 +253,7 @@ internal fun RaOverlayPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
                                 is OvRow.Section -> SectionLabel(r.title)
                                 OvRow.Divider -> PopupDivider()
                                 OvRow.Pick -> JoeyRow(resString(Str.picture_pick_a_folder), m, detail = resString(Str.picture_folder_picker), value = "›", sideways = true,
-                                    onFocused = { if (it) focused = r }) { picker.launch(pickerStart(folder?.uri)) }
+                                    onFocused = { if (it) focused = r }) { picker.launch(folder?.uri) }
                                 OvRow.Match -> JoeyRow(resString(Str.raoverlay_match), m,
                                     detail = resPlural(Plurals.raoverlay_match_count, matches, matches, games?.size ?: 0),
                                     value = if (matchOn) resString(Str.common_on) else resString(Str.common_off), onFocused = { if (it) focused = r }) {

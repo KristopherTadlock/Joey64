@@ -183,6 +183,10 @@ class KeyMappingTest {
         assertEquals(Key.F1, KeyMapping.composeKeyForPadKey(PadKey.F1))
         assertEquals(Key.F12, KeyMapping.composeKeyForPadKey(PadKey.F12))
         assertEquals(Key.Spacebar, KeyMapping.composeKeyForPadKey(62))
-        assertNull(KeyMapping.composeKeyForPadKey(PadKey.BUTTON_A)) // normalised before the scene
+        // Raw pad buttons map as themselves for popup layers (item 6);
+        // the normaliser still turns them into DPAD centre/Back on a page.
+        assertEquals(Key.ButtonA, KeyMapping.composeKeyForPadKey(PadKey.BUTTON_A))
+        assertEquals(Key.ButtonB, KeyMapping.composeKeyForPadKey(PadKey.BUTTON_B))
+        assertEquals(Key.ButtonStart, KeyMapping.composeKeyForPadKey(PadKey.BUTTON_START))
     }
 }

@@ -14,7 +14,7 @@ import androidx.compose.foundation.horizontalScroll
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
-import androidx.activity.compose.BackHandler
+import com.joeysretro.joey64.launcher.components.PlatformBackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -115,7 +115,7 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
     // That return isn't lit: only a search result is.
     var returning by remember { mutableStateOf(false) }
     val rowActions = com.joeysretro.joey64.launcher.components.LocalRowActions.current
-    BackHandler {
+    PlatformBackHandler {
         val back = cameFrom
         if (back != null) {
             cameFrom = null

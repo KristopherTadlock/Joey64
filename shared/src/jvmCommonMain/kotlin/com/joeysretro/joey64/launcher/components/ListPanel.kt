@@ -1,6 +1,7 @@
 package com.joeysretro.joey64.launcher.components
 
-import android.view.KeyEvent
+import com.joeysretro.joey64.platform.PadKey
+import com.joeysretro.joey64.platform.padEvent
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.background
@@ -250,9 +251,9 @@ fun ListPanel(state: ListPanelState, info: PanelInfo, hints: List<Hint>, onHints
         Column(Modifier.weight(0.56f).fillMaxHeight().then(tracked)
             .onPreviewKeyEvent { e ->
                 // ▶ on a row with choices goes into them; rows that step with ◀ ▶ have none, so their own handler gets it.
-                val n = e.nativeKeyEvent
-                if (n.keyCode != KeyEvent.KEYCODE_DPAD_RIGHT || state.inside) return@onPreviewKeyEvent false
-                if (n.action == KeyEvent.ACTION_DOWN) state.enter() else (info.pickable || state.canRead)
+                val n = e.padEvent()
+                if (n.code != PadKey.DPAD_RIGHT || state.inside) return@onPreviewKeyEvent false
+                if (n.down) state.enter() else (info.pickable || state.canRead)
             }
             .focusRequester(state.list).focusRestorer().focusGroup()
             .verticalScroll(listScroll)) { androidx.compose.runtime.CompositionLocalProvider(LocalListPanel provides state) { list() } }
@@ -297,14 +298,14 @@ private fun Panel(state: ListPanelState, info: PanelInfo, modifier: Modifier) {
     Column(modifier
         .background(c.choicePanel, RoundedCornerShape(10.dp))
         .onPreviewKeyEvent { e ->
-            val n = e.nativeKeyEvent
+            val n = e.padEvent()
             if (!state.inside) return@onPreviewKeyEvent false
-            if (n.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || n.keyCode == KeyEvent.KEYCODE_BACK) {
-                if (n.action == KeyEvent.ACTION_DOWN) state.leave()
+            if (n.code == PadKey.DPAD_LEFT || n.code == PadKey.BACK) {
+                if (n.down) state.leave()
                 true
-            } else if (reading && (n.keyCode == KeyEvent.KEYCODE_DPAD_UP || n.keyCode == KeyEvent.KEYCODE_DPAD_DOWN)) {
-                if (n.action == KeyEvent.ACTION_DOWN)
-                    panelScope.launch { panelScroll.animateScrollBy(if (n.keyCode == KeyEvent.KEYCODE_DPAD_UP) -scrollStep else scrollStep) }
+            } else if (reading && (n.code == PadKey.DPAD_UP || n.code == PadKey.DPAD_DOWN)) {
+                if (n.down)
+                    panelScope.launch { panelScroll.animateScrollBy(if (n.code == PadKey.DPAD_UP) -scrollStep else scrollStep) }
                 true
             } else false
         }
@@ -344,7 +345,7 @@ private fun Panel(state: ListPanelState, info: PanelInfo, modifier: Modifier) {
                 detail = ch.detail, detailWarn = ch.detailWarn, enabled = ch.enabled, experimental = ch.experimental, lock = ch.lock,
                 leading = ch.swatch?.let { shell -> { _ -> com.joeysretro.joey64.launcher.theme.ShellSwatch(shell) } },
                 onFocused = { if (it) state.focusedChoice = i },
-                trailing = if (ch.on) { _ -> com.joeysretro.joey64.launcher.screens.PickerTick() }
+                trailing = if (ch.on) { _ -> PickerTick() }
                     else ch.value?.let { v -> { _ -> Text(v, style = JoeyTheme.type.small, color = c.textDim, maxLines = 1) } }) {
                 info.onPick?.invoke(i)
                 state.leave()

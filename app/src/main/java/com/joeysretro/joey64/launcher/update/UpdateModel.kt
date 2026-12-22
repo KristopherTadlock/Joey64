@@ -2,7 +2,6 @@ package com.joeysretro.joey64.launcher.update
 
 import android.app.Application
 import android.os.SystemClock
-import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.joeysretro.joey64.JLog
 import kotlinx.coroutines.CancellationException
@@ -16,8 +15,8 @@ import java.io.File
  * The updater's state for the launcher (plan, Phase 0b; screens approved 2026-11-05): the popup in
  * the library, the Check for updates row in Settings › About, and the Updated toast.
  */
-class UpdateModel(app: Application) : AndroidViewModel(app) {
-    private val context get() = getApplication<Application>()
+class UpdateModel(private val platform: com.joeysretro.joey64.launcher.host.JoeyPlatform) : androidx.lifecycle.ViewModel() {
+    private val context get() = (platform as com.joeysretro.joey64.platform.AndroidJoeyPlatform).application
 
     /** The popup that's up, or null. */
     sealed interface Prompt {

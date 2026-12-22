@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.files.rememberFolderPicker
+
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
@@ -7,9 +9,7 @@ import com.joeysretro.joey64.launcher.text.resString
 import com.joeysretro.joey64.launcher.text.resPlural
 import com.joeysretro.joey64.launcher.text.rememberWords
 import android.text.format.DateFormat
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import com.joeysretro.joey64.launcher.components.PlatformBackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -76,17 +76,18 @@ fun ImportScreen(model: ImportModel, dataFolder: String?, debugOnly: Boolean = f
     val step by model.step.collectAsStateWithLifecycle()
     val words = rememberWords()
     val landing = LocalFocusLanding.current
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+    val picker = rememberFolderPicker(needWrite = false) { ref ->
+        val uri = ref?.value?.let { android.net.Uri.parse(it) }
         if (uri == null) landing?.arm() else model.look(uri, dataFolder)
     }
     // The SHOW broadcast's copy (debug builds): looks only, so choosing a folder just closes it.
     // The offer lands on the button pressed last: From M64Plus FZ when back from its pages ([fromFz]), else From RetroArch.
     var lastFz by remember { mutableStateOf(fromFz) }
-    val choose = { lastFz = false; if (debugOnly) onDone() else picker.launch(model.pickerUri()) }
-    BackHandler(enabled = step is ImportStep.Found) { model.back() }
+    val choose = { lastFz = false; if (debugOnly) onDone() else picker.launch(model.pickerUri().toString()) }
+    PlatformBackHandler(enabled = step is ImportStep.Found) { model.back() }
     // First run (2026-11-29): Back on the offer goes to the data folder step ([onBack]); on Looking or
     // Done back to the offer; Copying ignores it (the copy goes on).
-    BackHandler(enabled = onBack != null && step !is ImportStep.Found) {
+    PlatformBackHandler(enabled = onBack != null && step !is ImportStep.Found) {
         when (step) {
             ImportStep.Offer -> onBack?.invoke()
             is ImportStep.Copying -> {}

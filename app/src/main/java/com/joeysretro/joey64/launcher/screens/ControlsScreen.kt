@@ -7,7 +7,7 @@ import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.components.PopupRows
 import com.joeysretro.joey64.launcher.components.TwoColumns
 import android.view.KeyEvent
-import androidx.activity.compose.BackHandler
+import com.joeysretro.joey64.launcher.components.PlatformBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -141,7 +141,7 @@ class ControlsBack {
 fun ControlsScreen(onHints: (List<Hint>) -> Unit, onSearchPick: ((SearchRow) -> Unit)? = null, back: ControlsBack? = null,
                    onClose: () -> Unit) {
     val sink = remember { ControlsSink() }
-    BackHandler { if (!sink.onBack()) onClose() }
+    PlatformBackHandler { if (!sink.onBack()) onClose() }
     DisposableEffect(Unit) {
         val handler: (Control) -> Boolean = { sink.onControl(it); true }
         ControlBus.push(handler)

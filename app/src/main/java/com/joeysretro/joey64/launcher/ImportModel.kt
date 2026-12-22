@@ -7,7 +7,6 @@ import android.app.Application
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.util.Log
-import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.joeysretro.joey64.launcher.library.Progress
 import com.joeysretro.joey64.launcher.library.RaFile
@@ -58,7 +57,8 @@ sealed interface ImportStep {
  * read through [RetroArchImport], which can't write there. The copies go into Joey64's data folder
  * (its own storage until a data folder is picked), where the emulator reads its saves.
  */
-class ImportModel(app: Application) : AndroidViewModel(app) {
+class ImportModel(private val platform: com.joeysretro.joey64.launcher.host.JoeyPlatform) : androidx.lifecycle.ViewModel() {
+    private fun app(): Application = (platform as com.joeysretro.joey64.platform.AndroidJoeyPlatform).application
     private val _step = MutableStateFlow<ImportStep>(ImportStep.Offer)
     val step: StateFlow<ImportStep> = _step
 
@@ -84,7 +84,7 @@ class ImportModel(app: Application) : AndroidViewModel(app) {
         lookJob?.cancel()
         _step.value = ImportStep.Looking
         lookJob = viewModelScope.launch {
-            val app = getApplication<Application>()
+            val app = app()
             _step.value = withContext(Dispatchers.IO) {
                 val name = FolderNames.of(app, tree)
                 val t0 = android.os.SystemClock.elapsedRealtime()
@@ -136,7 +136,7 @@ class ImportModel(app: Application) : AndroidViewModel(app) {
             _step.value = ImportStep.Copying(f.found.saves.size, f.found.states.size, progress())
         }
         viewModelScope.launch {
-            val app = getApplication<Application>()
+            val app = app()
             _step.value = withContext(Dispatchers.IO) {
                 val ra = TreeSpace(app.contentResolver, f.tree)
                 val joey = DataFolder.of(app, dataFolder).space
@@ -176,7 +176,7 @@ class ImportModel(app: Application) : AndroidViewModel(app) {
      */
     private fun record(found: RaFound, c: ImportRecords.Counts): org.json.JSONObject {
         val games = (found.saves + found.states).map { ImportRecords.raGame(it.name) }.toSet()
-        val db = com.joeysretro.joey64.launcher.data.LibraryDb.get(getApplication())
+        val db = com.joeysretro.joey64.launcher.data.LibraryDb.get(app())
         val names = db.libraryGames().flatMap { g -> db.filesOf(g.id).map { com.joeysretro.joey64.states.GameStates.saveNameOf(it.name) } }.toSet()
         val inLibrary = games.count { it in names }
         return ImportRecords.record("retroarch", ImportRecords.raLayout((found.saves + found.states).map { it.path }),

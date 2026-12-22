@@ -23,13 +23,16 @@ class PadKeyEvent(
     val fromPad: Boolean = false,
     /** Modifier state, as Android's KeyEvent metaState bits; 0 on Linux until text entry (item 6). */
     val metaState: Int = 0,
+    /** Android's FLAG_LONG_PRESS: the system marked this repeat a long press (item 6, RemoteKeys). */
+    val longPress: Boolean = false,
 ) {
     fun copy(
         device: Int = this.device, code: Int = this.code, down: Boolean = this.down,
         repeatCount: Int = this.repeatCount, downTime: Long = this.downTime, time: Long = this.time,
         scanCode: Int = this.scanCode, canceled: Boolean = this.canceled,
         fromPad: Boolean = this.fromPad, metaState: Int = this.metaState,
-    ) = PadKeyEvent(device, code, down, repeatCount, downTime, time, scanCode, canceled, fromPad, metaState)
+        longPress: Boolean = this.longPress,
+    ) = PadKeyEvent(device, code, down, repeatCount, downTime, time, scanCode, canceled, fromPad, metaState, longPress)
 
     override fun toString() =
         "PadKeyEvent(dev=$device code=$code ${if (down) "down" else "up"} repeat=$repeatCount" +

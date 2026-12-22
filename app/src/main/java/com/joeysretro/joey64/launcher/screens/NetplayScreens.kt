@@ -5,7 +5,7 @@ import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Str
 import androidx.compose.foundation.basicMarquee
 import android.view.KeyEvent
-import androidx.activity.compose.BackHandler
+import com.joeysretro.joey64.launcher.components.PlatformBackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -160,7 +160,7 @@ fun NetplayScreen(model: LibraryModel, onHints: (List<Hint>) -> Unit, onClose: (
     val scroll = rememberScrollState()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val currentOnClose by rememberUpdatedState(onClose)
-    BackHandler { scope.launch { scroll.scrollTo(0) }; currentOnClose() }
+    PlatformBackHandler { scope.launch { scroll.scrollTo(0) }; currentOnClose() }
     DisposableEffect(Unit) {
         // L1 / R1 belong to the top bar now; Start is still Join by code.
         val handler: (Control) -> Boolean = { ctl -> if (ctl == Control.Options) { joinCode = true; true } else false }

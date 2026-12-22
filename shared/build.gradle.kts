@@ -129,6 +129,12 @@ kotlin {
                 api(compose.material3) {
                     exclude(group = "org.jetbrains.compose.ui", module = "ui-backhandler")
                 }
+                // Item 6: multiplatform lifecycle/viewmodel (collectAsStateWithLifecycle,
+                // ViewModel, SavedStateHandle) for the shared screens; Android resolves
+                // these to the same androidx.lifecycle classes the app already ships.
+                api(libs.lifecycle.runtime.compose.mp)
+                api(libs.lifecycle.viewmodel.compose.mp)
+                api(libs.lifecycle.viewmodel.savedstate.mp)
                 implementation(libs.commons.compress)
                 implementation(libs.datastore.preferences.core)
                 implementation(libs.xz)
@@ -160,6 +166,8 @@ kotlin {
             implementation(kotlin("test"))
         }
         jvmTest.dependencies {
+            implementation(compose.desktop.uiTestJUnit4)
+            implementation(compose.desktop.currentOs) // skiko native for headless scenes
             implementation(kotlin("test-junit"))
             implementation(libs.org.json)
         }

@@ -6,7 +6,7 @@ import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.text.resString
 import com.joeysretro.joey64.launcher.text.resPlural
 import com.joeysretro.joey64.launcher.text.rememberWords
-import androidx.activity.compose.BackHandler
+import com.joeysretro.joey64.launcher.components.PlatformBackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -93,7 +93,7 @@ class CheatsSink {
 @Composable
 fun CheatsScreen(game: CheatsGame, onHints: (List<Hint>) -> Unit, onClose: () -> Unit) {
     val sink = remember { CheatsSink() }
-    BackHandler { if (!sink.onBack()) onClose() }
+    PlatformBackHandler { if (!sink.onBack()) onClose() }
     DisposableEffect(Unit) {
         val handler: (Control) -> Boolean = { sink.onControl(it); true }
         ControlBus.push(handler)

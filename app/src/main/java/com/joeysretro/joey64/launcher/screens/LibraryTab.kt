@@ -1,12 +1,14 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.PickerTick
+
+import com.joeysretro.joey64.launcher.files.rememberFolderPicker
+
 import com.joeysretro.joey64.Drawables
 import com.joeysretro.joey64.Plurals
 import com.joeysretro.joey64.Str
 import com.joeysretro.joey64.launcher.settings.lastSettings
 import com.joeysretro.joey64.launcher.components.TwoColumns
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -157,9 +159,9 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
         }
     }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+    val picker = rememberFolderPicker(needWrite = false) { ref ->
         landing?.arm()
-        uri ?: return@rememberLauncherForActivityResult
+        val uri = ref?.value?.toUri() ?: return@rememberFolderPicker
         if (uri.toString() in s.romFolders) {
             // A folder on the list whose permission Android dropped (an uninstall and restore, RG477M 2026-12-01: "it won't
             // let me"): picking it again is how the player gives it back, so take the grant and read the folders again; the
@@ -169,7 +171,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
             library.checkFolders(all)
             library.refresh(all)
             addStatus = words.get(Str.library_tab_add_already)
-            return@rememberLauncherForActivityResult
+            return@rememberFolderPicker
         }
         addStatus = words.get(Str.library_tab_looking)
         tabWork.launch {
@@ -306,7 +308,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
                 }
                 PopupDivider()
                 JoeyRow(resString(Str.library_tab_add_folder), detail = resString(Str.library_tab_add_folder_detail), value = addStatus ?: resString(Str.library_tab_value_opens), sideways = true) {
-                    if (addStatus != words.get(Str.library_tab_looking)) picker.launch(RomFolders.initialPickerUri(context))
+                    if (addStatus != words.get(Str.library_tab_looking)) picker.launch(RomFolders.initialPickerUri(context).toString())
                 }
             }
         }

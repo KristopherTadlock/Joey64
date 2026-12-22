@@ -34,10 +34,10 @@ class RowActionsHost internal constructor(
 ) {
     internal var open by mutableStateOf<Opened?>(null)
     /** The focused row's title and tap, for a TV remote's Hold OK. */
-    internal var focused: Focused? = null
+    var focused: Focused? = null
 
     internal class Opened(val title: String, val actions: List<Hint>)
-    internal class Focused(val title: String, val focus: FocusRequester?, val tap: () -> Unit)
+    class Focused(val title: String, val focus: FocusRequester?, val tap: () -> Unit)
 }
 
 object RowActions {
