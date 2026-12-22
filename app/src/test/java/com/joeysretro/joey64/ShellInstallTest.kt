@@ -139,12 +139,12 @@ class ShellInstallTest {
             while (simple != null && seen.add(simple)) {
                 val decl = classes[simple] ?: break
                 val body = memberFun(decl.body, entry)
-                if (body != null && "AndroidShell.install()" in body) { installs = true; break }
+                if (body != null && "AndroidShell.install(" in body) { installs = true; break }
                 simple = decl.parent
             }
             !installs
         }.map { it.second }
-        assertEquals("components without AndroidShell.install() in their entry point",
+        assertEquals("components without AndroidShell.install in their entry point",
             emptyList<String>(), missing)
     }
 }

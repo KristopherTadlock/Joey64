@@ -42,7 +42,7 @@ fun main(args: Array<String>) {
     val mode = args.firstOrNull { it.startsWith("--mode=") }?.substringAfter('=')
         ?: RunContract.MODE_LAUNCHER
     val exitCode = try {
-        runShell(mode)
+        runShell(mode, args)
     } catch (t: Throwable) {
         System.err.println("joey64: $mode mode failed: ${t.message}")
         t.printStackTrace()
@@ -53,7 +53,7 @@ fun main(args: Array<String>) {
 
 private fun log(message: String) = println("joey64: $message")
 
-private fun runShell(mode: String): Int {
+private fun runShell(mode: String, args: Array<String> = emptyArray()): Int {
     val next = RunContract.readAndDeleteNext()
     // The press that asked for this mode (next.json t0), else supervisor start.
     val t0 = next?.t0?.takeIf { it > 0 }
@@ -67,7 +67,7 @@ private fun runShell(mode: String): Int {
     val window = System.getenv("JOEY64_WINDOW")?.split('x')?.mapNotNull { it.toIntOrNull() }
     val flags = (if (allowDesktop) Sdl.FLAG_ALLOW_DESKTOP else 0)
 
-    LinuxSevenZ.install()   // native 7z reader for the library scan (design 02 section 8)
+    LinuxShell.install(args)   // platform actuals (item 4); also installs the 7z reader
     Sdl.open(flags, window?.getOrNull(0) ?: 0, window?.getOrNull(1) ?: 0)
     ShellMainDispatcherFactory.install { Sdl.wake() }
     val dispatcher = ShellMainDispatcherFactory.dispatcher

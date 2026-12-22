@@ -86,10 +86,10 @@ class SharedElementsTest {
 
     @Test fun typeSizesOnlyInTheTheme() {
         // Text sizes, weights and families are the type scale in theme/Type.kt.
-        // text/ResTextAndroid.kt is the resFontFamily actual: it builds a
-        // FontFamily from the theme's specs, it does not set a type size.
+        // text/ResTextAndroid.kt / ResTextJvm.kt are the resFontFamily actuals:
+        // they build a FontFamily from the theme's specs, no type size.
         val bad = offenders(Regex("""\bfontSize\s*=|\d\.sp\b|\d+\.sp\b|\bTextStyle\s*\(|\bFontFamily\s*\(""")) {
-            it.startsWith("theme/") || it == "text/ResTextAndroid.kt"
+            it.startsWith("theme/") || it == "text/ResTextAndroid.kt" || it == "text/ResTextJvm.kt"
         }
         assertTrue("use JoeyTheme.type instead of setting a text size here: $bad", bad.isEmpty())
     }
