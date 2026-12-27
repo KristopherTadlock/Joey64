@@ -125,8 +125,8 @@ def main():
             "CI Test.z64" in repr(row) for t in tables for row in library.execute(f'select * from "{t}"')),
             repr(tables))
         library.close()
-        print("note: CDS archive made on the first start: "
-              + ("yes" if any(p.suffix == ".jsa" for p in written) else "no"))
+        check("the tarball has the JVM's base class archive", (app / "jre/lib/server/classes.jsa").is_file())
+        check("the first start wrote the library's own class archive", any(p.suffix == ".jsa" for p in written))
         subprocess.run(["chmod", "-R", "u+w", str(app)], check=True)
     print("all passed")
 
