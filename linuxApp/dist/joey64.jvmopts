@@ -5,6 +5,8 @@
 # section 5: launcher and game load different classes, and the version in
 # the name invalidates the archive on update). Tier thresholds are item
 # 14 section 7's; the values are item 1's measurements.
+# joey64.readThreads: ROMs read at once at the first scan. Each keeps a core busy, and these tiers' handhelds
+# have four small ones: two leave the library two.
 [common]
 -XX:+UseSerialGC
 -XX:TieredStopAtLevel=1
@@ -21,6 +23,7 @@
 -XX:ReservedCodeCacheSize=32m
 -XX:MaxDirectMemorySize=32m
 -Dkotlinx.coroutines.io.parallelism=8
+-Djoey64.readThreads=2
 
 [standard]
 -Xmx256m
@@ -28,6 +31,7 @@
 -XX:ReservedCodeCacheSize=48m
 -XX:MaxDirectMemorySize=64m
 -Dkotlinx.coroutines.io.parallelism=16
+-Djoey64.readThreads=2
 
 [roomy]
 -Xmx384m

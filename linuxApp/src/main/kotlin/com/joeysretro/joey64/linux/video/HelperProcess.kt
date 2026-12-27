@@ -53,8 +53,12 @@ object HelperProcess {
     fun spawn(mode: String, heapMb: Int = 96): Process? = try {
         val java = File(System.getProperty("java.home"), "bin/java").absolutePath
         val cmd = ArrayList<String>()
+        // Behind everything else: it works while the library is on screen, on a handheld's four small cores.
+        // nice runs java in its own process, so the pid stays the helper's.
+        listOf("/usr/bin/nice", "/bin/nice").firstOrNull { File(it).canExecute() }?.let { cmd += listOf(it, "-n", "19") }
         cmd += java
         cmd += "-Xmx${heapMb}m"
+        cmd += listOf("-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-XX:-UsePerfData")
         for (key in listOf("joey64.install", "joey64.nativeDir", "joey64.dataDir", "java.library.path")) {
             System.getProperty(key)?.let { cmd += "-D$key=$it" }
         }

@@ -277,13 +277,13 @@ class LibraryScanner(private val platform: JoeyPlatform, private val db: Library
         }
     }
 
-    /** [READ_THREADS]; debug builds: the number in `files/dev_read_threads` when there is one (for measuring). */
+    /** [READ_THREADS], or the Linux build's `joey64.readThreads` (joey64.jvmopts); debug builds: the number in `files/dev_read_threads` when there is one (for measuring). */
     private fun readThreads(): Int {
         if (platform.build.debug) {
             val n = try { File(platform.dirs.files, "dev_read_threads").readText().trim().toInt() } catch (e: Exception) { 0 }
             if (n in 1..16) return n
         }
-        return READ_THREADS
+        return System.getProperty("joey64.readThreads")?.toIntOrNull()?.coerceIn(1, 16) ?: READ_THREADS
     }
 
     /**
