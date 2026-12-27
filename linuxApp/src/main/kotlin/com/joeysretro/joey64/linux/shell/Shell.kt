@@ -64,7 +64,9 @@ class ShellLoop(
                 }
                 renderer.renderFrame()
                 framesRendered++
-                lastFrameNs = nanoTime()
+                // From the frame's start: counted from its end, the interval came on top of the drawing and the
+                // swap, and an animation ran at about half the panel's rate.
+                lastFrameNs = now
                 onFrame()
                 continue
             }

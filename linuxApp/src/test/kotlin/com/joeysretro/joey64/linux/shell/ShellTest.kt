@@ -108,6 +108,32 @@ class FrameLoopTest {
     }
 
     @Test
+    fun `a frame's own time counts against the refresh interval`() {
+        for (frameMs in listOf(0L, 10L, 16L, 25L)) {
+            var now = 1_000_000_000L
+            val starts = mutableListOf<Long>()
+            val events = object : EventSource {
+                override fun waitEvents(timeoutMs: Int): List<ShellEvent> {
+                    now += timeoutMs * 1_000_000L
+                    return emptyList()
+                }
+            }
+            val renderer = object : FrameRenderer {
+                override fun frameWanted(): Boolean = true
+                override fun renderFrame() {
+                    starts += now
+                    now += frameMs * 1_000_000L
+                }
+            }
+            ShellLoop(events, renderer, { 0 }, onEvent = {},
+                shouldStop = { starts.size > 5 }, refreshHz = 60,
+                nanoTime = { now }).run()
+            val want = maxOf(17L, frameMs)   // 1000 / 60 in whole milliseconds, or as long as a frame takes
+            assertEquals(List(5) { want }, starts.zipWithNext { a, b -> (b - a) / 1_000_000L }, "a $frameMs ms frame")
+        }
+    }
+
+    @Test
     fun `scripted action sets the wait timeout`() {
         val script = com.joeysretro.joey64.linux.proof.ProofScript.parse("wait 5000\npress down\nquit")
         val events = FakeEvents(listOf(ShellEvent(EventKind.QUIT, 0, 0, 0)))
