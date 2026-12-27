@@ -461,6 +461,7 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
                     is InputAction.Added -> devices.nodeAdded(action.caps)
                     is InputAction.Removed -> devices.nodeRemoved(action.path)
                     is InputAction.Batch -> devices.rawEvents(action.path, action.events)
+                    InputAction.Listed -> devices.listed()
                 }
             }
             inputScheduler.runDue()

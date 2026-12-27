@@ -3,7 +3,6 @@ package com.joeysretro.joey64.linux.game
 import com.joeysretro.joey64.GpuRules
 import com.joeysretro.joey64.NativeBridge
 import com.joeysretro.joey64.controls.ConnectedPads
-import com.joeysretro.joey64.controls.NewPads
 import com.joeysretro.joey64.controls.PadInfo
 import com.joeysretro.joey64.achievements.RaSettings
 import com.joeysretro.joey64.launcher.GameStartFailed
@@ -95,9 +94,10 @@ class GameMode(
         }
     }
 
-    private val devices = EvdevDevices(scheduler, { panel?.let { Triple(it.panelWidth, it.panelHeight, it.rotation) } ?: Triple(logical.first, logical.second, 0) },
+    private val devices: EvdevDevices = EvdevDevices(scheduler, { panel?.let { Triple(it.panelWidth, it.panelHeight, it.rotation) } ?: Triple(logical.first, logical.second, 0) },
         connected, object : EvdevDevices.Listener {
-            override fun added(info: PadInfo) { if (session.started) play.controls.padConnected(info.id) }
+            // Those there from the start are no news: the game asks for them when it is up (padsRead).
+            override fun added(info: PadInfo) { if (session.started && padsRead()) play.controls.padConnected(info.id) }
             override fun removed(info: PadInfo) { overlay?.deviceGone(info.id); play.controls.padGone(info.id) }
             override fun key(e: PadKeyEvent) {
                 if (overlay?.key(e) != true && connected.byId(e.device) != null) play.controls.key(e)
@@ -135,6 +135,7 @@ class GameMode(
                 GamePlay.About(p?.vk?.name ?: p?.gl?.renderer.orEmpty(), p?.vk?.driver?.takeIf { play.picture.parallel } ?: p?.gl?.version.orEmpty(),
                     panel?.density ?: 1f)
             }
+            override fun padsRead() = this@GameMode.padsRead()
         },
         ticker, states, io, LinuxVibrators(devices, platform.padRules), LinuxOnline.env(args), ui,
     )
@@ -186,13 +187,13 @@ class GameMode(
         signals()
         readerUp = try { reader.start() } catch (e: Throwable) { log("input: $e"); false }
         if (!readerUp) log("input: no controller can be read")
-        val since = System.nanoTime()
-        drainInput()
+        // The game's setup asks for them: which one is built in, and what buttons it has.
+        readPads(PADS_FIRST_MS)
         LinuxShell.gameRunning = true
         try {
             session.begin()
             if (ending == null) {
-                settlePads(since)
+                readPads(PADS_WAIT_MS)
                 session.surfaceReady(true)
             }
         } catch (t: Throwable) {
@@ -247,13 +248,21 @@ class GameMode(
 
     private fun vulkanFailed() { LinuxGpu.cachedProbe()?.trial?.failed(picked = play.rendererPick() == "parallel") }
 
-    /** The controllers there at the start are named [NewPads.SETTLE_MS] after they show up: the game's setup asks for them. */
-    private fun settlePads(since: Long) {
-        if (!readerUp) return
-        loop.run(work = ::drainInput, until = {
-            val ms = (System.nanoTime() - since) / 1_000_000L
-            ms > PADS_FIRST_MS && scheduler.nextDueInMs() == null || ms > PADS_WAIT_MS
-        })
+    /** The controllers there at the start are known (with no reader there are none to wait for). */
+    private fun padsRead(): Boolean = !readerUp || devices.isListed
+
+    /**
+     * Waits for the reader's list of the controllers that are there, [ms] at most from now. It takes the reader some
+     * milliseconds. One that takes longer costs the start no more than that: the cards about controllers wait for the
+     * list then ([GamePlay.padsRead]), so a slow look is never taken for a missing controller.
+     */
+    private fun readPads(ms: Long) {
+        if (padsRead()) return
+        var late = false
+        val timer = scheduler.postDelayed(ms) { late = true }
+        loop.run(work = ::drainInput, until = { late || padsRead() })
+        timer.cancel()
+        if (!padsRead()) log("input: which controllers are here isn't known after $ms ms, the start goes on")
     }
 
     private fun drainInput() {
@@ -261,6 +270,7 @@ class GameMode(
             is InputAction.Added -> devices.nodeAdded(a.caps)
             is InputAction.Removed -> devices.nodeRemoved(a.path)
             is InputAction.Batch -> devices.rawEvents(a.path, a.events)
+            InputAction.Listed -> { devices.listed(); play.padsRead() }
         }
     }
 
@@ -284,6 +294,7 @@ class GameMode(
         val d = ShellDisplay.fromEnvironment(w, h, turned).let { it.copy(rotation = (it.rotation + turn) % 360) }
         logical = d.logicalWidth to d.logicalHeight
         panel = d
+        devices.displayChanged()
         LinuxShell.screen = Triple(w, h, (d.density * 160).toInt())
         LinuxGpu.updateDisplayModes(gameMode = true)
         val handle = GameWindow.create(Sdl.windowPtr(), d.rotation, vulkan)
@@ -323,7 +334,7 @@ class GameMode(
                     log("SIG$s before the game ran: leaving")
                     LinuxGpu.cachedProbe()?.trial?.ends()
                     LinuxShell.flush()
-                    Runtime.getRuntime().halt(RunContract.EXIT_LEAVE)
+                    endNow(RunContract.EXIT_LEAVE)
                 }
                 loop.post { lifecycle.terminate("SIG$s") }
             }
@@ -415,8 +426,14 @@ class GameMode(
             else -> code
         }
         log("game: over after $drawn frames, exit $exitCode")
-        if (stuck) Runtime.getRuntime().halt(if (exitCode == RunContract.EXIT_LEAVE) ExitCode.CRASH else exitCode)
+        if (stuck) endNow(if (exitCode == RunContract.EXIT_LEAVE) ExitCode.CRASH else exitCode)
         return exitCode
+    }
+
+    /** The process goes with threads still inside the core or the driver. */
+    private fun endNow(code: Int) {
+        try { Sdl.endProcess(code) } catch (e: Throwable) { log("game: $e") } // no shell library: the JVM's own way
+        Runtime.getRuntime().halt(code)
     }
 
     // ---- what the library says about it (GameStartFailed, as on Android) ------------------------------------
@@ -447,7 +464,7 @@ class GameMode(
         private const val SWAP_FAIL_TRIES = 20
         private const val VULKAN_POLL_MS = 500L
         private const val PADS_FIRST_MS = 100L
-        private const val PADS_WAIT_MS = 2 * NewPads.SETTLE_MS
+        private const val PADS_WAIT_MS = 800L
         private const val AWAKE_MS = 3_000L
         /** The supervisor's grace after a close signal is 12 s (joey64_run.c's CLOSE_GRACE_S); the window and the rest take the last of it. */
         private const val CLOSE_MS = 10_500L

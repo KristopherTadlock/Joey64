@@ -111,6 +111,11 @@ class GamePlay(
         /** The renderer hasn't shown a picture yet and may be what ends the process ([rendererWorks] says when it has). */
         fun rendererOnTrial(): Boolean = false
         fun about(): About = About()
+        /**
+         * The controllers that are here at the start are known. A shell that answers no calls [GamePlay.padsRead] once they
+         * are: until then nobody is told that a controller is missing.
+         */
+        fun padsRead(): Boolean = true
     }
 
     /** The device, for the stats overlay. */
@@ -197,6 +202,8 @@ class GamePlay(
     fun openTap(t: InGameUiModel.Tap) { menu?.openTap(t) }
     /** The fingers on the screen turned out to be the closing lid's. */
     fun touchTakenBack() { menu?.touchTakenBack() }
+    /** The controllers of the start are known now ([Shell.padsRead]). */
+    fun padsRead() { menu?.cardsAtStart() }
 
     // ---- before the core ---------------------------------------------------------------------------------
 

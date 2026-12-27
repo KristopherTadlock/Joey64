@@ -11,6 +11,7 @@ import com.joeysretro.joey64.platform.PointerEvent
 import com.joeysretro.joey64.platform.Scheduler
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class InputTest {
@@ -180,6 +181,91 @@ class InputTest {
         devices.nodeRemoved("/dev/input/event3")
         scheduler.advance(1000)
         assertEquals(2, listener.added.size)
+    }
+
+    /** The controller Thimsy makes on the RG ARC-D, with the key bits read there on 2026-12-26: no Back, no sticks. */
+    private fun thimsyPad(player: Int = 1) = caps(
+        path = "/dev/input/event${player + 3}",
+        name = if (player == 1) "Thimsy Gamepad" else "Thimsy Player $player",
+        bus = Ev.BUS_VIRTUAL, vendor = 0x5448, product = 1, version = player,
+        parent = "/sys/devices/virtual/input/input$player",
+        keys = setOf(0x130, 0x131, 0x133, 0x134) + (0x136..0x13e),
+    )
+    private val thimsyKeys = caps(
+        path = "/dev/input/event9", name = "Thimsy Keys", bus = Ev.BUS_VIRTUAL, vendor = 0x5448, product = 2,
+        parent = "/sys/devices/virtual/input/input9", keys = setOf(Ev.KEY_A, 158), abs = emptyMap(), ff = emptySet(),
+    )
+
+    @Test fun whatWasThereAtTheStartIsAnnouncedAtOnce() {
+        val scheduler = FakeScheduler()
+        val listener = Listener()
+        val devices = EvdevDevices(scheduler, { Triple(640, 480, 0) }, listener = listener)
+        for (p in 1..4) devices.nodeAdded(thimsyPad(p))
+        assertTrue(listener.added.isEmpty())
+        assertFalse(devices.isListed)
+        devices.listed() // no time went by, as when the start keeps the thread busy
+        assertTrue(devices.isListed)
+        assertEquals(listOf("Thimsy Gamepad", "Thimsy Player 2", "Thimsy Player 3", "Thimsy Player 4"), listener.added.map { it.name })
+        assertEquals(0L, scheduler.now)
+        // The settle that was waiting doesn't announce them again; one that is plugged in later still has its own.
+        scheduler.advance(400)
+        assertEquals(4, listener.added.size)
+        devices.nodeAdded(caps(path = "/dev/input/event20", parent = "/sys/devices/usb"))
+        scheduler.advance(399)
+        assertEquals(4, listener.added.size)
+        scheduler.advance(1)
+        assertEquals(5, listener.added.size)
+    }
+
+    @Test fun noControllerAtAllIsKnownToo() {
+        val devices = EvdevDevices(FakeScheduler(), { Triple(640, 480, 0) }, listener = Listener())
+        devices.listed()
+        assertTrue(devices.isListed)
+    }
+
+    @Test fun thimsysPadIsBuiltInAndHasNoBack() {
+        val listener = Listener()
+        val devices = EvdevDevices(FakeScheduler(), { Triple(640, 480, 0) }, listener = listener)
+        devices.nodeAdded(thimsyPad())
+        devices.listed()
+        val pad = listener.added.single()
+        assertTrue(pad.pad)
+        assertFalse(pad.external)
+        assertFalse(pad.hasKey(PadKey.BACK)) // so Select + Y opens the menu (GameMenuTest)
+        assertTrue(pad.hasKey(PadKey.BUTTON_Y))
+    }
+
+    /** Nano's Quick Menu sends KEY_BACK (158) on its keyboard. */
+    @Test fun backOnThimsysKeyboardReachesTheGameAsBack() {
+        val listener = Listener()
+        val devices = EvdevDevices(FakeScheduler(), { Triple(640, 480, 0) }, listener = listener)
+        devices.nodeAdded(thimsyKeys)
+        devices.listed()
+        assertFalse(listener.added.single().pad)
+        for (v in listOf(1, 0)) devices.rawEvents("/dev/input/event9", listOf(
+            RawEvent("/dev/input/event9", Ev.KEY, 158, v, 10L + v), RawEvent("/dev/input/event9", Ev.SYN, Ev.SYN_REPORT, 0, 10L + v)))
+        assertEquals(listOf(PadKey.BACK to true, PadKey.BACK to false), listener.keys.map { it.code to it.down })
+    }
+
+    /** A game's devices are read before its window is open; the RG ARC-D's panel is 480x640, turned by 90. */
+    @Test fun aTouchscreenReadBeforeTheWindowIsOpenFollowsItsTurn() {
+        val listener = Listener()
+        var display = Triple(640, 480, 0)
+        val devices = EvdevDevices(FakeScheduler(), { display }, listener = listener)
+        devices.nodeAdded(caps(path = "/dev/input/event2", name = "Goodix Capacitive TouchScreen", bus = 0x18, keys = setOf(0x14a),
+            abs = mapOf(Ev.ABS_MT_SLOT to AbsInfo(0, 4, 0, 0, 0), Ev.ABS_MT_TRACKING_ID to AbsInfo(0, 65535, 0, 0, 0),
+                Ev.ABS_MT_POSITION_X to AbsInfo(0, 1000, 0, 0, 0), Ev.ABS_MT_POSITION_Y to AbsInfo(0, 1000, 0, 0, 0)),
+            ff = emptySet(), props = setOf(1)))
+        devices.listed()
+        assertEquals(PadClass.TOUCHSCREEN, listener.added.single().deviceClass)
+        display = Triple(480, 640, 90)
+        devices.displayChanged()
+        devices.rawEvents("/dev/input/event2", listOf(
+            RawEvent("t", Ev.ABS, Ev.ABS_MT_TRACKING_ID, 7, 0), RawEvent("t", Ev.ABS, Ev.ABS_MT_POSITION_X, 250, 0),
+            RawEvent("t", Ev.ABS, Ev.ABS_MT_POSITION_Y, 750, 0), RawEvent("t", Ev.SYN, Ev.SYN_REPORT, 0, 0)))
+        val at = listener.pointers.single().pointers.single()
+        assertEquals(160f, at.x, 0.01f) // (1 - 0.75) of 640
+        assertEquals(120f, at.y, 0.01f) // 0.25 of 480
     }
 
     @Test fun genericHidJoystickKeepsRxAxis() {

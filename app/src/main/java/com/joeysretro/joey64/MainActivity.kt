@@ -4991,15 +4991,19 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** [p] plays on something else for now, or waits behind another disconnect card, until their controller is back. */
     private fun forNow(p: Int) = p in onBuiltIn || p in leftOut || p in onTouch || goneQueue.any { it.first == p }
 
-    /** True when [id] is a player's own controller coming back (Controller disconnected, or one they're without for now). */
+    /**
+     * True when [id] is a player's own controller coming back (Controller disconnected, or one they're without for now).
+     * One of the device's own counts too when a player has it by name (PadRoster.back, the same rule on Linux).
+     */
     private fun padBack(id: Int): Boolean {
         val dev = InputDevice.getDevice(id) ?: return false
-        if (!PadDevices.isPad(dev) || PadDevices.isBuiltIn(dev)) return false
+        if (!PadDevices.isPad(dev)) return false
         val p = ownerOf(dev)
         if (p < 0 || (p != waitingPlayer && !forNow(p))) return false
         goneQueue.removeAll { it.first == p }
         JLog.i(TAG, "controls: ${dev.name} is back, player ${p + 1} plays on it again")
-        playerOfDevice[id] = p; padNames[id] = dev.name
+        playerOfDevice[id] = p
+        if (!PadDevices.isBuiltIn(dev)) padNames[id] = dev.name
         playerBack(p, id)
         return true
     }

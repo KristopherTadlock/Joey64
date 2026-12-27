@@ -99,6 +99,12 @@ object Sdl {
     external fun close()
 
     /**
+     * Ends the process at once: no shutdown hook, no exit handler, no C++ destructor. For an end that leaves threads
+     * inside the core or the driver; Runtime.halt() still runs the last two, beside those threads.
+     */
+    external fun endProcess(code: Int)
+
+    /**
      * Item 13 section 9: the DRM connector driving the drawable
      * ("HDMI-A-1", "eDP-1"), or null when it cannot be told.
      */

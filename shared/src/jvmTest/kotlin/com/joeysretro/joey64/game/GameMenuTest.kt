@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.game
 
+import com.joeysretro.joey64.controls.ControlsStore
+import com.joeysretro.joey64.controls.DeviceChoice
 import com.joeysretro.joey64.controls.PadInfo
 import com.joeysretro.joey64.launcher.FRESH
 import com.joeysretro.joey64.launcher.host.PartsJoeyPlatform
@@ -53,6 +55,7 @@ class GameMenuTest {
     private val ticker = FakeTicker()
     private val ui = InGameUiModel({ ticker.now }, ticker, allowGpuTrial = false)
     private var quits = 0
+    private var padsRead = true
     private var restarted: GameLaunch? = null
     private lateinit var play: GamePlay
     private val menu: PauseActions get() = play.actions!!
@@ -67,6 +70,7 @@ class GameMenuTest {
             override fun post(run: () -> Unit) = run()
             override fun quit() { quits++ }
             override fun restart(next: GameLaunch) { restarted = next }
+            override fun padsRead() = padsRead
         }, ticker, now, now, ui = ui)
         assertTrue(play.reserve())
         play.stores()
@@ -220,6 +224,93 @@ class GameMenuTest {
         menu.disconnectChoice(DisconnectChoice.WithoutThem)
         assertNull(ui.screen)
         assertFalse(paused)
+    }
+
+    // ---- Thimsy's own controllers: built in, and a player has one by name (RG ARC-D 2026-12-26) ----
+
+    /** What the firmware makes of the device's buttons: a pad, but neither external nor one with a Back button. */
+    private fun ownPad(id: Int, back: Boolean = false) = PadInfo(id, "sdl:own-$id", "Thimsy Gamepad", 0x5448, 1, false, false, true,
+        { codes -> BooleanArray(codes.size) { back || codes[it] != PadKey.BACK } }, setOf(PadAxis.HAT_X, PadAxis.HAT_Y), true, bus = 6)
+    private fun playsOn(player: Int, pad: PadInfo) = ControlsStore(File(files, "controls")).let { s ->
+        s.saveAll(s.all().let { all -> all.with(player, all.players[player].copy(device = DeviceChoice.Pad(pad.identity, pad.name))) })
+    }
+
+    @Test fun theDevicesOwnControllerThatComesLateEndsTheWaitForIt() {
+        playsOn(0, ownPad(1))
+        start()
+        assertEquals(0, assertIs<PauseScreen.Disconnected>(ui.screen).player)
+        assertTrue(paused)
+        platform.connectedPads.upsert(ownPad(1))
+        play.controls.padConnected(1)
+        assertNull(ui.screen)
+        assertFalse(paused)
+    }
+
+    @Test fun anotherOfTheDevicesOwnControllersDoesNotEndTheWait() {
+        playsOn(0, ownPad(1))
+        start()
+        platform.connectedPads.upsert(ownPad(2))
+        play.controls.padConnected(2)
+        assertIs<PauseScreen.Disconnected>(ui.screen)
+        assertTrue(paused)
+    }
+
+    @Test fun aSlowLookAtTheControllersIsNotAMissingOne() {
+        playsOn(0, ownPad(1))
+        padsRead = false
+        start()
+        assertNull(ui.screen) // nothing is known yet: nobody is told
+        platform.connectedPads.upsert(ownPad(1))
+        padsRead = true
+        play.padsRead()
+        assertNull(ui.screen)
+    }
+
+    @Test fun aControllerThatIsNotThereIsAskedAboutOnceTheLookIsDone() {
+        playsOn(0, ownPad(1))
+        padsRead = false
+        start()
+        padsRead = true
+        play.padsRead()
+        assertIs<PauseScreen.Disconnected>(ui.screen)
+        menu.disconnectChoice(DisconnectChoice.WithoutThem)
+        play.padsRead() // asked once
+        assertNull(ui.screen)
+    }
+
+    @Test fun aLookDoneBeforeTheGameIsUpAsksWhenItIs() {
+        playsOn(0, ownPad(1))
+        platform.connectedPads.upsert(ownPad(1))
+        start()
+        play.padsRead()
+        assertNull(ui.screen)
+    }
+
+    @Test fun selectAndYOpenTheMenuOnAPadWithoutBack() {
+        platform.connectedPads.upsert(ownPad(1))
+        start()
+        hotkey(PadKey.BUTTON_Y)
+        assertIs<PauseScreen.Menu>(ui.screen)
+    }
+
+    @Test fun selectAndYAreNoMenuOnAPadWithBack() {
+        platform.connectedPads.upsert(ownPad(1, back = true))
+        start()
+        hotkey(PadKey.BUTTON_Y)
+        assertNull(ui.screen)
+        key(1, PadKey.BACK, true); key(1, PadKey.BACK, false)
+        assertIs<PauseScreen.Menu>(ui.screen)
+    }
+
+    /** The Quick Menu's "Joey64 Menu" row: Back from the firmware's keyboard, which is no pad and no player's. */
+    @Test fun backFromAKeyboardOpensTheMenu() {
+        platform.connectedPads.upsert(ownPad(1))
+        platform.connectedPads.upsert(PadInfo(9, "sdl:keys", "Thimsy Keys", 0x5448, 2, false, false, false,
+            { codes -> BooleanArray(codes.size) { codes[it] == PadKey.BACK } }, emptySet(), false, bus = 6))
+        start()
+        play.controls.key(PadKeyEvent(9, PadKey.BACK, true, fromPad = false))
+        play.controls.key(PadKeyEvent(9, PadKey.BACK, false, fromPad = false))
+        assertIs<PauseScreen.Menu>(ui.screen)
     }
 
     // ---- Continue on Play's question ----

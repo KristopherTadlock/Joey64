@@ -7,6 +7,10 @@ add_executable(pace_lead_test ${DEV}/pace_lead_test.cpp)
 target_include_directories(pace_lead_test PRIVATE ${CPP})
 add_test(NAME pace_lead_test COMMAND pace_lead_test)
 
+add_executable(present_time_test ${DEV}/present_time_test.cpp)
+target_include_directories(present_time_test PRIVATE ${CPP})
+add_test(NAME present_time_test COMMAND present_time_test)
+
 add_executable(save_writer_test ${DEV}/save_writer_test.cpp)
 target_include_directories(save_writer_test PRIVATE ${CPP})
 target_link_libraries(save_writer_test PRIVATE Threads::Threads)

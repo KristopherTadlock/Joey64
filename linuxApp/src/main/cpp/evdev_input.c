@@ -23,6 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/epoll.h>
+#include <sys/eventfd.h>
 #include <sys/inotify.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
@@ -47,6 +48,7 @@ struct node {
 static struct node g_nodes[MAX_NODES];
 static int g_epoll = -1;
 static int g_inotify = -1;
+static int g_wake = -1; /* eventfd: interrupt() ends a waiting poll */
 
 struct retry {
     char path[PATH_MAX];
@@ -159,6 +161,11 @@ JNIEXPORT jboolean JNICALL JNI_FN(open)(JNIEnv *env, jobject thiz) {
         struct epoll_event ev = { .events = EPOLLIN, .data.fd = g_inotify };
         epoll_ctl(g_epoll, EPOLL_CTL_ADD, g_inotify, &ev);
     }
+    g_wake = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+    if (g_wake >= 0) {
+        struct epoll_event ev = { .events = EPOLLIN, .data.fd = g_wake };
+        epoll_ctl(g_epoll, EPOLL_CTL_ADD, g_wake, &ev);
+    }
     DIR *dir = opendir(INPUT_DIR);
     if (!dir) return JNI_FALSE;
     struct dirent *entry;
@@ -182,9 +189,18 @@ JNIEXPORT void JNICALL JNI_FN(close)(JNIEnv *env, jobject thiz) {
     (void)env; (void)thiz;
     for (int i = 0; i < MAX_NODES; i++) close_node(&g_nodes[i]);
     if (g_inotify >= 0) close(g_inotify);
+    if (g_wake >= 0) close(g_wake);
     if (g_epoll >= 0) close(g_epoll);
-    g_inotify = g_epoll = -1;
+    g_inotify = g_wake = g_epoll = -1;
     g_retry_count = 0;
+}
+
+/* Any thread: a poll that waits returns now. The reader is stopped with it,
+ * rather than up to a whole poll timeout into a close. */
+JNIEXPORT void JNICALL JNI_FN(interrupt)(JNIEnv *env, jobject thiz) {
+    (void)env; (void)thiz;
+    uint64_t one = 1;
+    if (g_wake >= 0 && write(g_wake, &one, sizeof one) < 0) { /* already set: it wakes all the same */ }
 }
 
 static int emit(int32_t *records, int max, int count, int kind, int fd,
@@ -238,6 +254,11 @@ JNIEXPORT jint JNICALL JNI_FN(poll)(JNIEnv *env, jobject thiz, jint timeout_ms, 
 
     for (int i = 0; i < ready; i++) {
         int fd = events[i].data.fd;
+        if (fd == g_wake) {
+            uint64_t n;
+            while (read(g_wake, &n, sizeof n) > 0) { }
+            continue;
+        }
         if (fd == g_inotify) {
             char buf[4096];
             ssize_t n = read(g_inotify, buf, sizeof buf);

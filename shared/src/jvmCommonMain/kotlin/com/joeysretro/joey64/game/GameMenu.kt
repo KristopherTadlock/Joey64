@@ -134,7 +134,17 @@ internal class GameMenu(private val play: GamePlay, private val ui: InGameUiMode
         stats.apply(ui.onScreen)
         room?.start()
         if (play.picture.parallel) prepare.watch()
-        shell.post { if (play.playing) cards.atStart() }
+        begun = true
+        shell.post { cardsAtStart() }
+    }
+
+    private var begun = false
+    private var cardsAsked = false
+    /** The cards about the controllers of the start, once: the game is up, and the shell knows which are here. */
+    fun cardsAtStart() {
+        if (cardsAsked || !begun || !play.playing || !shell.padsRead()) return
+        cardsAsked = true
+        cards.atStart()
     }
 
     private fun achievements(online: OnlineEnv) {

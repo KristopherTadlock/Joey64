@@ -80,6 +80,24 @@ class InputSharedTest {
         assertEquals(1, roster.waitingPlayer)
     }
 
+    /** A player has one of the device's own by name, as Thimsy's players have (2026-12-26): it comes back like any other. */
+    @Test fun rosterGivesABuiltInPadBackToThePlayerWhoHasIt() {
+        val own = info(1, identity = "sdl:own", external = false, bus = 6, name = "Thimsy Gamepad")
+        val roster = PadRoster(PadRules({ listOf(own) })) { true }
+        val defaults = ControlsSet.defaults()
+        val set = defaults.with(0, defaults.players[0].copy(device = DeviceChoice.Pad(own.identity, own.name)))
+        val ctx = PadRoster.Context(set, gameLoaded = true, overlayUp = true, builtInPresent = true)
+        assertEquals(PadRoster.Connected.Ignored, roster.connected(own, ctx, ConnectSettings())) // nobody waits for it
+        roster.waitFor(0)
+        assertEquals(PadRoster.Connected.Back(0), roster.connected(own, ctx, ConnectSettings()))
+        assertEquals(-1, roster.waitingPlayer)
+        // Player 1 on "Built-in controls": nothing waits for the pad itself, as before.
+        val plain = PadRoster(PadRules({ listOf(own) })) { true }
+        plain.waitFor(0)
+        assertEquals(PadRoster.Connected.Ignored, plain.connected(own,
+            PadRoster.Context(defaults, gameLoaded = true, overlayUp = true, builtInPresent = true), ConnectSettings()))
+    }
+
     @Test fun rosterNetRoomNeverAsksAndSeenPadStaysUnused() {
         val external = info(2, identity = "sdl:external", name = "External")
         val rules = PadRules({ listOf(external) })

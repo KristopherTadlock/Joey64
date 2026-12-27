@@ -12,6 +12,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <time.h>
+#include <unistd.h>
 
 /* GLES entry points are resolved through SDL_GL_GetProcAddress so this
  * file needs no GLES headers and links no GL library: on the handheld
@@ -694,6 +695,15 @@ JNIEXPORT void JNICALL JNI_FN(close)(JNIEnv *env, jobject thiz) {
     if (g_context) { SDL_GL_DeleteContext(g_context); g_context = NULL; }
     if (g_window) { SDL_DestroyWindow(g_window); g_window = NULL; }
     SDL_Quit();
+}
+
+/* Ends the process at once, with nothing run on the way out. Runtime.halt()
+ * still goes through exit(3): the C++ library's destructors then run beside
+ * a core that never stopped, and one with a live thread calls terminate()
+ * (RG ARC-D 2026-12-26: signal 6 after an "exit 70"). */
+JNIEXPORT void JNICALL JNI_FN(endProcess)(JNIEnv *env, jobject thiz, jint code) {
+    (void)env; (void)thiz;
+    _exit(code);
 }
 
 /* ---- Item 13: system services shim calls (all dlopen, graceful absence) ---- */

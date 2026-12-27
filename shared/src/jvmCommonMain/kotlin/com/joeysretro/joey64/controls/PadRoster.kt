@@ -222,14 +222,18 @@ class PadRoster(
 
     private fun forNow(p: Int) = p in onBuiltIn || p in leftOut || p in onTouch || goneQueue.any { it.first == p }
 
-    /** True when [info] is a player's own controller coming back. */
+    /**
+     * The player whose own controller [info] is and who was without it, or -1. One of the device's own counts too when a
+     * player has it by name: a firmware may give each player a controller of its making (Thimsy's four), built in like the
+     * device's, and a game that waits for one of them has to go on when it comes.
+     */
     fun back(info: PadInfo, ctx: Context): Int {
-        if (!rules.isPad(info) || rules.isBuiltIn(info)) return -1
+        if (!rules.isPad(info)) return -1
         val p = ownerOf(info, ctx)
         if (p < 0 || (p != waitingPlayer && !forNow(p))) return -1
         goneQueue.removeAll { it.first == p }
         playerOfDevice[info.id] = p
-        padNames[info.id] = info.name
+        if (!rules.isBuiltIn(info)) padNames[info.id] = info.name
         playerBack(p, info.id)
         return p
     }

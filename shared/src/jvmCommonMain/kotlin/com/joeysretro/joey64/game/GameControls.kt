@@ -297,7 +297,7 @@ class GameControls(
     fun padConnected(id: Int) {
         val dev = padById(id) ?: return
         val now = padContext()
-        val owner = if (rules.isPad(dev) && !rules.isBuiltIn(dev)) roster.ownerOf(dev, now) else -1
+        val owner = if (rules.isPad(dev)) roster.ownerOf(dev, now) else -1
         val wasOnBuiltIn = owner >= 0 && roster.isOnBuiltIn(owner)
         val wasUnplugged = owner >= 0 && roster.wasUnplugged(owner)
         when (val c = roster.connected(dev, now, store.connecting())) {

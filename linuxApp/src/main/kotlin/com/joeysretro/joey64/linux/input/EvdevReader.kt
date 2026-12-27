@@ -32,6 +32,9 @@ object EvdevNative {
      * 2 node added, 3 node removed.
      */
     external fun poll(timeoutMs: Int, out: ByteBuffer): Int
+
+    /** Any thread: ends a [poll] that waits. */
+    external fun interrupt()
     external fun nodePath(fd: Int): String?
     external fun nodeName(fd: Int): String?
     external fun nodeUniq(fd: Int): String?
@@ -51,6 +54,8 @@ sealed interface InputAction {
     class Added(val caps: NodeCaps) : InputAction
     class Removed(val path: String) : InputAction
     class Batch(val path: String, val events: List<RawEvent>) : InputAction
+    /** Every node there was when the reader started is [Added] by now. Once, also when there was none. */
+    data object Listed : InputAction
 }
 
 /**
@@ -75,8 +80,9 @@ class EvdevReader(private val wake: () -> Unit) {
 
     fun stop() {
         running = false
-        // Poll blocks at most 1 s; join before close so the reader cannot
-        // wake SDL after the shell has torn it down.
+        // Join before close so the reader cannot wake SDL after the shell
+        // has torn it down.
+        if (thread != null) EvdevNative.interrupt()
         thread?.join(1500)
         thread = null
         EvdevNative.close()
@@ -86,15 +92,17 @@ class EvdevReader(private val wake: () -> Unit) {
         val buffer = ByteBuffer.allocateDirect(32 * 8192).order(ByteOrder.nativeOrder())
         val capsBuffer = ByteBuffer.allocateDirect(8192).order(ByteOrder.nativeOrder())
         val pending = HashMap<String, MutableList<RawEvent>>()
+        var listed = false
         while (running) {
             buffer.clear()
             val count = try {
-                EvdevNative.poll(1000, buffer)
+                // The first poll is the list of the nodes opened at the start, all of them; it waits for nothing.
+                EvdevNative.poll(if (listed) 1000 else 0, buffer)
             } catch (t: Throwable) {
                 JLog.w(TAG, "evdev poll failed: $t")
                 break
             }
-            if (count <= 0) continue
+            if (count <= 0 && listed) continue
             var queued = false
             for (i in 0 until count) {
                 val base = i * 32
@@ -128,6 +136,11 @@ class EvdevReader(private val wake: () -> Unit) {
                         }
                     }
                 }
+            }
+            if (!listed) {
+                listed = true
+                queue += InputAction.Listed
+                queued = true
             }
             if (queued) wake()
         }

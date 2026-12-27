@@ -2270,8 +2270,15 @@ void runLoop() {
                     lk.unlock();
                     applySurfaceIfChanged();
                     retrySwapchainIfDue();
-                    if (g_vulkan) g_vk.showAgain(true);
-                    else if (g_egl.hasWindow() && g_lastW && g_lastH) g_egl.present((int)g_lastW, (int)g_lastH, g_hw.bottom_left_origin);
+                    if (g_vulkan) {
+                        g_vk.showAgain(true);
+                        // The display gave no image, or a state wanted this thread first: that is served, and the
+                        // picture is still owed (nothing else would bring a card that doesn't change on the screen).
+                        if (g_vk.noImage()) {
+                            serveStateRequest(g_framesRun >= (uint32_t)stateReadyFrames(), true);
+                            g_showAgain = true;
+                        }
+                    } else if (g_egl.hasWindow() && g_lastW && g_lastH) g_egl.present((int)g_lastW, (int)g_lastH, g_hw.bottom_left_origin);
                     lk.lock();
                     continue;
                 }
@@ -4023,6 +4030,7 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     LOGI("game loaded: %ux%u max, %.2f fps, %.0f Hz", g_av.geometry.max_width, g_av.geometry.max_height,
          g_av.timing.fps, g_av.timing.sample_rate);
     g_vk.setContentRate(g_av.timing.fps);
+    g_vk.setWanted([] { return !g_running || g_statePending || g_surfaceChanged; });
 
     if (g_vulkan) {
         if (!g_hwRequested || g_hw.context_type != RETRO_HW_CONTEXT_VULKAN) {

@@ -109,6 +109,11 @@ public:
     // expected presentation minus its deadline on API 33+, else Display.getPresentationDeadlineNanos minus 1 ms); 0 not
     // known. Only N64_PACE_DEADLINE=1 uses it (paceFrame). Any thread.
     void setPaceDeadlineUs(int us) { paceDeadlineUs_ = us; }
+    // Says whether someone waits for the emulation thread (a state, the window, the stop): a wait for a swapchain
+    // image that doesn't come is given up for them (acquireImage, not on Android).
+    void setWanted(bool (*wanted)()) { wanted_ = wanted; }
+    // The last showAgain didn't reach the screen: no swapchain image came for it. Emulation thread only.
+    bool noImage() const { return noImage_; }
     // The last picture the core handed over, at its own size, as top-down RGBA8 (screenshots, state
     // pictures). Between frames on the emulation thread only; waits for the GPU. False if there's none.
     bool capture(std::vector<uint8_t>& rgba, unsigned& w, unsigned& h);
@@ -218,7 +223,10 @@ private:
     bool skipDupesWanted_ = false, bfiOn_ = false;
     bool slowed_ = false;
     bool pausedShow_ = false; // showAgain(true): the paused picture, no black frames after it
-    bool timedSent_ = false; // a present carried a desired time: later ones without one send AUTO (present())
+    bool timedSent_ = false; // a present carried a desired time: on Android later ones without one send AUTO (present())
+    bool (*wanted_)() = nullptr;
+    bool noImage_ = false; // the last acquireImage gave up waiting
+    uint32_t noImages_ = 0;
     bool black_ = false; // this present is black frame insertion's black refresh
     uint32_t bfiRepeat_ = 0; // black frame insertion with timed pacing: the k-th black refresh after the picture (paceFrame)
     uint64_t picTargetNs_ = 0; // this frame's picture slot (paceFrame), 0 when it had none

@@ -98,6 +98,25 @@ class EvdevDevices(
         }
     }
 
+    /** What was connected at the start is announced: who asks for a controller now is told the truth. */
+    var isListed = false
+        private set
+
+    /**
+     * Every node there was at the start is in ([InputAction.Listed]). The settle is for one that is being plugged in, whose
+     * nodes come one after the other; these were all there, so they are announced at once and in their order.
+     * (RG ARC-D 2026-12-26: the start kept this thread busy for seconds, the settle ran only after it, and a game took its
+     * own built-in controls for a controller that isn't connected.)
+     */
+    fun listed() {
+        for (device in devices.values.toList()) {
+            device.settle?.cancel()
+            device.settle = null
+            if (!device.announced) announce(device)
+        }
+        isListed = true
+    }
+
     fun nodeRemoved(path: String) {
         val device = nodeDevice.remove(path) ?: return
         val node = device.nodes.remove(path)
@@ -229,15 +248,25 @@ class EvdevDevices(
             bus = caps.bus,
             deviceClass = cls,
         )
-        val touchNode = nodes.firstOrNull { it.cls == PadClass.TOUCHSCREEN }
-        if (touchNode != null && device.touch == null) {
-            val (w, h, rotation) = display()
-            device.touch = TouchDecoder(
-                touchNode.caps.abs[Ev.ABS_MT_POSITION_X] ?: AbsInfo(0, w, 0, 0, 0),
-                touchNode.caps.abs[Ev.ABS_MT_POSITION_Y] ?: AbsInfo(0, h, 0, 0, 0),
-                w, h, rotation,
-            )
-        }
+        if (device.touch == null) device.touch = touchDecoder(device)
+    }
+
+    private fun touchDecoder(device: Device): TouchDecoder? {
+        val node = device.nodes.values.firstOrNull { it.cls == PadClass.TOUCHSCREEN } ?: return null
+        val (w, h, rotation) = display()
+        return TouchDecoder(
+            node.caps.abs[Ev.ABS_MT_POSITION_X] ?: AbsInfo(0, w, 0, 0, 0),
+            node.caps.abs[Ev.ABS_MT_POSITION_Y] ?: AbsInfo(0, h, 0, 0, 0),
+            w, h, rotation,
+        )
+    }
+
+    /**
+     * The window is open: a touch lands by its size and turn from here on. A game's devices are read before it has one
+     * ([listed]), when [display] has nothing better than a guess.
+     */
+    fun displayChanged() {
+        for (device in devices.values) if (device.touch != null) device.touch = touchDecoder(device)
     }
 
     /** `#2`, `#3` for identical devices without a unique id, in connection order. */
@@ -296,6 +325,9 @@ class EvdevDevices(
                 Ev.SYN -> {
                     if (e.code == Ev.SYN_DROPPED) {
                         device.touch?.cancel(e.timeMs, device.id)?.forEach { listener.pointer(it) }
+                    } else if (node.cls == PadClass.TOUCHSCREEN && e.code == Ev.SYN_REPORT) {
+                        // The end of a report is what makes the decoder's touches.
+                        device.touch?.feed(e, device.id)?.forEach { listener.pointer(it) }
                     }
                 }
                 // EV_REL (mouse) is not read on the handheld target.

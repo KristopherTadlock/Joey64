@@ -7,6 +7,7 @@
 #include "pace_lead.h"
 #include "panel_rotation.h"
 #include "present_clock.h"
+#include "present_time.h"
 #include "ui_layer.h"
 #include <algorithm>
 #include <cmath>
@@ -1033,9 +1034,22 @@ bool VkContext::acquireImage() {
     {
         hitch::Span span(hitch::ACQUIRE);
         int64_t a0 = monoNs();
+        noImage_ = false;
+#ifdef __ANDROID__
         r = vkAcquireNextImageKHR(device_, swapchain_, UINT64_MAX, currentAcquire_, VK_NULL_HANDLE, &index_);
+#else
+        r = VK_TIMEOUT;
+        noImage_ = !present_time::acquireWithin([&](uint64_t ns) {
+            r = vkAcquireNextImageKHR(device_, swapchain_, ns, currentAcquire_, VK_NULL_HANDLE, &index_);
+            return r != VK_TIMEOUT && r != VK_NOT_READY;
+        }, [this] { return wanted_ && wanted_(); });
+#endif
         int64_t a = monoNs() - a0;
         acqSumNs_ += a; acqMaxNs_ = std::max(acqMaxNs_, a); ++acqN_;
+    }
+    if (noImage_) {
+        if (noImages_++ % 30 == 0) LOGE("vulkan: the display gives no image back, the picture is left out (%u so far)", noImages_);
+        return false;
     }
     if (r == VK_ERROR_OUT_OF_DATE_KHR) {
         waitIdle(); destroySwapchain(); createSwapchain();
@@ -1377,6 +1391,7 @@ void VkContext::showAgain(bool paused) {
     // paused (audit 0.2.9): with black frame insertion the last image queued is a black repeat, so a paused game (pause
     // menu, Pause hotkey, the in-game Picture and Crop panels) went black; the paused picture goes up with no black after it.
     if (paused && !Display::opts().bfi) paused = false;
+    noImage_ = false;
     if (!hasWindow() || !haveImage_ || !beginFrame(true)) return;
     repaint_ = true;
     present(false);
@@ -1427,7 +1442,11 @@ void VkContext::present(bool newImage) {
         // N64_SKIP_DUPES: a repeat frame leaves the last image up (FIFO keeps showing it); presenting
         // it again was a blit, a submit and a present per refresh while games draw 20-30 frames a second.
         if (!newImage && !repaint_) { presented_ = true; newStreak_ = 0; return; }
-        if (!acquireImage()) { presented_ = true; return; }
+        if (!acquireImage()) {
+            // No image came: the frame's work still goes to the GPU, and the next picture tries again.
+            if (noImage_) { repaint_ = true; submitSkipped(newImage); return; }
+            presented_ = true; return;
+        }
         needAcquire_ = false;
     }
     newStreak_ = newImage ? newStreak_ + 1 : 0;
@@ -1739,10 +1758,8 @@ void VkContext::present(bool newImage) {
     // auto timestamps). Black frame insertion turned on after timed pacing showed ~65 of 120 presents a second, the
     // monitor counting pictures dropped (5j, Odin 3 Portal 2026-11-28); auto pacing's way back to Steady has it too.
     // NATIVE_WINDOW_TIMESTAMP_AUTO (INT64_MIN) is non-zero as a desired time, so it reaches the window and puts it back
-    // on auto timestamps.
-    uint64_t desired = desiredNs_;
-    if (desired) timedSent_ = true;
-    else if (timedSent_) desired = (uint64_t)INT64_MIN;
+    // on auto timestamps. Android's window only (present_time.h): elsewhere none is 0.
+    const uint64_t desired = present_time::desired(desiredNs_, timedSent_);
     VkPresentTimeGOOGLE when{++presentId_, desired};
     desiredNs_ = 0;
     if (frameStartNs_ > 0) { // track how long frames take, for the pacing budget
