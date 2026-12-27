@@ -309,4 +309,28 @@ class InputTest {
         assertEquals(480f, down(180).pointers.single().x, 0.01f)
         assertEquals(240f, down(270).pointers.single().x, 0.01f)
     }
+
+    /** The four corners of an RG ARC-D (480x640 panel, picture turned 270) with either kernel's touch axes. */
+    @Test fun touchCornersOnATurnedPanelInEitherFrame() {
+        fun tap(xMax: Int, yMax: Int, x: Int, y: Int): Pair<Float, Float> {
+            val d = TouchDecoder(
+                AbsInfo(0, xMax, 0, 0, 0), AbsInfo(0, yMax, 0, 0, 0),
+                panelWidth = 480, panelHeight = 640, rotation = 270,
+            )
+            var out: List<PointerEvent> = emptyList()
+            for (e in listOf(
+                RawEvent("t", Ev.ABS, Ev.ABS_MT_SLOT, 0, 0),
+                RawEvent("t", Ev.ABS, Ev.ABS_MT_TRACKING_ID, 7, 0),
+                RawEvent("t", Ev.ABS, Ev.ABS_MT_POSITION_X, x, 0),
+                RawEvent("t", Ev.ABS, Ev.ABS_MT_POSITION_Y, y, 0),
+                RawEvent("t", Ev.SYN, Ev.SYN_REPORT, 0, 0),
+            )) out = d.feed(e, 1)
+            return out.single().pointers.single().let { it.x to it.y }
+        }
+        for ((px, py) in listOf(0 to 0, 639 to 0, 0 to 479, 639 to 479)) {
+            val want = (if (px > 0) 640f else 0f) to (if (py > 0) 480f else 0f)
+            assertEquals(want, tap(639, 479, px, py))        // the picture's own axes
+            assertEquals(want, tap(479, 639, 479 - py, px))  // the panel's
+        }
+    }
 }

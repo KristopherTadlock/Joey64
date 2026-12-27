@@ -117,6 +117,18 @@ class TouchDecoder(
         return ((raw - range.min).toFloat() / span).coerceIn(0f, 1f)
     }
 
+    /**
+     * The kernel already turned this digitizer's axes (the device tree's touchscreen-* properties): on a panel
+     * turned a quarter its long side then lies across the panel's, and it reports the picture, not the panel.
+     * The RG ARC-D's reports 640x480 on a 480x640 panel in Thimsy's kernel, 480x640 in ROCKNIX's.
+     */
+    private val reportsPicture: Boolean = run {
+        val spanX = xRange.max - xRange.min
+        val spanY = yRange.max - yRange.min
+        (rotation == 90 || rotation == 270) && spanX != spanY && panelWidth != panelHeight &&
+            (spanX > spanY) != (panelWidth > panelHeight)
+    }
+
     // Panel-normalized (u right, v down) to logical pixels, inverting the
     // shell's rotation of the logical image into the panel (shell_jni.c).
     private fun logical(s: Slot): Pair<Float, Float> {
@@ -124,7 +136,7 @@ class TouchDecoder(
         val v = normalized(s.y, yRange)
         val logicalW = if (rotation == 90 || rotation == 270) panelHeight else panelWidth
         val logicalH = if (rotation == 90 || rotation == 270) panelWidth else panelHeight
-        val (lu, lv) = when (rotation) {
+        val (lu, lv) = if (reportsPicture) u to v else when (rotation) {
             90 -> (1f - v) to u
             180 -> (1f - u) to (1f - v)
             270 -> v to (1f - u)
