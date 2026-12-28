@@ -18,7 +18,8 @@ object ProcessEnd {
 
     /** Whether the JVM ends by itself and writes the class archive: always for a release's, else only with nobody waiting. */
     fun writesArchive(archive: String?, code: Int, asked: Boolean): Boolean = when {
-        code == ExitCode.CRASH -> false // only the classes a run cut short had loaded
+        // Only the classes a run cut short had loaded: the supervisor would throw it away.
+        code == ExitCode.CRASH || code == ExitCode.INTERNAL_NOT_STARTED || code == ExitCode.INTERNAL_NO_DISPLAY -> false
         archive == "make" -> true
         else -> archive == "first" && !asked
     }

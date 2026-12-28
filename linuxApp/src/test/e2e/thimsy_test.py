@@ -156,7 +156,7 @@ def nano_starts_it_again_and_closes_it():
         code, took = nano.close()
         assert code == 0 and took * 1000 < LAUNCH['close']['grace_ms'], 'exit %d after %.1f s' % (code, took)
         assert nano.on_card().presses == before + 2, 'the card does not have the last press'
-        assert 'shared archive' not in nano.output(), "the JVM refused the release's class archive"
+        assert '[cds' not in nano.output(), "the JVM refused the release's class archive"
 
 
 @T.test
@@ -169,7 +169,7 @@ def nano_opens_the_library():
                    JOEY64_REPORT=report, JOEY64_PROOF_PNG=nano.home + '/library.png')
         used = T.Memory(nano)
         assert nano.ends(90) == 0, 'exit %s' % nano.proc.returncode
-        assert 'shared archive' not in nano.output(), "the JVM refused the release's class archive"
+        assert '[cds' not in nano.output(), "the JVM refused the release's class archive"
         use = used.end()
         with open(report) as f:
             text = f.read()
@@ -188,6 +188,19 @@ def nano_opens_the_library():
 
 
 @T.test
+def nano_goes_home_from_the_library():
+    """The signal comes while the library is on screen: it ends by itself, before the supervisor's 4 s are over."""
+    with built_in(), keys(), Nano() as nano:
+        nano.start(running=False)
+        T.wait('the library', lambda: 'first frame presented' in nano.output(), 90)
+        time.sleep(1)
+        code, took = nano.close()
+        assert code == 0 and took < 4, 'exit %d after %.1f s' % (code, took)
+        assert 'did not exit' not in nano.output()
+        T.measured('from the library home: %.1f s' % took)
+
+
+@T.test
 def it_wrote_where_it_may():
     """Joey64's home, its folder on the card and Mesa's shader cache, and nothing else of the device's."""
     mine = [p for p in subprocess.run(['find', '/storage', '-type', 'f'], capture_output=True, text=True).stdout.splitlines()
@@ -199,7 +212,7 @@ def it_wrote_where_it_may():
         exits = json.load(f)
     assert len(exits) >= 3 and all(e.get('logName') for e in exits), exits
     size = sum(os.path.getsize(p) for p in glob.glob(HOME + '/**', recursive=True) if os.path.isfile(p))
-    T.measured('Joey64\'s home after three starts: %.1f MiB' % (size / 2**20))
+    T.measured('Joey64\'s home after four starts: %.1f MiB' % (size / 2**20))
 
 
 @T.test

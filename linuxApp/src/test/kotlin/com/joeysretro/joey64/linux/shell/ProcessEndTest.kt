@@ -33,6 +33,11 @@ class ProcessEndTest {
         for (archive in listOf("make", "first")) assertFalse(ProcessEnd.writesArchive(archive, ExitCode.CRASH, asked = false))
     }
 
+    @Test fun `a game that didn't start and a window that didn't open write none`() {
+        for (archive in listOf("make", "first")) for (code in listOf(ExitCode.INTERNAL_NOT_STARTED, ExitCode.INTERNAL_NO_DISPLAY))
+            assertFalse(ProcessEnd.writesArchive(archive, code, asked = false), "$archive $code")
+    }
+
     private val did = Collections.synchronizedList(mutableListOf<String>())
     private fun signal(leaveMs: Long, flush: () -> Unit = {}) =
         CloseSignal(flush = { did += "flush"; flush() }, end = { did += "end $it" }, leaveMs = leaveMs)

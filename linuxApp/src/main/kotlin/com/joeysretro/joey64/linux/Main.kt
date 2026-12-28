@@ -102,6 +102,7 @@ fun main(args: Array<String>) {
     val mode = args.firstOrNull { it.startsWith("--mode=") }?.substringAfter('=')
         ?: RunContract.MODE_LAUNCHER
     failure.install()
+    closing.install(::log) // before the start's long part: until then a close is the JVM's own, slow way out
     val exitCode = try {
         runShell(mode, args, frontend)
     } catch (t: Throwable) {
@@ -201,7 +202,6 @@ private fun runShell(mode: String, args: Array<String> = emptyArray(),
         log("next.json asked for ${next.mode}, supervisor started $mode; continuing as $mode")
     }
     LinuxShell.install(args)   // platform actuals (item 4); also installs the 7z reader
-    closing.install(::log)
     // Item 14 section 6: the capability probe at every start, logged as one
     // block; a fatal writable-roots result exits 5 before any frame.
     run {

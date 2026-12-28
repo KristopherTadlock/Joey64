@@ -14,8 +14,8 @@ plus the `joey64-core-<commit>-source.tar.gz` beside it.
 What it relies on, and the tests that hold it:
 
 - the command line and exit codes (`joey64_run_test.sh`, `CliTest`):
-  closing is SIGTERM, up to 12 s to save, then exit 0, or 137 when the
-  save had to be cut short;
+  closing is SIGTERM, up to 12 s to save (4 s in the library, which has
+  only settings), then exit 0, or 137 when it had to be cut short;
 - the app root, `$JOEY64_HOME` or `$HOME/.local/share/joey64`, with the
   cache in `$JOEY64_HOME/cache` when that is set;
 - a read-only install that any user may run, whatever its files' times;
