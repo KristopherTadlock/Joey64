@@ -10,8 +10,15 @@ import org.json.JSONObject
  * launch-state file beside item 3's next.json. Written at hand-off
  * (after ON_STOP, before ON_DESTROY), read and deleted at the next
  * launcher start.
+ *
+ * A Long is written as {"long": n}: JSON has one kind of number, and a small
+ * Long came back as an Int. The library's focused game is one, so the library
+ * ended with a ClassCastException in its first frame after every game and was
+ * started a second time (RG ARC-D, 2026-12-28).
  */
 object SavedStateFile {
+    private const val LONG = "long"
+
     private fun file(cache: File = RunContract.cacheDir()): File =
         File(RunContract.runDir(cache), "saved-state.json")
 
@@ -24,7 +31,11 @@ object SavedStateFile {
         }
         f.parentFile?.mkdirs()
         val json = JSONObject()
-        for ((key, entries) in snapshot) json.put(key, JSONObject(entries))
+        for ((key, entries) in snapshot) {
+            val out = JSONObject()
+            for ((name, value) in entries) out.put(name, if (value is Long) JSONObject().put(LONG, value) else value)
+            json.put(key, out)
+        }
         val tmp = File(f.parentFile, f.name + ".tmp")
         tmp.writeText(json.toString())
         tmp.renameTo(f)
@@ -46,6 +57,7 @@ object SavedStateFile {
                 for (name in entries.keys()) {
                     when (val v = entries.get(name)) {
                         is String, is Int, is Long, is Boolean -> map[name] = v
+                        is JSONObject -> if (v.has(LONG)) map[name] = v.getLong(LONG)
                     }
                 }
                 out[key] = map
