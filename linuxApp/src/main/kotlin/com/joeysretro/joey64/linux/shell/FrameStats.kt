@@ -11,8 +11,9 @@ import kotlin.math.ceil
  * the fields are -1 rather than an error.
  */
 class FrameStats(private val mode: String) {
-    private val frameMs = ArrayList<Double>()
-    private val swapMs = ArrayList<Double>()
+    // The last KEPT frames: a library left open for hours adds nothing to them.
+    private val frameMs = ArrayDeque<Double>(KEPT)
+    private val swapMs = ArrayDeque<Double>(KEPT)
     var framesPresented = 0
         private set
     var firstFrameNs = 0L
@@ -27,7 +28,10 @@ class FrameStats(private val mode: String) {
         samples += name to sampleRss()
     }
 
-    /** Sample RSS once a second during measured runs (design section 8). */
+    /**
+     * Sample RSS once a second during measured runs (design section 8), and only then: the kernel walks the whole
+     * address space for it, on the thread that draws.
+     */
     fun samplePeriodic(nowNs: Long) {
         if (nowNs - lastSampleNs >= 1_000_000_000L) {
             lastSampleNs = nowNs
@@ -38,6 +42,7 @@ class FrameStats(private val mode: String) {
     fun recordFrame(frameTimeMs: Double, swapTimeMs: Double, nowNs: Long) {
         if (framesPresented == 0) firstFrameNs = nowNs
         framesPresented++
+        if (frameMs.size == KEPT) { frameMs.removeFirst(); swapMs.removeFirst() }
         frameMs += frameTimeMs
         swapMs += swapTimeMs
     }
@@ -67,7 +72,7 @@ class FrameStats(private val mode: String) {
         return Rss(rss, pss, anon, file)
     }
 
-    private fun percentile(values: List<Double>, p: Double): Double {
+    private fun percentile(values: Collection<Double>, p: Double): Double {
         if (values.isEmpty()) return -1.0
         val sorted = values.sorted()
         val index = ceil(p / 100.0 * sorted.size).toInt().coerceIn(1, sorted.size) - 1
@@ -110,6 +115,11 @@ class FrameStats(private val mode: String) {
         }
         for ((k, v) in extra) lines += "$k $v"
         return lines
+    }
+
+    companion object {
+        /** Frames the report's times are taken from; a measured run is shorter. */
+        const val KEPT = 4096
     }
 
     fun writeReport(file: File, t0Ns: Long, renderMode: String, extra: Map<String, String> = emptyMap()) {
