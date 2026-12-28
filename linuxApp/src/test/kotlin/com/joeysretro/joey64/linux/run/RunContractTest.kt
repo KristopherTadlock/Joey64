@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.linux.run
 
+import com.joeysretro.joey64.linux.LinuxShell
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -25,6 +26,17 @@ class RunContractTest {
         RunContract.writeNext(next, cache)
         assertEquals(next, RunContract.readAndDeleteNext(cache))
         assertNull(RunContract.readAndDeleteNext(cache), "start file is deleted after reading")
+    }
+
+    /** exits.json names the log of the mode that ended; a helper beside the library must not put its own there. */
+    @Test
+    fun `only a mode names the session`() {
+        val cache = tempCache()
+        RunContract.writeSession("20261228-190920-5775", cache)
+        assertEquals("20261228-190920-5775\n", File(cache, "run/session").readText())
+        assertEquals(setOf("--texconv", "--warm", "--warm2"), LinuxShell.HELPERS)
+        val shell = File("src/main/kotlin/com/joeysretro/joey64/linux/LinuxShell.kt").readText()
+        assertTrue("if (args.none { it in HELPERS }) runCatching { RunContract.writeSession(" in shell)
     }
 
     @Test

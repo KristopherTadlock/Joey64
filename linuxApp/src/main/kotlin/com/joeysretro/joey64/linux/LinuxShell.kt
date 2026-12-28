@@ -2,6 +2,7 @@ package com.joeysretro.joey64.linux
 
 import com.joeysretro.joey64.linux.host.LinuxSevenZ
 import com.joeysretro.joey64.linux.input.KeyLayouts
+import com.joeysretro.joey64.linux.run.RunContract
 import com.joeysretro.joey64.platform.*
 import java.io.File
 
@@ -21,6 +22,9 @@ object LinuxShell {
     val clipboard = InAppClipboard()
     @Volatile var showAddress: (String) -> Unit = { System.err.println("joey64: open $it") }
 
+    /** The programs that run beside the library: the supervisor doesn't start them or see them end. */
+    val HELPERS = setOf("--texconv", "--warm", "--warm2")
+
     fun install(args: Array<String>) {
         val installDir = File(System.getProperty("joey64.install", "."))
         val d = JvmAppDirs.resolve(args, installLibs = File(installDir, "lib/native"))
@@ -38,11 +42,7 @@ object LinuxShell {
         val session = LogSessions.sessionName(java.util.Date(), ProcessHandle.current().pid())
         this.session = session
         LogSessions.open(File(d.files, "logs"), session)
-        // The supervisor reads this for exits.json's logName (item 12).
-        runCatching {
-            val run = File(d.cache, "run").apply { mkdirs() }
-            File(run, "session").writeText(session + "\n")
-        }
+        if (args.none { it in HELPERS }) runCatching { RunContract.writeSession(session, d.cache) }
         Platform.install(PlatformParts(
             kind = PlatformKind.Linux, dirs = d,
             storage = PathStorage(),

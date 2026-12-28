@@ -140,6 +140,17 @@ object RunContract {
     fun resultFile(cache: File = cacheDir()): File = File(runDir(cache), "result.json")
     fun progressFile(cache: File = cacheDir()): File = File(runDir(cache), "progress")
     fun lockFile(cache: File = cacheDir()): File = File(runDir(cache), "joey64.lock")
+    fun sessionFile(cache: File = cacheDir()): File = File(runDir(cache), "session")
+
+    /**
+     * The log name of the mode that runs, for the supervisor's record of its end (exits.json's logName, item 12). Only a
+     * mode writes it: a helper started from the library did too, and the library's end was then put down to the helper's
+     * log, so a report never found the crash's own (RG ARC-D, 2026-12-28).
+     */
+    fun writeSession(name: String, cache: File = cacheDir()) {
+        runDir(cache).mkdirs()
+        sessionFile(cache).writeText(name + "\n")
+    }
 
     /** Atomic write: temp file in the same directory, fsync, rename over. */
     private fun writeAtomic(file: File, text: String) {

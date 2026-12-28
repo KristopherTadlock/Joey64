@@ -53,7 +53,7 @@ import kotlin.system.exitProcess
  */
 fun main(args: Array<String>) {
     // Item 11 sections 8-9: helper modes never open SDL/Compose/Skia.
-    val helper = args.firstOrNull { it in setOf("--texconv", "--warm", "--warm2") }
+    val helper = args.firstOrNull { it in LinuxShell.HELPERS }
     if (helper != null) {
         val code = try {
             when (helper) {
