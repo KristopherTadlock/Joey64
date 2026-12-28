@@ -143,7 +143,7 @@ class LibraryModel(private val platform: com.joeysretro.joey64.launcher.host.Joe
      * state, so it holds when a game starts the launcher again in a new process; a cold start begins at the first game.
      */
     var libraryFocus: Long?
-        get() = saved.get<Long>(KEY_FOCUS)
+        get() = (saved.get<Any?>(KEY_FOCUS) as? Number)?.toLong() // an Int from a file an older Linux build wrote
         set(value) { saved[KEY_FOCUS] = value }
     /**
      * Search was opened from the Library's Search chip (A or Y with the chip focused), not from a tile: B on Search
