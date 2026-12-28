@@ -37,15 +37,23 @@ private fun formatFloats(specs: List<Pair<Int, Int>>?, args: Array<out Any>): Ar
     return out
 }
 
+// No arguments: the text as it is written, "%1$s" and all, as Android gives it (Settings › Emulation reads "%1$s  ›" so
+// and fills it in itself). Compose's lookups with an empty argument list look for argument 1 and throw, which ended the
+// recomposer and left a picture that no key changed (RG ARC-D, 2026-12-28).
 @Composable
 actual fun resString(id: StrId, vararg args: Any): String {
     checkResArgs(id, args)
-    return stringResource(ResJvm.string(id), *formatFloats(ResJvm.stringFloatFormats[id.value], args))
+    val text = ResJvm.string(id)
+    return if (args.isEmpty()) stringResource(text)
+        else stringResource(text, *formatFloats(ResJvm.stringFloatFormats[id.value], args))
 }
 
 @Composable
-actual fun resPlural(id: PluralId, count: Int, vararg args: Any): String =
-    pluralStringResource(ResJvm.plural(id), count, *formatFloats(ResJvm.pluralFloatFormats[id.value], args))
+actual fun resPlural(id: PluralId, count: Int, vararg args: Any): String {
+    val text = ResJvm.plural(id)
+    return if (args.isEmpty()) pluralStringResource(text, count)
+        else pluralStringResource(text, count, *formatFloats(ResJvm.pluralFloatFormats[id.value], args))
+}
 
 /** Name of a typed id, from the generated Drawables/FontRes tables. */
 internal fun resName(table: Any, id: Int): String? =
@@ -132,10 +140,12 @@ private fun textEnvironment(): ResourceEnvironment {
 object JvmWords : Words {
     override fun get(id: StrId, vararg args: Any): String {
         checkResArgs(id, args)
+        if (args.isEmpty()) return runBlocking { getString(textEnvironment(), ResJvm.string(id)) }
         val formatted = formatFloats(ResJvm.stringFloatFormats[id.value], args)
         return runBlocking { getString(textEnvironment(), ResJvm.string(id), *formatted) }
     }
     override fun plural(id: PluralId, count: Int, vararg args: Any): String {
+        if (args.isEmpty()) return runBlocking { getPluralString(textEnvironment(), ResJvm.plural(id), count) }
         val formatted = formatFloats(ResJvm.pluralFloatFormats[id.value], args)
         return runBlocking { getPluralString(textEnvironment(), ResJvm.plural(id), count, *formatted) }
     }
