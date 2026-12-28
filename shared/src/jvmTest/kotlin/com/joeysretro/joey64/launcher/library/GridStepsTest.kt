@@ -38,6 +38,21 @@ class GridStepsTest {
         assertEquals(4, GridSteps.next(0, going = -1, landing = false, first = false, up = false, cols = 4, size = 10))
     }
 
+    @Test fun `two repeats before a picture move one row, presses move each`() {
+        val s = GridSteps()
+        fun next(from: Int, first: Boolean) =
+            GridSteps.next(from, going = -1, landing = false, first = first, up = false, cols = 4, size = 20, unseen = s.unseen)
+        assertEquals(4, next(0, first = false))
+        assertTrue(s.moved(), "the first move asks for the next picture")
+        assertEquals(STAY, next(4, first = false))
+        assertEquals(8, next(4, first = true), "a press counts all the same")
+        assertFalse(s.moved(), "and that picture is asked for already")
+        assertEquals(STAY, next(8, first = false))
+        s.seen()
+        assertEquals(12, next(8, first = false))
+        assertTrue(s.moved())
+    }
+
     @Test fun `at the edge a press while landing asks for the same place again`() {
         assertEquals(1, landing(from = 5, going = 1, up = true))
         assertEquals(9, landing(from = 5, going = 9, up = false))

@@ -476,12 +476,29 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
         // Up or Down to a tile that is laid out: it takes focus within the press, so the next picture shows it. Through
         // [goTo] its tile asks for focus from an effect, which runs with the picture after that one.
         fun step(to: Int, up: Boolean) {
-            val tile = listNow.getOrNull(to)?.let { tiles[it.id] }
+            val game = listNow.getOrNull(to)?.id
+            val tile = game?.let { tiles[it] }
+            val same = game != null && steps.focused == game
             val lit = tile != null && gridState.layoutInfo.visibleItemsInfo.any { it.index == to } &&
                 // Composed, with its focus node already gone: refused, as in [landFocus].
                 try { tile.requestFocus(FocusDirection.Enter) } catch (e: IllegalStateException) { false }
             if (!lit) { goTo(to, up); return }
             if (move.pending) { scrolling[0]?.cancel(); move.landedAt = move.armedAt }
+            // Back to the tile that still has focus (Down, then Up before the row below was in): no focus event brings it in
+            // whole, and that row's scroll may have cut it. As far as a focus event would have scrolled.
+            if (same) {
+                scrolling[0] = scope.launch {
+                    val info = gridState.layoutInfo
+                    val item = info.visibleItemsInfo.firstOrNull { it.index == to } ?: return@launch
+                    gridState.scrollBy(com.joeysretro.joey64.launcher.components.RowGapSpec(gap).calculateScrollDistance(
+                        (item.offset.y - info.viewportStartOffset).toFloat(), item.size.height.toFloat(), info.viewportSize.height.toFloat()))
+                }
+                return
+            }
+            // At once, so a frame that comes right after the press counts; it runs with the frame that draws the move.
+            if (steps.moved()) scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                androidx.compose.runtime.withFrameNanos { steps.seen() }
+            }
         }
         // A tile counts as shown only when the whole of it is: back from a game the grid kept its scroll while Recently
         // played moved the game to the first tile, which then sat under the filter chips with focus on it, partly
@@ -621,7 +638,8 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
                 if (from !in games.indices) return@onPreviewKeyEvent false
                 if (!k.down) return@onPreviewKeyEvent !(up && from < cols)
                 val to = com.joeysretro.joey64.launcher.library.GridSteps.next(from, going = games.indexOfFirst { it.id == moveTo },
-                    landing = move.pending, first = steps.press(k.code), up = up, cols = cols, size = games.size)
+                    landing = move.pending, first = steps.press(k.code), up = up, cols = cols, size = games.size,
+                    unseen = steps.unseen)
                 if (to >= 0) step(to, up)
                 if (to != com.joeysretro.joey64.launcher.library.GridSteps.LEAVE) return@onPreviewKeyEvent true
                 steps.release(k.code)   // the top row: up to the filter chip as before, and its release goes there too

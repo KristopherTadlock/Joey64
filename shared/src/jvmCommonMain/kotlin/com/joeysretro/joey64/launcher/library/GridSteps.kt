@@ -5,7 +5,8 @@ package com.joeysretro.joey64.launcher.library
  *
  * A press used to be dropped while the one before it was still landing, and a landing takes two pictures or more. On a
  * slow handheld that is long enough to press again (RG ARC-D, 2026-12-28: "very unresponsive in menus"). Now a press
- * counts from where the last one goes. Only a held key's repeats wait, so the grid never runs ahead of its picture.
+ * counts from where the last one goes. Only a held key's repeats wait, for the landing and for the picture that shows
+ * the last move ([unseen]): Android hands over several at once after a slow picture, and the grid ran ahead of it.
  */
 class GridSteps {
     /** The game whose tile has focus, the moment Compose moves it; the grid's own state follows a picture later. */
@@ -18,6 +19,15 @@ class GridSteps {
 
     /** The tile plays another copy of its game now and still has focus (Versions). */
     fun replaced(game: Long) { focused = game }
+
+    /** Focus moved within a press and no picture has shown it yet. */
+    var unseen = false
+        private set
+
+    /** Focus moved within a press. True: the caller has to say [seen] with the next picture; false: it does already. */
+    fun moved(): Boolean = !unseen.also { unseen = true }
+
+    fun seen() { unseen = false }
 
     private var held = 0
 
@@ -35,8 +45,10 @@ class GridSteps {
         /**
          * The place a press goes to, in [size] games in rows of [cols]; or [STAY] or [LEAVE]. [from]: the focused game's
          * place. [landing]: the last move hasn't arrived, and goes to [going]. [first]: a press, not a held key's repeat.
+         * [unseen]: the last move isn't on the screen yet.
          */
-        fun next(from: Int, going: Int, landing: Boolean, first: Boolean, up: Boolean, cols: Int, size: Int): Int {
+        fun next(from: Int, going: Int, landing: Boolean, first: Boolean, up: Boolean, cols: Int, size: Int, unseen: Boolean = false): Int {
+            if (unseen && !first) return STAY
             // A target that left the list can't be landed on, so it holds nothing up.
             if (!landing || going !in 0 until size) return row(from, up, cols, size)
             if (!first) return STAY
