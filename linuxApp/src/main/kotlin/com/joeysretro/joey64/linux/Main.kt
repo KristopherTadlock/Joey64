@@ -319,9 +319,12 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
         val sceneHost = SceneHost(display, dispatcher, onFailure = { t ->
             System.err.println("joey64: $mode mode's screen failed: $t")
             t.printStackTrace()
-            exitCode = ExitCode.CRASH
-            stop = true
-            Sdl.wake()
+            // Leaving already, for a game say: that goes on, and the page would have gone with it.
+            if (!stop) {
+                exitCode = ExitCode.CRASH
+                stop = true
+                Sdl.wake()
+            }
         }) {
             // A state change from another thread must wake the loop;
             // on the shell thread the loop is already awake.
