@@ -19,6 +19,13 @@ Transforms, Android -> Compose resources:
                                    language/region spelling here)
 Styling markup (<b> etc.) is carried through as text, as Android carries it
 when the string is read with getString.
+
+The strings are written a second time, a file for each language that is read
+whole at the start (TextTable.kt): Compose opens its own file again for every
+string it has not shown yet and unpacks everything before it, on the thread
+that draws. files/texts.txt is values/, files/texts-zh-rCN.txt values-zh-rCN/;
+a line is the string's id (gen-res.py's hash of its name), a tab and the text,
+with \\\\, \\n, \\r and \\t for a backslash, a line end and a tab.
 """
 import re
 import shutil
@@ -75,6 +82,29 @@ def convert_file(src, dst):
     dst.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def res_hash(name):
+    # gen-res.py's: the ids in Res.kt.
+    h = 0x811C9DC5
+    for b in name.encode("utf-8"):
+        h = ((h ^ b) * 0x01000193) & 0xFFFFFFFF
+    return h & 0x7FFFFFFF or 1
+
+
+def write_texts(src, dst):
+    lines = []
+    for elem in ET.parse(src).getroot():
+        if elem.tag != "string":
+            continue
+        text = convert(inner_text(elem))
+        # What Compose's own converter still does to the text it gets.
+        text = re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)), text)
+        for raw, escaped in (("\\", "\\\\"), ("\n", "\\n"), ("\r", "\\r"), ("\t", "\\t")):
+            text = text.replace(raw, escaped)
+        lines.append(f'{res_hash(elem.get("name"))}\t{text}\n')
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.write_bytes("".join(lines).encode("utf-8"))
+
+
 def convert_drawables(res_dir, out_dir):
     # Android vector drawables -> Compose vector XML (item 4): same geometry,
     # android: attribute prefix dropped, dp suffix dropped.
@@ -111,6 +141,7 @@ def main():
         src = values / "strings.xml"
         if src.exists():
             convert_file(src, out_dir / values.name / "strings.xml")
+            write_texts(src, out_dir / "files" / f'texts{values.name[len("values"):]}.txt')
     convert_drawables(res_dir, out_dir)
     copy_fonts(res_dir, out_dir)
 

@@ -210,6 +210,8 @@ private fun runShell(mode: String, args: Array<String> = emptyArray(),
     }
     // Item 13 section 7: the language before any scene is built.
     LinuxSystemServicesHolder.language().applyAtStart()
+    // Every page's words, while the window and the graphics driver open.
+    Thread({ com.joeysretro.joey64.launcher.text.JvmTexts.preload() }, "j64-texts").apply { isDaemon = true; start() }
     if (mode == RunContract.MODE_GAME) return runGame(args, next, frontend)
     return runScreen(mode, args, t0)
 }
