@@ -29,9 +29,12 @@ class EveryTextTest {
         .filter { it.startsWith("values") && File(res, "$it/strings.xml").isFile }
         .map { if (it == "values") Locale.US else Locale.forLanguageTag(it.removePrefix("values-").replace("-r", "-")) }
 
-    private val strings = Str::class.java.declaredFields.filter { it.type == Int::class.javaPrimitiveType }
+    /** Compose's compiler adds an Int of its own to every object: "$stable". */
+    private fun isText(f: java.lang.reflect.Field) = f.type == Int::class.javaPrimitiveType && !f.name.startsWith("$")
+
+    private val strings = Str::class.java.declaredFields.filter(::isText)
         .associate { it.isAccessible = true; it.name to StrId(it.getInt(Str)) }
-    private val plurals = Plurals::class.java.declaredFields.filter { it.type == Int::class.javaPrimitiveType }
+    private val plurals = Plurals::class.java.declaredFields.filter(::isText)
         .associate { it.isAccessible = true; it.name to PluralId(it.getInt(Plurals)) }
 
     private val place = Regex("""%(\d+)\$""")
