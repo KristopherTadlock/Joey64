@@ -7,6 +7,11 @@
 # 14 section 7's; the values are item 1's measurements.
 # joey64.readThreads: ROMs read at once at the first scan. Each keeps a core busy, and these tiers' handhelds
 # have four small ones: two leave the library two.
+# MetaspaceSize: below it the JVM collects nothing to make room for classes. Its own start, about 21 MB, is passed
+# several times on the way to the library's 60 MB, and each pass is a full collection on the thread that draws. It
+# takes no memory by itself. Xms and NewSize: the JVM starts from 1/64 of the RAM (Eden was 9 MB on the 2 GB RG
+# ARC-D), so it stopped for a young collection every few frames of a page. They cost up to about 30 MB. The effect on
+# frames is not measured yet: JOEY64_FRAMELOG=1 prints the collections (linuxApp/README.md).
 [common]
 -XX:+UseSerialGC
 -XX:TieredStopAtLevel=1
@@ -19,6 +24,7 @@
 
 [constrained]
 -Xmx128m
+-XX:MetaspaceSize=64m
 -XX:MaxMetaspaceSize=96m
 -XX:ReservedCodeCacheSize=32m
 -XX:MaxDirectMemorySize=32m
@@ -26,7 +32,10 @@
 -Djoey64.readThreads=2
 
 [standard]
+-Xms64m
 -Xmx256m
+-XX:NewSize=24m
+-XX:MetaspaceSize=96m
 -XX:MaxMetaspaceSize=128m
 -XX:ReservedCodeCacheSize=48m
 -XX:MaxDirectMemorySize=64m
@@ -34,7 +43,10 @@
 -Djoey64.readThreads=2
 
 [roomy]
+-Xms64m
 -Xmx384m
+-XX:NewSize=24m
+-XX:MetaspaceSize=96m
 -XX:MaxMetaspaceSize=160m
 -XX:ReservedCodeCacheSize=64m
 -XX:MaxDirectMemorySize=96m
