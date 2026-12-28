@@ -8,6 +8,7 @@ import com.joeysretro.joey64.launcher.controls.UiInput
 import com.joeysretro.joey64.linux.input.EvdevDevices
 import com.joeysretro.joey64.linux.input.EvdevReader
 import com.joeysretro.joey64.linux.input.InputAction
+import com.joeysretro.joey64.linux.input.InputTurn
 import com.joeysretro.joey64.linux.proof.ProofApp
 import com.joeysretro.joey64.linux.proof.ProofFonts
 import com.joeysretro.joey64.linux.proof.ProofScript
@@ -460,19 +461,15 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
         inputReader = reader
         runCatching { reader.start() }
             .onFailure { log("evdev reader unavailable: ${it.message}; proof input only") }
-        fun drainInput() {
-            inputScheduler.runDue()
-            while (true) {
-                val action = reader.queue.poll() ?: break
-                when (action) {
-                    is InputAction.Added -> devices.nodeAdded(action.caps)
-                    is InputAction.Removed -> devices.nodeRemoved(action.path)
-                    is InputAction.Batch -> devices.rawEvents(action.path, action.events)
-                    InputAction.Listed -> devices.listed()
-                }
+        val inputTurn = InputTurn(reader.queue, inputScheduler) { action ->
+            when (action) {
+                is InputAction.Added -> devices.nodeAdded(action.caps)
+                is InputAction.Removed -> devices.nodeRemoved(action.path)
+                is InputAction.Batch -> devices.rawEvents(action.path, action.events)
+                InputAction.Listed -> devices.listed()
             }
-            inputScheduler.runDue()
         }
+        fun drainInput() = inputTurn.run()
 
         val proofDownTimes = HashMap<Int, Long>()
         fun injectPadKey(padKey: Int, down: Boolean) {
