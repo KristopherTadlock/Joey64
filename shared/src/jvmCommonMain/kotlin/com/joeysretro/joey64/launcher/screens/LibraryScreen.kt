@@ -66,6 +66,7 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.foundation.gestures.scrollBy
@@ -447,12 +448,17 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
         // for focus itself once it's composed ([landFocus]). It was a scroll-and-wait loop (withFrameNanos) before.
         val move = remember { FocusLanding(armed = false) }
         var moveTo by remember { mutableStateOf<Long?>(null) }
+        val steps = remember { com.joeysretro.joey64.launcher.library.GridSteps() }
+        // Each composed tile's way to focus, by game.
+        val tiles = remember { HashMap<Long, FocusRequester>() }
+        val scrolling = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
         fun goTo(to: Int, up: Boolean) {
             val games = listNow
             if (to !in games.indices) return
             moveTo = games[to].id
             move.arm()
-            if (gridState.layoutInfo.visibleItemsInfo.none { it.index == to }) scope.launch {
+            scrolling[0]?.cancel() // the last target's; this one's row is what comes into view
+            if (gridState.layoutInfo.visibleItemsInfo.none { it.index == to }) scrolling[0] = scope.launch {
                 // One row away: scroll by a row, so the grid moves as it does under Compose's own focus search; further
                 // (a page, a reorder): put the target's row in view.
                 val visible = gridState.layoutInfo.visibleItemsInfo
@@ -461,6 +467,21 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
                 if (near && row != null) gridState.scrollBy((if (up) -1f else 1f) * (row + gap))
                 else gridState.scrollToItem(if (up) to else maxOf(0, to - cols * maxOf(1, visible.size / cols - 1)))
             }
+        }
+        // The focused game's place now: a reorder moves it without a new focus event.
+        fun here(): Int {
+            val at = steps.focused?.let { id -> listNow.indexOfFirst { it.id == id } } ?: -1
+            return if (at >= 0) at else currentFocused?.let { f -> listNow.indexOfFirst { it.id == f.id } } ?: focusedIndex
+        }
+        // Up or Down to a tile that is laid out: it takes focus within the press, so the next picture shows it. Through
+        // [goTo] its tile asks for focus from an effect, which runs with the picture after that one.
+        fun step(to: Int, up: Boolean) {
+            val tile = listNow.getOrNull(to)?.let { tiles[it.id] }
+            val lit = tile != null && gridState.layoutInfo.visibleItemsInfo.any { it.index == to } &&
+                // Composed, with its focus node already gone: refused, as in [landFocus].
+                try { tile.requestFocus(FocusDirection.Enter) } catch (e: IllegalStateException) { false }
+            if (!lit) { goTo(to, up); return }
+            if (move.pending) { scrolling[0]?.cancel(); move.landedAt = move.armedAt }
         }
         // A tile counts as shown only when the whole of it is: back from a game the grid kept its scroll while Recently
         // played moved the game to the first tile, which then sat under the filter chips with focus on it, partly
@@ -594,33 +615,34 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
                 val k = event.padEvent()
                 val up = k.code == com.joeysretro.joey64.platform.PadKey.DPAD_UP
                 if (!up && k.code != com.joeysretro.joey64.platform.PadKey.DPAD_DOWN) return@onPreviewKeyEvent false
-                // From the focused game's place now: a reorder moves it without a new focus event.
-                val from = currentFocused?.let { f -> listNow.indexOfFirst { it.id == f.id } } ?: focusedIndex
+                if (!k.down) steps.release(k.code)
+                val from = here()
                 val games = listNow
                 if (from !in games.indices) return@onPreviewKeyEvent false
-                if (up && from < cols) return@onPreviewKeyEvent false   // the top row: up to the filter chip as before
-                if (!k.down) return@onPreviewKeyEvent true
-                // Still landing on the last one (a held key outruns the layout): wait for it, so the column stays.
-                if (move.pending) return@onPreviewKeyEvent true
-                val to = when {
-                    up -> from - cols
-                    from + cols < games.size -> from + cols
-                    from / cols < (games.size - 1) / cols -> games.size - 1
-                    else -> return@onPreviewKeyEvent true   // the last row: stay
-                }
-                goTo(to, up)
-                true
+                if (!k.down) return@onPreviewKeyEvent !(up && from < cols)
+                val to = com.joeysretro.joey64.launcher.library.GridSteps.next(from, going = games.indexOfFirst { it.id == moveTo },
+                    landing = move.pending, first = steps.press(k.code), up = up, cols = cols, size = games.size)
+                if (to >= 0) step(to, up)
+                if (to != com.joeysretro.joey64.launcher.library.GridSteps.LEAVE) return@onPreviewKeyEvent true
+                steps.release(k.code)   // the top row: up to the filter chip as before, and its release goes there too
+                false
             },
         ) {
             itemsIndexed(list, key = { _, g -> keys[g.id] ?: "i${g.id}" }) { i, g ->
                 // The tile plays another copy now (Versions) and still has focus: Start and the hint row follow it.
                 var hasFocus by remember { mutableStateOf(false) }
                 if (i == anchor && firstTile != null) androidx.compose.runtime.DisposableEffect(Unit) { anchorTiles++; onDispose { anchorTiles-- } }
-                LaunchedEffect(g.id) { if (hasFocus && focusedGame?.id != g.id) { focusedGame = g; focusedIndex = i; keep(g) } }
+                LaunchedEffect(g.id) { if (hasFocus && focusedGame?.id != g.id) { focusedGame = g; focusedIndex = i; steps.replaced(g.id); keep(g) } }
+                val self = remember { FocusRequester() }
+                androidx.compose.runtime.DisposableEffect(g.id) { tiles[g.id] = self; onDispose { if (tiles[g.id] === self) tiles.remove(g.id) } }
+                // Only the two tiles a move is about are composed again for it.
+                val target by remember(g.id) { androidx.compose.runtime.derivedStateOf { moveTo == g.id } }
                 GameTile(g, model.cover(g), names, com.joeysretro.joey64.launcher.library.LibraryArrange.title(g, style, tidy), greyed = g.id in greyed,
                     copyLine = copyLines[g.id],
                     modifier = Modifier.initialFocus(land && (if (landId != null) g.id == landId else firstFocus && i == 0))
-                    .landFocus(move, g.id == moveTo)
+                    .landFocus(move, target)
+                    .focusRequester(self)
+                    .onFocusChanged { steps.focus(g.id, it.hasFocus) }
                     .then(if (i == anchor && firstTile != null) Modifier.focusRequester(firstTile) else Modifier),
                     onFocus = { on -> hasFocus = on; if (on) { focusedGame = g; focusedIndex = i; keep(g) } else if (focusedGame?.id == g.id) { focusedGame = null; focusedIndex = -1 } },
                     onOptions = { keep(g); popup = g.id to GamePopup.Options }) { keep(g); model.playAsked(g) { platform.games.start(it) } }
