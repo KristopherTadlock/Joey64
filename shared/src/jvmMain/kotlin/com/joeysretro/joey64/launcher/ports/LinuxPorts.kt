@@ -3,6 +3,8 @@ package com.joeysretro.joey64.launcher.ports
 import com.joeysretro.joey64.launcher.files.StorageRoot
 import com.joeysretro.joey64.launcher.files.StorageRoots
 import com.joeysretro.joey64.launcher.storage.RomFolderRules
+import com.joeysretro.joey64.platform.LinuxExitHistory
+import com.joeysretro.joey64.platform.Platform
 import java.io.File
 
 /**
@@ -25,6 +27,9 @@ object DeviceInfoLinux : LibraryDeviceInfo {
             LinuxCapabilityHolder.summary).joinToString(" · ")
     }
     override fun is24Hour(): Boolean = localeIs24Hour()
+    /** The supervisor's records, as Android's exit reasons: without them the recovery card counted to now, days even. */
+    override fun closedAtAfter(savedAt: Long): Long? = logsDir()?.let { LinuxExitHistory.endAfter(it, savedAt) }
+    internal var logsDir: () -> File? = { Platform.parts?.dirs?.files?.let { File(it, "logs") } }
     override fun totalMemBytes(): Long = try {
         File("/proc/meminfo").readLines().firstOrNull { it.startsWith("MemTotal:") }
             ?.filter { it.isDigit() }?.toLongOrNull()?.times(1024) ?: 0

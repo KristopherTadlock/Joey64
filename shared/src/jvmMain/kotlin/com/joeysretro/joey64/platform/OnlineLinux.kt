@@ -229,6 +229,9 @@ class LinuxExitHistory(private val filesDir: File) : ExitHistory {
         /** Planned supervisor exit codes: leave, already running, start game, back to library, restart game. */
         val PLANNED = setOf(0, 4, 10, 11, 12)
 
+        /** When the program first ended at or after [time]; null: no record says. */
+        fun endAfter(logsDir: File, time: Long): Long? = read(logsDir).firstOrNull { it.at >= time }?.at
+
         fun read(logsDir: File): List<ExitRecord> {
             val file = File(logsDir, "exits.json")
             if (!file.isFile) return emptyList()
