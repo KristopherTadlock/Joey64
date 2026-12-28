@@ -17,7 +17,7 @@ import kotlin.concurrent.thread
  */
 class ShellFailure(
     private val report: (Thread, Throwable) -> Unit = { t, e -> keep(t, e) },
-    private val halt: (Int) -> Unit = { Runtime.getRuntime().halt(it) },
+    private val halt: (Int) -> Unit = { ProcessEnd.now(it) },
 ) {
     @Volatile var thrown: Throwable? = null
         private set

@@ -26,6 +26,7 @@ import com.joeysretro.joey64.linux.input.InputAction
 import com.joeysretro.joey64.linux.input.LinuxVibrators
 import com.joeysretro.joey64.linux.run.RunContract
 import com.joeysretro.joey64.linux.shell.EventKind
+import com.joeysretro.joey64.linux.shell.ProcessEnd
 import com.joeysretro.joey64.linux.shell.Sdl
 import com.joeysretro.joey64.linux.shell.ShellDisplay
 import com.joeysretro.joey64.linux.shell.ShellFailure
@@ -337,13 +338,14 @@ class GameMode(
     private fun signals() {
         for (s in listOf("TERM", "INT")) try {
             sun.misc.Signal.handle(sun.misc.Signal(s)) {
+                ProcessEnd.asked = true
                 if (over) return@handle
                 play.closeWithin(CLOSE_MS)
                 if (session.cancelStart()) {
                     log("SIG$s before the game ran: leaving")
                     LinuxGpu.cachedProbe()?.trial?.ends()
                     LinuxShell.flush()
-                    endNow(RunContract.EXIT_LEAVE)
+                    ProcessEnd.now(RunContract.EXIT_LEAVE)
                 }
                 loop.post { lifecycle.terminate("SIG$s") }
             }
@@ -435,14 +437,8 @@ class GameMode(
             else -> code
         }
         log("game: over after $drawn frames, exit $exitCode")
-        if (stuck) endNow(if (exitCode == RunContract.EXIT_LEAVE) ExitCode.CRASH else exitCode)
+        if (stuck) ProcessEnd.now(if (exitCode == RunContract.EXIT_LEAVE) ExitCode.CRASH else exitCode)
         return exitCode
-    }
-
-    /** The process goes with threads still inside the core or the driver. */
-    private fun endNow(code: Int) {
-        try { Sdl.endProcess(code) } catch (e: Throwable) { log("game: $e") } // no shell library: the JVM's own way
-        Runtime.getRuntime().halt(code)
     }
 
     // ---- what the library says about it (GameStartFailed, as on Android) ------------------------------------

@@ -43,6 +43,10 @@ static pid_t g_child = -1;
  * SIGKILL (design 03 section 9). A save on a slow card takes seconds;
  * thimsy-os kills the supervisor itself after 15 s, so stay below that. */
 #define CLOSE_GRACE_S 12
+/* The library has only its settings to write, and Main.kt ends it 1.5 s after
+ * the signal by itself: going home never waits for more than this (RG ARC-D,
+ * 2026-12-28: 10.7 s). */
+#define LIBRARY_GRACE_S 4
 /* When the close signal came: monotonic seconds + 1, 0 = none yet. Never
  * reset: after it no other mode starts. */
 static volatile sig_atomic_t g_term_at = 0;
@@ -411,15 +415,65 @@ static void find_java(const char *app, char *out, size_t size) {
     else snprintf(out, size, "java");
 }
 
-/* Jars: lib/app in the tarball, lib in the proof dist. */
-static void classpath_of(const char *app, char *out, size_t size) {
-    char probe[PATH_MAX];
-    snprintf(probe, sizeof probe, "%s/lib/app", app);
+static int is_jar(const struct dirent *entry) {
+    size_t len = strlen(entry->d_name);
+    return len > 4 && strcmp(entry->d_name + len - 4, ".jar") == 0;
+}
+
+/* Jars: lib/app in the tarball, lib in the proof dist. Named one by one in
+ * the order of their names: java's own "*" takes the folder's order, which is
+ * another one on another file system, and a class archive only fits the order
+ * it was made with. */
+static char *classpath_of(const char *app) {
+    char dir[PATH_MAX];
+    snprintf(dir, sizeof dir, "%s/lib/app", app);
     struct stat st;
-    if (stat(probe, &st) == 0 && S_ISDIR(st.st_mode))
-        snprintf(out, size, "%s/lib/app/*", app);
-    else
-        snprintf(out, size, "%s/lib/*", app);
+    if (stat(dir, &st) != 0 || !S_ISDIR(st.st_mode)) snprintf(dir, sizeof dir, "%s/lib", app);
+    struct dirent **jars = NULL;
+    int count = scandir(dir, &jars, is_jar, alphasort);
+    size_t size = strlen(dir) + 8;
+    for (int i = 0; i < count; i++) size += strlen(dir) + strlen(jars[i]->d_name) + 2;
+    char *out = malloc(size);
+    if (!out) { fprintf(stderr, "joey64: out of memory\n"); exit(70); }
+    size_t at = 0;
+    out[0] = '\0';
+    for (int i = 0; i < count; i++) {
+        at += snprintf(out + at, size - at, "%s%s/%s", i ? ":" : "", dir, jars[i]->d_name);
+        free(jars[i]);
+    }
+    free(jars);
+    if (!at) snprintf(out, size, "%s/*", dir);
+    return out;
+}
+
+/* Where a mode's class archive comes from, as JVM options in args (two at
+ * most); returns their number. Without one the library's and the game's
+ * classes are read and checked at every start.
+ * - The release has one for each mode in lib/cds (devtools/linux/add-cds.sh).
+ * - JOEY64_MAKE_ARCHIVES=<folder> is how the release's are made: this run
+ *   writes its own there as it ends.
+ * - Without a shipped one, the first run that ends with nobody waiting for it
+ *   writes one into the cache (ProcessEnd.kt).
+ * JOEY64_ARCHIVE tells the mode which end writes one: "make", "first" or "". */
+static int archive_options(const char *app, const char *mode, const char *own, int had_own,
+                           char args[2][PATH_MAX + 64]) {
+    char shipped[PATH_MAX];
+    const char *make = getenv("JOEY64_MAKE_ARCHIVES");
+    snprintf(shipped, sizeof shipped, "%s/lib/cds/joey64-%s.jsa", app, mode);
+    if (make && *make) {
+        setenv("JOEY64_ARCHIVE", "make", 1);
+        snprintf(args[0], sizeof args[0], "-XX:ArchiveClassesAtExit=%s/joey64-%s.jsa", make, mode);
+        return 1;
+    }
+    if (access(shipped, R_OK) == 0) {
+        setenv("JOEY64_ARCHIVE", "", 1);
+        snprintf(args[0], sizeof args[0], "-XX:SharedArchiveFile=%s", shipped);
+        return 1;
+    }
+    setenv("JOEY64_ARCHIVE", had_own ? "" : "first", 1);
+    snprintf(args[0], sizeof args[0], "-XX:+AutoCreateSharedArchive");
+    snprintf(args[1], sizeof args[1], "-XX:SharedArchiveFile=%s", own);
+    return 2;
 }
 
 /* The version string for CDS archive names: share/joey64/VERSION's
@@ -500,10 +554,10 @@ int main(int argc, char **argv) {
                      strcmp(argv[1], "--warm") == 0 ||
                      strcmp(argv[1], "--warm2") == 0 ||
                      (strcmp(argv[1], "--probe") == 0 && argc == 2))) {
-        char java_path[PATH_MAX], classpath[PATH_MAX], native_prop[PATH_MAX + 32];
+        char java_path[PATH_MAX], native_prop[PATH_MAX + 32];
         char tmp_prop[PATH_MAX + 32], install_prop[PATH_MAX + 32];
         find_java(app, java_path, sizeof java_path);
-        classpath_of(app, classpath, sizeof classpath);
+        char *classpath = classpath_of(app);
         snprintf(native_prop, sizeof native_prop, "-Djoey64.nativeDir=%s/lib/native", app);
         snprintf(install_prop, sizeof install_prop, "-Djoey64.install=%s", app);
         snprintf(tmp_prop, sizeof tmp_prop, "-Djava.io.tmpdir=%s", tmpdir);
@@ -710,8 +764,7 @@ int main(int argc, char **argv) {
     char java_path[PATH_MAX];
     find_java(app, java_path, sizeof java_path);
 
-    char classpath[PATH_MAX];
-    classpath_of(app, classpath, sizeof classpath);
+    char *classpath = classpath_of(app);
     char jvmopts_path[PATH_MAX];
     snprintf(jvmopts_path, sizeof jvmopts_path, "%s/joey64.jvmopts", app);
 
@@ -819,6 +872,12 @@ int main(int argc, char **argv) {
         char *child_argv[128];
         int n = 0;
         child_argv[n++] = java_path;
+        char archive[PATH_MAX], archive_args[2][PATH_MAX + 64];
+        snprintf(archive, sizeof archive, "%s/joey64-%s-%s.jsa", cache, version, mode);
+        struct stat archive_before;
+        int had_archive = stat(archive, &archive_before) == 0;
+        int archive_n = archive_options(app, mode, archive, had_archive, archive_args);
+        for (int i = 0; i < archive_n; i++) child_argv[n++] = archive_args[i];
         n += read_jvmopts(jvmopts_path, tier, app, cache, mode, version,
                           child_argv + n, 100 - n);
         char native_prop[PATH_MAX + 32], skiko_prop[PATH_MAX + 32];
@@ -850,11 +909,6 @@ int main(int argc, char **argv) {
         }
         if (*dev_child) child_argv[n++] = dev_child;
         child_argv[n] = NULL;
-
-        char archive[PATH_MAX];
-        snprintf(archive, sizeof archive, "%s/joey64-%s-%s.jsa", cache, version, mode);
-        struct stat archive_before;
-        int had_archive = stat(archive, &archive_before) == 0;
 
         fprintf(stderr, "joey64: starting %s mode (tier %s, %s)\n", mode, tier, tier_source);
         /* The child's stderr is teed through a pipe: forwarded to ours
@@ -893,6 +947,7 @@ int main(int argc, char **argv) {
         sigprocmask(SIG_SETMASK, &before, NULL);
         if (err_pipe[1] >= 0) close(err_pipe[1]);
         int status = 0, reaped = 0, killed = 0;
+        int grace = strcmp(mode, "launcher") == 0 ? LIBRARY_GRACE_S : CLOSE_GRACE_S;
         char line[512];
         size_t line_len = 0;
         while (!reaped) {
@@ -929,9 +984,10 @@ int main(int argc, char **argv) {
                 struct timespec ts = {0, 50 * 1000 * 1000};
                 nanosleep(&ts, NULL);
             }
-            if (g_term_at && !killed && term_clock() - g_term_at >= CLOSE_GRACE_S) {
+            if (g_term_at && !killed && term_clock() - g_term_at >= grace) {
                 fprintf(stderr, "joey64: %s mode did not exit within %d s of the signal; "
-                                "killing it (its last save may be lost)\n", mode, CLOSE_GRACE_S);
+                                "killing it%s\n", mode, grace,
+                        grace == CLOSE_GRACE_S ? " (its last save may be lost)" : "");
                 kill(pid, SIGKILL);
                 killed = 1;
             }
@@ -947,6 +1003,19 @@ int main(int argc, char **argv) {
         int code = WIFEXITED(status) ? WEXITSTATUS(status) : 1;
         append_exit(run, pid, code, signalled);
         t0 = monotonic_ns();
+        /* The JVM writes the class archive once, at the end of the first run,
+         * and adds nothing to it later. A run that crashed or was closed on its
+         * way up may have loaded few of the classes (RG ARC-D, 2026-12-28: a
+         * library that ended before its first frame, a game closed after
+         * 2.6 s), and every later start would do with those. The next run
+         * writes one of its own. A crash or a close the program sees itself
+         * ends without writing one (ProcessEnd.kt); this is for the others. */
+        struct stat archive_after;
+        int ended = !signalled && (code == 0 || (code >= 10 && code <= 12));
+        if ((g_term_at || !ended) && stat(archive, &archive_after) == 0 &&
+            (!had_archive || archive_after.st_ino != archive_before.st_ino ||
+             archive_after.st_mtime != archive_before.st_mtime))
+            unlink(archive);
         /* After a close signal the end is a shutdown, not a crash to relaunch from. */
         if (g_term_at) return closed_exit(code, signalled);
         if (!signalled) {
@@ -969,17 +1038,6 @@ int main(int argc, char **argv) {
             fprintf(stderr, "joey64: %s mode killed by signal %d\n", mode, signalled);
         else
             fprintf(stderr, "joey64: %s mode exited %d (crash)\n", mode, code);
-        /* The JVM writes the class archive once, at the end of the first run,
-         * and adds nothing to it later. A run that crashed may have loaded
-         * few of the classes (RG ARC-D, 2026-12-28: it ended before its first
-         * frame), and every later start would do with those. The next run
-         * writes one of its own. A crash the program sees itself ends without
-         * writing one (Main.kt, endCrashed); this is for the other ends. */
-        struct stat archive_after;
-        if (stat(archive, &archive_after) == 0 &&
-            (!had_archive || archive_after.st_ino != archive_before.st_ino ||
-             archive_after.st_mtime != archive_before.st_mtime))
-            unlink(archive);
         if (strcmp(mode, "game") == 0) {
             write_crash_result(run);
             if (return_to_frontend) return signalled ? 128 + signalled : 70;

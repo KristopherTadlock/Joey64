@@ -1,9 +1,9 @@
 # JVM options per tier (design section 7). The supervisor picks the tier
 # from MemTotal and passes [common] plus that tier's section.
 # ${CACHE} is $JOEY64_HOME/cache, else $XDG_CACHE_HOME/joey64, else ~/.cache/joey64; ${APP} is the
-# install root; ${MODE}/${VERSION} name the per-mode CDS archive (item 14
-# section 5: launcher and game load different classes, and the version in
-# the name invalidates the archive on update). Tier thresholds are item
+# install root; ${MODE} and ${VERSION} are this start's. The options for the
+# per-mode class archive are the supervisor's own (joey64_run.c,
+# archive_options). Tier thresholds are item
 # 14 section 7's; the values are item 1's measurements.
 # joey64.readThreads: ROMs read at once at the first scan. Each keeps a core busy, and these tiers' handhelds
 # have four small ones: two leave the library two.
@@ -19,8 +19,6 @@
 -XX:+ExitOnOutOfMemoryError
 -Djava.awt.headless=true
 -Xshare:auto
--XX:+AutoCreateSharedArchive
--XX:SharedArchiveFile=${CACHE}/joey64-${VERSION}-${MODE}.jsa
 
 [constrained]
 -Xmx128m

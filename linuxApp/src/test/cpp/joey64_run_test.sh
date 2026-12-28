@@ -36,7 +36,7 @@ EOF
 # sequence file (or kills itself with SIGTERM when the code is "sig").
 cat > "$WORK/fake-java" <<'EOF'
 #!/bin/sh
-echo "$@" >> "$JOEY64_TEST_LOG"
+echo "archive=${JOEY64_ARCHIVE-unset} $@" >> "$JOEY64_TEST_LOG"
 code=$(head -n 1 "$JOEY64_TEST_SEQ")
 tail -n +2 "$JOEY64_TEST_SEQ" > "$JOEY64_TEST_SEQ.tmp"
 mv "$JOEY64_TEST_SEQ.tmp" "$JOEY64_TEST_SEQ"
@@ -274,7 +274,12 @@ for answer in 143 10; do
 done
 close_run HUP 'on-term:save\n' "$WORK/Game One.z64"
 [ -s "$WORK/log.save" ] && [ "$code" = "0" ] || fail "SIGHUP should save and exit 0, got $code"
-echo "ok: closing waits for a slow save, kills at 12 s, tells the caller"
+# The library saves nothing but settings: it isn't waited for as a game is.
+close_run TERM 'on-term:never\n'
+[ "$code" = "137" ] || fail "a killed library should exit 137, got $code"
+[ "$took" -ge 3 ] && [ "$took" -lt 7 ] || fail "the library was killed after $took s, want about 4"
+grep -q 'launcher mode did not exit within 4 s' "$WORK/close.err" || fail "the library's kill was not reported"
+echo "ok: closing waits for a slow save, kills at 12 s (the library at 4 s), tells the caller"
 
 # 8. linux.json tier override and stale CDS cleanup.
 mkdir -p "$WORK/config/joey64" "$WORK/cache/joey64"
@@ -298,7 +303,45 @@ JOEY64_TEST_ARCHIVE="$archive" run_supervisor || fail "a crash, then a quit, sho
 printf '7\n0\n' > "$WORK/seq"; : > "$WORK/log"
 JOEY64_TEST_ARCHIVE="$archive" run_supervisor || fail "a crash with an archive there, then a quit, should exit 0"
 [ "$(cat "$archive")" = "0" ] || fail "a crash threw away an archive it had not written"
-echo "ok: a crashed run's class archive goes"
+# Nor is that of a run closed by a signal: it may have been on its way up.
+rm -f "$archive"
+export JOEY64_TEST_ARCHIVE="$archive"
+close_run TERM 'on-term:143\n'
+unset JOEY64_TEST_ARCHIVE
+[ "$code" = "0" ] && [ ! -e "$archive" ] || fail "the class archive of a run a signal ended was kept (exit $code)"
+echo "ok: a crashed or closed run's class archive goes"
+
+# 8c. Where the class archive comes from, and what the mode is told of it.
+game="$WORK/cache/joey64/joey64-9.9.9-game.jsa"
+rm -f "$archive" "$game"; echo old > "$game"
+printf '10\n0\n' > "$WORK/seq"; : > "$WORK/log"
+run_supervisor || fail "a run without shipped archives should exit 0"
+sed -n 1p "$WORK/log" | grep -q -- "^archive=first -XX:+AutoCreateSharedArchive -XX:SharedArchiveFile=$archive " ||
+    fail "the first run of a mode should write its archive into the cache"
+sed -n 2p "$WORK/log" | grep -q -- "^archive= -XX:+AutoCreateSharedArchive -XX:SharedArchiveFile=$game " ||
+    fail "a mode with an archive in the cache should use it and be told of none"
+mkdir -p "$WORK/lib/cds"; echo shipped > "$WORK/lib/cds/joey64-launcher.jsa"; echo shipped > "$WORK/lib/cds/joey64-game.jsa"
+printf '10\n0\n' > "$WORK/seq"; : > "$WORK/log"
+run_supervisor || fail "a run with shipped archives should exit 0"
+for mode in launcher game; do
+    grep -- "--mode=$mode" "$WORK/log" | grep -q -- "^archive= -XX:SharedArchiveFile=[^ ]*/lib/cds/joey64-$mode.jsa " ||
+        fail "the shipped $mode archive is not used"
+done
+if grep -q AutoCreate "$WORK/log"; then fail "a run with a shipped archive would write one"; fi
+printf '0\n' > "$WORK/seq"; : > "$WORK/log"
+JOEY64_MAKE_ARCHIVES="$WORK/made" run_supervisor || fail "a run that makes an archive should exit 0"
+grep -q -- "^archive=make -XX:ArchiveClassesAtExit=$WORK/made/joey64-launcher.jsa " "$WORK/log" || fail "no archive is made"
+if grep -q -- "SharedArchive" "$WORK/log"; then fail "an archive is made on top of another"; fi
+rm -r "$WORK/lib/cds"
+echo "ok: shipped, own and made class archives"
+
+# 8d. The jars by name, in the order of their names: an archive fits no other.
+mkdir -p "$WORK/lib/app"; touch "$WORK/lib/app/b.jar" "$WORK/lib/app/C.jar" "$WORK/lib/app/a.jar" "$WORK/lib/app/notes.txt"
+printf '0\n' > "$WORK/seq"; : > "$WORK/log"
+run_supervisor || fail "a run with jars should exit 0"
+grep -q -- "-cp [^ :]*/lib/app/C.jar:[^ :]*/lib/app/a.jar:[^ :]*/lib/app/b.jar com" "$WORK/log" || fail "the classpath is not the jars by name"
+rm -r "$WORK/lib/app"
+echo "ok: classpath in order"
 
 # 9. JOEY64_HOME, or --home over it, holds everything: the cache the JVM and the
 # supervisor share, and the exit records. Nothing goes to the XDG folders.

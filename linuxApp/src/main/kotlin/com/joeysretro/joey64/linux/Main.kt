@@ -20,11 +20,13 @@ import com.joeysretro.joey64.linux.cli.LaunchRequest
 import com.joeysretro.joey64.linux.probe.CapabilityProbe
 import com.joeysretro.joey64.linux.probe.NativeFacts
 import com.joeysretro.joey64.linux.probe.ScalingTier
+import com.joeysretro.joey64.linux.shell.CloseSignal
 import com.joeysretro.joey64.linux.shell.EventKind
 import com.joeysretro.joey64.linux.shell.FrameLog
 import com.joeysretro.joey64.linux.shell.FrameRenderer
 import com.joeysretro.joey64.linux.shell.FrameStats
 import com.joeysretro.joey64.linux.shell.KeyMapping
+import com.joeysretro.joey64.linux.shell.ProcessEnd
 import com.joeysretro.joey64.linux.shell.SceneHost
 import com.joeysretro.joey64.linux.shell.Sdl
 import com.joeysretro.joey64.linux.shell.SdlEventSource
@@ -104,7 +106,7 @@ fun main(args: Array<String>) {
         runShell(mode, args, frontend)
     } catch (t: Throwable) {
         // Once the window shows something, it was a crash whatever its message says, and it is told already.
-        if (failure.happened) { endCrashed(); exitProcess(ExitCode.CRASH) }
+        if (failure.happened) ProcessEnd.end(ExitCode.CRASH)
         // Item 14 section 6: no usable display/GL path is exit 5, said
         // plainly on stderr and the console, never a black screen.
         val msg = t.message ?: ""
@@ -120,26 +122,16 @@ fun main(args: Array<String>) {
             ExitCode.CRASH
         }
     }
-    if (exitCode == ExitCode.CRASH) endCrashed()
-    exitProcess(exitCode)
-}
-
-/**
- * Ends a crashed run at once: the window is closed and the settings are written. On the JVM's own way out it writes
- * the class archive first, about ten seconds on the RG ARC-D (2026-12-28) before the library could start again, and only
- * with the classes this short run had loaded.
- */
-private fun endCrashed() {
-    runCatching { LinuxShell.flush() }
-    System.out.flush()
-    System.err.flush()
-    try { Sdl.endProcess(ExitCode.CRASH) } catch (e: Throwable) { log("no shell library: $e") } // then the JVM's own way
+    ProcessEnd.end(exitCode)
 }
 
 private fun log(message: String) = println("joey64: $message")
 
 /** What nobody catches on the shell thread, the library's or a game's. */
 private val failure = ShellFailure()
+
+/** The end the system asks for while no game runs. */
+private val closing = CloseSignal()
 
 /** --version: version, fork commit and core commit, not-official notice. */
 private fun versionText(): String {
@@ -209,6 +201,7 @@ private fun runShell(mode: String, args: Array<String> = emptyArray(),
         log("next.json asked for ${next.mode}, supervisor started $mode; continuing as $mode")
     }
     LinuxShell.install(args)   // platform actuals (item 4); also installs the 7z reader
+    closing.install(::log)
     // Item 14 section 6: the capability probe at every start, logged as one
     // block; a fatal writable-roots result exits 5 before any frame.
     run {
@@ -586,6 +579,11 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
                 listOfNotNull(proofDue, inputScheduler.nextDueInMs()).minOrNull()
             },
         )
+        closing.leave = {
+            dispatcher.dispatch(kotlin.coroutines.EmptyCoroutineContext, Runnable {
+                if (!stop) { exitCode = RunContract.EXIT_LEAVE; stop = true }
+            })
+        }
         loop.run()
         FrameLog.on?.flush()
         if (failure.happened) return ExitCode.CRASH
@@ -622,5 +620,6 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
         runCatching { target?.close() }
         runCatching { Sdl.close() }
         LinuxShell.flush()
+        closing.leave = null
     }
 }
