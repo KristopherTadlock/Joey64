@@ -28,6 +28,7 @@ import com.joeysretro.joey64.linux.run.RunContract
 import com.joeysretro.joey64.linux.shell.EventKind
 import com.joeysretro.joey64.linux.shell.Sdl
 import com.joeysretro.joey64.linux.shell.ShellDisplay
+import com.joeysretro.joey64.linux.shell.ShellFailure
 import com.joeysretro.joey64.linux.shell.ShellScheduler
 import com.joeysretro.joey64.linux.system.LinuxSystem
 import com.joeysretro.joey64.linux.system.linuxDisplayState
@@ -60,6 +61,7 @@ class GameMode(
     /** Started by a frontend or a shell with a file: the end goes back to it, never to the library. */
     private val frontend: Boolean,
     private val args: Array<String>,
+    private val failure: ShellFailure,
     private val log: (String) -> Unit,
 ) {
     private val scheduler = ShellScheduler()
@@ -185,6 +187,8 @@ class GameMode(
     /** Plays the game; the process's exit code for the supervisor. */
     fun run(): Int {
         signals()
+        failure.wake = loop::wake
+        failure.leaveMs = ShellFailure.GAME_LEAVE_MS
         readerUp = try { reader.start() } catch (e: Throwable) { log("input: $e"); false }
         if (!readerUp) log("input: no controller can be read")
         // The game's setup asks for them: which one is built in, and what buttons it has.
@@ -217,10 +221,15 @@ class GameMode(
         }
         val events = ByteBuffer.allocateDirect(16 * 64).order(ByteOrder.nativeOrder())
         try {
-            loop.run(pump = { pumpSdl(events) }, work = { drainInput(); overlay?.turn() })
+            loop.run(pump = { pumpSdl(events) }, work = {
+                drainInput()
+                overlay?.turn()
+                failure.thrown?.let { throw it }
+            })
         } catch (t: Throwable) {
             // Whatever broke here, the game itself still runs: save it as a stop by the system would.
-            log("game: the session failed: ${t.stackTraceToString()}")
+            log("game: the session failed: $t")
+            failure.failed(t)
             failed = true
             try { session.hidden() } catch (e: Throwable) { log("game: $e") }
         }

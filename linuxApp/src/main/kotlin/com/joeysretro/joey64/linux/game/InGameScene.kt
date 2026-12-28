@@ -20,6 +20,7 @@ import com.joeysretro.joey64.launcher.ingame.PauseScreen
 import com.joeysretro.joey64.launcher.theme.ThemeChoice
 import com.joeysretro.joey64.linux.shell.SceneHost
 import com.joeysretro.joey64.linux.shell.ShellDisplay
+import com.joeysretro.joey64.linux.shell.ShellFailure
 import com.joeysretro.joey64.linux.shell.ShellMainDispatcher
 import com.joeysretro.joey64.platform.PadKeyEvent
 import com.joeysretro.joey64.platform.PointerAction
@@ -110,8 +111,7 @@ class InGameScene(
     private fun ensureScene(): Boolean {
         if (sceneHost != null) return producer != null
         val host = SceneHost(display, dispatcher, onFailure = { t ->
-            System.err.println("joey64: the in-game screen failed: $t")
-            t.printStackTrace()
+            ShellFailure.keep(Thread.currentThread(), t)
             failed = true
             wake()
         }) {

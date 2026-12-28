@@ -32,6 +32,7 @@ import com.joeysretro.joey64.linux.shell.Sdl
 import com.joeysretro.joey64.linux.shell.SdlEventSource
 import com.joeysretro.joey64.linux.host.LinuxSevenZ
 import com.joeysretro.joey64.linux.shell.ShellDisplay
+import com.joeysretro.joey64.linux.shell.ShellFailure
 import com.joeysretro.joey64.linux.shell.ShellEvent
 import com.joeysretro.joey64.linux.shell.ShellLoop
 import com.joeysretro.joey64.linux.shell.ShellMainDispatcherFactory
@@ -100,9 +101,12 @@ fun main(args: Array<String>) {
     }
     val mode = args.firstOrNull { it.startsWith("--mode=") }?.substringAfter('=')
         ?: RunContract.MODE_LAUNCHER
+    failure.install()
     val exitCode = try {
         runShell(mode, args, frontend)
     } catch (t: Throwable) {
+        // Once the window shows something, it was a crash whatever its message says, and it is told already.
+        if (failure.happened) exitProcess(ExitCode.CRASH)
         // Item 14 section 6: no usable display/GL path is exit 5, said
         // plainly on stderr and the console, never a black screen.
         val msg = t.message ?: ""
@@ -122,6 +126,9 @@ fun main(args: Array<String>) {
 }
 
 private fun log(message: String) = println("joey64: $message")
+
+/** What nobody catches on the shell thread, the library's or a game's. */
+private val failure = ShellFailure()
 
 /** --version: version, fork commit and core commit, not-official notice. */
 private fun versionText(): String {
@@ -169,7 +176,7 @@ private fun runGame(args: Array<String>, next: RunContract.Next?, frontend: Laun
     // A play that started from a frontend goes back to it, however often it started again meanwhile.
     val outside = frontend != null || next?.returnTo == RunContract.ReturnTo.FRONTEND
     log("game start: $name ${if (outside) "from a frontend" else "from the library"}${next?.let { ", ${it.kind.wire}" }.orEmpty()}")
-    val ask = AskStart.of(LinuxJoeyPlatform(), launch) ?: return GameMode(launch, outside, args, ::log).run()
+    val ask = AskStart.of(LinuxJoeyPlatform(), launch) ?: return GameMode(launch, outside, args, failure, ::log).run()
     log("Continue on Play: asking where to start")
     runScreen(RunContract.MODE_GAME, args, 0L, ask).let { if (it != RunContract.EXIT_LEAVE) return it }
     val answered = ask.answer
@@ -178,7 +185,7 @@ private fun runGame(args: Array<String>, next: RunContract.Next?, frontend: Laun
         LinuxShell.flush()
         return if (outside) RunContract.EXIT_LEAVE else RunContract.EXIT_START_LAUNCHER
     }
-    return GameMode(answered, outside, args, ::log).run()
+    return GameMode(answered, outside, args, failure, ::log).run()
 }
 
 private fun runShell(mode: String, args: Array<String> = emptyArray(),
@@ -224,12 +231,14 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
     if (ask == null) com.joeysretro.joey64.achievements.RaBridge.init(LinuxOnline.env(args))
     Sdl.open(flags, window?.getOrNull(0) ?: 0, window?.getOrNull(1) ?: 0)
     ShellMainDispatcherFactory.install { Sdl.wake() }
+    failure.wake = { Sdl.wake() }
     val dispatcher = ShellMainDispatcherFactory.dispatcher
 
     var exitCode = RunContract.EXIT_LEAVE
     var target: SkiaTarget? = null
     var host: SceneHost? = null
     var inputReader: EvdevReader? = null
+    var showing = false
     try {
         val (panelW, panelH) = Sdl.drawableSize().let { it[0] to it[1] }
         // Item 13 sections 4/9: system services, display decided at start.
@@ -309,16 +318,11 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
 
         val skia = SkiaTarget(display, raster).also { it.open() }
         target = skia
+        showing = true
         val shellThread = Thread.currentThread()
         var stop = false
         // A page that threw leaves a picture no key changes. The supervisor starts the library again.
-        val sceneHost = SceneHost(display, dispatcher, onFailure = { t ->
-            System.err.println("joey64: $mode mode's screen failed: $t")
-            t.printStackTrace()
-            exitCode = ExitCode.CRASH
-            stop = true
-            Sdl.wake()
-        }) {
+        val sceneHost = SceneHost(display, dispatcher, onFailure = failure::failed) {
             // A state change from another thread must wake the loop;
             // on the shell thread the loop is already awake.
             if (Thread.currentThread() !== shellThread) Sdl.wake()
@@ -563,7 +567,7 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
                 }
             },
             shouldStop = {
-                stop || (proofTimeoutMs > 0 &&
+                stop || failure.happened || (proofTimeoutMs > 0 &&
                     (System.nanoTime() - loopStartNs) / 1_000_000L >= proofTimeoutMs)
             },
             maxFrames = maxFrames,
@@ -577,6 +581,7 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
             },
         )
         loop.run()
+        if (failure.happened) return ExitCode.CRASH
 
         stats.sampleMilestone("end")
         val extra = mapOf(
@@ -602,6 +607,10 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
             }
         }
         return exitCode
+    } catch (t: Throwable) {
+        // Told before the window closes, so a close that hangs is ended too.
+        if (showing) failure.failed(t)
+        throw t
     } finally {
         runCatching { inputReader?.stop() }
         runCatching { host?.close() }

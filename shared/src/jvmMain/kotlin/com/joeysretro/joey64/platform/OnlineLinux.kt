@@ -1,6 +1,7 @@
 package com.joeysretro.joey64.platform
 
 import com.joeysretro.joey64.launcher.ports.NetworkState
+import com.joeysretro.joey64.reports.CrashEvidence
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -211,9 +212,17 @@ class LinuxExitHistory(private val filesDir: File) : ExitHistory {
         now: Long,
         clean: (String) -> String,
     ): List<ExitRecord> = read(File(filesDir, "logs")).map { x ->
-        if (x.kind != null && !once && seenFresh(x.pid, x.at, x.kind) && x.at <= now)
-            x.copy(summary = clean(x.summary))
-        else x.copy(summary = "")
+        // An uncaught exception ends the program with a code of its own, and ReportSender.keepJavaCrash kept the stack:
+        // that is this record's, not a second crash. The kind stays what the record alone says, so that the crash is
+        // still known as reported once its stack is gone.
+        val stack = if (x.category != "crash") null else stacks.singleOrNull { (_, o) -> CrashEvidence.near(o, x.pid, x.at) }
+        stack?.let { used += it.first }
+        val summary = when {
+            x.kind == null || once || !seenFresh(x.pid, x.at, x.kind) || x.at > now -> ""
+            stack != null -> clean("crash (Java)\n" + CrashEvidence.javaStack(stack.second.optString("stack")))
+            else -> clean(x.summary)
+        }
+        x.copy(summary = summary, stack = stack?.first)
     }
 
     companion object {

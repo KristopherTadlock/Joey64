@@ -244,6 +244,29 @@ class OnlineTest {
         assertEquals("closed", exits[4].ended)
     }
 
+    /** An uncaught exception is one crash: the record the supervisor wrote, with the stack the program kept. */
+    @Test fun uncaughtExceptionLinux() {
+        val files = tmp.newFolder()
+        val stackFile = File(files, "kept.json")
+        File(files, "logs").mkdirs()
+        File(files, "logs/exits.json").writeText(
+            """[{"pid":70,"process":"joey64","logName":"a","at":100000,"exitCode":70},
+                {"pid":70,"process":"joey64","logName":"b","at":900000,"exitCode":70}]""")
+        val kept = JSONObject().put("pid", 70).put("at", 99000L).put("logName", "a")
+            .put("stack", "java.lang.IllegalStateException: Zelda\nat com.joeysretro.joey64.Page.show(Page.kt:3)")
+        fun read(stacks: List<Pair<File, JSONObject>>, used: MutableSet<File>) = LinuxExitHistory(files)
+            .exits(false, { _, _, _ -> true }, stacks, emptyList(), used, 1_000_000L) { it }
+        val used = mutableSetOf<File>()
+        val exits = read(listOf(stackFile to kept), used)
+        assertEquals(setOf(stackFile), used)
+        assertEquals(stackFile, exits[0].stack)
+        assertTrue(exits[0].summary, exits[0].summary.contains("Page.show(Page.kt:3)"))
+        assertFalse(exits[0].summary.contains("Zelda"))
+        assertNull(exits[1].stack)
+        assertEquals("the same crash to the reports with and without its stack",
+            exits.map { it.kind }, read(emptyList(), mutableSetOf()).map { it.kind })
+    }
+
     // ---- Updater assets (section 8) ----
 
     private fun releaseJson(asset: String, version: String = "0.3.0"): String =
