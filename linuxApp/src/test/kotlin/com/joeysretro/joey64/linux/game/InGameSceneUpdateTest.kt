@@ -225,6 +225,34 @@ class InGameSceneUpdateTest {
     }
 }
 
+class InGameSceneFailureTest {
+    /** A menu's first picture throws out of the render itself: it must cost the menu, not the game under it. */
+    @Test fun `a menu that can't be drawn goes back to the game`() {
+        val h = InGameSceneUpdateTest.Harness()
+        var resumed = 0
+        val actions = object : PauseActions by FakeActions() {
+            override fun resume() { resumed++; h.model.screen = null }
+        }
+        val scene = InGameScene(
+            display = h.display, dispatcher = h.dispatcher, platform = null, model = h.model, actions = actions,
+            hasTouchscreen = { false }, clockMs = { h.nowMs },
+            producerFactory = { _ ->
+                UiLayerProducer(h.display.logicalWidth, h.display.logicalHeight, { _, _ -> error("a broken menu") }, h.bridge)
+                    .takeIf { it.open() }
+            },
+        )
+        h.model.screen = PauseScreen.Menu()
+        assertFalse(scene.tick(0))
+        assertEquals(0, resumed)
+        scene.tick(16_000_000)
+        assertEquals(1, resumed)
+        assertFalse(scene.created)
+        scene.tick(32_000_000)
+        assertEquals(1, resumed, "once")
+        scene.close()
+    }
+}
+
 class NoGpuTrialOnLinuxTest {
     @Test fun `gpu trial cards never show on linux`() {
         val ticker = object : Ticker {

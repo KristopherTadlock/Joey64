@@ -110,14 +110,11 @@ class InGameScene(
 
     private fun ensureScene(): Boolean {
         if (sceneHost != null) return producer != null
-        val host = SceneHost(display, dispatcher, onFailure = { t ->
-            ShellFailure.keep(Thread.currentThread(), t)
-            failed = true
-            wake()
-        }) {
+        val host = SceneHost(display, dispatcher, onFailure = ::sceneFailed) {
             pacer.invalidate()
             wake()
         }
+        sceneHost = host // before its first composition: one that throws leaves a scene to close
         val popupHost = PopupHost()
         val life = com.joeysretro.joey64.launcher.host.ShellLifecycleOwner().also { it.create(); lifecycle = it }
         val models = com.joeysretro.joey64.launcher.host.ScreenViewModelStoreOwner().also { viewModels = it }
@@ -147,7 +144,6 @@ class InGameScene(
                 lifecycleOwner = life, viewModelStoreOwner = models) { layers() } else layers()
         }
         life.presented()
-        sceneHost = host
         producer = producerFactory { canvas, ns -> host.render(canvas, ns) }
         pacer.invalidate()
         return producer != null
@@ -174,6 +170,11 @@ class InGameScene(
         if (skipPopups && model.screen == null) return false
         wasScreen = model.screen != null
         nothingSinceMs = null
+        // A page's first composition and its layout throw here, not to the scene's handler.
+        return try { draw(nanoTime) } catch (t: Throwable) { sceneFailed(t); false }
+    }
+
+    private fun draw(nanoTime: Long): Boolean {
         if (!ensureScene()) return false
         val host = sceneHost ?: return false
         val prod = producer ?: return false
@@ -181,6 +182,12 @@ class InGameScene(
         if (host.frameWanted()) pacer.invalidate()
         if (!pacer.shouldRender(visible = true, paused = model.screen != null)) return false
         return prod.produce(nanoTime)
+    }
+
+    private fun sceneFailed(t: Throwable) {
+        ShellFailure.keep(Thread.currentThread(), t)
+        failed = true
+        wake()
     }
 
     /**
