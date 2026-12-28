@@ -67,6 +67,30 @@ class SceneHostTest {
         }
     }
 
+    @Test fun `a page that throws is told, not left as a picture`() {
+        val dispatcher = ShellMainDispatcher(Thread.currentThread()) {}
+        val failures = mutableListOf<Throwable>()
+        val host = SceneHost(ShellDisplay.of(640, 480, panelRotation = 0), dispatcher, onFailure = { failures += it }) {}
+        val surface = Surface.makeRaster(ImageInfo(640, 480, ColorType.RGBA_8888, ColorAlphaType.PREMUL))
+        val broken = mutableStateOf(false)
+        fun turns(n: Int) = repeat(n) {
+            dispatcher.drain()
+            host.frameWanted()
+            host.render(surface.canvas.asComposeCanvas(), System.nanoTime())
+        }
+        try {
+            host.setContent { if (broken.value) error("a broken page") else Box(Modifier.size(10.dp)) }
+            turns(3)
+            assertEquals(emptyList<Throwable>(), failures)
+            broken.value = true
+            turns(3)
+            assertEquals(listOf<String?>("a broken page"), failures.map { it.message })
+        } finally {
+            runCatching { host.close() }
+            surface.close()
+        }
+    }
+
     /** What InGameSceneUpdateTest's harness and frameWanted's comment rely on. */
     @Test fun `Compose delivers state writes from AWT's event thread`() {
         val h = Harness()

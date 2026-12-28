@@ -310,7 +310,15 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
         val skia = SkiaTarget(display, raster).also { it.open() }
         target = skia
         val shellThread = Thread.currentThread()
-        val sceneHost = SceneHost(display, dispatcher) {
+        var stop = false
+        // A page that threw leaves a picture no key changes. The supervisor starts the library again.
+        val sceneHost = SceneHost(display, dispatcher, onFailure = { t ->
+            System.err.println("joey64: $mode mode's screen failed: $t")
+            t.printStackTrace()
+            exitCode = ExitCode.CRASH
+            stop = true
+            Sdl.wake()
+        }) {
             // A state change from another thread must wake the loop;
             // on the shell thread the loop is already awake.
             if (Thread.currentThread() !== shellThread) Sdl.wake()
@@ -319,7 +327,6 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
 
         val fonts = ProofFonts.load()
         val state = ProofState()
-        var stop = false
 
         val screenTextEntry = com.joeysretro.joey64.launcher.keyboard.SharedTextEntry()
         val screenLifecycle = com.joeysretro.joey64.launcher.host.ShellLifecycleOwner()
