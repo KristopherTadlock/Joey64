@@ -120,7 +120,20 @@ fun main(args: Array<String>) {
             ExitCode.CRASH
         }
     }
+    if (exitCode == ExitCode.CRASH) endCrashed()
     exitProcess(exitCode)
+}
+
+/**
+ * Ends a crashed run at once: the window is closed and the settings are written. On the JVM's own way out it writes
+ * the class archive first, about ten seconds on the RG ARC-D (2026-12-28) before the library could start again, and only
+ * with the classes this short run had loaded.
+ */
+private fun endCrashed() {
+    runCatching { LinuxShell.flush() }
+    System.out.flush()
+    System.err.flush()
+    try { Sdl.endProcess(ExitCode.CRASH) } catch (e: Throwable) { log("no shell library: $e") } // then the JVM's own way
 }
 
 private fun log(message: String) = println("joey64: $message")

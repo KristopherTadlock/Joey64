@@ -973,7 +973,8 @@ int main(int argc, char **argv) {
          * and adds nothing to it later. A run that crashed may have loaded
          * few of the classes (RG ARC-D, 2026-12-28: it ended before its first
          * frame), and every later start would do with those. The next run
-         * writes one of its own. */
+         * writes one of its own. A crash the program sees itself ends without
+         * writing one (Main.kt, endCrashed); this is for the other ends. */
         struct stat archive_after;
         if (stat(archive, &archive_after) == 0 &&
             (!had_archive || archive_after.st_ino != archive_before.st_ino ||
