@@ -54,6 +54,7 @@ Useful environment:
 | `JOEY64_PROOF_SCRIPT=<file>` | scripted pad presses (`wait`/`press`/`hold`/`quit`) |
 | `JOEY64_PROOF_FRAMES=<n>` | exit after n presented frames |
 | `JOEY64_PROOF_SCROLL=1` | scripted Down scroll (smoke/measurement) |
+| `JOEY64_FRAMELOG=1` / `=<ms>` | menus: a log line a second (picture times, how long keys waited, collections) and one for each picture over 33 ms / `<ms>` |
 | `JOEY64_REPORT=<file>` | append the measurement report lines |
 | `JOEY64_TIER=constrained\|standard\|roomy` | force the JVM tier |
 | `JOEY64_FORCE_STUBS=1` / `=gl` | force stub libraries (all, or just GL) |

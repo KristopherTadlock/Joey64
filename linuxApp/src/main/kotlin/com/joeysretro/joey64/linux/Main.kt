@@ -25,6 +25,7 @@ import com.joeysretro.joey64.linux.probe.CapabilityProbe
 import com.joeysretro.joey64.linux.probe.NativeFacts
 import com.joeysretro.joey64.linux.probe.ScalingTier
 import com.joeysretro.joey64.linux.shell.EventKind
+import com.joeysretro.joey64.linux.shell.FrameLog
 import com.joeysretro.joey64.linux.shell.FrameRenderer
 import com.joeysretro.joey64.linux.shell.FrameStats
 import com.joeysretro.joey64.linux.shell.KeyMapping
@@ -412,6 +413,7 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
             deviceName = { id -> evdevDevices?.deviceById(id)?.name ?: connectedPads.byId(id)?.name ?: "unknown device" },
             triggerKeys = TriggerKeys.ui,
             sink = { e ->
+                if (e.down && e.repeatCount == 0) FrameLog.on?.key(e.time)   // a hat or a stick made it
                 val consumed = sceneHost.sendPadKey(e.code, e.down)
                 if (!consumed) screenRouter.unconsumedBack(e)
                 consumed
@@ -431,7 +433,7 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
                 override fun removed(info: com.joeysretro.joey64.controls.PadInfo) {
                     uiInput.deviceGone(info.id)
                 }
-                override fun key(e: PadKeyEvent) { uiInput.key(e) }
+                override fun key(e: PadKeyEvent) { if (e.down) FrameLog.on?.key(e.time); uiInput.key(e) }
                 override fun motion(e: com.joeysretro.joey64.platform.PadMotionEvent) { uiInput.motion(e) }
                 override fun pointer(e: PointerEvent) {
                     when (lidTouch.verdict(e)) {
@@ -511,10 +513,11 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
         var frameCheck = false
         val checking = maxFrames > 0 || System.getenv("JOEY64_REPORT") != null || System.getenv("JOEY64_PROOF_PNG") != null
         val renderer = object : FrameRenderer {
-            override fun frameWanted(): Boolean = sceneHost.frameWanted()
+            override fun frameWanted(): Boolean = sceneHost.frameWanted().also { if (!it) FrameLog.on?.idle() }
             override fun renderFrame() {
                 val startNs = System.nanoTime()
                 sceneHost.render(skia.canvas(), startNs)
+                val sceneNs = System.nanoTime() - startNs
                 // Check before present: after swap the back buffer is
                 // undefined, so a post-swap snapshot can read black (it
                 // does on KMS). The last of the first ten counts: a small
@@ -528,6 +531,7 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
                 val swapUs = skia.present()
                 val endNs = System.nanoTime()
                 stats.recordFrame((endNs - startNs) / 1e6, swapUs / 1000.0, endNs)
+                FrameLog.on?.frame(startNs, sceneNs, swapUs * 1000, endNs)
                 if (stats.framesPresented == 1) {
                     log("first frame presented")
                     stats.sampleMilestone("first-frame")
@@ -576,6 +580,7 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
             },
         )
         loop.run()
+        FrameLog.on?.flush()
 
         stats.sampleMilestone("end")
         val extra = mapOf(

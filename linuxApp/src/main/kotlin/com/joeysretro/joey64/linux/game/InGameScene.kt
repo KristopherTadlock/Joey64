@@ -18,6 +18,7 @@ import com.joeysretro.joey64.launcher.ingame.MenuRow
 import com.joeysretro.joey64.launcher.ingame.PauseActions
 import com.joeysretro.joey64.launcher.ingame.PauseScreen
 import com.joeysretro.joey64.launcher.theme.ThemeChoice
+import com.joeysretro.joey64.linux.shell.FrameLog
 import com.joeysretro.joey64.linux.shell.SceneHost
 import com.joeysretro.joey64.linux.shell.ShellDisplay
 import com.joeysretro.joey64.linux.shell.ShellMainDispatcher
@@ -107,8 +108,16 @@ class InGameScene(
         toScene = { /* whole PointerEvents are forwarded in pointer(), once */ },
     )
 
+    /** The last picture's time in the scene itself, for [FrameLog]. */
+    private var sceneNs = 0L
+
     private fun ensureScene(): Boolean {
         if (sceneHost != null) return producer != null
+        val from = System.nanoTime()
+        return makeScene().also { FrameLog.on?.took("making the in-game scene", System.nanoTime() - from) }
+    }
+
+    private fun makeScene(): Boolean {
         val host = SceneHost(display, dispatcher, onFailure = { t ->
             System.err.println("joey64: the in-game screen failed: $t")
             t.printStackTrace()
@@ -148,7 +157,11 @@ class InGameScene(
         }
         life.presented()
         sceneHost = host
-        producer = producerFactory { canvas, ns -> host.render(canvas, ns) }
+        producer = producerFactory { canvas, ns ->
+            val from = System.nanoTime()
+            host.render(canvas, ns)
+            sceneNs = System.nanoTime() - from
+        }
         pacer.invalidate()
         return producer != null
     }
@@ -163,7 +176,7 @@ class InGameScene(
         if (failed) stepBack()
         if (!model.anythingShown.value) {
             skipPopups = false
-            if (visibleSent != false) { producer?.setVisible(false); visibleSent = false }
+            if (visibleSent != false) { producer?.setVisible(false); visibleSent = false; FrameLog.on?.flush() }
             // Closing the pause menu with nothing else up disposes the scene (section 7);
             // other layers free it after FREE_AFTER_MS with nothing shown.
             if (wasScreen) { wasScreen = false; disposeScene(); return false }
@@ -180,7 +193,8 @@ class InGameScene(
         if (visibleSent != true) { prod.setVisible(true); visibleSent = true }
         if (host.frameWanted()) pacer.invalidate()
         if (!pacer.shouldRender(visible = true, paused = model.screen != null)) return false
-        return prod.produce(nanoTime)
+        val from = System.nanoTime()
+        return prod.produce(nanoTime).also { if (it) FrameLog.on?.frame(from, sceneNs, 0L, System.nanoTime()) }
     }
 
     /**
