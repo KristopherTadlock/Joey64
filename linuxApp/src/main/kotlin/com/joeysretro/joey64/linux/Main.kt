@@ -537,7 +537,7 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
                     log("first frame presented")
                     stats.sampleMilestone("first-frame")
                 }
-                stats.samplePeriodic(endNs)
+                if (checking) stats.samplePeriodic(endNs)
                 if (state.gridFocused) {
                     stats.markInteractive(endNs)
                 }
