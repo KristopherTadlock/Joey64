@@ -265,6 +265,15 @@ class OnlineTest {
         assertNull(exits[1].stack)
         assertEquals("the same crash to the reports with and without its stack",
             exits.map { it.kind }, read(emptyList(), mutableSetOf()).map { it.kind })
+
+        // A menu page that failed ended nothing; the core's crash moments later is another one.
+        File(files, "logs/exits.json").writeText(
+            """[{"pid":70,"process":"joey64","logName":"a","at":100000,"signal":6}]""")
+        val none = mutableSetOf<File>()
+        val native = read(listOf(stackFile to kept), none).single()
+        assertTrue(none.isEmpty())
+        assertNull(native.stack)
+        assertEquals("native crash, signal 6", native.summary)
     }
 
     // ---- Updater assets (section 8) ----

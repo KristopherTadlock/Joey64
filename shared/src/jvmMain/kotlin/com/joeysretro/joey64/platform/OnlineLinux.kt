@@ -214,8 +214,9 @@ class LinuxExitHistory(private val filesDir: File) : ExitHistory {
     ): List<ExitRecord> = read(File(filesDir, "logs")).map { x ->
         // An uncaught exception ends the program with a code of its own, and ReportSender.keepJavaCrash kept the stack:
         // that is this record's, not a second crash. The kind stays what the record alone says, so that the crash is
-        // still known as reported once its stack is gone.
-        val stack = if (x.category != "crash") null else stacks.singleOrNull { (_, o) -> CrashEvidence.near(o, x.pid, x.at) }
+        // still known as reported once its stack is gone. Only that code's: a page of the in-game menu that fails is kept
+        // too and ends nothing, and a signal soon after it is a crash of its own.
+        val stack = if (x.status != UNCAUGHT) null else stacks.singleOrNull { (_, o) -> CrashEvidence.near(o, x.pid, x.at) }
         stack?.let { used += it.first }
         val summary = when {
             x.kind == null || once || !seenFresh(x.pid, x.at, x.kind) || x.at > now -> ""
@@ -228,6 +229,9 @@ class LinuxExitHistory(private val filesDir: File) : ExitHistory {
     companion object {
         /** Planned supervisor exit codes: leave, already running, start game, back to library, restart game. */
         val PLANNED = setOf(0, 4, 10, 11, 12)
+
+        /** The program's own code for an uncaught exception (ExitCode.CRASH). No signal has this number. */
+        const val UNCAUGHT = 70
 
         /** When the program first ended at or after [time]; null: no record says. */
         fun endAfter(logsDir: File, time: Long): Long? = read(logsDir).firstOrNull { it.at >= time }?.at
