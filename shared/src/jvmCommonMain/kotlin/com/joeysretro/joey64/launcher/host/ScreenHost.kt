@@ -71,11 +71,15 @@ class ScreenKeyRouter(
     private val backDispatcher: () -> BackDispatcher?,
     private val popupWindows: () -> Int = { PressedFocus.popupWindows },
 ) {
+    /** By device, when the Back it holds was pressed with a screen up. B counts: the normaliser makes it a Back. */
+    private val backPressed = HashMap<Int, Long>()
+
     /**
      * The UiInput capture hook: returns true when the key must not reach
      * the normaliser. [scene] sends a raw event into the Compose scene.
      */
     fun hook(event: PadKeyEvent, scene: (PadKeyEvent) -> Boolean): Boolean {
+        if (event.down && event.repeatCount == 0 && event.code in BACKS) backPressed[event.device] = event.downTime
         val kb = keyboard()
         if (kb != null && kb.keyboardUp.value && event.code != PadKey.BUTTON_B) {
             if (kb.handleKey(event)) return true
@@ -91,9 +95,14 @@ class ScreenKeyRouter(
         return false
     }
 
-    /** After the normaliser/scene: an unconsumed Back key-up goes to the dispatcher (section 3.3). */
+    /**
+     * After the normaliser/scene: an unconsumed Back key-up goes to the dispatcher (section 3.3). Only one whose press
+     * came here too, as on Android: the Back that opened the in-game menu was pressed over the game, and its release
+     * closed the menu again at once (RG ARC-D 2026-12-28).
+     */
     fun unconsumedBack(event: PadKeyEvent): Boolean {
         if (event.down || (event.code != PadKey.BACK && event.code != PadKey.ESCAPE)) return false
+        if (backPressed.remove(event.device) != event.downTime || event.canceled) return false
         backDispatcher()?.dispatch()
         return true
     }
@@ -106,6 +115,10 @@ class ScreenKeyRouter(
             JLog.i("Joey64Focus", "A root focus request found its element detached: ${e.message}")
             false
         } else throw e
+    }
+
+    private companion object {
+        val BACKS = setOf(PadKey.BACK, PadKey.ESCAPE, PadKey.BUTTON_B)
     }
 }
 
