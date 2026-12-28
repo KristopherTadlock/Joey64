@@ -8,6 +8,7 @@ import com.joeysretro.joey64.launcher.controls.UiInput
 import com.joeysretro.joey64.linux.input.EvdevDevices
 import com.joeysretro.joey64.linux.input.EvdevReader
 import com.joeysretro.joey64.linux.input.InputAction
+import com.joeysretro.joey64.linux.input.InputTurn
 import com.joeysretro.joey64.linux.proof.ProofScript
 import com.joeysretro.joey64.linux.game.AskStart
 import com.joeysretro.joey64.linux.game.GameMode
@@ -20,6 +21,7 @@ import com.joeysretro.joey64.linux.probe.CapabilityProbe
 import com.joeysretro.joey64.linux.probe.NativeFacts
 import com.joeysretro.joey64.linux.probe.ScalingTier
 import com.joeysretro.joey64.linux.shell.EventKind
+import com.joeysretro.joey64.linux.shell.FrameLog
 import com.joeysretro.joey64.linux.shell.FrameRenderer
 import com.joeysretro.joey64.linux.shell.FrameStats
 import com.joeysretro.joey64.linux.shell.KeyMapping
@@ -102,7 +104,7 @@ fun main(args: Array<String>) {
         runShell(mode, args, frontend)
     } catch (t: Throwable) {
         // Once the window shows something, it was a crash whatever its message says, and it is told already.
-        if (failure.happened) exitProcess(ExitCode.CRASH)
+        if (failure.happened) { endCrashed(); exitProcess(ExitCode.CRASH) }
         // Item 14 section 6: no usable display/GL path is exit 5, said
         // plainly on stderr and the console, never a black screen.
         val msg = t.message ?: ""
@@ -118,7 +120,20 @@ fun main(args: Array<String>) {
             ExitCode.CRASH
         }
     }
+    if (exitCode == ExitCode.CRASH) endCrashed()
     exitProcess(exitCode)
+}
+
+/**
+ * Ends a crashed run at once: the window is closed and the settings are written. On the JVM's own way out it writes
+ * the class archive first, about ten seconds on the RG ARC-D (2026-12-28) before the library could start again, and only
+ * with the classes this short run had loaded.
+ */
+private fun endCrashed() {
+    runCatching { LinuxShell.flush() }
+    System.out.flush()
+    System.err.flush()
+    try { Sdl.endProcess(ExitCode.CRASH) } catch (e: Throwable) { log("no shell library: $e") } // then the JVM's own way
 }
 
 private fun log(message: String) = println("joey64: $message")
@@ -212,6 +227,8 @@ private fun runShell(mode: String, args: Array<String> = emptyArray(),
     }
     // Item 13 section 7: the language before any scene is built.
     LinuxSystemServicesHolder.language().applyAtStart()
+    // Every page's words, while the window and the graphics driver open.
+    Thread({ com.joeysretro.joey64.launcher.text.JvmTexts.preload() }, "j64-texts").apply { isDaemon = true; start() }
     if (mode == RunContract.MODE_GAME) return runGame(args, next, frontend)
     return runScreen(mode, args, t0)
 }
@@ -318,7 +335,10 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
         val shellThread = Thread.currentThread()
         var stop = false
         // A page that threw leaves a picture no key changes. The supervisor starts the library again.
-        val sceneHost = SceneHost(display, dispatcher, onFailure = failure::failed) {
+        val sceneHost = SceneHost(display, dispatcher, onFailure = { t ->
+            // Leaving already, for a game say: that goes on, and the page would have gone with it.
+            if (stop) ShellFailure.keep(Thread.currentThread(), t) else failure.failed(t)
+        }) {
             // A state change from another thread must wake the loop;
             // on the shell thread the loop is already awake.
             if (Thread.currentThread() !== shellThread) Sdl.wake()
@@ -403,6 +423,7 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
             deviceName = { id -> evdevDevices?.deviceById(id)?.name ?: connectedPads.byId(id)?.name ?: "unknown device" },
             triggerKeys = TriggerKeys.ui,
             sink = { e ->
+                if (e.down && e.repeatCount == 0) FrameLog.on?.key(e.time)   // a hat or a stick made it
                 val consumed = sceneHost.sendPadKey(e.code, e.down)
                 if (!consumed) screenRouter.unconsumedBack(e)
                 consumed
@@ -422,7 +443,7 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
                 override fun removed(info: com.joeysretro.joey64.controls.PadInfo) {
                     uiInput.deviceGone(info.id)
                 }
-                override fun key(e: PadKeyEvent) { uiInput.key(e) }
+                override fun key(e: PadKeyEvent) { if (e.down) FrameLog.on?.key(e.time); uiInput.key(e) }
                 override fun motion(e: com.joeysretro.joey64.platform.PadMotionEvent) { uiInput.motion(e) }
                 override fun pointer(e: PointerEvent) {
                     when (lidTouch.verdict(e)) {
@@ -454,19 +475,15 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
         inputReader = reader
         runCatching { reader.start() }
             .onFailure { log("evdev reader unavailable: ${it.message}; proof input only") }
-        fun drainInput() {
-            inputScheduler.runDue()
-            while (true) {
-                val action = reader.queue.poll() ?: break
-                when (action) {
-                    is InputAction.Added -> devices.nodeAdded(action.caps)
-                    is InputAction.Removed -> devices.nodeRemoved(action.path)
-                    is InputAction.Batch -> devices.rawEvents(action.path, action.events)
-                    InputAction.Listed -> devices.listed()
-                }
+        val inputTurn = InputTurn(reader.queue, inputScheduler) { action ->
+            when (action) {
+                is InputAction.Added -> devices.nodeAdded(action.caps)
+                is InputAction.Removed -> devices.nodeRemoved(action.path)
+                is InputAction.Batch -> devices.rawEvents(action.path, action.events)
+                InputAction.Listed -> devices.listed()
             }
-            inputScheduler.runDue()
         }
+        fun drainInput() = inputTurn.run()
 
         val proofDownTimes = HashMap<Int, Long>()
         fun injectPadKey(padKey: Int, down: Boolean) {
@@ -506,10 +523,11 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
         var frameCheck = false
         val checking = maxFrames > 0 || System.getenv("JOEY64_REPORT") != null || System.getenv("JOEY64_PROOF_PNG") != null
         val renderer = object : FrameRenderer {
-            override fun frameWanted(): Boolean = sceneHost.frameWanted()
+            override fun frameWanted(): Boolean = sceneHost.frameWanted().also { if (!it) FrameLog.on?.idle() }
             override fun renderFrame() {
                 val startNs = System.nanoTime()
                 sceneHost.render(skia.canvas(), startNs)
+                val sceneNs = System.nanoTime() - startNs
                 // Check before present: after swap the back buffer is
                 // undefined, so a post-swap snapshot can read black (it
                 // does on KMS). The last of the first ten counts: a small
@@ -523,6 +541,7 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
                 val swapUs = skia.present()
                 val endNs = System.nanoTime()
                 stats.recordFrame((endNs - startNs) / 1e6, swapUs / 1000.0, endNs)
+                FrameLog.on?.frame(startNs, sceneNs, swapUs * 1000, endNs)
                 if (stats.framesPresented == 1) {
                     log("first frame presented")
                     stats.sampleMilestone("first-frame")
@@ -568,6 +587,7 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
             },
         )
         loop.run()
+        FrameLog.on?.flush()
         if (failure.happened) return ExitCode.CRASH
 
         stats.sampleMilestone("end")

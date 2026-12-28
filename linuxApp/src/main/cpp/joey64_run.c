@@ -851,6 +851,11 @@ int main(int argc, char **argv) {
         if (*dev_child) child_argv[n++] = dev_child;
         child_argv[n] = NULL;
 
+        char archive[PATH_MAX];
+        snprintf(archive, sizeof archive, "%s/joey64-%s-%s.jsa", cache, version, mode);
+        struct stat archive_before;
+        int had_archive = stat(archive, &archive_before) == 0;
+
         fprintf(stderr, "joey64: starting %s mode (tier %s, %s)\n", mode, tier, tier_source);
         /* The child's stderr is teed through a pipe: forwarded to ours
          * unchanged, last 50 lines kept for last-crash.txt. */
@@ -964,6 +969,17 @@ int main(int argc, char **argv) {
             fprintf(stderr, "joey64: %s mode killed by signal %d\n", mode, signalled);
         else
             fprintf(stderr, "joey64: %s mode exited %d (crash)\n", mode, code);
+        /* The JVM writes the class archive once, at the end of the first run,
+         * and adds nothing to it later. A run that crashed may have loaded
+         * few of the classes (RG ARC-D, 2026-12-28: it ended before its first
+         * frame), and every later start would do with those. The next run
+         * writes one of its own. A crash the program sees itself ends without
+         * writing one (Main.kt, endCrashed); this is for the other ends. */
+        struct stat archive_after;
+        if (stat(archive, &archive_after) == 0 &&
+            (!had_archive || archive_after.st_ino != archive_before.st_ino ||
+             archive_after.st_mtime != archive_before.st_mtime))
+            unlink(archive);
         if (strcmp(mode, "game") == 0) {
             write_crash_result(run);
             if (return_to_frontend) return signalled ? 128 + signalled : 70;

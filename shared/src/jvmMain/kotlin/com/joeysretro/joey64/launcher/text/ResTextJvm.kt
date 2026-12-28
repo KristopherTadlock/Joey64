@@ -22,9 +22,9 @@ import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
-import org.jetbrains.compose.resources.stringResource
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 /** Float-precision specs (%1$.1f) formatted as Android would; see ResJvm tables. */
 private fun formatFloats(specs: List<Pair<Int, Int>>?, args: Array<out Any>): Array<out Any> {
@@ -37,16 +37,21 @@ private fun formatFloats(specs: List<Pair<Int, Int>>?, args: Array<out Any>): Ar
     return out
 }
 
-// No arguments: the text as it is written, "%1$s" and all, as Android gives it (Settings › Emulation reads "%1$s  ›" so
-// and fills it in itself). Compose's lookups with an empty argument list look for argument 1 and throw, which ended the
-// recomposer and left a picture that no key changed (RG ARC-D, 2026-12-28).
-@Composable
-actual fun resString(id: StrId, vararg args: Any): String {
+/**
+ * No arguments: the text as it is written, "%1$s" and all, as Android gives it (Settings › Emulation reads "%1$s  ›" so
+ * and fills it in itself). Compose's lookups with an empty argument list look for argument 1 and throw, which ended the
+ * recomposer and left a picture that no key changed (RG ARC-D, 2026-12-28).
+ */
+private fun textOf(id: StrId, args: Array<out Any>): String {
     checkResArgs(id, args)
-    val text = ResJvm.string(id)
-    return if (args.isEmpty()) stringResource(text)
-        else stringResource(text, *formatFloats(ResJvm.stringFloatFormats[id.value], args))
+    val text = JvmTexts.table().raw(id.value)
+        // Not in our files: Compose's own, which every string is in.
+        ?: runBlocking { getString(textEnvironment(), ResJvm.string(id)) }
+    return if (args.isEmpty()) text else fillArgs(text, formatFloats(ResJvm.stringFloatFormats[id.value], args))
 }
+
+@Composable
+actual fun resString(id: StrId, vararg args: Any): String = textOf(id, args)
 
 @Composable
 actual fun resPlural(id: PluralId, count: Int, vararg args: Any): String {
@@ -55,12 +60,17 @@ actual fun resPlural(id: PluralId, count: Int, vararg args: Any): String {
         else pluralStringResource(text, count, *formatFloats(ResJvm.pluralFloatFormats[id.value], args))
 }
 
-/** Name of a typed id, from the generated Drawables/FontRes tables. */
-internal fun resName(table: Any, id: Int): String? =
-    table.javaClass.declaredFields.firstOrNull { f ->
-        f.apply { isAccessible = true }
-        runCatching { f.getInt(table) == id }.getOrDefault(false)
-    }?.name
+private val resNames = ConcurrentHashMap<Class<*>, Map<Int, String>>()
+
+/** Name of a typed id, from the generated Drawables/FontRes tables (each read by reflection once). */
+internal fun resName(table: Any, id: Int): String? = resNames.getOrPut(table.javaClass) {
+    val out = HashMap<Int, String>()
+    for (f in table.javaClass.declaredFields) {
+        f.isAccessible = true
+        runCatching { f.getInt(table) }.getOrNull()?.let { value -> out.putIfAbsent(value, f.name) }
+    }
+    out
+}[id]
 
 /** Generated Compose drawable resource by its known generated path (item 4). */
 @OptIn(org.jetbrains.compose.resources.InternalResourceApi::class)
@@ -69,10 +79,13 @@ internal fun drawableResource(name: String): DrawableResource = DrawableResource
     setOf(org.jetbrains.compose.resources.ResourceItem(
         setOf(), "composeResources/com.joeysretro.joey64.shared.generated.resources/drawable/$name.xml", -1, -1)))
 
+private val drawables = ConcurrentHashMap<Int, DrawableResource>()
+
 @Composable
 actual fun resPainter(id: DrawableId): Painter {
-    val name = resName(Drawables, id.value)
-    return if (name != null) painterResource(drawableResource(name)) else EmptyPainter
+    val icon = drawables[id.value]
+        ?: resName(Drawables, id.value)?.let { name -> drawables.getOrPut(id.value) { drawableResource(name) } }
+    return if (icon != null) painterResource(icon) else EmptyPainter
 }
 
 private object EmptyPainter : Painter() {
@@ -127,7 +140,7 @@ actual fun resFontFamily(vararg specs: FontSpec): androidx.compose.ui.text.font.
  * bytecode; JvmWordsTest covers the call.
  */
 @OptIn(ExperimentalResourceApi::class, InternalResourceApi::class)
-private fun textEnvironment(): ResourceEnvironment {
+internal fun textEnvironment(): ResourceEnvironment {
     val locale = Locale.getDefault()
     @Suppress("INVISIBLE_MEMBER", "INVISIBLE_REFERENCE")
     return ResourceEnvironment(
@@ -135,15 +148,10 @@ private fun textEnvironment(): ResourceEnvironment {
         ThemeQualifier.LIGHT, DensityQualifier.MDPI)
 }
 
-/** JVM Words (item 4): Compose resources read synchronously, float tables applied. */
+/** JVM Words (item 4): the texts resString shows, read synchronously; plurals through Compose. */
 @OptIn(ExperimentalResourceApi::class)
 object JvmWords : Words {
-    override fun get(id: StrId, vararg args: Any): String {
-        checkResArgs(id, args)
-        if (args.isEmpty()) return runBlocking { getString(textEnvironment(), ResJvm.string(id)) }
-        val formatted = formatFloats(ResJvm.stringFloatFormats[id.value], args)
-        return runBlocking { getString(textEnvironment(), ResJvm.string(id), *formatted) }
-    }
+    override fun get(id: StrId, vararg args: Any): String = textOf(id, args)
     override fun plural(id: PluralId, count: Int, vararg args: Any): String {
         if (args.isEmpty()) return runBlocking { getPluralString(textEnvironment(), ResJvm.plural(id), count) }
         val formatted = formatFloats(ResJvm.pluralFloatFormats[id.value], args)

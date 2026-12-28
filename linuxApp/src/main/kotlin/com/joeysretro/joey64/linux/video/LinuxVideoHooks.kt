@@ -7,6 +7,7 @@ import com.joeysretro.joey64.launcher.ports.VideoHooks
 import com.joeysretro.joey64.video.ScreenTurn
 import com.joeysretro.joey64.video.StoreFiles
 import com.joeysretro.joey64.video.TexConvStatus
+import com.joeysretro.joey64.video.TexPending
 import com.joeysretro.joey64.video.TexResult
 import com.joeysretro.joey64.video.VideoKey
 import com.joeysretro.joey64.video.VideoStore
@@ -85,11 +86,16 @@ class LinuxVideoHooks(private val platform: () -> JoeyPlatform) : VideoHooks {
     companion object {
         private const val TAG = "Joey64Video"
 
-        /** Start --texconv when packs can convert here and none is running. */
+        /**
+         * Start --texconv when a pack waits, packs can convert here and none is running. With nothing to do the helper
+         * was a whole JVM for three seconds, each time the Video tab opened (RG ARC-D, 2026-12-28). Any thread but the
+         * one that draws.
+         */
         fun kickTex(p: JoeyPlatform) {
             val caps = LinuxVideoCaps.caps(p.dirs, p.kv("device"))
             if (!caps.texturePacks) return
             if (HelperProcess.lockHeld(TexConvMain.lockFile(p.dirs.files))) return
+            if (TexPending.pending(p).isEmpty()) return // as Android's TexConvert.kick
             HelperProcess.spawn("--texconv", heapMb = 96)
         }
 

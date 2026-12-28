@@ -51,6 +51,8 @@ case "$*" in *--mode=game*)
         printf '%s\n' "$JOEY64_TEST_PROGRESS" > "$cache/run/progress"
     fi ;;
 esac
+# As the JVM's class archive: written by a run that finds none, never changed.
+[ -z "${JOEY64_TEST_ARCHIVE:-}" ] || [ -e "$JOEY64_TEST_ARCHIVE" ] || echo "$code" > "$JOEY64_TEST_ARCHIVE"
 if [ "$code" = "sig" ]; then kill -TERM $$; fi
 if [ "$code" = "sleep" ]; then sleep 30 >/dev/null 2>&1; exit 0; fi
 # on-term:N exits N on SIGTERM; on-term:save takes 7 s to write its save first;
@@ -286,6 +288,17 @@ grep -q -- '-Xmx384m' "$WORK/log" || fail "linux.json roomy tier not used"
 [ -e "$WORK/cache/joey64/joey64-9.9.9-game.jsa" ] || fail "current-version CDS deleted"
 rm "$WORK/config/joey64/linux.json"
 echo "ok: linux.json tier + CDS cleanup"
+
+# 8b. The class archive of a run that crashed is not kept; an older one is.
+archive="$WORK/cache/joey64/joey64-9.9.9-launcher.jsa"
+rm -f "$archive"
+printf '7\n0\n' > "$WORK/seq"; : > "$WORK/log"
+JOEY64_TEST_ARCHIVE="$archive" run_supervisor || fail "a crash, then a quit, should exit 0"
+[ "$(cat "$archive")" = "0" ] || fail "the crashed run's class archive was kept"
+printf '7\n0\n' > "$WORK/seq"; : > "$WORK/log"
+JOEY64_TEST_ARCHIVE="$archive" run_supervisor || fail "a crash with an archive there, then a quit, should exit 0"
+[ "$(cat "$archive")" = "0" ] || fail "a crash threw away an archive it had not written"
+echo "ok: a crashed run's class archive goes"
 
 # 9. JOEY64_HOME, or --home over it, holds everything: the cache the JVM and the
 # supervisor share, and the exit records. Nothing goes to the XDG folders.

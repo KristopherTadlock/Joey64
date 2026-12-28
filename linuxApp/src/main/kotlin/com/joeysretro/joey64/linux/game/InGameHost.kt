@@ -11,6 +11,7 @@ import com.joeysretro.joey64.launcher.ingame.InGameUiModel
 import com.joeysretro.joey64.launcher.ingame.PauseActions
 import com.joeysretro.joey64.launcher.keyboard.SharedTextEntry
 import com.joeysretro.joey64.launcher.settings.SettingsStore
+import com.joeysretro.joey64.linux.shell.FrameLog
 import com.joeysretro.joey64.linux.shell.ShellDisplay
 import com.joeysretro.joey64.linux.shell.ShellMainDispatcherFactory
 import com.joeysretro.joey64.linux.shell.ShellScheduler
@@ -57,7 +58,7 @@ class InGameHost(
         leaveTouchMode = { scene.leaveTouchMode() },
         deviceName = { id -> deviceName(id) ?: "unknown device" },
         triggerKeys = TriggerKeys.ui,
-        sink = { e -> scene.padKey(e).also { if (!it && !e.canceled) router.unconsumedBack(e) } },
+        sink = { e -> if (e.down && e.repeatCount == 0) FrameLog.on?.key(e.time); scene.padKey(e).also { if (!it && !e.canceled) router.unconsumedBack(e) } },
     )
     init {
         // As the library's: the keyboard first, raw codes in pop-up layers; a page that waits for a press sees it before them.
@@ -72,7 +73,12 @@ class InGameHost(
         had = it
     }
 
-    fun key(e: PadKeyEvent): Boolean { if (!up) return false; ui.key(e); return true }
+    fun key(e: PadKeyEvent): Boolean {
+        if (!up) return false
+        if (e.down) FrameLog.on?.key(e.time)
+        ui.key(e)
+        return true
+    }
     fun motion(e: PadMotionEvent): Boolean { if (!up) return false; ui.motion(e); return true }
     fun deviceGone(id: Int) = ui.deviceGone(id)
 
