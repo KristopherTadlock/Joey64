@@ -446,14 +446,28 @@ static char *classpath_of(const char *app) {
     return out;
 }
 
+/* Whether lib/cds is for the folder this install is in: the JVM takes an
+ * archive only with the jars' paths it was made with. */
+static int shipped_archives_fit(const char *app) {
+    char path[PATH_MAX], place[PATH_MAX] = "", here[PATH_MAX];
+    snprintf(path, sizeof path, "%s/lib/cds/place", app);
+    FILE *f = fopen(path, "r");
+    if (!f) return 0;
+    if (!fgets(place, sizeof place, f)) place[0] = '\0';
+    fclose(f);
+    place[strcspn(place, "\r\n")] = '\0';
+    return realpath(app, here) && strcmp(here, place) == 0;
+}
+
 /* Where a mode's class archive comes from, as JVM options in args (two at
  * most); returns their number. Without one the library's and the game's
  * classes are read and checked at every start.
- * - The release has one for each mode in lib/cds (devtools/linux/add-cds.sh).
+ * - The release has one for each mode in lib/cds (devtools/linux/add-cds.sh),
+ *   for thimsy-os's folder, which lib/cds/place names.
  * - JOEY64_MAKE_ARCHIVES=<folder> is how the release's are made: this run
  *   writes its own there as it ends.
- * - Without a shipped one, the first run that ends with nobody waiting for it
- *   writes one into the cache (ProcessEnd.kt).
+ * - Without a shipped one for this folder, the first run that ends with
+ *   nobody waiting for it writes one into the cache (ProcessEnd.kt).
  * JOEY64_ARCHIVE tells the mode which end writes one: "make", "first" or "". */
 static int archive_options(const char *app, const char *mode, const char *own, int had_own,
                            char args[2][PATH_MAX + 64]) {
@@ -465,7 +479,7 @@ static int archive_options(const char *app, const char *mode, const char *own, i
         snprintf(args[0], sizeof args[0], "-XX:ArchiveClassesAtExit=%s/joey64-%s.jsa", make, mode);
         return 1;
     }
-    if (access(shipped, R_OK) == 0) {
+    if (shipped_archives_fit(app) && access(shipped, R_OK) == 0) {
         setenv("JOEY64_ARCHIVE", "", 1);
         snprintf(args[0], sizeof args[0], "-XX:SharedArchiveFile=%s", shipped);
         return 1;

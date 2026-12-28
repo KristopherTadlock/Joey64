@@ -155,7 +155,7 @@ jobs:
           retention-days: 14
 
   cds:
-    name: Add the JVM's base class archive
+    name: Add the JVM's class archives
     needs: tarball
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
@@ -165,7 +165,7 @@ jobs:
         with:
           name: joey64-linux-aarch64
           path: build/release
-      - run: sudo apt-get update && sudo apt-get install -y zstd
+      - run: sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0 libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri libatomic1 zstd
       - run: bash devtools/linux/add-cds.sh build/release
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

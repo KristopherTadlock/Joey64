@@ -156,6 +156,7 @@ def nano_starts_it_again_and_closes_it():
         code, took = nano.close()
         assert code == 0 and took * 1000 < LAUNCH['close']['grace_ms'], 'exit %d after %.1f s' % (code, took)
         assert nano.on_card().presses == before + 2, 'the card does not have the last press'
+        assert 'shared archive' not in nano.output(), "the JVM refused the release's class archive"
 
 
 @T.test
@@ -168,6 +169,7 @@ def nano_opens_the_library():
                    JOEY64_REPORT=report, JOEY64_PROOF_PNG=nano.home + '/library.png')
         used = T.Memory(nano)
         assert nano.ends(90) == 0, 'exit %s' % nano.proc.returncode
+        assert 'shared archive' not in nano.output(), "the JVM refused the release's class archive"
         use = used.end()
         with open(report) as f:
             text = f.read()
@@ -191,6 +193,7 @@ def it_wrote_where_it_may():
     mine = [p for p in subprocess.run(['find', '/storage', '-type', 'f'], capture_output=True, text=True).stdout.splitlines()
             if not p.startswith((HOME + '/', DATA + '/', '/storage/.cache/mesa_shader_cache/'))]
     assert mine == [ROMS + '/play test.z64'], mine
+    assert not glob.glob(HOME + '/**/*.jsa', recursive=True), 'a class archive of its own beside the release\'s'
     assert os.path.isfile(HOME + '/files/logs/exits.json') and os.path.isdir(HOME + '/cache/run')
     with open(HOME + '/files/logs/exits.json') as f:
         exits = json.load(f)

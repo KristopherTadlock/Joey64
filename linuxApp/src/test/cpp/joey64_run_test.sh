@@ -321,6 +321,15 @@ sed -n 1p "$WORK/log" | grep -q -- "^archive=first -XX:+AutoCreateSharedArchive 
 sed -n 2p "$WORK/log" | grep -q -- "^archive= -XX:+AutoCreateSharedArchive -XX:SharedArchiveFile=$game " ||
     fail "a mode with an archive in the cache should use it and be told of none"
 mkdir -p "$WORK/lib/cds"; echo shipped > "$WORK/lib/cds/joey64-launcher.jsa"; echo shipped > "$WORK/lib/cds/joey64-game.jsa"
+# The JVM takes them only in the folder they were made for.
+for place in "" /usr/lib/joey64; do
+    if [ -n "$place" ]; then echo "$place" > "$WORK/lib/cds/place"; fi
+    printf '0\n' > "$WORK/seq"; : > "$WORK/log"
+    run_supervisor || fail "a run with archives for another folder should exit 0"
+    grep -q -- "^archive=first -XX:+AutoCreateSharedArchive -XX:SharedArchiveFile=$archive " "$WORK/log" ||
+        fail "archives for '$place' are used in $WORK"
+done
+(cd "$WORK" && pwd -P) > "$WORK/lib/cds/place"
 printf '10\n0\n' > "$WORK/seq"; : > "$WORK/log"
 run_supervisor || fail "a run with shipped archives should exit 0"
 for mode in launcher game; do

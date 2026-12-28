@@ -126,7 +126,11 @@ def main():
             repr(tables))
         library.close()
         check("the tarball has the JVM's base class archive", (app / "jre/lib/server/classes.jsa").is_file())
-        check("the first start wrote the library's own class archive", any(p.suffix == ".jsa" for p in written))
+        check("the tarball has the library's and the game's, for the folder the image has it in",
+              all((app / f"lib/cds/joey64-{mode}.jsa").is_file() for mode in ("launcher", "game"))
+              and (app / "lib/cds/place").read_text() == "/usr/lib/joey64\n")
+        check("the first start in this other folder wrote the library's own class archive",
+              any(p.suffix == ".jsa" for p in written))
         subprocess.run(["chmod", "-R", "u+w", str(app)], check=True)
     print("all passed")
 

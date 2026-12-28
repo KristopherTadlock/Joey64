@@ -214,13 +214,15 @@ by SHA-256. No upstream contact: the fork's releases only.
 
 ## Gaps
 
-- The base CDS archive (13 MB) is added on an aarch64 runner
+- The CDS archives are added on an aarch64 runner
   (`devtools/linux/add-cds.sh`, the workflow's `cds` job): cross jlink
-  cannot run the target `java`. The JVM writes the per-mode archives at
-  the first quit. Measured on that runner (a start of 1.3 s): 1.2 s with
-  the base archive, 1.0 s with the per-mode one too, and 0.1 to 0.5 s for
-  that first quit. What it costs an A55 against the 12 s a close may take
-  is still to be measured on a device.
+  cannot run the target `java`. They are the base one (13 MB) and one for
+  the library and one for the game (`lib/cds/`, 58 and 29 MB unpacked, 20 MB
+  of the .tar.gz), made by running each mode once. Measured on that runner (a
+  start of 1.3 s): 1.2 s with the base archive, 1.0 s with the per-mode one
+  too. The JVM takes them only in `/usr/lib/joey64`, the image's folder.
+  Elsewhere, and in a tarball linked here and not by the workflow, it
+  writes its own to the cache as a run ends that nobody asked to end.
 - No device checks yet (RG ARC-S / ARC-D): `docs/linux/parity-checklist.md`
   is host evidence only.
 - Netplay, RetroAchievements, texture packs, 64DD disks, the VRU and
