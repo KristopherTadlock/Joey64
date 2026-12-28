@@ -50,7 +50,6 @@ Useful environment:
 | `JOEY64_RENDER=raster` | diagnostic CPU raster mode instead of Skia GL |
 | `JOEY64_ROTATION=0\|90\|180\|270` | panel rotation override |
 | `JOEY64_DENSITY=<float>` | logical UI density override |
-| `JOEY64_PROOF_LIBRARY=<dir>` | fixture from `tools/make-proof-library.py` |
 | `JOEY64_PROOF_SCRIPT=<file>` | scripted pad presses (`wait`/`press`/`hold`/`quit`) |
 | `JOEY64_PROOF_FRAMES=<n>` | exit after n presented frames |
 | `JOEY64_PROOF_SCROLL=1` | scripted Down scroll (smoke/measurement) |

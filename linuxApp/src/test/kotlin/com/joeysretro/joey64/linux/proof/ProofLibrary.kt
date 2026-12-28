@@ -69,8 +69,9 @@ import java.io.File
  *
  * Data is the fixture folder JOEY64_PROOF_LIBRARY=<dir> (games.tsv, one
  * title per line; covers/NNNN.png), built by tools/make-proof-library.py.
- * Without a fixture, 500 synthetic titles with generated covers stand in
- * so host smoke runs need no fixture; the report says which ran.
+ * Without a fixture, 500 synthetic titles with generated covers stand in.
+ * Only for the tests: until 0.2.18-linux2 every start of the program made it
+ * and loaded its fonts, though the real library is what it shows.
  */
 class ProofGame(val title: String, val coverFile: File?)
 

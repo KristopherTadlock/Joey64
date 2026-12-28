@@ -56,6 +56,16 @@ class ProofSceneTest {
         fun close() = host.close()
     }
 
+    /** Every start of the shipped program once made the 500 games and loaded their fonts, for nobody to see. */
+    @Test
+    fun `the program has no proof library`() {
+        val main = java.io.File("src/main/kotlin")
+        assertTrue(java.io.File(main, "com/joeysretro/joey64/linux/Main.kt").isFile)
+        val found = main.walkTopDown().filter { it.extension == "kt" }
+            .filter { Regex("ProofLibrary|ProofApp|ProofFonts|ProofState|ProofGame|PROOF_LIBRARY").containsMatchIn(it.readText()) }
+        assertEquals(emptyList<String>(), found.map { it.name }.toList())
+    }
+
     @Test
     fun `640x480 composes with 4 columns and Down moves a row`() {
         val h = Harness(640, 480)

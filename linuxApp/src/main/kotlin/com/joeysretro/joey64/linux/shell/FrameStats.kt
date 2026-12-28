@@ -18,8 +18,6 @@ class FrameStats(private val mode: String) {
         private set
     var firstFrameNs = 0L
         private set
-    var interactiveNs = 0L
-        private set
     private val samples = mutableListOf<Pair<String, Rss>>()
     private var lastSampleNs = 0L
 
@@ -45,10 +43,6 @@ class FrameStats(private val mode: String) {
         if (frameMs.size == KEPT) { frameMs.removeFirst(); swapMs.removeFirst() }
         frameMs += frameTimeMs
         swapMs += swapTimeMs
-    }
-
-    fun markInteractive(nowNs: Long) {
-        if (interactiveNs == 0L) interactiveNs = nowNs
     }
 
     data class Rss(val rssKb: Long, val pssKb: Long, val anonKb: Long, val fileKb: Long)
@@ -105,9 +99,6 @@ class FrameStats(private val mode: String) {
         }
         if (t0Ns > 0 && firstFrameNs > 0) {
             lines += "FIRST_FRAME_MS %.1f".format((firstFrameNs - t0Ns) / 1e6)
-        }
-        if (t0Ns > 0 && interactiveNs > 0) {
-            lines += "INTERACTIVE_MS %.1f".format((interactiveNs - t0Ns) / 1e6)
         }
         for ((name, sample) in samples) {
             lines += "RSS_SAMPLE $name rssKb=${sample.rssKb} pssKb=${sample.pssKb} " +

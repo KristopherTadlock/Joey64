@@ -8,11 +8,7 @@ import com.joeysretro.joey64.launcher.controls.UiInput
 import com.joeysretro.joey64.linux.input.EvdevDevices
 import com.joeysretro.joey64.linux.input.EvdevReader
 import com.joeysretro.joey64.linux.input.InputAction
-import com.joeysretro.joey64.linux.proof.ProofApp
-import com.joeysretro.joey64.linux.proof.ProofFonts
 import com.joeysretro.joey64.linux.proof.ProofScript
-import com.joeysretro.joey64.linux.proof.ProofState
-import com.joeysretro.joey64.linux.proof.loadProofGames
 import com.joeysretro.joey64.linux.game.AskStart
 import com.joeysretro.joey64.linux.game.GameMode
 import com.joeysretro.joey64.linux.game.LibraryStarts
@@ -329,9 +325,6 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
         }
         host = sceneHost
 
-        val fonts = ProofFonts.load()
-        val state = ProofState()
-
         val screenTextEntry = com.joeysretro.joey64.launcher.keyboard.SharedTextEntry()
         val screenLifecycle = com.joeysretro.joey64.launcher.host.ShellLifecycleOwner()
         val screenViewModels = com.joeysretro.joey64.launcher.host.ScreenViewModelStoreOwner()
@@ -357,9 +350,6 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
             stop = true
             Sdl.wake()
         }
-        val games = loadProofGames()
-        log("proof library: ${games.size} games " +
-            if (System.getenv("JOEY64_PROOF_LIBRARY") != null) "(fixture)" else "(synthetic)")
         // Item 6: the screen host (popup layers, back, lifecycle,
         // keyboard, browser) around the launcher composition.
         if (ask == null) SavedStateFile.readAndDelete()
@@ -538,9 +528,6 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
                     stats.sampleMilestone("first-frame")
                 }
                 if (checking) stats.samplePeriodic(endNs)
-                if (state.gridFocused) {
-                    stats.markInteractive(endNs)
-                }
             }
         }
 
@@ -586,8 +573,6 @@ private fun runScreen(mode: String, args: Array<String>, t0: Long, ask: AskStart
         stats.sampleMilestone("end")
         val extra = mapOf(
             "FRAMECHECK" to "nonEmpty=$frameCheck",
-            "FOCUSED_INDEX" to state.focusedIndex.toString(),
-            "COLUMNS" to state.columns.toString(),
             "DRIVER" to Sdl.driverName(),
         )
         stats.reportLines(t0, skia.modeName, extra).forEach { log(it) }
