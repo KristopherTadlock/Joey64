@@ -35,6 +35,7 @@ import com.joeysretro.joey64.launcher.components.LocalWindowToken
 import com.joeysretro.joey64.launcher.components.PopupFocus
 import com.joeysretro.joey64.platform.PointerAction
 import com.joeysretro.joey64.platform.PointerEvent
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -54,6 +55,11 @@ import kotlin.coroutines.CoroutineContext
 class SceneHost(
     private val display: ShellDisplay,
     private val dispatcher: ShellMainDispatcher,
+    /**
+     * A page or an effect of one threw. Compose ends its recomposer then and the last picture stays: keys arrive and
+     * nothing shows them, so whoever owns the scene must end it (RG ARC-D, 2026-12-28: a library that looked hung).
+     */
+    private val onFailure: ((Throwable) -> Unit)? = null,
     private val onInvalidate: () -> Unit,
 ) {
     val frameClock = BroadcastFrameClock()
@@ -96,7 +102,9 @@ class SceneHost(
         density = Density(display.density, fontScale = 1f),
         layoutDirection = LayoutDirection.Ltr,
         size = IntSize(display.logicalWidth, display.logicalHeight),
-        coroutineContext = dispatcher + frameClock,
+        coroutineContext = (dispatcher + frameClock).let { base ->
+            onFailure?.let { tell -> base + CoroutineExceptionHandler { _, t -> tell(t) } } ?: base
+        },
         platformContext = platformContext,
         invalidate = {
             invalidated = true

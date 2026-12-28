@@ -14,7 +14,9 @@ import com.joeysretro.joey64.launcher.host.ScreenHost
 import com.joeysretro.joey64.launcher.ingame.InGameLayers
 import com.joeysretro.joey64.launcher.ingame.InGameTouch
 import com.joeysretro.joey64.launcher.ingame.InGameUiModel
+import com.joeysretro.joey64.launcher.ingame.MenuRow
 import com.joeysretro.joey64.launcher.ingame.PauseActions
+import com.joeysretro.joey64.launcher.ingame.PauseScreen
 import com.joeysretro.joey64.launcher.theme.ThemeChoice
 import com.joeysretro.joey64.linux.shell.SceneHost
 import com.joeysretro.joey64.linux.shell.ShellDisplay
@@ -88,6 +90,9 @@ class InGameScene(
     private var nothingSinceMs: Long? = null
     private var wasScreen = false
     private var closed = false
+    private var failed = false
+    /** A pop-up that threw: nothing is drawn until nothing is shown, or a screen opens. */
+    private var skipPopups = false
 
     /** The scene exists (made on first show, freed after [FREE_AFTER_MS] with nothing shown). */
     val created: Boolean get() = sceneHost != null
@@ -104,7 +109,12 @@ class InGameScene(
 
     private fun ensureScene(): Boolean {
         if (sceneHost != null) return producer != null
-        val host = SceneHost(display, dispatcher) {
+        val host = SceneHost(display, dispatcher, onFailure = { t ->
+            System.err.println("joey64: the in-game screen failed: $t")
+            t.printStackTrace()
+            failed = true
+            wake()
+        }) {
             pacer.invalidate()
             wake()
         }
@@ -150,7 +160,9 @@ class InGameScene(
     fun tick(nanoTime: Long = System.nanoTime()): Boolean {
         if (closed) return false
         lastTickNs = nanoTime
+        if (failed) stepBack()
         if (!model.anythingShown.value) {
+            skipPopups = false
             if (visibleSent != false) { producer?.setVisible(false); visibleSent = false }
             // Closing the pause menu with nothing else up disposes the scene (section 7);
             // other layers free it after FREE_AFTER_MS with nothing shown.
@@ -159,6 +171,7 @@ class InGameScene(
             if (sceneHost != null && clockMs() - since >= FREE_AFTER_MS) disposeScene()
             return false
         }
+        if (skipPopups && model.screen == null) return false
         wasScreen = model.screen != null
         nothingSinceMs = null
         if (!ensureScene()) return false
@@ -170,9 +183,25 @@ class InGameScene(
         return prod.produce(nanoTime)
     }
 
+    /**
+     * The scene can't draw any more, and its last picture would stay over a game that gets no keys: one step towards
+     * the game, in a new scene. A page goes back to the menu, the menu to the game.
+     */
+    private fun stepBack() {
+        failed = false
+        runCatching { disposeScene() }
+        wasScreen = false
+        when (model.screen) {
+            null -> skipPopups = true
+            is PauseScreen.Menu -> actions.resume()
+            is PauseScreen.GameSettings -> actions.closeGameSettings()
+            else -> actions.backToMenu(MenuRow.Resume)
+        }
+    }
+
     /** Milliseconds until a pending render may run, for the loop's wake; null when none is pending. */
     fun wakeInMs(): Long? {
-        if (!model.anythingShown.value) return null
+        if (!model.anythingShown.value || (skipPopups && model.screen == null)) return null
         // An animation asks for its next picture without a word to the loop.
         if (sceneHost?.frameWanted() == true) pacer.invalidate()
         return pacer.wakeInMs(visible = true, paused = model.screen != null)
@@ -243,8 +272,7 @@ class InGameScene(
         viewModels?.clear(); viewModels = null
         producer?.close()
         producer = null
-        sceneHost?.close()
-        sceneHost = null
+        sceneHost.also { sceneHost = null }?.close()
     }
 
     fun close() {
