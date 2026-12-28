@@ -116,7 +116,7 @@ class EveryTextTest {
         assertEquals(emptyList<String>(), failures { check ->
             for (name in filledInByTheScreen) check(name) {
                 val text = JvmWords.get(strings.getValue(name))
-                require("mark" in String.format(text, "mark")) { text }
+                require("mark" in String.format(text, "mark", "all games")) { text }
             }
         })
         for (dir in res.listFiles().orEmpty()) {
