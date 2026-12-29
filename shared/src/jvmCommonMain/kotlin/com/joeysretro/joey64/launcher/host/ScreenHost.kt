@@ -74,6 +74,9 @@ class ScreenKeyRouter(
     /** By device, when the Back it holds was pressed with a screen up. B counts: the normaliser makes it a Back. */
     private val backPressed = HashMap<Int, Long>()
 
+    /** By device, when the B it holds was pressed in a popup that didn't take it. */
+    private val bNotTaken = HashMap<Int, Long>()
+
     /**
      * The UiInput capture hook: returns true when the key must not reach
      * the normaliser. [scene] sends a raw event into the Compose scene.
@@ -89,10 +92,20 @@ class ScreenKeyRouter(
         }
         if (popupWindows() > 0) {
             val consumed = scene(event)
-            if (!consumed) unconsumedBack(event)
+            if (!consumed && event.code == PadKey.BUTTON_B) unconsumedB(event)
+            else if (!consumed) unconsumedBack(event)
             return true
         }
         return false
+    }
+
+    /**
+     * A popup takes B itself while something in it has focus. With nothing lit (its focused row went away) B is Back, as
+     * Android makes a B nobody took: the popup closes instead of standing there.
+     */
+    private fun unconsumedB(event: PadKeyEvent) {
+        if (event.down) { if (event.repeatCount == 0) bNotTaken[event.device] = event.downTime }
+        else if (bNotTaken.remove(event.device) == event.downTime && !event.canceled) backDispatcher()?.dispatch()
     }
 
     /**

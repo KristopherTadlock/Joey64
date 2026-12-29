@@ -496,7 +496,16 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
         // Not when focus is already in the card (2026-11-13, Your room: B, then Cancel on Close the room?): the
         // marked row had landed and LandAgain armed the landing again, so this sent focus in from the top, Player 1
         // lit for two frames, then the second landing took it back to Who can join. The marked row's own request lands it.
-        if (windowFocused && landing.pending && !bodyHasFocus[0]) body.requestFocus(FocusDirection.Enter)
+        if (windowFocused && landing.pending && !bodyHasFocus[0]) {
+            // Linux: this runs before the popup's first layout, when no item can be entered yet (on Android the window
+            // gets focus after it). Refused, nothing was lit and A and B did nothing (Saves › Back up Joey64), so again
+            // once a frame has laid it out.
+            var frames = 0
+            while (!body.requestFocus(FocusDirection.Enter) && frames++ < 3) {
+                androidx.compose.runtime.withFrameNanos { }
+                if (!landing.pending || bodyHasFocus[0]) break
+            }
+        }
         else if (windowFocused && wasBelow) { wasBelow = false; body.requestFocus(FocusDirection.Enter) }
     }
 }

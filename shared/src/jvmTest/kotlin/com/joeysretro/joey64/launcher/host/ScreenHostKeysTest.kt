@@ -106,6 +106,26 @@ class ScreenHostKeysTest {
         assertEquals(1, menu.backs)
     }
 
+    @Test fun aBNothingInThePopupTookClosesIt() {
+        val menu = Menu(popups = 1)
+        menu.key(PadKey.BUTTON_B, down = false, at = 100) // pressed before the popup was there
+        assertEquals(0, menu.backs)
+        menu.key(PadKey.BUTTON_B, down = true, at = 200)
+        assertEquals(0, menu.backs)
+        menu.key(PadKey.BUTTON_B, down = false, at = 200)
+        assertEquals(1, menu.backs)
+    }
+
+    @Test fun aBThePopupTookIsItsOwn() {
+        var backs = 0
+        val router = ScreenKeyRouter(keyboard = { null }, backDispatcher = { BackDispatcher { backs++ } }, popupWindows = { 1 })
+        for (down in listOf(true, false)) assertTrue(router.hook(event(PadKey.BUTTON_B, down)) { true })
+        // Its press found nothing with focus, its release did: the popup has it.
+        assertTrue(router.hook(event(PadKey.BUTTON_B, down = true)) { false })
+        assertTrue(router.hook(event(PadKey.BUTTON_B, down = false)) { true })
+        assertEquals(0, backs)
+    }
+
     @Test fun keyboardSeesKeysFirstAndBNeverReachesIt() {
         var value = TextFieldValue("")
         var cancelled = false

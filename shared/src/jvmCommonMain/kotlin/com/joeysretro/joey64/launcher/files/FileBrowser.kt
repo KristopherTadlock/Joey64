@@ -22,6 +22,7 @@ import com.joeysretro.joey64.launcher.components.ControllerTextField
 import com.joeysretro.joey64.launcher.components.Hint
 import com.joeysretro.joey64.launcher.components.JoeyDialog
 import com.joeysretro.joey64.launcher.components.JoeyRow
+import com.joeysretro.joey64.launcher.components.LocalFocusLanding
 import com.joeysretro.joey64.launcher.components.PopupNote
 import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.PopupWarnNote
@@ -102,6 +103,9 @@ fun FileBrowser(request: PickRequest, roots: List<StorageRoot>, startFolder: Str
         },
     ) {
         revision // read: redraw after each listing
+        // Another folder's rows: the one that had focus may be gone, so focus lands on the first again.
+        val landing = LocalFocusLanding.current
+        LaunchedEffect(revision) { if (revision > 1) landing?.arm() }
         Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
             PopupTitle(title, model.breadcrumb().joinToString(" › ").ifEmpty { null })
             Column(Modifier.weight(1f).verticalScroll(scroll)) {
