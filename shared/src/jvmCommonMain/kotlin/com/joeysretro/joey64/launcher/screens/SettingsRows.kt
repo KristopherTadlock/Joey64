@@ -13,7 +13,7 @@ import com.joeysretro.joey64.platform.PlatformCaps
 enum class RowGate { Always, Turn, Cutout, UpdateCheck, Drivers, AudioFocus, Thermal, NotificationAsk,
     // Item 11 section 4 (VideoCaps): Renderer + parallel-RDP-only rows, the GL/Vulkan picture
     // passes, texture packs, RetroArch presets.
-    VulkanRenderer, GlPasses, TexturePacks, SlangPresets }
+    VulkanRenderer, RendererPick, GlPasses, TexturePacks, SlangPresets }
 
 fun RowGate.shown(c: PlatformCaps): Boolean = when (this) {
     RowGate.Always -> true
@@ -25,6 +25,7 @@ fun RowGate.shown(c: PlatformCaps): Boolean = when (this) {
     RowGate.Thermal -> c.thermalGovernor
     RowGate.NotificationAsk -> c.notificationAsk
     RowGate.VulkanRenderer -> c.video.vulkanRenderer
+    RowGate.RendererPick -> c.video.vulkanRenderer || c.video.glide64
     RowGate.GlPasses -> c.video.glPasses
     RowGate.TexturePacks -> c.video.texturePacks
     RowGate.SlangPresets -> c.video.slangPresets

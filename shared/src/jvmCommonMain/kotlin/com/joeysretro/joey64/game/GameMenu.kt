@@ -97,7 +97,7 @@ internal class GameMenu(private val play: GamePlay, private val ui: InGameUiMode
     private val stats = GameStats(words, ui, host, ticker, { platform.system }, object : GameStats.About {
         override val device get() = shell.about().device
         override val driver get() = shell.about().driver
-        override val renderer get() = if (play.picture.parallel) "parallel-RDP ${play.picture.upscale ?: "1x"}" else "GLideN64"
+        override val renderer get() = if (play.picture.parallel) "parallel-RDP ${play.picture.upscale ?: "1x"}" else if (com.joeysretro.joey64.video.VideoApply.glide64(play.picture.video, false)) "Glide64" else "GLideN64"
         override val app get() = "Joey64 ${platform.build.versionName} (${platform.build.gitCommit})"
         override val density get() = shell.about().density
         override fun game() = settingsInUse()

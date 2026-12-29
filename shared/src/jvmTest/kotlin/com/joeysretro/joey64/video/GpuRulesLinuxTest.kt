@@ -58,6 +58,33 @@ class GpuRulesLinuxTest {
             GpuRules.Linux.resolve(vk(), true, g52, settingsPick = "parallel", md5 = null).value)
     }
 
+    @Test fun glide64NeedsItsCore() {
+        fun pick(core: Boolean, vk: VkProbe?) =
+            GpuRules.Linux.resolve(vk, true, g52, settingsPick = "glide64", md5 = null, glide64 = core).value
+        assertEquals("glide64", pick(true, vk()))
+        assertEquals("glide64", pick(true, null))
+        assertEquals("gliden64", pick(false, vk()))
+    }
+
+    /** What the core is told, and what the menus offer: a pick of Glide64 without it in the core is GLideN64 everywhere. */
+    @Test fun glide64Options() {
+        val v = VideoSettings.resolve(emptyMap(), mapOf(VideoKey.Renderer to "glide64", VideoKey.Resolution to "2"))
+        try {
+            VideoChoices.glide64Core = true
+            val on = VideoApply.of(v, parallel = false).coreOptions
+            assertEquals("glide64", on["mupen64plus-rdp-plugin"])
+            assertEquals("640x480", on["mupen64plus-43screensize"])
+            assertFalse("mupen64plus-rdp-plugin" in VideoApply.of(v, parallel = true).coreOptions)
+            assertEquals(listOf("auto", "parallel", "gliden64", "glide64"), VideoChoices.of(VideoKey.Renderer).map { it.value })
+            VideoChoices.parallelHere = false
+            assertEquals(listOf("auto", "gliden64", "glide64"), VideoChoices.of(VideoKey.Renderer).map { it.value })
+        } finally { VideoChoices.glide64Core = false; VideoChoices.parallelHere = true }
+        val off = VideoApply.of(v, parallel = false).coreOptions
+        assertFalse("mupen64plus-rdp-plugin" in off)
+        assertEquals("2", off["mupen64plus-EnableNativeResFactor"])
+        assertEquals(listOf("auto", "parallel", "gliden64"), VideoChoices.of(VideoKey.Renderer).map { it.value })
+    }
+
     @Test fun linuxSettingsHaveNoAndroidPaceRows() {
         val settings = GpuRules.Linux.settings(g52, cpuinfo = null, refreshHz = 60f, upscale = 1)
         val keys = settings.map { it.key }

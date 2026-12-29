@@ -34,6 +34,8 @@ val LINUX_OSS_ENTRIES = listOf(
         "github.com/mupen64plus/mupen64plus-rsp-cxd4", listOf("cxd4.txt")),
     OssEntry("Emulator", "GLideN64", "GPL 2.0", "GPL 2.0", "github.com/gonetz/GLideN64",
         listOf("gliden64.txt", "gpl-2.0.txt")),
+    OssEntry("Emulator", "Glide64", "GPL 2.0+", "GPL 2.0 or later", "github.com/libretro/parallel-n64",
+        listOf("glide64.txt", "gpl-2.0.txt")),
     OssEntry("Emulator", "libpng", "libpng", "libpng licence", "libpng.org",
         listOf("libpng.txt"), Str.licences_note_in_gliden64),
     OssEntry("Emulator", "xxHash", "BSD 2-Clause", "BSD 2-Clause", "github.com/Cyan4973/xxHash",

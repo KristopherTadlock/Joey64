@@ -14,6 +14,7 @@ class DriverConfirmTest {
         assertTrue(DriverConfirm.asks(VideoKey.Renderer, "gliden64", "auto"))
         assertFalse(DriverConfirm.asks(VideoKey.Renderer, "parallel", "auto"))
         assertFalse(DriverConfirm.asks(VideoKey.Renderer, "auto", "gliden64"))
+        assertFalse(DriverConfirm.asks(VideoKey.Renderer, "gliden64", "glide64")) // away from Glide64, not parallel-RDP
         assertFalse(DriverConfirm.asks(VideoKey.Pacing, "steady", "auto"))
     }
 }

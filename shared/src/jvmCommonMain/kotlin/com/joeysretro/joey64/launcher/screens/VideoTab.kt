@@ -225,7 +225,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     var confirmPick by remember { mutableStateOf<Triple<VideoKey, String, () -> Unit>?>(null) }
     /** A pick from a list: a driver other than Auto, or GLideN64, asks first (DriverConfirm); [after] runs once it's set. */
     fun pick(k: VideoKey, value: String, after: () -> Unit = {}) {
-        if (DriverConfirm.asks(k, value, v[k])) confirmPick = Triple(k, value, after) else { set(k, value); after() }
+        if (DriverConfirm.asks(k, value, v[k]) && (k != VideoKey.Renderer || caps.video.vulkanRenderer)) confirmPick = Triple(k, value, after) else { set(k, value); after() }
     }
     var drvBad by remember { mutableStateOf<String?>(null) }
     var drvAlready by remember { mutableStateOf<String?>(null) }
@@ -321,7 +321,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     // A RetroArch preset that takes the source size plays the game at Native (2026-12-06): the Resolution row says so.
     // Only on parallel-RDP (the rule is the start's, for parallel-RDP alone), and a Your preset that holds one counts.
     val slangName = remember(v[VideoKey.Shader], presets) { com.joeysretro.joey64.video.Slang.of(v[VideoKey.Shader], pictures::preset) }
-    val playsParallel = when (v[VideoKey.Renderer]) { "parallel" -> true; "gliden64" -> false; else -> lastPick(platform, "auto_renderer") != "gliden64" }
+    val playsParallel = when (v[VideoKey.Renderer]) { "parallel" -> true; "gliden64", "glide64" -> false; else -> lastPick(platform, "auto_renderer") != "gliden64" }
     val slangWantsNative = remember(slangName) { com.joeysretro.joey64.video.SlangStore(platform).wantsNative(slangName) }
     val slangNative = playsParallel && slangWantsNative
     // 8 Gen 2's note: "Use 2x and the Sharp look" sets both (approved resnote2 A, 2026-11-17), hidden once they're set.
@@ -488,7 +488,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             for ((id, k, label) in listOf(Triple("rend", VideoKey.Renderer, resString(Str.video_row_renderer)), Triple("drv", VideoKey.Driver, resString(Str.video_row_driver)),
                     Triple("pace", VideoKey.Pacing, resString(Str.video_row_pacing)))
                     .filter { (id, _, _) -> when (id) {
-                        "rend" -> RowGate.VulkanRenderer.shown(caps)
+                        "rend" -> RowGate.RendererPick.shown(caps)
                         "drv" -> RowGate.Drivers.shown(caps)
                         else -> true
                     } }) {

@@ -564,6 +564,7 @@ private data class AboutInfo(val core: String, val coreDetail: String, val coreS
             when (platform.kv("device").getString("renderer", null)) {
                 "parallel" -> "parallel-RDP · Vulkan"
                 "gliden64" -> "GLideN64 · OpenGL ES"
+                "glide64" -> "Glide64 · OpenGL ES"
                 else -> platform.words.get(Str.about_renderer_none)
             }
 

@@ -44,7 +44,10 @@ class SettingsRowsTest {
                 driverRows = false, vulkanRenderer = true, glPasses = true,
                 slangPresets = true, texturePacks = true))
         assertEquals(setOf(RowGate.Always, RowGate.UpdateCheck, RowGate.GlPasses,
-            RowGate.SlangPresets, RowGate.VulkanRenderer, RowGate.TexturePacks), shown(vulkan))
+            RowGate.SlangPresets, RowGate.VulkanRenderer, RowGate.RendererPick, RowGate.TexturePacks), shown(vulkan))
+        // No Vulkan, but a core with Glide64: a renderer to pick, and none of parallel-RDP's rows.
+        val two = glide.copy(video = glide.video.copy(glide64 = true))
+        assertEquals(shown(glide) + RowGate.RendererPick, shown(two))
     }
 
     @Test fun linuxDockedTurnShowsTurnRow() {

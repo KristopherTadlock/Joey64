@@ -1974,6 +1974,8 @@ object Str {
     val video_choice_parallel_detail: StrId = StrId(2104052)
     val video_choice_gliden64: StrId = StrId(622971500)
     val video_choice_gliden64_detail: StrId = StrId(1436311352)
+    val video_choice_glide64: StrId = StrId(1017586190)
+    val video_choice_glide64_detail: StrId = StrId(1833890226)
     val video_choice_driver_auto_detail: StrId = StrId(993915819)
     val video_choice_driver_bundled: StrId = StrId(175616078)
     val video_choice_driver_adreno_only: StrId = StrId(1999539748)

@@ -105,7 +105,7 @@ class LinuxVideoHooks(private val platform: () -> JoeyPlatform) : VideoHooks {
             val probe = LinuxGpu.probe(p.dirs, p.kv("device"))
             if (!caps.vulkanRenderer || !probe.core.warmup) return
             val video = VideoStore(File(p.dirs.files, "video"), preservePlatformOwned = true).forGame(null)
-            if (video[VideoKey.Renderer] == "gliden64") return
+            if (com.joeysretro.joey64.video.VideoChoices.isGl(video[VideoKey.Renderer])) return
             if (probe.trial?.avoids(picked = video[VideoKey.Renderer] == "parallel") == true) return
             if (HelperProcess.lockHeld(WarmMain.lockFile(p.dirs.files))) return
             if (p is com.joeysretro.joey64.linux.LinuxJoeyPlatform && WarmMain.done(p.dirs.files, p, probe)) return

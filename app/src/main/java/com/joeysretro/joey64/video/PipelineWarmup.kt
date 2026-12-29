@@ -407,7 +407,7 @@ open class PipelineWarmupService : Service() {
         val t0 = android.os.SystemClock.elapsedRealtime()
         fun none(why: String): Result { JLog.i(TAG, "pipeline warm-up: nothing to do ($why)"); return Result(null, 2, 0, why.replace(' ', '_')) }
         val video = VideoStore(ctx).forGame(null)
-        if (video[VideoKey.Renderer] == "gliden64") return none("GLideN64 picked")
+        if (VideoChoices.isGl(video[VideoKey.Renderer])) return none("GLideN64 picked")
         val upscale = video.int(VideoKey.Resolution)
         // As MainActivity.setupGpu: the system driver's GPU, Auto's driver (or Settings' bundled pick), the same switches.
         for (st in GpuRules.beforeDriver(Build.MODEL)) if (!st.coreOption) android.system.Os.setenv(st.key, st.value, true)

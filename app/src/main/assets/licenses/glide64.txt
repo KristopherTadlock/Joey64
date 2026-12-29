@@ -1,0 +1,20 @@
+GLIDE64 LICENSE
+------------------------------------
+
+Glide64 is licensed under the GNU General Public License, version 2 or
+any later version.
+
+Copyright (c) 2002 Dave2001
+Copyright (c) 2003-2009 Sergey 'Gonetz' Lipski
+
+Authors:
+* Dave2001, original author, founded the project in 2001
+* Gugaman, joined the project in 2002
+* Sergey 'Gonetz' Lipski, main author since 2002
+* Hiroshi 'KoolSmoky' Morii, joined the project in 2007
+
+Glitch64, its Glide to OpenGL wrapper, is Copyright (c) 2002 Dave2001 and
+Copyright (c) 2005-2006 Hacktarux, under the same licence.
+
+Joey64's core has it from parallel-n64 (github.com/libretro/parallel-n64),
+changed to draw on OpenGL ES 3 beside the core's other renderers.

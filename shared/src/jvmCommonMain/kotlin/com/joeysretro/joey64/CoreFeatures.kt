@@ -12,20 +12,24 @@ import java.security.MessageDigest
  * the stock-core fallback build exports none, and there each missing symbol
  * hides its rows instead of offering a feature the core ignores.
  */
-data class CoreFeatures(val texpacks: Boolean = false, val warmup: Boolean = false, val netplay: Boolean = false) {
+data class CoreFeatures(val texpacks: Boolean = false, val warmup: Boolean = false, val netplay: Boolean = false,
+                        /** The Glide64 renderer is built in. */
+                        val glide64: Boolean = false) {
     companion object {
         val NONE = CoreFeatures()
-        val ALL = CoreFeatures(texpacks = true, warmup = true, netplay = true)
+        val ALL = CoreFeatures(texpacks = true, warmup = true, netplay = true, glide64 = true)
 
         const val SYM_TEXPACK = "joey64_texpack_build"
         const val SYM_WARMUP = "joey64_rdp_warmup"
         const val SYM_NETPLAY_ABORT = "joey64_netplay_abort"
         const val SYM_NETPLAY_RB = "joey64_netplay_rb_window"
+        const val SYM_GLIDE64 = "joey64_glide64"
 
         fun ofSymbols(symbols: Set<String>) = CoreFeatures(
             texpacks = SYM_TEXPACK in symbols,
             warmup = SYM_WARMUP in symbols,
             netplay = SYM_NETPLAY_ABORT in symbols && SYM_NETPLAY_RB in symbols,
+            glide64 = SYM_GLIDE64 in symbols,
         )
 
         /** [core]'s features, from the md5 cache in [cacheFile] when it matches, else read and cached. */
@@ -35,8 +39,8 @@ data class CoreFeatures(val texpacks: Boolean = false, val warmup: Boolean = fal
             try {
                 if (cacheFile.isFile) {
                     val o = JSONObject(cacheFile.readText())
-                    if (o.optString("md5") == md5)
-                        return CoreFeatures(o.optBoolean("texpacks"), o.optBoolean("warmup"), o.optBoolean("netplay"))
+                    if (o.optString("md5") == md5 && o.has("glide64")) // a cache from before Glide64 is read again
+                        return CoreFeatures(o.optBoolean("texpacks"), o.optBoolean("warmup"), o.optBoolean("netplay"), o.optBoolean("glide64"))
                 }
             } catch (_: Exception) { /* a damaged cache reads as no cache */ }
             val f = ofSymbols(dynsym(core))
@@ -44,7 +48,7 @@ data class CoreFeatures(val texpacks: Boolean = false, val warmup: Boolean = fal
                 cacheFile.parentFile?.mkdirs()
                 val part = File(cacheFile.parentFile, cacheFile.name + ".part")
                 part.writeText(JSONObject().put("md5", md5).put("texpacks", f.texpacks)
-                    .put("warmup", f.warmup).put("netplay", f.netplay).toString())
+                    .put("warmup", f.warmup).put("netplay", f.netplay).put("glide64", f.glide64).toString())
                 if (!part.renameTo(cacheFile)) { cacheFile.delete(); part.renameTo(cacheFile) }
             } catch (_: Exception) { /* the cache is an optimisation only */ }
             return f

@@ -404,16 +404,19 @@ object GpuRules {
         /**
          * The renderer a game starts with: [renderer], then [gameRenderer]
          * (a parallel-RDP pick becomes GLideN64 for its games), then a
-         * Settings pick wins — "gliden64" always; "parallel" only when
+         * Settings pick wins — "gliden64" always; "glide64" when
+         * the core has it ([glide64]); "parallel" only when
          * [renderer] could have started it, else GLideN64 (the same test as
          * MainActivity's, so a synced card saying parallel-RDP plays GLideN64
          * on an image without Vulkan).
          */
         fun resolve(vk: com.joeysretro.joey64.video.VkProbe?, vkSurface: Boolean, f: Family,
-                    settingsPick: String?, md5: String?, failedBefore: Boolean = false): Pick<String> {
+                    settingsPick: String?, md5: String?, failedBefore: Boolean = false, glide64: Boolean = false): Pick<String> {
             val auto = renderer(vk, vkSurface, f, failedBefore)
             return when (settingsPick) {
                 "gliden64" -> Pick("gliden64", "Settings pick: GLideN64")
+                "glide64" -> if (glide64) Pick("glide64", "Settings pick: Glide64")
+                    else Pick("gliden64", "Glide64 picked, but this core hasn't got it: GLideN64")
                 "parallel" -> if (auto.value == "parallel") Pick("parallel", "Settings pick: parallel-RDP")
                     else Pick("gliden64", "Renderer parallel-RDP picked, but this GPU can't run it: GLideN64 (${auto.rule})")
                 else -> if (auto.value == "parallel") gameRenderer(md5) ?: auto else auto

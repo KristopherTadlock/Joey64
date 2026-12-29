@@ -30,7 +30,8 @@ object DriverConfirm {
     /** Whether picking [value] for [key] (now [current]) asks first: any driver but Auto, or GLideN64. */
     fun asks(key: VideoKey, value: String, current: String): Boolean = value != current && when (key) {
         VideoKey.Driver -> value != "auto"
-        VideoKey.Renderer -> value == "gliden64"
+        // From Glide64 it is a step up, not away from parallel-RDP.
+        VideoKey.Renderer -> value == "gliden64" && current != "glide64"
         else -> false
     }
 }

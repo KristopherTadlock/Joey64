@@ -95,7 +95,7 @@ object WarmMain {
         override fun plan(): Any {
             val files = platform.dirs.files
             val video = VideoStore(File(files, "video"), preservePlatformOwned = true).forGame(null)
-            if (video[VideoKey.Renderer] == "gliden64")
+            if (com.joeysretro.joey64.video.VideoChoices.isGl(video[VideoKey.Renderer]))
                 return WarmRunner.Result.none("GLideN64 picked")
             val vk = probe.vk ?: return WarmRunner.Result.none("no Vulkan")
             if (!probe.vulkanRenderer) return WarmRunner.Result.none("GLideN64 on this GPU")

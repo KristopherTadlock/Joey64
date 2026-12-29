@@ -3377,6 +3377,7 @@ private object ResJvmStringsChunk3 {
         1014882629, // import_kept_for
         1015474216, // cheats_chosen
         1016276540, // ra_pop_offline
+        1017586190, // video_choice_glide64
         1017620301, // hotkeys_quit_button_alone_desc
         1017674136, // ra_pop_unlocked_of
         1017942449, // touch_replace_save
@@ -3830,7 +3831,6 @@ private object ResJvmStringsChunk3 {
         1316255961, // netplay_waiting_for_you_one
         1316473035, // saves_row_restore
         1316475184, // ach_sort_most_complete
-        1317849007, // onscreen_gpu_always
     )
     val strings: List<StringResource> = listOf(
         Res.string.ingame_turbo_none,
@@ -3891,6 +3891,7 @@ private object ResJvmStringsChunk3 {
         Res.string.import_kept_for,
         Res.string.cheats_chosen,
         Res.string.ra_pop_offline,
+        Res.string.video_choice_glide64,
         Res.string.hotkeys_quit_button_alone_desc,
         Res.string.ra_pop_unlocked_of,
         Res.string.touch_replace_save,
@@ -4344,12 +4345,12 @@ private object ResJvmStringsChunk3 {
         Res.string.netplay_waiting_for_you_one,
         Res.string.saves_row_restore,
         Res.string.ach_sort_most_complete,
-        Res.string.onscreen_gpu_always,
     )
 }
 
 private object ResJvmStringsChunk4 {
     val stringsKeys: IntArray = intArrayOf(
+        1317849007, // onscreen_gpu_always
         1318043329, // onscreen_choice_line_vps
         1318269349, // macro_list_title
         1318530113, // connecting_card_free
@@ -4861,9 +4862,9 @@ private object ResJvmStringsChunk4 {
         1651992046, // region_usa_japan
         1653553124, // crop_choice_widest
         1653664578, // controls_chip_view
-        1654388485, // library_start_slots
     )
     val strings: List<StringResource> = listOf(
+        Res.string.onscreen_gpu_always,
         Res.string.onscreen_choice_line_vps,
         Res.string.macro_list_title,
         Res.string.connecting_card_free,
@@ -5375,12 +5376,12 @@ private object ResJvmStringsChunk4 {
         Res.string.region_usa_japan,
         Res.string.crop_choice_widest,
         Res.string.controls_chip_view,
-        Res.string.library_start_slots,
     )
 }
 
 private object ResJvmStringsChunk5 {
     val stringsKeys: IntArray = intArrayOf(
+        1654388485, // library_start_slots
         1655854431, // ingame_restart_row_widescreen
         1655934665, // staterq_no_detail
         1656929665, // game_settings_section_all_of_it
@@ -5636,6 +5637,7 @@ private object ResJvmStringsChunk5 {
         1832061458, // cheats_gs_help
         1832229685, // ingame_undo_load_label
         1832504100, // hotkeys_slow_speed_half
+        1833890226, // video_choice_glide64_detail
         1834784677, // saves_value_opens
         1834928097, // audio_choice_latency_low
         1835743231, // emu_choice_vi_2200_detail
@@ -5891,10 +5893,9 @@ private object ResJvmStringsChunk5 {
         1991424386, // texpack_model_note_copying
         1992243496, // ingame_dpad_again_n64
         1993037122, // ingame_rewind_cant_further_back
-        1993804128, // controls_hold_none_detail
-        1994273887, // controls_c_left_ask_move
     )
     val strings: List<StringResource> = listOf(
+        Res.string.library_start_slots,
         Res.string.ingame_restart_row_widescreen,
         Res.string.staterq_no_detail,
         Res.string.game_settings_section_all_of_it,
@@ -6150,6 +6151,7 @@ private object ResJvmStringsChunk5 {
         Res.string.cheats_gs_help,
         Res.string.ingame_undo_load_label,
         Res.string.hotkeys_slow_speed_half,
+        Res.string.video_choice_glide64_detail,
         Res.string.saves_value_opens,
         Res.string.audio_choice_latency_low,
         Res.string.emu_choice_vi_2200_detail,
@@ -6405,13 +6407,13 @@ private object ResJvmStringsChunk5 {
         Res.string.texpack_model_note_copying,
         Res.string.ingame_dpad_again_n64,
         Res.string.ingame_rewind_cant_further_back,
-        Res.string.controls_hold_none_detail,
-        Res.string.controls_c_left_ask_move,
     )
 }
 
 private object ResJvmStringsChunk6 {
     val stringsKeys: IntArray = intArrayOf(
+        1993804128, // controls_hold_none_detail
+        1994273887, // controls_c_left_ask_move
         1994861787, // problem_start_couldnt
         1996593219, // onscreen_ach_progress_help
         1996862032, // video_row_sides
@@ -6657,6 +6659,8 @@ private object ResJvmStringsChunk6 {
         2146644259, // stickfeel_value_default
     )
     val strings: List<StringResource> = listOf(
+        Res.string.controls_hold_none_detail,
+        Res.string.controls_c_left_ask_move,
         Res.string.problem_start_couldnt,
         Res.string.onscreen_ach_progress_help,
         Res.string.video_row_sides,

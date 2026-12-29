@@ -50,7 +50,7 @@ class CoreFeaturesTest {
 
     @Test fun allSymbols() {
         val core = elf(listOf("joey64_texpack_build", "joey64_rdp_warmup",
-            "joey64_netplay_abort", "joey64_netplay_rb_window", "retro_run"))
+            "joey64_netplay_abort", "joey64_netplay_rb_window", "joey64_glide64", "retro_run"))
         val f = CoreFeatures.read(core, File(tmp.root, "core-features.json"))
         assertEquals(CoreFeatures.ALL, f)
     }
@@ -69,6 +69,14 @@ class CoreFeaturesTest {
         val bad = tmp.newFile("bad.so").apply { writeBytes(byteArrayOf(0x7f, 'E'.code.toByte())) }
         assertEquals(CoreFeatures.NONE, CoreFeatures.read(bad, File(tmp.root, "c.json")))
         assertEquals(CoreFeatures.NONE, CoreFeatures.read(File(tmp.root, "nope.so"), File(tmp.root, "c.json")))
+    }
+
+    @Test fun cacheFromBeforeGlide64IsReadAgain() {
+        val cache = File(tmp.root, "core-features.json")
+        val core = elf(listOf("joey64_glide64"))
+        CoreFeatures.read(core, cache)
+        cache.writeText(org.json.JSONObject(cache.readText()).apply { remove("glide64") }.toString())
+        assertTrue(CoreFeatures.read(core, cache).glide64)
     }
 
     @Test fun cacheByMd5() {
