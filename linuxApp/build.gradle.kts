@@ -36,6 +36,8 @@ dependencies {
     implementation(compose.desktop.linux_arm64)
     testImplementation(libs.junit)
     testImplementation(kotlin("test-junit"))
+    // SettingsStore.set… return its Preferences: the menu tests set Joey64 up before they open it.
+    testImplementation(libs.datastore.preferences.core)
 }
 
 configurations.all {
