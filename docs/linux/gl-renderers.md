@@ -108,6 +108,27 @@ later. When a game reads only the rows at the edge of its picture, those can be 
 Glide64 is faster and less exact. Known: Star Fox 64's fog on Venom is darker, Conker has no shadow, and borders can be
 a little different.
 
+## parallel-RDP beside them
+
+parallel-RDP draws the N64's picture exactly, by computing it on the GPU. On this GPU that is the limit, and nothing else:
+the GPU is full and the CPU waits. At 1x in Joey64 with the limit off, on Mesa's Vulkan driver (PanVK 26.3.3, which calls
+itself unfinished for this GPU), in % of full speed:
+
+| Game | parallel-RDP | GLideN64 | Share |
+|---|---|---|---|
+| Super Mario 64 | 85 | 357 | 24 % |
+| Ocarina of Time (title) | 59-66 | 260 | 24 % |
+| GoldenEye 007 | 45 | 149 | 30 % |
+| Perfect Dark | 40 | 216 | 19 % |
+
+At 2x Super Mario 64 falls to 25 %. The GLideN64 numbers are the off-screen ones above. The first start of a game also
+waits up to a minute while its shaders are made.
+
+The core's switches change little: 32-bit in place of 8- and 16-bit arithmetic -2 %, no subgroup operations +1 %; the one
+shader for every mode didn't show a picture in time. The driver has no GPU timers, so which pass costs most isn't known.
+For comparison, the RG353P (the same chip, Arm's own driver, Android) runs another place in Perfect Dark at about twice this speed
+(`GpuRules`), which is still well under half of GLideN64.
+
 ## Measuring
 
 `devtools/linux/n64bench` runs the core without a window or the app:
