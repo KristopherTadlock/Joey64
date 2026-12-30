@@ -5,6 +5,8 @@ Device: RG ARC-D (RK3566: four Cortex-A55 at up to 1.8 GHz, Mali-G52 with one co
 
 ## Results, 29 December 2026
 
+Before the work on stutters below.
+
 Speed with the limit off, in % of the game's full speed (100 % = 60 frames a second), 600 frames from a save state,
 drawn off-screen. 1x draws 320x240, 2x draws 640x480. The number after the slash is the slowest 1 % of the frames.
 
@@ -46,6 +48,39 @@ Glide64 in Joey64 at 1x: 60 in all twelve (Yoshi's Story 59 in one 5 s window).
 sequence. Busier places are slower: the slowest 1 % says more about them than the average. Off-screen leaves out the
 screen, the sound output and the app, so the second table is the one to trust for play.
 
+## Stutters, 30 December 2026
+
+The averages above hid them: playing by hand at 2x showed long pauses in most games. GLideN64 at 2x on the handheld,
+before the shader, read-back and small-picture work below, and after.
+
+From a place in the game, speed with the limit off, and the longest frame of a first play with nothing stored:
+
+| Place | Speed before | After | Longest frame before | After |
+|---|---|---|---|---|
+| Pokemon Snap, the beach | 30 % | 128 % | 1606 ms | 355 ms |
+| F-Zero Climax, machine selection | 51 % | 124 % | 1189 ms | 228 ms |
+| F-Zero Climax, menu | 238 % | 263 % | 663 ms | 155 ms |
+| Super Smash Bros. | 284 % | 300 % | 596 ms | 120 ms |
+| Pokemon Puzzle League | 328 % | 387 % | 543 ms | 157 ms |
+
+First play from power-on, 1000 frames, how many took longer than 50 / 100 ms:
+
+| Game | Before | After |
+|---|---|---|
+| Yoshi's Story | 6 / 4 | 2 / 0 |
+| F-Zero X | 11 / 6 | 6 / 3 |
+| Super Mario 64 | 15 / 9 | 8 / 3 |
+| Cruis'n USA | 7 / 5 | 4 / 1 |
+
+What is left there is mostly the recompiler, which the app runs on a thread of its own (`N64_DRC_THREAD=1`): with it
+F-Zero X's longest frame is 144 ms, Mario 64's 109 and Yoshi's Story's 59.
+
+In Joey64 on the screen at 2x: Pokemon Snap holds 60 (it ran at 21-38), and Yoshi's Story 59-60 (44-54) after its first
+five seconds. Yoshi's slowdown wasn't its drawing but the way onto the panel (`N64_GL_DIRECT`, below).
+
+Frame skip "When behind", tried on Yoshi's Story with the old way onto the panel put back: 53.7 -> 58.8 frames a second,
+about 95 -> 8 gaps in the sound per 5 seconds, 49 of 59 pictures shown.
+
 ## What was done
 
 - The emulator and the drawing run on two CPU cores (`N64_GL_THREAD=0`: one).
@@ -58,6 +93,10 @@ screen, the sound output and the app, so the second table is the one to trust fo
   use 20 ms, and 15 ms worked out. Until one is ready its draws are left out (`G64N_ASYNC=0`: wait for it).
 - Pictures are read back by a compute shader (`N64_GL_READER=0`: `glReadPixels`, which Panfrost does pixel by pixel on
   the CPU, 52 ms for 640x480). This is what a recovery state's picture and Pokémon Snap wait for.
+- A frame's small pictures (Pokemon Snap reads six or seven of 8x8 to see which Pokemon are hidden) are read together
+  when the game first looks, not one by one with a wait for the GPU each.
+- With no shader on a turned panel, or Sharp pixels alone, the picture goes to the panel in one draw, scaled and turned
+  (`N64_GL_DIRECT=0`: through the picture pass, a copy and a turn, as before). Yoshi's Story at 2x: the GPU 86 -> 60 % busy.
 - Frame skip (Settings › Emulation › Advanced) works with both; off unless the player turns it on.
 - The emulator goes on with the next frame while this one waits for the screen (`N64_GL_AHEAD=0`: never, `1`: always).
 - A picture that is already shown isn't drawn again (`G64N_SAME_PICTURE=0`).
@@ -68,8 +107,6 @@ later. When a game reads only the rows at the edge of its picture, those can be 
 
 Glide64 is faster and less exact. Known: Star Fox 64's fog on Venom is darker, Conker has no shadow, and borders can be
 a little different.
-
-The last three points before "The emulator goes on" are newer than the tables and not yet measured on the handheld.
 
 ## Measuring
 
