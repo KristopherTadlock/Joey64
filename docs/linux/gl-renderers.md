@@ -111,8 +111,19 @@ rows are now compared with how they were when the picture was taken, and left al
 
 From power on into the Dam, on a PC: froze before, plays now, with both plugins. Where the menu was, memory is the same as
 with `N64_FB_ONDEMAND=0`, but for leftovers of old pictures. Ten other games draw the same pictures as before in their
-first 400 frames. The fix has not been tried on the RG ARC-D yet, nor its speed measured there. A frozen game's recovery
-state is frozen too, and Joey64 goes on from it at the next start.
+first 400 frames. A frozen game's recovery state is frozen too, and Joey64 goes on from it at the next start.
+
+On the RG ARC-D, from power on: the core before the fix froze with both plugins, the fixed one played 5000 frames into the
+Dam with both, at 2x. In Joey64 on the screen, with the buttons, the level opened two times of two (GLideN64, 2x). In the
+Dam at 1x with the limit off, before and after: 125 and 125 % on GLideN64, 150 and 150 % on Glide64.
+
+What is left when a level opens, on the same handheld:
+
+- The screen is black for 10.0 s, at full speed: the N64's own time. Overclock 2x makes it 4.6 s, and takes the Dam at 2x
+  from 162 to 111 % with the limit off.
+- Hitches as the level appears, the worst 252 ms in the first play and 659 ms in the second, so stored shaders don't cure
+  them. In the longer ones the drawing thread is mostly in Mesa, much of it getting memory from the kernel; in others the
+  emulator thread waits. Not fixed.
 
 ## What was done
 
