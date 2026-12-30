@@ -102,6 +102,18 @@ its tables. A quit save still waiting to be written moves the ROM: started again
 before its first picture, every time, since the crash also cut the write off (11 starts of 11). With the fix, the same
 start ran 2 times of 2. The recompiler is the one every device uses, but only the RG ARC-D has been tested.
 
+### GoldenEye froze on entering a level
+
+The picture's copy on demand did this, with both plugins. GoldenEye loads a level where its menu's picture was. The copy's
+first and last rows share a memory page with other data, so they can't be watched, and were written late: over the level's
+list of objects. The game's main thread died on a bad address while the emulator ran on, so the screen stayed black. Those
+rows are now compared with how they were when the picture was taken, and left alone once the game has changed them.
+
+From power on into the Dam, on a PC: froze before, plays now, with both plugins. Where the menu was, memory is the same as
+with `N64_FB_ONDEMAND=0`, but for leftovers of old pictures. Ten other games draw the same pictures as before in their
+first 400 frames. The fix has not been tried on the RG ARC-D yet, nor its speed measured there. A frozen game's recovery
+state is frozen too, and Joey64 goes on from it at the next start.
+
 ## What was done
 
 - The emulator and the drawing run on two CPU cores (`N64_GL_THREAD=0`: one).
