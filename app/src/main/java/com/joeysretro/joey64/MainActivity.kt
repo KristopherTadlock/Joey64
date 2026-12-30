@@ -435,9 +435,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Run-ahead: Settings › Emulation's, or --es env N64_RUNAHEAD (libretro_host.cpp: 1-4, off in a netplay room).
         val ahead = android.system.Os.getenv("N64_RUNAHEAD")?.toIntOrNull()?.coerceIn(0, 4) ?: 0
         if (ahead > 0 && !inRoom) add(Str.stats_game_run_ahead, "$ahead")
-        // Frame skip: Settings › Emulation's, or --es env N64_FRAMESKIP (the core's parallel-RDP: 1 every other, 2 when
-        // behind; the host drops it in a netplay room).
-        if (parallel && !inRoom) when (android.system.Os.getenv("N64_FRAMESKIP")) {
+        // Frame skip: Settings › Emulation's, or --es env N64_FRAMESKIP (1 every other, 2 when behind; the host drops it
+        // in a netplay room).
+        if (!inRoom) when (android.system.Os.getenv("N64_FRAMESKIP")) {
             "2" -> add(Str.stats_game_frame_skip, w.get(Str.stats_game_when_behind)); "1" -> add(Str.stats_game_frame_skip, w.get(Str.stats_game_every_other)) }
         extrasOn.shape?.let { (sw, sh) -> add(Str.stats_game_widescreen, "$sw:$sh") }
         if (extrasOn.fps) add(Str.stats_game_60fps, w.get(Str.common_on))

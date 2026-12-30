@@ -1,6 +1,6 @@
 // n64bench: runs joey64-core without a window from a raw save state, as fast as it goes, and says where the time went.
 // n64bench <core.so> <rom> [state=<raw>] [frames=1200] [skip=60] [boot=30] [shot=<file.ppm>[@frame]] [save=<raw>@<frame>]
-//          [cap=1] [play=<frame><key>[:held][*times/every],...] [film=<prefix>:<every>] [tag=<text>] [<core option>=<value> ...]
+//          [reset=<frame>] [newgl=<frame>: the GL context is lost and made again] [cap=1] [play=<frame><key>[:held][*times/every],...] [film=<prefix>:<every>] [tag=<text>] [<core option>=<value> ...]
 #define _GNU_SOURCE
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
@@ -42,6 +42,13 @@ static void logcb(enum retro_log_level l, const char* f, ...) {
     if (l < RETRO_LOG_WARN && !verbose) return;
     va_list a; va_start(a, f); vfprintf(stderr, f, a); va_end(a);
 }
+static void window(unsigned mw, unsigned mh) {
+    glGenTextures(1, &col); glBindTexture(GL_TEXTURE_2D, col); glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, mw, mh);
+    glGenRenderbuffers(1, &dep); glBindRenderbuffer(GL_RENDERBUFFER, dep); glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, mw, mh);
+    glGenFramebuffers(1, &fbo); glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, col, 0);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, dep);
+}
 static uintptr_t cur_fbo(void) { return fbo; }
 static retro_proc_address_t getproc(const char* n) { void* p = counted(n); return p ? (retro_proc_address_t)p : (retro_proc_address_t)eglGetProcAddress(n); }
 static bool env(unsigned c, void* d) {
@@ -76,7 +83,7 @@ static bool env(unsigned c, void* d) {
     return false;
 }
 /* vsync=<Hz>: as the app's window: a picture waits for the one before to be on the screen, and goes there at a refresh */
-static double vsync_ms, flip_at, vsync_from; static int ahead_ok;
+static int resetat = -1, newglat = -1; static double vsync_ms, flip_at, vsync_from; static int ahead_ok;
 static double now(void);
 static void screen(void) { double t = now(); glFlush(); if (t < flip_at) { usleep((flip_at - t) * 1000); t = now(); } if (!vsync_from) vsync_from = t; flip_at = vsync_from + (floor((t + 4 - vsync_from) / vsync_ms) + 1) * vsync_ms; }
 static bool hook(void) { return ahead_ok; }
@@ -184,7 +191,7 @@ int main(int c, char** v) {
         char* e = strchr(v[i], '='); if (!e) continue; *e = 0; const char *k = v[i], *x = e + 1;
         if (!strcmp(k, "state")) state = x; else if (!strcmp(k, "frames")) frames = atoi(x); else if (!strcmp(k, "skip")) skip = atoi(x);
         else if (!strcmp(k, "boot")) boot = atoi(x); else if (!strcmp(k, "tag")) tag = x; else if (!strcmp(k, "shot")) shot = x;
-        else if (!strcmp(k, "save")) save = x; else if (!strcmp(k, "cap")) cap = atoi(x); else if (!strcmp(k, "ahead")) ahead_ok = atoi(x); else if (!strcmp(k, "vsync")) vsync_ms = 1000 / atof(x); else if (!strcmp(k, "prof")) proff = x; else if (!strcmp(k, "hang")) hang = atoi(x); else if (!strcmp(k, "slow")) slow = atof(x); else if (!strcmp(k, "pfrom")) pfrom = atoi(x); else if (!strcmp(k, "pto")) pto = atoi(x);
+        else if (!strcmp(k, "save")) save = x; else if (!strcmp(k, "cap")) cap = atoi(x); else if (!strcmp(k, "ahead")) ahead_ok = atoi(x); else if (!strcmp(k, "vsync")) vsync_ms = 1000 / atof(x); else if (!strcmp(k, "prof")) proff = x; else if (!strcmp(k, "hang")) hang = atoi(x); else if (!strcmp(k, "slow")) slow = atof(x); else if (!strcmp(k, "reset")) resetat = atoi(x); else if (!strcmp(k, "newgl")) newglat = atoi(x); else if (!strcmp(k, "pfrom")) pfrom = atoi(x); else if (!strcmp(k, "pto")) pto = atoi(x);
         else if (!strcmp(k, "play")) playkeys(x); else if (!strcmp(k, "film")) film = x; else if (!strcmp(k, "srm")) srm = x; else if (!strcmp(k, "stats")) stats = atoi(x);
         else { char full[96]; snprintf(full, sizeof full, "%s%s", strchr(k, '-') && !strncmp(k, "mupen", 5) ? "" : "mupen64plus-", k); setopt(full, x, 1); }
     }
@@ -212,11 +219,7 @@ int main(int c, char** v) {
     if (srm) { size_t m, z = p_retro_get_memory_size(RETRO_MEMORY_SAVE_RAM); void* s = readfile(srm, &m); memcpy(p_retro_get_memory_data(RETRO_MEMORY_SAVE_RAM), s, m < z ? m : z); free(s); }
     struct retro_system_av_info av; p_retro_get_system_av_info(&av);
     unsigned mw = av.geometry.max_width < 640 ? 640 : av.geometry.max_width, mh = av.geometry.max_height < 480 ? 480 : av.geometry.max_height;
-    glGenTextures(1, &col); glBindTexture(GL_TEXTURE_2D, col); glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, mw, mh);
-    glGenRenderbuffers(1, &dep); glBindRenderbuffer(GL_RENDERBUFFER, dep); glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, mw, mh);
-    glGenFramebuffers(1, &fbo); glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, col, 0);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, dep);
+    window(mw, mh);
     fprintf(stderr, "GL: %s, %s; frame %ux%u at %.3f\n", glGetString(GL_RENDERER), glGetString(GL_VERSION), av.geometry.base_width, av.geometry.base_height, av.timing.fps);
     if (have_hw && hw.context_reset) hw.context_reset();
 
@@ -240,6 +243,14 @@ int main(int c, char** v) {
     counting = stats;
     double st = now(), last = st, lost = 0;
     for (int i = 0; i < frames; i++, frame_no++) {
+        if (i == resetat) { void (*f)(void); *(void**)&f = dlsym(core, "retro_reset"); f(); }
+        if (i == newglat) { // the GL context is lost, and there is another one
+            if (hw.context_destroy) hw.context_destroy();
+            const EGLint xa[] = { EGL_CONTEXT_MAJOR_VERSION, 3, EGL_CONTEXT_MINOR_VERSION, 1, EGL_NONE };
+            eglMakeCurrent(dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT); eglDestroyContext(dpy, ctx); fence[0] = fence[1] = 0;
+            ctx = eglCreateContext(dpy, n ? cfg : NULL, EGL_NO_CONTEXT, xa); eglMakeCurrent(dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, ctx);
+            window(mw, mh); if (hw.context_reset) hw.context_reset();
+        }
         p_retro_run();
         fence[i & 1] ? (void)0 : (void)0;
         GLsync f = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0); glFlush();

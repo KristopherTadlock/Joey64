@@ -3931,7 +3931,7 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     { const char* np = getenv("N64_NETPLAY"); g_netplay = np && *np;
       const char* last = g_netplay ? strrchr(np, ':') : nullptr;
       g_npRoomSave = g_netplay && !(last && atoi(last + 1) == 1); }
-    // Frame skip (Settings › Emulation, N64_FRAMESKIP 1 every other frame / 2 when behind; parallel-RDP reads it as the
+    // Frame skip (Settings › Emulation, N64_FRAMESKIP 1 every other frame / 2 when behind; the core reads it as the
     // game loads): never in a netplay room, where every player must draw the same frames (approved frameskip mockup).
     // Nor in a game that builds its picture from the last frame through the CPU: Resident Evil 2's warning screen (and its
     // fades) reads the previous frame back, and with every other frame left undrawn that is a buffer the RDP never drew,

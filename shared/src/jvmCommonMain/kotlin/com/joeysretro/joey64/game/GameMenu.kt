@@ -548,7 +548,7 @@ internal class GameMenu(private val play: GamePlay, private val ui: InGameUiMode
         if (res > 1) add(GameSetting(word(Str.stats_game_resolution), "${res}x", key = GameSetting.RESOLUTION))
         if (!play.room) {
             play.envView("N64_RUNAHEAD")?.toIntOrNull()?.coerceIn(0, 4)?.takeIf { it > 0 }?.let { row(Str.stats_game_run_ahead, "$it") }
-            if (play.picture.parallel) when (play.envView("N64_FRAMESKIP")) {
+            when (play.envView("N64_FRAMESKIP")) {
                 "2" -> row(Str.stats_game_frame_skip, word(Str.stats_game_when_behind))
                 "1" -> row(Str.stats_game_frame_skip, word(Str.stats_game_every_other))
             }

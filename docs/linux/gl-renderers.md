@@ -53,6 +53,12 @@ screen, the sound output and the app, so the second table is the one to trust fo
   (`G64N_FIXED=0`), compiled in the background (`N64_GL_PROGRAMS=0`) and kept between plays.
 - The picture's copy in the N64's memory is on for every game, and made when the game first touches it
   (`N64_FB_ONDEMAND=0`: every time).
+- A shader's source is worked out before it is compiled: constants put in, what they rule out left out, unused functions
+  dropped. Through Mesa's Mali-G52 compiler on a PC the one shader for every mode takes 67 ms, the one for the modes in
+  use 20 ms, and 15 ms worked out. Until one is ready its draws are left out (`G64N_ASYNC=0`: wait for it).
+- Pictures are read back by a compute shader (`N64_GL_READER=0`: `glReadPixels`, which Panfrost does pixel by pixel on
+  the CPU, 52 ms for 640x480). This is what a recovery state's picture and Pokémon Snap wait for.
+- Frame skip (Settings › Emulation › Advanced) works with both; off unless the player turns it on.
 - The emulator goes on with the next frame while this one waits for the screen (`N64_GL_AHEAD=0`: never, `1`: always).
 - A picture that is already shown isn't drawn again (`G64N_SAME_PICTURE=0`).
 - `PAN_MESA_DEBUG=noafbc` on Panfrost, set by `joey64-run`.
@@ -62,6 +68,8 @@ later. When a game reads only the rows at the edge of its picture, those can be 
 
 Glide64 is faster and less exact. Known: Star Fox 64's fog on Venom is darker, Conker has no shadow, and borders can be
 a little different.
+
+The last three points before "The emulator goes on" are newer than the tables and not yet measured on the handheld.
 
 ## Measuring
 

@@ -2,6 +2,7 @@
 #include "egl_context.h"
 #if !defined(__ANDROID__)
 #include <EGL/eglext.h>
+#include <GLES3/gl31.h>
 #endif
 #include "display_opts.h"
 #include "egl_config.h"
@@ -11,6 +12,7 @@
 #include "shaders/post_gl.h"
 #include "shaders/look_gl.h"
 #include <initializer_list>
+#include <cstdlib>
 #include <cstring>
 #include <mutex>
 #include <string>
@@ -744,6 +746,90 @@ void EglContext::destroyLibra() {
     libraInW_ = libraInH_ = libraOutW_ = libraOutH_ = 0;
 }
 
+// The frame's first w x h pixels, as glReadPixels gives them. Mesa's Panfrost sorts a tiled picture into rows on the
+// CPU, pixel by pixel (52 ms for 640x480 on an RK3566, a dropped frame or three at every state picture); here a
+// compute shader writes the rows and they are only copied. False: not to be had, use glReadPixels.
+// N64_GL_READER=0 turns it off.
+bool EglContext::readRows(int w, int h, uint8_t* to) {
+#if defined(__ANDROID__)
+    (void)w; (void)h; (void)to;
+    return false; // Not measured there.
+#else
+    if (readFailed_) return false;
+    if (!readProg_) {
+        readFailed_ = true; // until it is made
+        const char* env = getenv("N64_GL_READER");
+        GLint major = 0, minor = 0;
+        glGetIntegerv(GL_MAJOR_VERSION, &major);
+        glGetIntegerv(GL_MINOR_VERSION, &minor);
+        if ((env && *env == '0') || major < 3 || (major == 3 && minor < 1)) return false;
+        GLuint c = compile(GL_COMPUTE_SHADER, "#version 310 es\n"
+            "layout(local_size_x = 16, local_size_y = 4) in;\n"
+            "precision highp float;\n"
+            "uniform highp sampler2D picture;\n"
+            "layout(location = 1) uniform highp ivec2 size;\n"
+            "layout(std430, binding = 0) writeonly buffer Out { highp uint pixels[]; };\n"
+            "void main() {\n"
+            "  ivec2 p = ivec2(gl_GlobalInvocationID.xy);\n"
+            "  if (p.x < size.x && p.y < size.y) pixels[p.y * size.x + p.x] = packUnorm4x8(texelFetch(picture, p, 0));\n"
+            "}\n");
+        if (!c) return false;
+        GLuint p = glCreateProgram();
+        glAttachShader(p, c);
+        glLinkProgram(p);
+        glDeleteShader(c);
+        GLint ok = 0;
+        glGetProgramiv(p, GL_LINK_STATUS, &ok);
+        if (!ok) { LOGE("egl: capture: the reader didn't link"); glDeleteProgram(p); return false; }
+        readProg_ = p;
+        glGenBuffers(1, &readBuf_);
+        glGenSamplers(1, &readSampler_);
+        glSamplerParameteri(readSampler_, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glSamplerParameteri(readSampler_, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        readFailed_ = false;
+    }
+    // The core's GL state stays as it is.
+    GLint prog, unit, tex, sampler, storage, storage0;
+    glGetIntegerv(GL_CURRENT_PROGRAM, &prog);
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &unit);
+    glActiveTexture(GL_TEXTURE0);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &tex);
+    glGetIntegerv(GL_SAMPLER_BINDING, &sampler);
+    glGetIntegerv(GL_SHADER_STORAGE_BUFFER_BINDING, &storage);
+    glGetIntegeri_v(GL_SHADER_STORAGE_BUFFER_BINDING, 0, &storage0);
+    const GLsizeiptr bytes = (GLsizeiptr)w * h * 4;
+    glBindBuffer(GL_SHADER_STORAGE_BUFFER, readBuf_);
+    glBufferData(GL_SHADER_STORAGE_BUFFER, bytes, nullptr, GL_STREAM_READ);
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, readBuf_);
+    glBindTexture(GL_TEXTURE_2D, color_);
+    glBindSampler(0, readSampler_);
+    glUseProgram(readProg_);
+    glUniform2i(1, w, h);
+    glDispatchCompute((GLuint)(w + 15) / 16, (GLuint)(h + 3) / 4, 1);
+    glMemoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT);
+    const void* from = glMapBufferRange(GL_SHADER_STORAGE_BUFFER, 0, bytes, GL_MAP_READ_BIT);
+    if (from) {
+        memcpy(to, from, (size_t)bytes);
+        glUnmapBuffer(GL_SHADER_STORAGE_BUFFER);
+    }
+    glUseProgram((GLuint)prog);
+    glBindSampler(0, (GLuint)sampler);
+    glBindTexture(GL_TEXTURE_2D, (GLuint)tex);
+    glActiveTexture((GLenum)unit);
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, (GLuint)storage0);
+    glBindBuffer(GL_SHADER_STORAGE_BUFFER, (GLuint)storage);
+    return from != nullptr;
+#endif
+}
+
+void EglContext::destroyReader() {
+    if (readProg_) glDeleteProgram(readProg_);
+    if (readBuf_) glDeleteBuffers(1, &readBuf_);
+    if (readSampler_) glDeleteSamplers(1, &readSampler_);
+    readProg_ = readBuf_ = readSampler_ = 0;
+    readFailed_ = false;
+}
+
 bool EglContext::capture(int srcW, int srcH, bool bottomLeftOrigin, std::vector<uint8_t>& rgba) {
     if (!fbo_ || srcW <= 0 || srcH <= 0 || srcW > fboW_ || srcH > fboH_) return false;
     std::vector<uint8_t> raw((size_t)srcW * srcH * 4);
@@ -751,8 +837,10 @@ bool EglContext::capture(int srcW, int srcH, bool bottomLeftOrigin, std::vector<
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
     // An error the core's own drawing left behind is not this read's (GLideN64 on Mesa leaves 0x500).
     for (int i = 0; i < 8 && glGetError() != GL_NO_ERROR; ++i) {}
-    glReadPixels(0, 0, srcW, srcH, GL_RGBA, GL_UNSIGNED_BYTE, raw.data());
-    if (GLenum e = glGetError()) { LOGE("egl: capture: glReadPixels 0x%x", e); return false; }
+    if (!readRows(srcW, srcH, raw.data()) || glGetError() != GL_NO_ERROR) {
+        glReadPixels(0, 0, srcW, srcH, GL_RGBA, GL_UNSIGNED_BYTE, raw.data());
+        if (GLenum e = glGetError()) { LOGE("egl: capture: glReadPixels 0x%x", e); return false; }
+    }
     // glReadPixels starts at the bottom row; a bottom-left-origin frame is then upright when flipped.
     rgba.resize(raw.size());
     size_t row = (size_t)srcW * 4;
@@ -772,6 +860,7 @@ void EglContext::destroy() {
         // this (teardown order, design section 2).
         if (win_) makeCurrent();
         destroyPost();
+        destroyReader();
         destroyLook();
         destroyLibra();
         destroyUi();
@@ -789,6 +878,7 @@ void EglContext::destroy() {
 #endif
     if (display_ == EGL_NO_DISPLAY) return;
     destroyPost(); // the context is still current here
+    destroyReader();
     destroyLook();
     destroyLibra();
     destroyUi();

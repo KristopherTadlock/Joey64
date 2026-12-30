@@ -40,6 +40,8 @@ private:
     EGLSurface window_ = EGL_NO_SURFACE;
     EGLSurface pbuffer_ = EGL_NO_SURFACE;
     GLuint fbo_ = 0, color_ = 0, depth_ = 0;
+    GLuint readProg_ = 0, readBuf_ = 0, readSampler_ = 0; // readRows
+    bool readFailed_ = false;
     int fboW_ = 0, fboH_ = 0;
     int swapInterval_ = 1;
     // Item 3: the attached window (not owned; the host holds the reference), its panel
@@ -77,6 +79,8 @@ private:
     void drawPost(int pass, GLuint tex, int x, int y, int w, int h, bool flip, const uint32_t* c,
                   const float* colour, const float* extra);
     void destroyPost();
+    bool readRows(int w, int h, uint8_t* to);
+    void destroyReader();
 
     // Settings › Video's Shader, Sides of the picture, Overlay and colour-blind help (shaders/look_gl.frag,
     // look.glsl): one pass over the whole window into one of two window textures (LCD ghosting reads the
