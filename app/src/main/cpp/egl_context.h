@@ -58,13 +58,18 @@ private:
     GLint uiSrc_ = -1, uiTurn_ = -1, uiFlipY_ = -1, uiBlend_ = -1;
     bool uiFailed_ = false;
     bool ensureUi();
-    void drawUi(int winW, int winH);          // logical size; after look/librashader
+    void drawUi(int winW, int winH, int turn = 0); // logical size, or the panel's and its turn; after look/librashader
     void destroyUi();
     // Panel rotation's turn target (logical size), drawn to framebuffer 0 rotated.
     GLuint turnTex_ = 0, turnFbo_ = 0;
     int turnW_ = 0, turnH_ = 0;
     bool ensureTurn(int w, int h);
     void drawTurn(int panelW, int panelH);
+    // The picture straight to the window, scaled and turned in one draw: no shader, or Sharp pixels alone.
+    struct Direct { GLuint prog = 0; GLint src = -1, turn = -1, part = -1, size = -1; bool failed = false; } direct_[2];
+    GLuint directVao_ = 0;
+    bool ensureDirect(bool sharp);
+    void drawDirect(bool sharp, int srcW, int srcH, bool bottomLeftOrigin, int winW, int winH, int x, int y, int w, int h);
     bool swap();                              // SDL_GL_SwapWindow or eglSwapBuffers
 
     // Settings › Video's colour and sharpening (shaders/post_gl.frag): made on first use, only while
