@@ -357,7 +357,7 @@ static bool g_frameLooked = false;      // this frame's has been done. All of th
 static bool g_frameCounts = true;       // not while rewinding
 static bool g_mayGoAhead = false;       // plain play: nothing below needs the core to stand still after the frame
 static int g_framesSinceSaveCheck = 0;
-void flushSave(bool async = false);
+void flushSave(bool async);
 static void lookAtFrame() {
     if (g_frameLooked) return;
     g_frameLooked = true;
@@ -1586,7 +1586,7 @@ void loadSave() {
 }
 
 // async: the 2 s check (a copy to the writer thread); otherwise written before returning (pause, exit, GPU lost).
-void flushSave(bool async) {
+void flushSave(bool async = false) {
     hitch::Span span(hitch::SAVE);
     auto* mem = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
     size_t size = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
