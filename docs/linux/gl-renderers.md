@@ -81,6 +81,27 @@ five seconds. Yoshi's slowdown wasn't its drawing but the way onto the panel (`N
 Frame skip "When behind", tried on Yoshi's Story with the old way onto the panel put back: 53.7 -> 58.8 frames a second,
 about 95 -> 8 gaps in the sound per 5 seconds, 49 of 59 pictures shown.
 
+### GoldenEye's menus
+
+The mission folder ran at 44-47 fps at 2x, all of it the GPU. From a state saved in that menu, in Joey64 on the screen:
+
+| | Frames a second | A frame's work | GPU, drawing |
+|---|---|---|---|
+| As it was | 44 | 22.6 ms | 85 % |
+| Without the overscan pass | 46 | 21.8 ms | 85 % |
+| And drawn at the window's size | 60 | 16.6 ms | 64 % |
+
+- The menu is 440x330, so 2x drew it at 880x660 for a 640x480 window. A picture wider than 320 and taller than 288 lines
+  is now drawn as big as a 320 wide one at the same setting, never smaller than the game's own (`G64N_WIDE=1`: as before).
+- GLideN64's overscan pass copied every picture once more, in every game, also with nothing to cut off. It is left out
+  then (`G64N_OVERSCAN_PASS=1`: as before).
+
+The same work found a crash that has nothing to do with drawing. GoldenEye runs code from cartridge pages mapped at
+0x7F000000, and the recompiler write-protected them as if they were RDRAM: by where the ROM lay in memory it wrote outside
+its tables. A quit save still waiting to be written moves the ROM: started again before that was done, GoldenEye crashed
+before its first picture, every time, since the crash also cut the write off (11 starts of 11). With the fix, the same
+start ran 2 times of 2. The recompiler is the one every device uses, but only the RG ARC-D has been tested.
+
 ## What was done
 
 - The emulator and the drawing run on two CPU cores (`N64_GL_THREAD=0`: one).
