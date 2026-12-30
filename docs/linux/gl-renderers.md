@@ -120,6 +120,7 @@ itself unfinished for this GPU), in % of full speed:
 | Ocarina of Time (title) | 59-66 | 260 | 24 % |
 | GoldenEye 007 | 45 | 149 | 30 % |
 | Perfect Dark | 40 | 216 | 19 % |
+| Yoshi's Story | 28-32 | 274 | 11 % |
 
 At 2x Super Mario 64 falls to 25 %. The GLideN64 numbers are the off-screen ones above. The first start of a game also
 waits up to a minute while its shaders are made.
