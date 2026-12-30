@@ -4513,6 +4513,8 @@ JNIEXPORT jbyteArray JNICALL JNI(saveState)(JNIEnv* env, jobject, jint timeoutMs
     req.save = true;
     t_stateProgress.clear();
     t_stateVru.clear();
+    // 16.8 MB of new memory, made here and not while the game waits.
+    if (g_running && core.serialize_size) req.data.resize(core.serialize_size());
     if (!runStateRequest(req, timeoutMs) || !req.ok) return nullptr;
     t_stateProgress.swap(req.achv);
     t_stateVru.swap(req.vru);

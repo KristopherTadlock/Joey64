@@ -260,7 +260,12 @@ int main(int c, char** v) {
         if (i == shotat || i == saveat) { // not on the clock
             double q = now();
             if (i == shotat) shoot(shotp);
-            if (i == saveat) { size_t m = p_retro_serialize_size(); void* s = malloc(m); bool ok = p_retro_serialize(s, m); FILE* o = fopen(savep, "wb"); if (ok && o) fwrite(s, 1, m, o); if (o) fclose(o); fprintf(stderr, "state %s: %s\n", savep, ok ? "written" : "FAILED"); free(s); }
+            if (i == saveat) { // and once more into a used buffer: the same bytes, and the time without new memory
+                size_t m = p_retro_serialize_size(); unsigned char *s = malloc(m), *s2 = malloc(m); memset(s2, 0xaa, m);
+                double x0 = now(); bool ok = p_retro_serialize(s, m); double x1 = now(); bool ok2 = p_retro_serialize(s2, m); double x2 = now();
+                FILE* o = fopen(savep, "wb"); if (ok && o) fwrite(s, 1, m, o); if (o) fclose(o);
+                fprintf(stderr, "state %s: %s, %.1f ms; again %s, %.1f ms\n", savep, ok ? "written" : "FAILED", x1 - x0, !ok2 ? "FAILED" : memcmp(s, s2, m) ? "DIFFERENT" : "the same", x2 - x1);
+                free(s); free(s2); }
             lost += now() - q; last += now() - q;
         }
         if (film) { char fp[400], fn[400]; snprintf(fp, 400, "%s", film); char* a = strrchr(fp, ':'); int ev = a ? atoi(a + 1) : 300; if (a) *a = 0; // film=<prefix>:<every>
