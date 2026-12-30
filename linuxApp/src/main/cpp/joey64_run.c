@@ -774,6 +774,11 @@ int main(int argc, char **argv) {
     const char *tier = pick_tier(&tier_source);
     setenv("JOEY64_TIER", tier, 1);
     setenv("JOEY64_TIER_SOURCE", tier_source, 1);
+    /* Mesa's Panfrost (Mali, GLES) without compressed textures and framebuffers: each new texture is made compressed,
+     * then converted when it is first written, 0.4 ms for even a small one. Mali-G52, GLideN64: Perfect Dark 124 ->
+     * 201 % of full speed, 71 -> 137 at 2x, GoldenEye's worst frames 105 -> 68 ms, no game slower. Only Panfrost reads
+     * it, once, when the display opens. */
+    setenv("PAN_MESA_DEBUG", "noafbc", 0);
 
     char java_path[PATH_MAX];
     find_java(app, java_path, sizeof java_path);

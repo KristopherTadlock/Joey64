@@ -156,6 +156,17 @@ what a handheld does; that is device check work.
 The Thimsy run is inside a 600 MiB limit without swap (`MemoryMax`, page
 cache included).
 
+## OpenGL ES
+
+GLideN64 is the accurate one of the two GLES renderers. Glide64 is lighter
+and less exact, for the games GLideN64 can't play at full speed. Settings >
+Video > Renderer picks one for every game, or for one game. Glide64 is only
+offered when the core has it (it exports `joey64_glide64`).
+
+`joey64` sets `PAN_MESA_DEBUG=noafbc` unless the environment has a value of
+its own. Mesa's Panfrost (Mali) otherwise makes textures in a compressed
+format and converts each when it is first written.
+
 ## Vulkan
 
 A game plays with parallel-RDP when the probe finds a device that can run
