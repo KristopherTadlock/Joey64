@@ -13,22 +13,22 @@ import org.jetbrains.compose.resources.StringResource
 
 /** The JVM side of the shared typed ids: sorted id-hash keys, parallel resource lists. */
 internal object ResJvm {
-    val stringsKeys: IntArray =
+    val stringsKeys: IntArray by lazy {
         ResJvmStringsChunk0.stringsKeys +
         ResJvmStringsChunk1.stringsKeys +
         ResJvmStringsChunk2.stringsKeys +
         ResJvmStringsChunk3.stringsKeys +
         ResJvmStringsChunk4.stringsKeys +
         ResJvmStringsChunk5.stringsKeys +
-        ResJvmStringsChunk6.stringsKeys
-    val strings: List<StringResource> =
+        ResJvmStringsChunk6.stringsKeys }
+    val strings: List<StringResource> by lazy {
         ResJvmStringsChunk0.strings +
         ResJvmStringsChunk1.strings +
         ResJvmStringsChunk2.strings +
         ResJvmStringsChunk3.strings +
         ResJvmStringsChunk4.strings +
         ResJvmStringsChunk5.strings +
-        ResJvmStringsChunk6.strings
+        ResJvmStringsChunk6.strings }
     val pluralsKeys: IntArray = intArrayOf(
         29303334, // firstrun_games
         60883166, // games_for_changes
@@ -116,7 +116,7 @@ internal object ResJvm {
         2135988526, // games_for_remove_note
         2138494412, // touch_macros_count
     )
-    val plurals: List<PluralStringResource> = listOf(
+    val plurals: List<PluralStringResource> by lazy { listOf(
         Res.plurals.firstrun_games,
         Res.plurals.games_for_changes,
         Res.plurals.hotkeys_rewind_every,
@@ -202,7 +202,7 @@ internal object ResJvm {
         Res.plurals.about_version_taps_on,
         Res.plurals.games_for_remove_note,
         Res.plurals.touch_macros_count,
-    )
+    ) }
     fun string(id: StrId): StringResource {
         val at = stringsKeys.binarySearch(id.value)
         require(at >= 0) { "unknown shared resource id ${id.value}" }

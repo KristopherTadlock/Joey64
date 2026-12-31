@@ -61,4 +61,20 @@ class TextTableTest {
             }
         }
     }
+
+    /** What a text lookup reads of ResJvm must not make its thousands of string objects (3 s on an RK3566, in a page). */
+    @Test fun `the float formats load without the strings`() {
+        val urls = System.getProperty("java.class.path").split(java.io.File.pathSeparator).map { java.io.File(it).toURI().toURL() }
+        // The other tests in this process have them all loaded: a loader of its own sees what this alone loads.
+        val own = object : java.net.URLClassLoader(urls.toTypedArray(), ClassLoader.getPlatformClassLoader()) {
+            fun has(name: String) = findLoadedClass(name) != null
+        }
+        own.use {
+            val res = Class.forName("com.joeysretro.joey64.ResJvm", true, own)
+            res.getMethod("getStringFloatFormats").invoke(res.getField("INSTANCE").get(null))
+            kotlin.test.assertFalse(own.has("com.joeysretro.joey64.ResJvmStringsChunk0"))
+            res.getMethod("getStringsKeys").invoke(res.getField("INSTANCE").get(null))
+            kotlin.test.assertTrue(own.has("com.joeysretro.joey64.ResJvmStringsChunk0"), "the name this test looks for")
+        }
+    }
 }

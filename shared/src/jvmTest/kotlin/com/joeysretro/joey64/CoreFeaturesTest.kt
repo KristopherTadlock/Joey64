@@ -15,7 +15,7 @@ class CoreFeaturesTest {
     @get:Rule val tmp = TemporaryFolder()
 
     /** A minimal ELF64-LE file whose .dynsym names [symbols]. */
-    private fun elf(symbols: List<String>): File {
+    private fun elf(symbols: List<String>, name: String = "core.so"): File {
         val strtab = ByteArrayOutputStreamCompat()
         strtab.write(0)
         val offsets = symbols.map { val at = strtab.size(); strtab.write(it.toByteArray()); strtab.write(0); at }
@@ -43,7 +43,7 @@ class CoreFeaturesTest {
         }
         section(1, 11, dynsymOff, dynsymSize, 2, 24) // SHT_DYNSYM -> strtab is section 2
         section(2, 3, strOff, strBytes.size, 0, 0)   // SHT_STRTAB
-        return tmp.newFile("core.so").apply { writeBytes(buf.array()) }
+        return tmp.newFile(name).apply { writeBytes(buf.array()) }
     }
 
     private class ByteArrayOutputStreamCompat : java.io.ByteArrayOutputStream()
@@ -51,42 +51,41 @@ class CoreFeaturesTest {
     @Test fun allSymbols() {
         val core = elf(listOf("joey64_texpack_build", "joey64_rdp_warmup",
             "joey64_netplay_abort", "joey64_netplay_rb_window", "joey64_glide64", "retro_run"))
-        val f = CoreFeatures.read(core, File(tmp.root, "core-features.json"))
+        val f = CoreFeatures.read(core)
         assertEquals(CoreFeatures.ALL, f)
     }
 
     @Test fun stockCoreHasNone() {
         val core = elf(listOf("retro_run", "retro_init"))
-        assertEquals(CoreFeatures.NONE, CoreFeatures.read(core, File(tmp.root, "c.json")))
+        assertEquals(CoreFeatures.NONE, CoreFeatures.read(core))
     }
 
     @Test fun netplayNeedsBothSymbols() {
         val core = elf(listOf("joey64_netplay_abort"))
-        assertFalse(CoreFeatures.read(core, File(tmp.root, "c.json")).netplay)
+        assertFalse(CoreFeatures.read(core).netplay)
     }
 
     @Test fun truncatedAndMissing() {
         val bad = tmp.newFile("bad.so").apply { writeBytes(byteArrayOf(0x7f, 'E'.code.toByte())) }
-        assertEquals(CoreFeatures.NONE, CoreFeatures.read(bad, File(tmp.root, "c.json")))
-        assertEquals(CoreFeatures.NONE, CoreFeatures.read(File(tmp.root, "nope.so"), File(tmp.root, "c.json")))
+        assertEquals(CoreFeatures.NONE, CoreFeatures.read(bad))
+        assertEquals(CoreFeatures.NONE, CoreFeatures.read(File(tmp.root, "nope.so")))
     }
 
-    @Test fun cacheFromBeforeGlide64IsReadAgain() {
-        val cache = File(tmp.root, "core-features.json")
-        val core = elf(listOf("joey64_glide64"))
-        CoreFeatures.read(core, cache)
-        cache.writeText(org.json.JSONObject(cache.readText()).apply { remove("glide64") }.toString())
-        assertTrue(CoreFeatures.read(core, cache).glide64)
-    }
-
-    @Test fun cacheByMd5() {
-        val cache = File(tmp.root, "core-features.json")
+    @Test fun anUnchangedFileIsReadOnce() {
         val core = elf(listOf("joey64_texpack_build"))
-        assertTrue(CoreFeatures.read(core, cache).texpacks)
-        assertTrue(cache.isFile)
-        // Same md5: the cache answers even if the file is then unreadable as ELF.
-        val again = CoreFeatures.read(core, cache)
-        assertTrue(again.texpacks)
-        assertFalse(again.warmup)
+        val time = core.lastModified()
+        assertTrue(CoreFeatures.read(core).texpacks)
+        // The same size and time: the answer is kept, whatever the bytes are now.
+        core.writeBytes(ByteArray(core.length().toInt()))
+        core.setLastModified(time)
+        assertTrue(CoreFeatures.read(core).texpacks)
+    }
+
+    @Test fun aReplacedCoreIsReadAgain() {
+        val core = elf(listOf("joey64_texpack_build"))
+        assertFalse(CoreFeatures.read(core).glide64)
+        val newer = elf(listOf("joey64_texpack_build", "joey64_glide64"), "newer.so")
+        core.writeBytes(newer.readBytes())
+        assertTrue(CoreFeatures.read(core).glide64)
     }
 }

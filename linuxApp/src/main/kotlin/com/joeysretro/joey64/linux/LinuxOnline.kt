@@ -76,7 +76,7 @@ object LinuxOnline {
             sessionName = { LinuxShell.session },
             coreFeatures = {
                 LinuxGpu.coreFile(dirs)?.let {
-                    com.joeysretro.joey64.CoreFeatures.read(it, File(dirs.files, "core-features.json"))
+                    com.joeysretro.joey64.CoreFeatures.read(it)
                 } ?: com.joeysretro.joey64.CoreFeatures.NONE
             },
             setEnv = { name, value ->

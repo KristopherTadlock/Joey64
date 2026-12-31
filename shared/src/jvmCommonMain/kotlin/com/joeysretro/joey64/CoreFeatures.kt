@@ -1,14 +1,13 @@
 package com.joeysretro.joey64
 
-import org.json.JSONObject
 import java.io.File
 import java.io.RandomAccessFile
-import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Which joey64-core extensions the bundled core has (item 11 section 10),
- * read from the core's ELF `.dynsym` names without loading it, cached by the
- * core's md5 in `files/core-features.json`. joey64-core exports all three;
+ * read from the core's ELF `.dynsym` names without loading it, once for each
+ * core file in a process. joey64-core exports all three;
  * the stock-core fallback build exports none, and there each missing symbol
  * hides its rows instead of offering a feature the core ignores.
  */
@@ -32,36 +31,20 @@ data class CoreFeatures(val texpacks: Boolean = false, val warmup: Boolean = fal
             glide64 = SYM_GLIDE64 in symbols,
         )
 
-        /** [core]'s features, from the md5 cache in [cacheFile] when it matches, else read and cached. */
-        fun read(core: File, cacheFile: File): CoreFeatures {
-            if (!core.isFile) return NONE
-            val md5 = md5(core) ?: return ofSymbols(dynsym(core))
-            try {
-                if (cacheFile.isFile) {
-                    val o = JSONObject(cacheFile.readText())
-                    if (o.optString("md5") == md5 && o.has("glide64")) // a cache from before Glide64 is read again
-                        return CoreFeatures(o.optBoolean("texpacks"), o.optBoolean("warmup"), o.optBoolean("netplay"), o.optBoolean("glide64"))
-                }
-            } catch (_: Exception) { /* a damaged cache reads as no cache */ }
-            val f = ofSymbols(dynsym(core))
-            try {
-                cacheFile.parentFile?.mkdirs()
-                val part = File(cacheFile.parentFile, cacheFile.name + ".part")
-                part.writeText(JSONObject().put("md5", md5).put("texpacks", f.texpacks)
-                    .put("warmup", f.warmup).put("netplay", f.netplay).put("glide64", f.glide64).toString())
-                if (!part.renameTo(cacheFile)) { cacheFile.delete(); part.renameTo(cacheFile) }
-            } catch (_: Exception) { /* the cache is an optimisation only */ }
-            return f
-        }
+        private class Kept(val size: Long, val time: Long, val features: CoreFeatures)
+        private val kept = ConcurrentHashMap<String, Kept>()
 
-        private fun md5(f: File): String? = try {
-            val d = MessageDigest.getInstance("MD5")
-            f.inputStream().use { input ->
-                val buf = ByteArray(64 * 1024)
-                while (true) { val n = input.read(buf); if (n < 0) break; d.update(buf, 0, n) }
-            }
-            d.digest().joinToString("") { "%02x".format(it) }
-        } catch (_: Exception) { null }
+        /**
+         * [core]'s features. The menus ask on every change of a page, on the thread that draws, so an unchanged file
+         * (its size and time) is read once: a checksum of the whole core here cost each page 0.5 s on an RK3566.
+         */
+        fun read(core: File): CoreFeatures {
+            if (!core.isFile) return NONE
+            val size = core.length()
+            val time = core.lastModified()
+            kept[core.path]?.let { if (it.size == size && it.time == time) return it.features }
+            return ofSymbols(dynsym(core)).also { kept[core.path] = Kept(size, time, it) }
+        }
 
         /**
          * The dynamic symbol names of an ELF64 little-endian file (aarch64 and
@@ -95,15 +78,15 @@ data class CoreFeatures(val texpacks: Boolean = false, val warmup: Boolean = fal
                     val sh = section(i) ?: continue
                     if (sh.type != 11L /* SHT_DYNSYM */ || sh.entsize < 24 || sh.link >= shnum) continue
                     val str = section(sh.link.toInt()) ?: continue
-                    if (sh.off + sh.size > len || str.off + str.size > len || str.size > 64L * 1024 * 1024) continue
+                    if (sh.off + sh.size > len || str.off + str.size > len ||
+                        sh.size > 64L * 1024 * 1024 || str.size > 64L * 1024 * 1024) continue
                     val strtab = ByteArray(str.size.toInt())
                     raf.seek(str.off); raf.readFully(strtab)
-                    var at = sh.off
-                    val end = sh.off + sh.size
-                    val sym = ByteArray(24)
-                    while (at + 24 <= end) {
-                        raf.seek(at); raf.readFully(sym)
-                        val nameOff = (0..3).fold(0L) { a, j -> a or ((sym[j].toLong() and 0xff) shl (8 * j)) }
+                    val syms = ByteArray(sh.size.toInt())
+                    raf.seek(sh.off); raf.readFully(syms)
+                    var at = 0L
+                    while (at + 24 <= syms.size) {
+                        val nameOff = (0..3).fold(0L) { a, j -> a or ((syms[at.toInt() + j].toLong() and 0xff) shl (8 * j)) }
                         if (nameOff in 1 until str.size) {
                             var e = nameOff.toInt()
                             while (e < strtab.size && strtab[e] != 0.toByte()) e++

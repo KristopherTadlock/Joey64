@@ -112,7 +112,7 @@ object LinuxGpu {
         }
         val family = GpuRules.family(vk?.vendor ?: 0, vk?.name ?: gl?.renderer ?: "", null)
         val core = coreFile(dirs)
-        val features = core?.let { CoreFeatures.read(it, File(dirs.files, "core-features.json")) }
+        val features = core?.let { CoreFeatures.read(it) }
             ?: CoreFeatures.NONE
         val probe = Probe(vk, gl, surface, family, features, core?.absolutePath, libraLoads,
             vk?.let { VulkanTrial(device, driverKey(it)) })

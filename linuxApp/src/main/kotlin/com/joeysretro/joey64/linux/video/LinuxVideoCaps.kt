@@ -30,7 +30,7 @@ object LinuxVideoCaps {
             val vulkan = device.getBoolean("caps_vulkan", false)
             val gl31 = device.getBoolean("caps_gl31", false)
             val core = LinuxGpu.coreFile(dirs)?.let {
-                CoreFeatures.read(it, File(dirs.files, "core-features.json")) } ?: CoreFeatures.NONE
+                CoreFeatures.read(it) } ?: CoreFeatures.NONE
             val slangGl = device.getString("slang_gl", null)?.let { it == "ok" }
             val libra = File(dirs.nativeLibs, "liblibrashader_capi.so").isFile
             com.joeysretro.joey64.video.VideoChoices.glide64Core = core.glide64
