@@ -74,9 +74,11 @@ CORE=<joey64-core checkout> devtools/linux/build-core.sh
 
 ## The core
 
-joey64-core, the same branch/commit Android records in
-`core-version.txt`, built aarch64 glibc with GLES3 and parallel-RDP/RSP
-built in. `devtools/linux/build-core.sh` refuses a checkout at another
+The fork's joey64-core (github.com/KristopherTadlock/joey64-core), since
+0.2.18-linux4: the core Android ships (`core-version.txt`) with the fork's
+work on the OpenGL ES renderers and Glide64 on top. `core-version-linux.txt`
+names its repo, branch and commit; for another core, write those three there
+first. It is built aarch64 glibc with GLES3 and parallel-RDP/RSP built in. `devtools/linux/build-core.sh` refuses a checkout at another
 commit (unless `JOEY64_CORE_ANY_COMMIT=1`), builds with
 `platform=unix ARCH=aarch64 WITH_DYNAREC=aarch64 FORCE_GLES3=1
 HAVE_PARALLEL_RDP=1 HAVE_PARALLEL_RSP=1`, clang against the sysroot,
@@ -88,14 +90,15 @@ writes `core-version-linux.txt` (same fields as Android's record plus
 `flags:`) and puts the `.so` in `build/linux-aarch64/core/`. The `.so`
 is not committed; rebuilding it changes its md5, so commit the updated
 `core-version-linux.txt` with any core rebuild. The release check
-requires the two records' repo/branch/commit to match and the core to
+requires the core to
 carry the `N64_NETPLAY` / `N64_NETPLAY_KEY` names.
 
 Stock-core fallback: build libretro/mupen64plus-libretro-nx the same
 way and bundle with `CORE_REPO=libretro/mupen64plus-libretro-nx
 CORE_BRANCH=<branch> TARGET=linux-aarch64 devtools/bundle-core.sh
 <core.so>`; the record then carries `netplay: no` and the check drops
-the netplay-name requirement. The fallback is a fallback only — the
+the netplay-name requirement. (A record naming Android's own repository
+must name Android's branch and commit too.) The fallback is a fallback only — the
 shipped core is joey64-core.
 
 ## The tarball

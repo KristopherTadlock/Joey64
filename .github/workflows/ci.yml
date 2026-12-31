@@ -150,11 +150,11 @@ jobs:
       - uses: ./.github/actions/build-setup
       - name: Compilers, SDL2, Mesa
         run: sudo apt-get update && sudo apt-get install -y clang lld llvm ninja-build libsdl2-dev libdrm-dev libegl-dev libgles-dev libvulkan-dev libgl1-mesa-dri libegl-mesa0 libgles2 libgl1 libfontconfig1 mesa-vulkan-drivers xvfb
-      - name: Which core (core-version.txt)
+      - name: Which core (core-version-linux.txt)
         id: core
         run: |
-          echo "repo=$(sed -n 's/^repo: //p' core-version.txt | tr -d '\r')" >> "$GITHUB_OUTPUT"
-          echo "commit=$(sed -n 's/^commit: \([0-9a-f]*\).*/\1/p' core-version.txt)" >> "$GITHUB_OUTPUT"
+          echo "repo=$(sed -n 's/^repo: //p' core-version-linux.txt | tr -d '\r')" >> "$GITHUB_OUTPUT"
+          echo "commit=$(sed -n 's/^commit: \([0-9a-f]*\).*/\1/p' core-version-linux.txt)" >> "$GITHUB_OUTPUT"
       - name: Built core (cached by its commit and recipe)
         id: core-cache
         uses: actions/cache/restore@v5

@@ -19,7 +19,7 @@ import com.joeysretro.joey64.launcher.ports.OssEntry
  */
 val LINUX_OSS_ENTRIES = listOf(
     OssEntry("Emulator", "joey64-core (mupen64plus-core)", "GPL 2.0+", "GPL 2.0 or later",
-        "github.com/JoeysRetroHandhelds/joey64-core",
+        "github.com/KristopherTadlock/joey64-core",
         listOf("mupen64plus.txt", "gpl-2.0.txt"), Str.licences_note_mupen64plus),
     OssEntry("Emulator", "parallel-RDP", "MIT", "MIT", "github.com/Themaister/parallel-rdp",
         listOf("parallel-rdp.txt", "apache-2.0.txt")),
