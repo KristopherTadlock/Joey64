@@ -289,6 +289,7 @@
     <string name="video_row_overlay">Overlay</string>
     <string name="video_row_bfi">Black frame insertion</string>
     <string name="video_row_renderer">Renderer</string>
+    <string name="video_row_async_shaders">Background shader compiling</string>
     <string name="video_row_driver">GPU driver</string>
     <string name="video_row_pacing">Frame pacing</string>
     <string name="video_row_filters">N64 video filters</string>
@@ -919,6 +920,7 @@
     <string name="video_help_bfi_needs">%1$s: this screen runs at %2$s Hz, so there\'s no spare refresh for a black frame between pictures.</string>
     <string name="video_help_renderer">parallel-RDP draws like the real N64. GLideN64 is the fallback for GPUs that can\'t run it. Auto picks by GPU and game. Applies when the game next starts.</string>
     <string name="video_help_driver">Joey64\'s Turnip fixes parallel-RDP on Adreno GPUs. A driver picked here that doesn\'t load or can\'t run parallel-RDP gives way to Auto\'s pick, with a pop-up. Applies when the game next starts.</string>
+    <string name="video_help_async_shaders">GLideN64 only. On makes new shaders while the game goes on, so parts of the picture can be missing for a moment. Off waits for them, which can stutter. Applies when the game next starts.</string>
     <string name="video_help_pacing">Auto picks by this screen\'s refresh rate. Lowest lag shows each frame as soon as it\'s ready. Steady shows each for the same time, with a little more lag. Applies when the game next starts.</string>
     <string name="video_help_filters">The N64\'s own picture filters, for parallel-RDP.</string>
     <string name="video_fps_note">The game runs at 60 frames a second instead of 30. Joey64 also runs the N64\'s CPU faster for it, so a weaker device may slow down.</string>
@@ -3215,6 +3217,7 @@
     <string name="ingame_restart_row_frame_skip">Frame skip</string>
     <string name="ingame_restart_row_resolution">Resolution</string>
     <string name="ingame_restart_row_renderer">Renderer</string>
+    <string name="ingame_restart_row_async_shaders">Background shader compiling</string>
     <string name="ingame_restart_row_widescreen">Widescreen</string>
     <!-- Shown today as the setting's key name. -->
     <string name="ingame_restart_row_tex_pack">TexPack</string>

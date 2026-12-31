@@ -99,6 +99,7 @@ object SettingsSearch {
             row(SettingsTab.Video, Str.video_section_look, Str.video_row_overlay, perGame = true, gate = RowGate.GlPasses, video = { com.joeysretro.joey64.video.Picture.overlayLabel(words, it) }),
             v(Str.video_section_look, Str.video_row_bfi, VideoKey.Bfi),
             v(Str.video_section_advanced, Str.video_row_renderer, VideoKey.Renderer, gate = RowGate.RendererPick),
+            v(Str.video_section_advanced, Str.video_row_async_shaders, VideoKey.AsyncShaders, gate = RowGate.AsyncShaders),
             v(Str.video_section_advanced, Str.video_row_driver, VideoKey.Driver, gate = RowGate.Drivers),
             v(Str.video_section_advanced, Str.video_row_pacing, VideoKey.Pacing),
             row(SettingsTab.Video, Str.video_section_advanced, Str.video_row_filters, VideoChoices.look.map { it.label(words) } + listOf(t(Str.settings_search_choice_deinterlace), t(Str.video_filter_ss)),

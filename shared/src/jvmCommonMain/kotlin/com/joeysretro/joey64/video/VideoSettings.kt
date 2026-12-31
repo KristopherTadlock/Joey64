@@ -63,6 +63,8 @@ enum class VideoKey(val key: String, private val base: String) {
     ColourBlind("colour_blind", "off"),
     Bfi("bfi", "off"),
     Renderer("renderer", "auto"),
+    /** GLideN64 goes on drawing while a new effect's shader is compiled (G64N_ASYNC=0 off; the fork's core). */
+    AsyncShaders("async_shaders", "on"),
     Driver("driver", "auto"),
     /** "auto" (queue 5l, approved mockup pacingauto 2026-11-28): [VideoKey.pacingAuto] at each game start. */
     Pacing("pacing", "auto"),
@@ -123,7 +125,7 @@ enum class VideoKey(val key: String, private val base: String) {
         /** Rows that only do something when the game is drawn above Native (1x). */
         val UPSCALE_ONLY = setOf(Supersample, NativeTexLod, NativeTexRect)
         /** Rows read when the game starts, not while it runs. */
-        val AT_START = setOf(Resolution, Renderer, Driver, Pacing, Supersample, NativeTexLod, NativeTexRect, Widescreen, Fps, TexPack)
+        val AT_START = setOf(Resolution, Renderer, AsyncShaders, Driver, Pacing, Supersample, NativeTexLod, NativeTexRect, Widescreen, Fps, TexPack)
     }
 }
 
@@ -381,6 +383,7 @@ data class VideoApply(
                 opts["mupen64plus-EnableNativeResFactor"] = v.int(VideoKey.Resolution).toString()
             }
             val env = LinkedHashMap<String, String>()
+            if (!parallel && !glide64(v, parallel) && v[VideoKey.AsyncShaders] == "off") env["G64N_ASYNC"] = "0"
             // Steady on a 120 Hz screen is auto (3): Steady until the swapchain queue backs up, then timed pacing
             // (2026-11-17: game 59 45-52 -> 13-16 ms poll->display, other games unchanged).
             when (VideoKey.pacing(v[VideoKey.Pacing])) {

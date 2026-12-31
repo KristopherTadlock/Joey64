@@ -128,6 +128,7 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
             words.get(if (all[VideoKey.TexPack] == "off") Str.common_off else Str.common_on), "tex")
         one(VideoKey.Bfi, Str.video_row_bfi, "bfi")
         one(VideoKey.Renderer, Str.video_row_renderer, "adv:renderer")
+        one(VideoKey.AsyncShaders, Str.video_row_async_shaders, "adv:async")
         one(VideoKey.Driver, Str.video_row_driver, "adv:driver")
         one(VideoKey.Pacing, Str.video_row_pacing, "adv:pacing")
         // Look is one row, though it sets several filters (approved mockup screen 2).

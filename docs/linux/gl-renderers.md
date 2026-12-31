@@ -134,7 +134,7 @@ What is left when a level opens, on the same handheld:
   (`N64_FB_ONDEMAND=0`: every time).
 - A shader's source is worked out before it is compiled: constants put in, what they rule out left out, unused functions
   dropped. Through Mesa's Mali-G52 compiler on a PC the one shader for every mode takes 67 ms, the one for the modes in
-  use 20 ms, and 15 ms worked out. Until one is ready its draws are left out (`G64N_ASYNC=0`: wait for it).
+  use 20 ms, and 15 ms worked out. Until one is ready its draws are left out (`G64N_ASYNC=0`: wait for it). Settings › Video › Background shader compiling sets this (on by default, per game too).
 - Pictures are read back by a compute shader (`N64_GL_READER=0`: `glReadPixels`, which Panfrost does pixel by pixel on
   the CPU, 52 ms for 640x480). This is what a recovery state's picture and Pokémon Snap wait for.
 - A frame's small pictures (Pokemon Snap reads six or seven of 8x8 to see which Pokemon are hidden) are read together

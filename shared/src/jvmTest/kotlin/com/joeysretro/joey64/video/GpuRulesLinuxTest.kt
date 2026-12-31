@@ -85,6 +85,14 @@ class GpuRulesLinuxTest {
         assertEquals(listOf("auto", "parallel", "gliden64"), VideoChoices.of(VideoKey.Renderer).map { it.value })
     }
 
+    /** Background shader compiling Off tells the core to wait, on GLideN64 only. */
+    @Test fun asyncShadersOff() {
+        val off = VideoSettings.resolve(emptyMap(), mapOf(VideoKey.AsyncShaders to "off"))
+        assertEquals("0", VideoApply.of(off, parallel = false).env["G64N_ASYNC"])
+        assertFalse("G64N_ASYNC" in VideoApply.of(off, parallel = true).env)
+        assertFalse("G64N_ASYNC" in VideoApply.of(VideoSettings.resolve(emptyMap(), emptyMap()), parallel = false).env)
+    }
+
     @Test fun linuxSettingsHaveNoAndroidPaceRows() {
         val settings = GpuRules.Linux.settings(g52, cpuinfo = null, refreshHz = 60f, upscale = 1)
         val keys = settings.map { it.key }

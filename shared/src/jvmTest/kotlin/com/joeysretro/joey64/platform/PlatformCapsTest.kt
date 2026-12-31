@@ -49,6 +49,6 @@ class PlatformCapsTest {
         for (g in listOf(RowGate.Turn, RowGate.Cutout, RowGate.Drivers, RowGate.AudioFocus, RowGate.Thermal, RowGate.NotificationAsk))
             assertFalse("$g hidden on Linux", g.shown(linux))
         val phone = androidCaps(tv = false, touch = true, motor = true, play = false)
-        for (g in RowGate.entries) assertTrue("$g shown on a phone", g.shown(phone))
+        for (g in RowGate.entries - RowGate.AsyncShaders) assertTrue("$g shown on a phone", g.shown(phone))
     }
 }
