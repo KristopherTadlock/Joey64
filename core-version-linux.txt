@@ -3,6 +3,6 @@ repo: KristopherTadlock/joey64-core
 branch: glide64-gles3
 commit: 34020b5bdd3d10b38b9e09dcd436cf66ea8c92b3 2026-12-30 10:39:39 -0800 The picture on demand: a game's own data is not written over
 uncommitted: none
-built: 2026-12-30 18:15
+built: 2026-12-30 18:16
 flags: platform=unix ARCH=aarch64 WITH_DYNAREC=aarch64 FORCE_GLES3=1 HAVE_PARALLEL_RDP=1 HAVE_PARALLEL_RSP=1
-md5: 00000000000000000000000000000000
+md5: 84b743cbe8c00e5e36953ab7ce21a3a2
