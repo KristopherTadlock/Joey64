@@ -229,7 +229,13 @@ by SHA-256. No upstream contact: the fork's releases only.
   (`devtools/linux/add-cds.sh`, the workflow's `cds` job): cross jlink
   cannot run the target `java`. They are the base one (13 MB) and one for
   the library and one for the game (`lib/cds/`, 58 and 29 MB unpacked, 20 MB
-  of the .tar.gz), made by running each mode once. Measured on that runner (a
+  of the .tar.gz), made by running each mode once. The library's run presses
+  its way through the library, Controls and every tab of Settings
+  (`devtools/linux/cds-walk.txt`): a page it leaves out loads its classes from
+  the jars the first time it is opened, and the job fails when a page the walk
+  is there for was not opened. RG ARC-D, the library's first picture with an
+  archive made on the sign-in page, as until 0.2.18-linux3, against one made
+  by the walk: 3.0 s and 2.3 s, three starts each. Measured on that runner (a
   start of 1.3 s): 1.2 s with the base archive, 1.0 s with the per-mode one
   too. The JVM takes them only in `/usr/lib/joey64`, the image's folder.
   Elsewhere, and in a tarball linked here and not by the workflow, it
