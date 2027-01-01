@@ -490,6 +490,43 @@ static int archive_options(const char *app, const char *mode, const char *own, i
     return 2;
 }
 
+/* A frontend may mount the install fresh for each launch, so the JVM then pages its files in one fault at a
+ * time from a cold cache: 1.0 s of the 8 s to the library's first picture on an RK3566. Asks the kernel to
+ * read them now, without waiting for it. JOEY64_READAHEAD=0 leaves it out. */
+static void read_one_ahead(const char *path) {
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return;
+    posix_fadvise(fd, 0, 0, POSIX_FADV_WILLNEED);
+    close(fd);
+}
+
+static void read_ahead(const char *app, const char *mode) {
+    const char *off = getenv("JOEY64_READAHEAD");
+    if (off && strcmp(off, "0") == 0) return;
+    static const char *const files[] = {"jre/lib/server/libjvm.so", "jre/lib/server/classes.jsa",
+                                        "jre/lib/modules"};
+    static const char *const dirs[] = {"lib/app", "lib/native"};
+    char path[PATH_MAX];
+    for (size_t i = 0; i < sizeof files / sizeof files[0]; i++) {
+        snprintf(path, sizeof path, "%s/%s", app, files[i]);
+        read_one_ahead(path);
+    }
+    snprintf(path, sizeof path, "%s/lib/cds/joey64-%s.jsa", app, mode);
+    read_one_ahead(path);
+    for (size_t i = 0; i < sizeof dirs / sizeof dirs[0]; i++) {
+        char dir[PATH_MAX];
+        snprintf(dir, sizeof dir, "%s/%s", app, dirs[i]);
+        DIR *d = opendir(dir);
+        if (!d) continue;
+        struct dirent *entry;
+        while ((entry = readdir(d)) != NULL) {
+            if (entry->d_name[0] == '.') continue;
+            if (snprintf(path, sizeof path, "%s/%s", dir, entry->d_name) < (int) sizeof path) read_one_ahead(path);
+        }
+        closedir(d);
+    }
+}
+
 /* The version string for CDS archive names: share/joey64/VERSION's
  * "version:" line, sanitised; "dev" when there is no VERSION file. */
 static void version_of(const char *app, char *out, size_t size) {
@@ -774,6 +811,11 @@ int main(int argc, char **argv) {
     const char *tier = pick_tier(&tier_source);
     setenv("JOEY64_TIER", tier, 1);
     setenv("JOEY64_TIER_SOURCE", tier_source, 1);
+    /* Mesa's Panfrost (Mali, GLES) without compressed textures and framebuffers: each new texture is made compressed,
+     * then converted when it is first written, 0.4 ms for even a small one. Mali-G52, GLideN64: Perfect Dark 124 ->
+     * 201 % of full speed, 71 -> 137 at 2x, GoldenEye's worst frames 105 -> 68 ms, no game slower. Only Panfrost reads
+     * it, once, when the display opens. */
+    setenv("PAN_MESA_DEBUG", "noafbc", 0);
 
     char java_path[PATH_MAX];
     find_java(app, java_path, sizeof java_path);
@@ -938,6 +980,7 @@ int main(int argc, char **argv) {
         sigaddset(&closing, SIGHUP);
         sigprocmask(SIG_BLOCK, &closing, &before);
         if (g_term_at) return 0; /* closed between two modes: start no other */
+        read_ahead(app, mode);
         pid_t pid = fork();
         if (pid < 0) {
             fprintf(stderr, "joey64: fork failed: %s\n", strerror(errno));

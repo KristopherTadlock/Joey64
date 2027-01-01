@@ -2,6 +2,7 @@
 #include "egl_context.h"
 #if !defined(__ANDROID__)
 #include <EGL/eglext.h>
+#include <GLES3/gl31.h>
 #endif
 #include "display_opts.h"
 #include "egl_config.h"
@@ -11,6 +12,7 @@
 #include "shaders/post_gl.h"
 #include "shaders/look_gl.h"
 #include <initializer_list>
+#include <cstdlib>
 #include <cstring>
 #include <mutex>
 #include <string>
@@ -252,6 +254,8 @@ void EglContext::ensureFbo(int w, int h) {
     glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, w, h);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); // else an edge blends with the opposite one
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
     glGenRenderbuffers(1, &depth_);
     glBindRenderbuffer(GL_RENDERBUFFER, depth_);
@@ -282,8 +286,12 @@ void EglContext::present(int srcW, int srcH, bool bottomLeftOrigin) {
     // finalTarget_ is framebuffer 0 and nothing extra runs.
     const int winW = PanelRotation::logicalWidth(panelW, panelH, rotation_);
     const int winH = PanelRotation::logicalHeight(panelW, panelH, rotation_);
+    // Only Sharp pixels, or nothing at all on a turned panel: straight to the window (drawDirect).
+    const Display::Opts& o = Display::opts();
+    const bool sharp = o.has(1);
+    const bool direct = (sharp || rotation_ != 0) && !o.postOn() && !o.lookOn(true) && !libra_.ready() && ensureDirect(sharp);
     finalTarget_ = 0;
-    if (rotation_ != 0 && ensureTurn(winW, winH)) finalTarget_ = turnFbo_;
+    if (!direct && rotation_ != 0 && ensureTurn(winW, winH)) finalTarget_ = turnFbo_;
 
     // Crop edges (Settings › Video): the kept part becomes the picture for everything below, the core's own
     // framebuffer swapped back in when this returns. Paused, showAgain draws it again with a new amount at once.
@@ -312,10 +320,20 @@ void EglContext::present(int srcW, int srcH, bool bottomLeftOrigin) {
     glViewport(0, 0, winW, winH);
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
+    if (direct) {
+        if (dstW > 0 && dstH > 0) drawDirect(sharp, srcW, srcH, bottomLeftOrigin, winW, winH, x, y, dstW, dstH);
+        drawUi(panelW, panelH, rotation_);
+        // Nobody reads the window's depth again: the GPU needn't write it out.
+        static const GLenum rest[] = {GL_DEPTH, GL_STENCIL};
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+        glInvalidateFramebuffer(GL_DRAW_FRAMEBUFFER, 2, rest);
+        if (!swap() && swapFails++ % 600 == 0)
+            LOGE("egl: swap failed: 0x%x (%d times)", eglGetError(), swapFails);
+        return;
+    }
     glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo_);
     // Colour or sharpening changed: draw through the shaders (the core's GL state is its own again
     // at its next frame, glsm rebinds it); else the plain blit.
-    const Display::Opts& o = Display::opts();
     if (drawLibra(srcW, srcH, bottomLeftOrigin, winW, winH, x, y, dstW, dstH)) {
         drawUi(winW, winH);
         if (finalTarget_) drawTurn(panelW, panelH);
@@ -744,6 +762,90 @@ void EglContext::destroyLibra() {
     libraInW_ = libraInH_ = libraOutW_ = libraOutH_ = 0;
 }
 
+// The frame's first w x h pixels, as glReadPixels gives them. Mesa's Panfrost sorts a tiled picture into rows on the
+// CPU, pixel by pixel (52 ms for 640x480 on an RK3566, a dropped frame or three at every state picture); here a
+// compute shader writes the rows and they are only copied. False: not to be had, use glReadPixels.
+// N64_GL_READER=0 turns it off.
+bool EglContext::readRows(int w, int h, uint8_t* to) {
+#if defined(__ANDROID__)
+    (void)w; (void)h; (void)to;
+    return false; // Not measured there.
+#else
+    if (readFailed_) return false;
+    if (!readProg_) {
+        readFailed_ = true; // until it is made
+        const char* env = getenv("N64_GL_READER");
+        GLint major = 0, minor = 0;
+        glGetIntegerv(GL_MAJOR_VERSION, &major);
+        glGetIntegerv(GL_MINOR_VERSION, &minor);
+        if ((env && *env == '0') || major < 3 || (major == 3 && minor < 1)) return false;
+        GLuint c = compile(GL_COMPUTE_SHADER, "#version 310 es\n"
+            "layout(local_size_x = 16, local_size_y = 4) in;\n"
+            "precision highp float;\n"
+            "uniform highp sampler2D picture;\n"
+            "layout(location = 1) uniform highp ivec2 size;\n"
+            "layout(std430, binding = 0) writeonly buffer Out { highp uint pixels[]; };\n"
+            "void main() {\n"
+            "  ivec2 p = ivec2(gl_GlobalInvocationID.xy);\n"
+            "  if (p.x < size.x && p.y < size.y) pixels[p.y * size.x + p.x] = packUnorm4x8(texelFetch(picture, p, 0));\n"
+            "}\n");
+        if (!c) return false;
+        GLuint p = glCreateProgram();
+        glAttachShader(p, c);
+        glLinkProgram(p);
+        glDeleteShader(c);
+        GLint ok = 0;
+        glGetProgramiv(p, GL_LINK_STATUS, &ok);
+        if (!ok) { LOGE("egl: capture: the reader didn't link"); glDeleteProgram(p); return false; }
+        readProg_ = p;
+        glGenBuffers(1, &readBuf_);
+        glGenSamplers(1, &readSampler_);
+        glSamplerParameteri(readSampler_, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glSamplerParameteri(readSampler_, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        readFailed_ = false;
+    }
+    // The core's GL state stays as it is.
+    GLint prog, unit, tex, sampler, storage, storage0;
+    glGetIntegerv(GL_CURRENT_PROGRAM, &prog);
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &unit);
+    glActiveTexture(GL_TEXTURE0);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &tex);
+    glGetIntegerv(GL_SAMPLER_BINDING, &sampler);
+    glGetIntegerv(GL_SHADER_STORAGE_BUFFER_BINDING, &storage);
+    glGetIntegeri_v(GL_SHADER_STORAGE_BUFFER_BINDING, 0, &storage0);
+    const GLsizeiptr bytes = (GLsizeiptr)w * h * 4;
+    glBindBuffer(GL_SHADER_STORAGE_BUFFER, readBuf_);
+    glBufferData(GL_SHADER_STORAGE_BUFFER, bytes, nullptr, GL_STREAM_READ);
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, readBuf_);
+    glBindTexture(GL_TEXTURE_2D, color_);
+    glBindSampler(0, readSampler_);
+    glUseProgram(readProg_);
+    glUniform2i(1, w, h);
+    glDispatchCompute((GLuint)(w + 15) / 16, (GLuint)(h + 3) / 4, 1);
+    glMemoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT);
+    const void* from = glMapBufferRange(GL_SHADER_STORAGE_BUFFER, 0, bytes, GL_MAP_READ_BIT);
+    if (from) {
+        memcpy(to, from, (size_t)bytes);
+        glUnmapBuffer(GL_SHADER_STORAGE_BUFFER);
+    }
+    glUseProgram((GLuint)prog);
+    glBindSampler(0, (GLuint)sampler);
+    glBindTexture(GL_TEXTURE_2D, (GLuint)tex);
+    glActiveTexture((GLenum)unit);
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, (GLuint)storage0);
+    glBindBuffer(GL_SHADER_STORAGE_BUFFER, (GLuint)storage);
+    return from != nullptr;
+#endif
+}
+
+void EglContext::destroyReader() {
+    if (readProg_) glDeleteProgram(readProg_);
+    if (readBuf_) glDeleteBuffers(1, &readBuf_);
+    if (readSampler_) glDeleteSamplers(1, &readSampler_);
+    readProg_ = readBuf_ = readSampler_ = 0;
+    readFailed_ = false;
+}
+
 bool EglContext::capture(int srcW, int srcH, bool bottomLeftOrigin, std::vector<uint8_t>& rgba) {
     if (!fbo_ || srcW <= 0 || srcH <= 0 || srcW > fboW_ || srcH > fboH_) return false;
     std::vector<uint8_t> raw((size_t)srcW * srcH * 4);
@@ -751,8 +853,10 @@ bool EglContext::capture(int srcW, int srcH, bool bottomLeftOrigin, std::vector<
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
     // An error the core's own drawing left behind is not this read's (GLideN64 on Mesa leaves 0x500).
     for (int i = 0; i < 8 && glGetError() != GL_NO_ERROR; ++i) {}
-    glReadPixels(0, 0, srcW, srcH, GL_RGBA, GL_UNSIGNED_BYTE, raw.data());
-    if (GLenum e = glGetError()) { LOGE("egl: capture: glReadPixels 0x%x", e); return false; }
+    if (!readRows(srcW, srcH, raw.data()) || glGetError() != GL_NO_ERROR) {
+        glReadPixels(0, 0, srcW, srcH, GL_RGBA, GL_UNSIGNED_BYTE, raw.data());
+        if (GLenum e = glGetError()) { LOGE("egl: capture: glReadPixels 0x%x", e); return false; }
+    }
     // glReadPixels starts at the bottom row; a bottom-left-origin frame is then upright when flipped.
     rgba.resize(raw.size());
     size_t row = (size_t)srcW * 4;
@@ -772,6 +876,7 @@ void EglContext::destroy() {
         // this (teardown order, design section 2).
         if (win_) makeCurrent();
         destroyPost();
+        destroyReader();
         destroyLook();
         destroyLibra();
         destroyUi();
@@ -789,6 +894,7 @@ void EglContext::destroy() {
 #endif
     if (display_ == EGL_NO_DISPLAY) return;
     destroyPost(); // the context is still current here
+    destroyReader();
     destroyLook();
     destroyLibra();
     destroyUi();
@@ -806,6 +912,102 @@ void EglContext::destroy() {
 }
 
 // ---- The UI layer and panel rotation (design 03 sections 4 and 6) ----------
+
+// ---- The picture straight to the window -------------------------------------
+
+// The Picture pass can do everything and costs like it: its whole shader over the window, a copy into the turn target
+// and one more onto a turned panel took 9 ms of a Mali-G52's time a frame at 640x480, more than most games' own drawing
+// (RG ARC-D, 2026-12-30). Sharp pixels alone, or no shader, is one small draw: the same sums as look.glsl's
+// samplePicture, and the panel's turn in the texture coordinates. N64_GL_DIRECT=0: the old way.
+bool EglContext::ensureDirect(bool sharp) {
+    static const char* off = getenv("N64_GL_DIRECT");
+    if (off && *off == '0') return false;
+    Direct& d = direct_[sharp ? 1 : 0];
+    if (d.prog) return true;
+    if (d.failed) return false;
+    d.failed = true; // until made
+    static const char* vs = "#version 310 es\n"
+        "uniform int uTurn;\n"
+        "uniform highp vec4 uPart;\n" // the picture's part of the texture (scale), and its rows (scale, offset)
+        "out highp vec2 vAt;\n"
+        "void main() { vec2 p = vec2(float((gl_VertexID & 1) << 2), float((gl_VertexID & 2) << 1)) - 1.0;\n"
+        " vec2 q = p;\n"
+        " if (uTurn == 90) q = vec2(p.y, -p.x);\n"
+        " else if (uTurn == 180) q = -p;\n"
+        " else if (uTurn == 270) q = vec2(-p.y, p.x);\n"
+        " q = q * 0.5 + 0.5;\n"
+        " vAt = vec2(q.x, q.y * uPart.z + uPart.w);\n"
+        " gl_Position = vec4(p, 0.0, 1.0); }\n";
+    static const char* fsPlain = "#version 310 es\n"
+        "precision mediump float;\n"
+        "uniform sampler2D uSrc;\n"
+        "uniform highp vec4 uPart;\n"
+        "uniform highp vec4 uSize;\n"
+        "in highp vec2 vAt;\n"
+        "out vec4 oColor;\n" // the picture's edge, not what lies past it in the texture, as a blit does
+        "void main() { highp vec2 e = 0.5 / uSize.xy;\n"
+        " oColor = vec4(texture(uSrc, clamp(vAt, e, 1.0 - e) * uPart.xy).rgb, 1.0); }\n";
+    static const char* fsSharp = "#version 310 es\n"
+        "precision mediump float;\n"
+        "uniform sampler2D uSrc;\n"
+        "uniform highp vec4 uPart;\n"
+        "uniform highp vec4 uSize;\n"  // the picture's size, the whole-number step
+        "in highp vec2 vAt;\n"
+        "out vec4 oColor;\n"
+        "void main() { highp vec2 t = vAt * uSize.xy, fl = floor(t), d = fract(t) - 0.5;\n"
+        " highp float r = 0.5 - 0.5 / uSize.z;\n"
+        " highp vec2 uv = clamp((fl + (d - clamp(d, -r, r)) * uSize.z + 0.5) / uSize.xy, 0.0, 1.0);\n"
+        " oColor = vec4(texture(uSrc, uv * uPart.xy).rgb, 1.0); }\n";
+    GLuint v = compile(GL_VERTEX_SHADER, vs);
+    if (!v) return false;
+    GLuint f = compile(GL_FRAGMENT_SHADER, sharp ? fsSharp : fsPlain);
+    if (!f) { glDeleteShader(v); return false; }
+    GLuint prog = glCreateProgram();
+    glAttachShader(prog, v); glAttachShader(prog, f);
+    glLinkProgram(prog);
+    glDeleteShader(v); glDeleteShader(f);
+    GLint ok = 0;
+    glGetProgramiv(prog, GL_LINK_STATUS, &ok);
+    if (!ok) { LOGE("egl: direct pass link failed"); glDeleteProgram(prog); return false; }
+    d.prog = prog;
+    d.src = glGetUniformLocation(prog, "uSrc");
+    d.turn = glGetUniformLocation(prog, "uTurn");
+    d.part = glGetUniformLocation(prog, "uPart");
+    d.size = glGetUniformLocation(prog, "uSize");
+    if (!directVao_) glGenVertexArrays(1, &directVao_);
+    d.failed = false;
+    LOGI("egl: the picture goes straight to the window (%s, turned %d)", sharp ? "sharp pixels" : "plain", rotation_);
+    return true;
+}
+
+void EglContext::drawDirect(bool sharp, int srcW, int srcH, bool bottomLeftOrigin, int winW, int winH, int x, int y,
+                            int w, int h) {
+    const Direct& d = direct_[sharp ? 1 : 0];
+    // GL rows go up. The Picture pass places from the top, the plain blit from the bottom.
+    const int up = sharp ? winH - y - h : y;
+    int px = x, py = up, pw = w, ph = h;
+    if (rotation_ == 90) { px = winH - up - h; py = x; pw = h; ph = w; }
+    else if (rotation_ == 180) { px = winW - x - w; py = winH - up - h; }
+    else if (rotation_ == 270) { px = up; py = winW - x - w; pw = h; ph = w; }
+    glDisable(GL_BLEND); glDisable(GL_DEPTH_TEST); glDisable(GL_STENCIL_TEST); glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_CULL_FACE);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glViewport(px, py, pw, ph);
+    glUseProgram(d.prog);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, color_);
+    glBindSampler(0, 0);
+    glUniform1i(d.src, 0);
+    glUniform1i(d.turn, rotation_);
+    glUniform4f(d.part, (float)srcW / (float)fboW_, (float)srcH / (float)fboH_, bottomLeftOrigin ? 1.0f : -1.0f,
+                bottomLeftOrigin ? 0.0f : 1.0f);
+    glUniform4f(d.size, (float)srcW, (float)srcH, (float)std::max(1, (h + srcH - 1) / srcH), 0.0f);
+    glBindVertexArray(directVao_);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glBindVertexArray(0);
+    glUseProgram(0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+}
 
 bool EglContext::ensureUi() {
     if (uiProg_) return true;
@@ -862,7 +1064,7 @@ bool EglContext::ensureUi() {
     return true;
 }
 
-void EglContext::drawUi(int winW, int winH) {
+void EglContext::drawUi(int winW, int winH, int turn) {
     Display::UiLayer& layer = Display::uiLayer();
     if (!layer.configured() || !layer.visible()) return; // one atomic load while playing
     if (!ensureUi()) return; // before take(): a failure must not eat the dirty mask
@@ -878,7 +1080,7 @@ void EglContext::drawUi(int winW, int winH) {
         glBindTexture(GL_TEXTURE_2D, uiTex_);
         glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, lw, lh);
         // 1:1 at the window's logical size is NEAREST; a half-size tier layer is LINEAR.
-        const GLint filter = (lw == winW && lh == winH) ? GL_NEAREST : GL_LINEAR;
+        const GLint filter = ((lw == winW && lh == winH) || (turn % 180 != 0 && lw == winH && lh == winW)) ? GL_NEAREST : GL_LINEAR;
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -927,7 +1129,7 @@ void EglContext::drawUi(int winW, int winH) {
     glBindTexture(GL_TEXTURE_2D, uiTex_);
     glBindSampler(0, 0);
     glUniform1i(uiSrc_, 0);
-    glUniform1i(uiTurn_, 0);
+    glUniform1i(uiTurn_, turn);
     glUniform1i(uiFlipY_, 1);
     glUniform1i(uiBlend_, 1);
     glBindVertexArray(uiVao_);
@@ -980,4 +1182,7 @@ void EglContext::destroyUi() {
     freeTarget(turnTex_, turnFbo_);
     turnW_ = turnH_ = 0;
     finalTarget_ = 0;
+    for (Direct& d : direct_) { if (d.prog) glDeleteProgram(d.prog); d = Direct(); }
+    if (directVao_) glDeleteVertexArrays(1, &directVao_);
+    directVao_ = 0;
 }

@@ -55,7 +55,9 @@ class SettingsSearchTest {
             "saves_row_continue_from", // only with Continue on Play = Always
             "video_row_50fps", // the 60 fps row's name on a PAL game, found as its SearchRow.also
         )
-        val listed = rows.map { name(it.labelRes) }.toSet()
+        // And the rows only the Linux fork's core has, which no phone shows.
+        val fork = phone.copy(video = phone.video.copy(glide64 = true))
+        val listed = (rows + SettingsSearch.rows(TestWords, fork)).map { name(it.labelRes) }.toSet()
         val missing = SettingsTab.entries.flatMap { tab ->
             Regex("""Str\.([a-z0-9]+_row_[a-z0-9_]+)""").findAll(src(tab)).map { it.groupValues[1] }
                 .filter { it !in listed && it !in notListed }.distinct().map { "$tab › $it" }.toList()

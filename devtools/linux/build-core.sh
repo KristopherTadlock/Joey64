@@ -1,6 +1,7 @@
 #!/bin/sh
-# Builds joey64-core for aarch64 glibc (item 14 section 5): the same core
-# Android bundles, from the commit core-version.txt records, with GLES3
+# Builds joey64-core for aarch64 glibc (item 14 section 5) from the commit
+# core-version-linux.txt records (this fork's joey64-core: Android's core
+# and the fork's own work on the OpenGL ES renderers), with GLES3
 # and parallel-RDP/RSP built in, so one core serves GLideN64 on GLES and
 # parallel-RDP where Vulkan exists.
 #
@@ -14,6 +15,7 @@
 # tarball must not need the build machine's libstdc++). The result is
 # stripped and bundled with TARGET=linux-aarch64, which writes
 # core-version-linux.txt; commit that record with the change that needs it.
+# For another core, write its repo, branch and commit there first.
 set -e
 HERE=$(cd "$(dirname "$0")/../.." && pwd)
 CORE=${CORE:-$HERE/../joey64-core}
@@ -25,15 +27,16 @@ command -v clang >/dev/null || { echo "clang not on PATH (set JOEY64_CLANG_BIN)"
 LLD=${JOEY64_LLD:-$(command -v ld.lld || true)}
 [ -n "$LLD" ] || { echo "no ld.lld on PATH (set JOEY64_LLD; the NDK's lld works, named ld.lld)"; exit 1; }
 
-# The commit Android ships: building another one is a deliberate act.
-WANT=$(sed -n 's/^commit: \([0-9a-f]*\).*/\1/p' "$HERE/core-version.txt")
+# The commit the record names: building another one is a deliberate act.
+WANT=$(sed -n 's/^commit: \([0-9a-f]*\).*/\1/p' "$HERE/core-version-linux.txt")
 HAVE=$(git -C "$CORE" rev-parse HEAD 2>/dev/null || echo unknown)
 if [ "$HAVE" != "$WANT" ] && [ -z "$JOEY64_CORE_ANY_COMMIT" ]; then
-    echo "core checkout is at $HAVE, core-version.txt records $WANT"
+    echo "core checkout is at $HAVE, core-version-linux.txt records $WANT"
     echo "check that commit out, or JOEY64_CORE_ANY_COMMIT=1 to build this one anyway"
     exit 1
 fi
-BRANCH=$(sed -n 's/^branch: //p' "$HERE/core-version.txt")
+BRANCH=$(sed -n 's/^branch: //p' "$HERE/core-version-linux.txt")
+REPO=$(sed -n 's/^repo: //p' "$HERE/core-version-linux.txt")
 # The core's own time for __DATE__ and __TIME__: the same source gives the same bytes in any commit of Joey64.
 SOURCE_DATE_EPOCH=$(git -C "$CORE" log -1 --format=%ct)
 export SOURCE_DATE_EPOCH
@@ -49,5 +52,5 @@ STRIP=${JOEY64_STRIP:-llvm-strip}
 "$STRIP" joey64_libretro.so
 python3 "$HERE/devtools/linux/check-elf.py" \
     --allow libEGL.so.1 --allow libGLESv2.so.2 --no-runpath joey64_libretro.so
-CORE="$CORE" CORE_BRANCH="$BRANCH" TARGET=linux-aarch64 \
+CORE="$CORE" CORE_REPO="$REPO" CORE_BRANCH="$BRANCH" TARGET=linux-aarch64 \
     "$HERE/devtools/bundle-core.sh" "$CORE/joey64_libretro.so"

@@ -63,6 +63,8 @@ enum class VideoKey(val key: String, private val base: String) {
     ColourBlind("colour_blind", "off"),
     Bfi("bfi", "off"),
     Renderer("renderer", "auto"),
+    /** GLideN64 goes on drawing while a new effect's shader is compiled (G64N_ASYNC=0 off; the fork's core). */
+    AsyncShaders("async_shaders", "on"),
     Driver("driver", "auto"),
     /** "auto" (queue 5l, approved mockup pacingauto 2026-11-28): [VideoKey.pacingAuto] at each game start. */
     Pacing("pacing", "auto"),
@@ -123,7 +125,7 @@ enum class VideoKey(val key: String, private val base: String) {
         /** Rows that only do something when the game is drawn above Native (1x). */
         val UPSCALE_ONLY = setOf(Supersample, NativeTexLod, NativeTexRect)
         /** Rows read when the game starts, not while it runs. */
-        val AT_START = setOf(Resolution, Renderer, Driver, Pacing, Supersample, NativeTexLod, NativeTexRect, Widescreen, Fps, TexPack)
+        val AT_START = setOf(Resolution, Renderer, AsyncShaders, Driver, Pacing, Supersample, NativeTexLod, NativeTexRect, Widescreen, Fps, TexPack)
     }
 }
 
@@ -168,10 +170,18 @@ object VideoChoices {
         VideoChoice("off", Str.common_off), VideoChoice("cas", Str.video_choice_cas, Str.video_choice_cas_detail),
         VideoChoice("fsr", Str.video_choice_fsr, Str.video_choice_fsr_detail),
         VideoChoice("sgsr", Str.video_choice_sgsr, Str.video_choice_sgsr_detail))
-    val renderer = listOf(
+    /** The core in use has Glide64 (CoreFeatures.glide64); without it a saved pick of it runs as GLideN64. */
+    @Volatile var glide64Core = false
+    /** The Vulkan renderer can run here; false leaves parallel-RDP out of the choices (Linux without a Vulkan driver). */
+    @Volatile var parallelHere = true
+    /** A pick that draws with OpenGL ES. */
+    fun isGl(renderer: String) = renderer == "gliden64" || renderer == "glide64"
+    val renderer get() = RENDERERS.filter { (it.value != "glide64" || glide64Core) && (it.value != "parallel" || parallelHere) }
+    private val RENDERERS = listOf(
         VideoChoice("auto", Str.video_choice_auto, Str.video_choice_renderer_auto_detail),
         VideoChoice("parallel", Str.video_choice_parallel, Str.video_choice_parallel_detail),
-        VideoChoice("gliden64", Str.video_choice_gliden64, Str.video_choice_gliden64_detail))
+        VideoChoice("gliden64", Str.video_choice_gliden64, Str.video_choice_gliden64_detail),
+        VideoChoice("glide64", Str.video_choice_glide64, Str.video_choice_glide64_detail))
     /** Bundled drivers taken out 2026-12-05 and 2026-12-10 (purple19, turnipz) (GpuRules.Driver): a saved pick of one runs as Auto. */
     val REMOVED_DRIVERS = setOf("faux123", "r2", "apex", "purple", "duo", "k11", "purple19", "turnipz")
     /** The bundled drivers this GPU can run ([gpuFamily]), then the ones the user added (queue 5k, [UserDriver.listed]) as "user:<key>". */
@@ -269,7 +279,7 @@ object VideoChoices {
         else -> onOff
     }
 
-    fun label(words: Words, key: VideoKey, value: String): String = (if (key == VideoKey.Driver) DRIVERS + userDrivers() else of(key))
+    fun label(words: Words, key: VideoKey, value: String): String = (when (key) { VideoKey.Driver -> DRIVERS + userDrivers(); VideoKey.Renderer -> RENDERERS; else -> of(key) })
         .firstOrNull { it.value == value }?.label(words)
         // An added driver that isn't there any more, or a bundled one taken out (2026-12-05), runs as Auto (MainActivity.setupGpu).
         ?: if (key == VideoKey.Driver && (value.startsWith(UserDriver.PREFIX) || value in REMOVED_DRIVERS)) words.get(Str.video_choice_auto)
@@ -344,6 +354,9 @@ data class VideoApply(
     val env: Map<String, String>,
 ) {
     companion object {
+        /** Whether [v] plays on Glide64: picked, in the core, and the game isn't on parallel-RDP. */
+        fun glide64(v: VideoSettings, parallel: Boolean) = !parallel && VideoChoices.glide64Core && v[VideoKey.Renderer] == "glide64"
+
         /** [audioLow]: Settings › Audio's Latency is Low for this game (Steady, less lag then plays Steady). */
         fun of(v: VideoSettings, parallel: Boolean, audioLow: Boolean = false): VideoApply {
             val opts = LinkedHashMap<String, String>()
@@ -362,10 +375,15 @@ data class VideoApply(
                 // Upscaled, skip the extra 1x pass: game memory gets the upscaled picture averaged down
                 // (deep dive idea 1: +17-21% uncapped at 2x, +8.6% at 4x). No effect at 1x.
                 opts["mupen64plus-parallel-rdp-super-sampled-read-back"] = "True"
+            } else if (glide64(v, parallel)) {
+                opts["mupen64plus-rdp-plugin"] = "glide64"
+                // Glide64 draws at the size of its frame, so the Resolution is that size.
+                opts["mupen64plus-43screensize"] = v.int(VideoKey.Resolution).let { "${320 * it}x${240 * it}" }
             } else {
                 opts["mupen64plus-EnableNativeResFactor"] = v.int(VideoKey.Resolution).toString()
             }
             val env = LinkedHashMap<String, String>()
+            if (!parallel && !glide64(v, parallel) && v[VideoKey.AsyncShaders] == "off") env["G64N_ASYNC"] = "0"
             // Steady on a 120 Hz screen is auto (3): Steady until the swapchain queue backs up, then timed pacing
             // (2026-11-17: game 59 45-52 -> 13-16 ms poll->display, other games unchanged).
             when (VideoKey.pacing(v[VideoKey.Pacing])) {

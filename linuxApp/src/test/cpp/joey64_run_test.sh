@@ -41,6 +41,7 @@ code=$(head -n 1 "$JOEY64_TEST_SEQ")
 tail -n +2 "$JOEY64_TEST_SEQ" > "$JOEY64_TEST_SEQ.tmp"
 mv "$JOEY64_TEST_SEQ.tmp" "$JOEY64_TEST_SEQ"
 echo "fake-java stderr line" >&2
+echo "${PAN_MESA_DEBUG-unset}" > "$JOEY64_TEST_LOG.pan"
 # Joey64's own answer to where its cache is (JvmAppDirs.resolve).
 cache=${JOEY64_HOME:+$JOEY64_HOME/cache}; cache=${cache:-$XDG_CACHE_HOME/joey64}
 [ -z "${JOEY64_TEST_SESSION:-}" ] || printf '%s\n' "$JOEY64_TEST_SESSION" > "$cache/run/session"
@@ -102,6 +103,15 @@ printf '0\n' > "$WORK/seq"
 run_supervisor || fail "roomy run should exit 0"
 grep -q -- '-Xmx384m' "$WORK/log" || fail "roomy tier flags not passed"
 echo "ok: roomy tier"
+
+# 2b. Panfrost draws without its compressed textures, unless the environment says something itself.
+printf '0\n' > "$WORK/seq"
+(unset PAN_MESA_DEBUG; run_supervisor) || fail "run without PAN_MESA_DEBUG should exit 0"
+[ "$(cat "$WORK/log.pan")" = "noafbc" ] || fail "PAN_MESA_DEBUG not set"
+printf '0\n' > "$WORK/seq"
+(export PAN_MESA_DEBUG=linear; run_supervisor) || fail "run with PAN_MESA_DEBUG should exit 0"
+[ "$(cat "$WORK/log.pan")" = "linear" ] || fail "PAN_MESA_DEBUG of the environment replaced"
+echo "ok: PAN_MESA_DEBUG"
 
 # 3. Exit 12 restarts game mode; 11 returns to the library.
 printf '10\n12\n11\n0\n' > "$WORK/seq"

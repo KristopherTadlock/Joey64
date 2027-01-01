@@ -112,7 +112,7 @@ object LinuxGpu {
         }
         val family = GpuRules.family(vk?.vendor ?: 0, vk?.name ?: gl?.renderer ?: "", null)
         val core = coreFile(dirs)
-        val features = core?.let { CoreFeatures.read(it, File(dirs.files, "core-features.json")) }
+        val features = core?.let { CoreFeatures.read(it) }
             ?: CoreFeatures.NONE
         val probe = Probe(vk, gl, surface, family, features, core?.absolutePath, libraLoads,
             vk?.let { VulkanTrial(device, driverKey(it)) })
@@ -125,6 +125,8 @@ object LinuxGpu {
             .putBoolean("caps_vulkan", probe.vulkanRenderer)
             .putBoolean("caps_gl31", probe.vulkanRenderer || gl?.es31 == true)
             .apply()
+        com.joeysretro.joey64.video.VideoChoices.glide64Core = probe.core.glide64
+        com.joeysretro.joey64.video.VideoChoices.parallelHere = probe.vulkanRenderer
         cached = probe
         return probe
     }
@@ -145,7 +147,8 @@ object LinuxGpu {
         val probe = probe(dirs, device, vkSurface)
         val picked = settingsPick == "parallel"
         val pick = GpuRules.Linux.resolve(probe.vk, probe.vkSurface, probe.family,
-            settingsPick?.takeIf { it != "auto" && it.isNotEmpty() }, md5, probe.trial?.avoids(picked) == true)
+            settingsPick?.takeIf { it != "auto" && it.isNotEmpty() }, md5, probe.trial?.avoids(picked) == true,
+            glide64 = probe.core.glide64)
         val auto = probe.auto.value // what this start makes of the driver is not known yet
         probe.trial?.starts(pick.value == "parallel", picked)
         JLog.i(TAG, "renderer: ${pick.value} (${pick.rule})")

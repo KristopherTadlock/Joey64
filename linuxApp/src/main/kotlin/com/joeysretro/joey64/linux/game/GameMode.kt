@@ -159,7 +159,7 @@ class GameMode(
                 Sdl.close()
             }
             openWindow(false)
-            return "gliden64"
+            return if (pick.value == "glide64") "glide64" else "gliden64"
         }
         override fun settings() = LinuxGpu.cachedProbe()?.let { LinuxGpu.settings(dirs, it, play.upscale()) } ?: emptyList()
         override fun upscaleCap(factor: Int): Int? = LinuxGpu.cachedProbe()?.takeIf { parallel }?.let {

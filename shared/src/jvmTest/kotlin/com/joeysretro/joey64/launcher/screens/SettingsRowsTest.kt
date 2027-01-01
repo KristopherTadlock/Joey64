@@ -10,18 +10,21 @@ class SettingsRowsTest {
     private fun shown(caps: com.joeysretro.joey64.platform.PlatformCaps) =
         RowGate.entries.filter { it.shown(caps) }.toSet()
 
+    // Every gate Android can open: background shader compiling is the Linux fork core's only.
+    private val android = RowGate.entries.toSet() - RowGate.AsyncShaders
+
     @Test fun phoneShowsEveryGate() {
-        assertEquals(RowGate.entries.toSet(),
+        assertEquals(android,
             shown(androidCaps(tv = false, touch = true, motor = true, play = false)))
     }
 
     @Test fun tvHidesTurnAndCutoutOnly() {
-        assertEquals(RowGate.entries.toSet() - RowGate.Turn - RowGate.Cutout,
+        assertEquals(android - RowGate.Turn - RowGate.Cutout,
             shown(androidCaps(tv = true, touch = false, motor = false, play = false)))
     }
 
     @Test fun playHidesUpdateCheckAndDriversOnly() {
-        assertEquals(RowGate.entries.toSet() - RowGate.UpdateCheck - RowGate.Drivers,
+        assertEquals(android - RowGate.UpdateCheck - RowGate.Drivers,
             shown(androidCaps(tv = false, touch = true, motor = true, play = true)))
     }
 
@@ -44,7 +47,10 @@ class SettingsRowsTest {
                 driverRows = false, vulkanRenderer = true, glPasses = true,
                 slangPresets = true, texturePacks = true))
         assertEquals(setOf(RowGate.Always, RowGate.UpdateCheck, RowGate.GlPasses,
-            RowGate.SlangPresets, RowGate.VulkanRenderer, RowGate.TexturePacks), shown(vulkan))
+            RowGate.SlangPresets, RowGate.VulkanRenderer, RowGate.RendererPick, RowGate.TexturePacks), shown(vulkan))
+        // No Vulkan, but a core with Glide64: a renderer to pick, and none of parallel-RDP's rows.
+        val two = glide.copy(video = glide.video.copy(glide64 = true))
+        assertEquals(shown(glide) + RowGate.RendererPick + RowGate.AsyncShaders, shown(two))
     }
 
     @Test fun linuxDockedTurnShowsTurnRow() {

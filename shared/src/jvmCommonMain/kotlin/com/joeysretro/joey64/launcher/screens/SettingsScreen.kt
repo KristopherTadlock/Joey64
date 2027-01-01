@@ -541,7 +541,10 @@ private fun checkText(words: Words, row: RowState, testing: Boolean, installed: 
 private data class AboutInfo(val core: String, val coreDetail: String, val coreSource: String, val device: String, val deviceDetail: String) {
     companion object {
         fun read(platform: com.joeysretro.joey64.launcher.host.JoeyPlatform): AboutInfo {
-            val lines = try { platform.assets.open("core-version.txt").bufferedReader().readLines() } catch (e: Exception) { emptyList() }
+            // Linux has a core, and a record, of its own; Android's app has only core-version.txt.
+            val lines = listOf("core-version-linux.txt", "core-version.txt").firstNotNullOfOrNull { name ->
+                try { platform.assets.open(name).bufferedReader().use { it.readLines() } } catch (e: Exception) { null }
+            }.orEmpty()
             fun field(k: String) = lines.firstOrNull { it.startsWith("$k:") }?.substringAfter(':')?.trim().orEmpty()
             val commit = field("commit").substringBefore(' ')
             val repo = field("repo").substringAfterLast('/').ifEmpty { "joey64-core" }
@@ -564,6 +567,7 @@ private data class AboutInfo(val core: String, val coreDetail: String, val coreS
             when (platform.kv("device").getString("renderer", null)) {
                 "parallel" -> "parallel-RDP · Vulkan"
                 "gliden64" -> "GLideN64 · OpenGL ES"
+                "glide64" -> "Glide64 · OpenGL ES"
                 else -> platform.words.get(Str.about_renderer_none)
             }
 

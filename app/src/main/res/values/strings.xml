@@ -289,6 +289,7 @@
     <string name="video_row_overlay">Overlay</string>
     <string name="video_row_bfi">Black frame insertion</string>
     <string name="video_row_renderer">Renderer</string>
+    <string name="video_row_async_shaders">Background shader compiling</string>
     <string name="video_row_driver">GPU driver</string>
     <string name="video_row_pacing">Frame pacing</string>
     <string name="video_row_filters">N64 video filters</string>
@@ -919,6 +920,7 @@
     <string name="video_help_bfi_needs">%1$s: this screen runs at %2$s Hz, so there\'s no spare refresh for a black frame between pictures.</string>
     <string name="video_help_renderer">parallel-RDP draws like the real N64. GLideN64 is the fallback for GPUs that can\'t run it. Auto picks by GPU and game. Applies when the game next starts.</string>
     <string name="video_help_driver">Joey64\'s Turnip fixes parallel-RDP on Adreno GPUs. A driver picked here that doesn\'t load or can\'t run parallel-RDP gives way to Auto\'s pick, with a pop-up. Applies when the game next starts.</string>
+    <string name="video_help_async_shaders">GLideN64 only. On makes new shaders while the game goes on, so parts of the picture can be missing for a moment. Off waits for them, which can stutter. Applies when the game next starts.</string>
     <string name="video_help_pacing">Auto picks by this screen\'s refresh rate. Lowest lag shows each frame as soon as it\'s ready. Steady shows each for the same time, with a little more lag. Applies when the game next starts.</string>
     <string name="video_help_filters">The N64\'s own picture filters, for parallel-RDP.</string>
     <string name="video_fps_note">The game runs at 60 frames a second instead of 30. Joey64 also runs the N64\'s CPU faster for it, so a weaker device may slow down.</string>
@@ -1206,7 +1208,7 @@
     <string name="emulation_expansion_pak_help">The extra 4 MB of memory. Off can help speed in a few games.</string>
     <string name="emulation_thermal_help">Lowers the fast-forward speed as the device gets hot.</string>
     <string name="emulation_run_ahead_help">Runs the game ahead in the background, so a press shows on screen sooner. Each frame is run once more for every frame ahead, so it needs a fast device. More frames than the game\'s own delay can make it skip. Off in netplay rooms.</string>
-    <string name="emulation_frame_skip_help">When the game can\'t keep full speed, leaves some pictures undrawn so the game and its sound stay at the right speed. The picture moves less smoothly. Works on parallel-RDP only.</string>
+    <string name="emulation_frame_skip_help">When the game can\'t keep full speed, leaves some pictures undrawn so the game and its sound stay at the right speed. The picture moves less smoothly.</string>
     <string name="emulation_row_vi_refresh">VI refresh</string>
     <string name="emulation_auto_in_hardcore">Auto in Hardcore</string>
     <string name="emulation_vi_refresh_help">How long the N64 takes to draw each line of the picture. Auto is right for most games; 1500 fixes sound drifting out of step in some PAL games\' cutscenes (Perfect Dark, Smash Bros., Rayman 2, DK64). Hardcore plays use Auto.</string>
@@ -2569,6 +2571,8 @@
     <string name="video_choice_parallel_detail">Draws like the real N64. Needs Vulkan.</string>
     <string name="video_choice_gliden64">GLideN64</string>
     <string name="video_choice_gliden64_detail">The fallback for GPUs that can\'t run parallel-RDP</string>
+    <string name="video_choice_glide64">Glide64</string>
+    <string name="video_choice_glide64_detail">The lightest, for slow devices. More games draw wrong than on GLideN64.</string>
     <!-- GPU driver: the bundled drivers' own names stay as they are; these are the lines under them. -->
     <string name="video_choice_driver_auto_detail">Picks by GPU; on a GPU it hasn\'t run, tries the next driver until one shows a picture.</string>
     <string name="video_choice_driver_bundled">Joey64\'s Turnip</string>
@@ -3213,6 +3217,7 @@
     <string name="ingame_restart_row_frame_skip">Frame skip</string>
     <string name="ingame_restart_row_resolution">Resolution</string>
     <string name="ingame_restart_row_renderer">Renderer</string>
+    <string name="ingame_restart_row_async_shaders">Background shader compiling</string>
     <string name="ingame_restart_row_widescreen">Widescreen</string>
     <!-- Shown today as the setting's key name. -->
     <string name="ingame_restart_row_tex_pack">TexPack</string>

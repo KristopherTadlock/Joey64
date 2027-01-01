@@ -82,6 +82,16 @@ target_include_directories(ui_layer_test PRIVATE ${CPP})
 target_link_libraries(ui_layer_test PRIVATE Threads::Threads)
 add_test(NAME ui_layer_test COMMAND ui_layer_test)
 
+# The picture straight to the window against the passes it stands for (EGL's software renderer).
+add_executable(picture_direct_test picture_direct_test.cpp ${CPP}/egl_context.cpp ${CPP}/ui_layer.cpp ${CPP}/joeylog.cpp
+               ${CPP}/host_window_linux.cpp ${CPP}/libra.cpp ${CPP}/libra_egl_linux.cpp ${CPP}/host_events.cpp)
+target_include_directories(picture_direct_test PRIVATE ${CPP} ${JOEY64_VK_INCLUDE} ${JOEY64_SDL2_PREFIX}/include
+                           $ENV{JOEY64_SDL2_PREFIX}/include)
+target_compile_definitions(picture_direct_test PRIVATE EGL_NO_X11)
+target_link_libraries(picture_direct_test PRIVATE ${JOEY64_EGL_LIB} ${JOEY64_GLES_LIB} Threads::Threads ${CMAKE_DL_LIBS})
+add_test(NAME picture_direct_test COMMAND picture_direct_test)
+set_tests_properties(picture_direct_test PROPERTIES SKIP_RETURN_CODE 77)
+
 # Item 12 section 2: unlock-sound decoders + mix (fixtures: 0.25 s sine).
 add_executable(play_effect_test play_effect_test.cpp ${CPP}/play_effect.cpp)
 target_include_directories(play_effect_test PRIVATE ${CPP} ${JOEY64_SDL2_INCLUDE}

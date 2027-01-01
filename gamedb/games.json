@@ -1,6 +1,6 @@
 {
   "about": "Joey64 per-game database: what each game needs, what is wrong with it and where, and what was fixed. Seed for the M3 profile DB. Rules: gamedb/README.md. Update this file in the same commit as any change to a game's status (new problem found, fixed, regressed, setting added or dropped).",
-  "updated": "2026-12-16",
+  "updated": "2026-12-30",
   "games": [
     {
       "id": "NPF", "title": "Pokemon Snap",
@@ -256,6 +256,11 @@
       "id": "NGE", "title": "GoldenEye 007",
       "settings": [
         {"what": "Widescreen's \"When a game has one\" gives the 16:9 picture (no code): the game has a 16:9 mode of its own, drawn squeezed for a widescreen TV; the player sets it in the game (Ratio 16:9 on the watch)", "where": "GameExtras.kt OwnWidescreen + ExtrasOn.withOwnMode (2026-11-10)", "why": "a 16:9 mode made for a stretched TV only needs the picture stretched; not in Hardcore"}
+      ],
+      "fixed": [
+        {"what": "froze on a black screen when entering a level from the menus, GLideN64 and Glide64 (RG ARC-D; also on a PC): the picture's copy on demand wrote the menu's first and last rows late, over the level loaded in the same memory; rows the game has changed are now left alone. Checked on the RG ARC-D, in Joey64 (GLideN64) and in the benchmark (both)", "fix": "core glide64-gles3 34020b5 (2026-12-30, not bundled yet)"},
+        {"what": "crashed before its first picture when started while a quit save was still waiting to be written (RG ARC-D): the recompiler write-protected its cartridge pages at 0x7F000000 as RDRAM and wrote outside its tables; only RDRAM pages now", "fix": "core glide64-gles3 103b444 (2026-12-30, not bundled yet)"},
+        {"what": "mission menus 44 fps at 2x on GLideN64 (RG ARC-D): 440x330 drawn at 880x660, now at the window's size, 60 fps", "fix": "core glide64-gles3 61ff473 (2026-12-30, not bundled yet)"}
       ],
       "notes": ["VI filters off: +9% on the Flip", "Original frame rate since 2026-11-14: it was on smoother timing (CountPerOp=1) on Adreno 730+ 2026-11-06 to 11-14, which let it draw up to 60 frames a second", "Duo 2x upscaled: 59.9 fps on faux123 Turnip vs 50.7 on the bundled Gen8"]
     },

@@ -27,7 +27,7 @@ interface SessionExit {
 
 /** Renderer/driver choice before the core loads; the trial and speed check are Android-only (D6). */
 interface GpuSetup {
-    /** Returns the renderer name ("parallel" or "gliden64"), as MainActivity.setupGpu does. */
+    /** Returns the renderer name ("parallel", "gliden64" or "glide64"), as MainActivity.setupGpu does. */
     fun beforeCore(): String
     /** GpuRules' switches for the renderer [beforeCore] picked; asked right after it. */
     fun settings(): List<com.joeysretro.joey64.GpuRules.Setting> = emptyList()

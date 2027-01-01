@@ -30,7 +30,8 @@ enum class EmuKey(val key: String, val default: String) {
      * Frame skip (approved frameskip mockup 2026-11-22, joey64-notes docs/img/frameskip.png; all three choices,
      * allowed in Hardcore, the run-ahead box shown): Off, When behind (the host's N64_FRAMESKIP=2: a frame is left
      * undrawn only while the audio runs low, never two in a row) or Every other frame (N64_FRAMESKIP=1). Off by default
-     * on every device; parallel-RDP only; the host leaves it off in a netplay room.
+     * on every device; every renderer since 2026-12-29 (GLideN64 and Glide64 by the core's glsm/fskip.c); the host leaves
+     * it off in a netplay room.
      */
     FrameSkip("frame_skip", "off"),
     /**

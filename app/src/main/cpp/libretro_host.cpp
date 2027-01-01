@@ -350,6 +350,27 @@ static int64_t steadyMs() {
 static void (*rg353pLaunch)(unsigned) = nullptr;
 static std::atomic<bool> rg353pPending{false};
 static bool rg353pExact();
+// What looks at the game's memory once a frame. With GLideN64 or Glide64 on two threads the core calls it from inside
+// core.run, at the frame's end and before its picture is shown (joey64_frame_hook): true from it lets the emulation go on
+// with the next frame while this one waits for the screen. Any other core, or renderer: called after core.run.
+static bool g_frameLooked = false;      // this frame's has been done. All of these: the emulation thread's
+static bool g_frameCounts = true;       // not while rewinding
+static bool g_mayGoAhead = false;       // plain play: nothing below needs the core to stand still after the frame
+static int g_framesSinceSaveCheck = 0;
+void flushSave(bool async);
+static void lookAtFrame() {
+    if (g_frameLooked) return;
+    g_frameLooked = true;
+    if (Cheevos::waitingForRam())
+        Cheevos::ramReady(static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM)), core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM));
+    if (g_frameCounts) Cheevos::doFrame();
+    if (++g_framesSinceSaveCheck >= 120) { g_framesSinceSaveCheck = 0; flushSave(true); }
+}
+static bool frameEnded() {
+    if (!g_mayGoAhead) return false;    // run-ahead's and rollback's hidden frames too: the loop looks once, after them
+    lookAtFrame();
+    return true;
+}
 static void runCoreFrame() {
     g_runSince = steadyMs();
     // Dev: N64_HANG_TEST=<frames> spins in the frame after that many, as a stuck core does (the stop time limit's check).
@@ -2121,7 +2142,7 @@ void runLoop() {
     g_lateInput = !(late && *late == '0');
     LOGI("late input %s", g_lateInput ? "on" : "off");
     int splitIn = 300; // frames: the core's threads exist by then
-    int framesSinceSaveCheck = 0;
+    g_framesSinceSaveCheck = 0;
     bool ffApplied = false, benchApplied = false, catchUpApplied = false;
     int catchUps = 0, catchUpFrames = 0; // netplay catch-up, logged every 5 s while it happens
     auto catchUpLogAt = std::chrono::steady_clock::now();
@@ -2727,6 +2748,9 @@ void runLoop() {
         if (probeAt >= 0 && probeFrame >= 0) g_probeMask = probePress && probeFrame >= probeAt && probeFrame < probeAt + 20 ? 1 : 0;
         const int rbWindow = rbHave ? rbWindowFn() : 0;
         const bool rb = rbWindow > 0 && !rewinding && !g_paused && g_framesRun >= (uint32_t)stateReadyFrames();
+        g_frameLooked = false;
+        g_frameCounts = !rewinding;
+        g_mayGoAhead = !ahead && !rb && !netplay && !rewinding && !g_paused && !g_rewind.on() && stateWait <= 0;
         if (!ahead && rb) {
             using clk = std::chrono::steady_clock;
             if (rbRing.empty()) {
@@ -2971,10 +2995,8 @@ void runLoop() {
             }
             ++probeFrame;
         }
-        if (Cheevos::waitingForRam())
-            Cheevos::ramReady(static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM)), core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM));
+        lookAtFrame();
         if (!rewinding) {
-            Cheevos::doFrame();
             if (Cheevos::takeReset()) {
                 // Hardcore turned on mid-game: the game restarts (RetroAchievements' rule), its cheats go, and
                 // rewind starts over.
@@ -3099,7 +3121,6 @@ void runLoop() {
                 g_dumpPath.clear();
             }
         }
-        if (++framesSinceSaveCheck >= 120) { framesSinceSaveCheck = 0; flushSave(true); }
         if (crashTestAt > 0 && (long)g_framesRun == crashTestAt) {
             LOGE("N64_CRASH_TEST: crashing at frame %ld", crashTestAt);
             g_diskPrint.fetch_xor(1); // the flush then writes, as it does after a change
@@ -3359,6 +3380,8 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
     rg353pLaunch = reinterpret_cast<void (*)(unsigned)>(dlsym(core.handle, "joey64_rg353p_launch"));
     g_rdpGpuNs = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_gpu_ns"));
     g_rdpSettle = reinterpret_cast<void (*)()>(dlsym(core.handle, "joey64_rdp_settle"));
+    // Linux only, as the core's second thread for the GL plugins is.
+    if (auto hook = reinterpret_cast<void (*)(bool (*)())>(dlsym(core.handle, "joey64_frame_hook"))) hook(frameEnded);
     g_rdpCompiling = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_compiling"));
     g_rdpPrepare = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_prepare"));
     g_rdpPrepareSkip = reinterpret_cast<void (*)()>(dlsym(core.handle, "joey64_rdp_prepare_skip"));
@@ -3908,7 +3931,7 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     { const char* np = getenv("N64_NETPLAY"); g_netplay = np && *np;
       const char* last = g_netplay ? strrchr(np, ':') : nullptr;
       g_npRoomSave = g_netplay && !(last && atoi(last + 1) == 1); }
-    // Frame skip (Settings › Emulation, N64_FRAMESKIP 1 every other frame / 2 when behind; parallel-RDP reads it as the
+    // Frame skip (Settings › Emulation, N64_FRAMESKIP 1 every other frame / 2 when behind; the core reads it as the
     // game loads): never in a netplay room, where every player must draw the same frames (approved frameskip mockup).
     // Nor in a game that builds its picture from the last frame through the CPU: Resident Evil 2's warning screen (and its
     // fades) reads the previous frame back, and with every other frame left undrawn that is a buffer the RDP never drew,
@@ -4490,6 +4513,8 @@ JNIEXPORT jbyteArray JNICALL JNI(saveState)(JNIEnv* env, jobject, jint timeoutMs
     req.save = true;
     t_stateProgress.clear();
     t_stateVru.clear();
+    // 16.8 MB of new memory, made here and not while the game waits.
+    if (g_running && core.serialize_size) req.data.resize(core.serialize_size());
     if (!runStateRequest(req, timeoutMs) || !req.ok) return nullptr;
     t_stateProgress.swap(req.achv);
     t_stateVru.swap(req.vru);

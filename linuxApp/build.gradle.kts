@@ -745,7 +745,7 @@ val checkLinuxBundledFiles by tasks.registering(BundledFileCheck::class) {
     // A joey64-core record requires the netplay names; the stock-core
     // fallback record carries "netplay: no" instead (checked in the class).
     val isJoeyCore = coreRecord.isFile &&
-        coreRecord.readText().contains("repo: JoeysRetroHandhelds/joey64-core")
+        Regex("(?m)^repo: \\S+/joey64-core\\s*$").containsMatchIn(coreRecord.readText())
     md5Checks.set(buildList {
         add("${core.absolutePath}|${coreMd5 ?: "?"}|core-version-linux.txt")
         add("${File(dist, "lib/native/libvosk.so").absolutePath}" +

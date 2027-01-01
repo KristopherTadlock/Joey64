@@ -185,12 +185,14 @@ internal object ResJvm {
         if len(rows) <= CHUNK:
             t = f'    val {field}Keys: IntArray = intArrayOf(\n'
             t += ''.join(f'        {res_hash(i)}, // {i}\n' for i in rows)
-            t += f'    )\n    val {field}: List<{restype}> = listOf(\n'
+            t += f'    )\n    val {field}: List<{restype}> by lazy {{ listOf(\n'
             t += ''.join(f'        Res.{rtype}.{i},\n' for i in rows)
-            t += '    )\n'
+            t += '    ) }\n'
             return t
         # Chunked: see the header note. The chunk objects follow ResJvm;
-        # ResTest reads every chunk's keys in file order.
+        # ResTest reads every chunk's keys in file order. Lazy: a chunk makes
+        # an object of every string in it, 3 s in all on an RK3566, and a text
+        # lookup needs only the float formats below (the texts are JvmTexts').
         parts = [rows[i:i + CHUNK] for i in range(0, len(rows), CHUNK)]
         for n, part in enumerate(parts):
             c = f'private object ResJvm{field.capitalize()}Chunk{n} {{\n'
@@ -204,8 +206,8 @@ internal object ResJvm {
             f'ResJvm{field.capitalize()}Chunk{n}.{field}Keys' for n in range(len(parts)))
         joinv = ' +\n        '.join(
             f'ResJvm{field.capitalize()}Chunk{n}.{field}' for n in range(len(parts)))
-        return (f'    val {field}Keys: IntArray =\n        {join}\n'
-                f'    val {field}: List<{restype}> =\n        {joinv}\n')
+        return (f'    val {field}Keys: IntArray by lazy {{\n        {join} }}\n'
+                f'    val {field}: List<{restype}> by lazy {{\n        {joinv} }}\n')
     out += jtable('strings', names, 'string', 'StringResource')
     out += jtable('plurals', plurals, 'plurals', 'PluralStringResource')
     out += '''    fun string(id: StrId): StringResource {

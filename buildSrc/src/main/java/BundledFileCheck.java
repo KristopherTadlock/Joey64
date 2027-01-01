@@ -154,8 +154,9 @@ public abstract class BundledFileCheck extends DefaultTask {
                 }
             }
         }
-        // One core version on both platforms; the stock-core fallback
-        // record carries "netplay: no" instead of the netplay refusal.
+        // One core version on both platforms when both cores are of one
+        // repository; a fork's own joey64-core has commits of its own. The
+        // stock-core fallback record carries "netplay: no" instead.
         if (coreVersion != null && otherCoreVersion != null) {
             if (!coreVersion.isFile()) {
                 problems.add("missing: " + coreVersion);
@@ -164,8 +165,8 @@ public abstract class BundledFileCheck extends DefaultTask {
                 Map<String, String> other = otherCoreVersion.isFile()
                     ? parseRecord(read(otherCoreVersion)) : Collections.emptyMap();
                 String repo = mine.getOrDefault("repo", "");
-                if (repo.contains("joey64-core")) {
-                    for (String field : new String[]{"branch", "commit"}) {
+                if (repo.endsWith("/joey64-core")) {
+                    if (repo.equals(other.getOrDefault("repo", repo))) for (String field : new String[]{"branch", "commit"}) {
                         String a = firstWord(mine.get(field));
                         String b = firstWord(other.get(field));
                         if (a != null && b != null && !a.equals(b)) {

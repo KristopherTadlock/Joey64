@@ -23,6 +23,8 @@ data class VideoCaps(
     val slangNeedsParallel: Boolean = false,
     /** Texture packs (Settings and in game). */
     val texturePacks: Boolean,
+    /** The core has Glide64, so there is a renderer to pick even without Vulkan. */
+    val glide64: Boolean = false,
 ) {
     companion object {
         /** Android: every row, as before item 11 (Play builds already hide Add a driver via caps). */
@@ -52,6 +54,7 @@ data class VideoCaps(
                 slangPresets = slang,
                 slangNeedsParallel = librashaderLoads && vulkan && slangGl == false,
                 texturePacks = vulkan && core.texpacks,
+                glide64 = core.glide64,
             )
         }
     }

@@ -33,6 +33,14 @@ sudo mkdir -p "$place"
 sudo mount --bind "$work/$name" "$place"
 mkdir -p "$work/made" "$work/home" "$work/games/ROMs/n64"
 python3 "$repo/linuxApp/src/test/e2e/make_rom.py" "$work/games/ROMs/n64/class archive.z64"
+# More games than a page of the library shows, each one's bytes and first letter its own.
+python3 - "$work/games/ROMs/n64/class archive.z64" <<'PY'
+import os, string, sys
+game = open(sys.argv[1], "rb").read()
+for letter in string.ascii_uppercase[3:]:
+    with open(os.path.join(os.path.dirname(sys.argv[1]), letter + " class archive.z64"), "wb") as f:
+        f.write(game[:-1] + letter.encode())
+PY
 seed=$repo/docs/linux/thimsy-os/first-run
 started() { # started ARGS: the program in the background, with no screen and nothing of this machine's
 	env -i PATH="$PATH" HOME="$work/home" SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 \
@@ -49,9 +57,20 @@ ended() { # ended MODE: it left with 0 and its archive is there
 }
 env -i PATH="$PATH" HOME="$work/home" JOEY64_SEED_HOME="$work/home" JOEY64_SEED_GAMES="$work/games" \
 	JOEY64_SEED_LIB="$seed" sh "$seed/first-run.sh"
-more="JOEY64_PROOF_FRAMES=120 JOEY64_PROOF_SCROLL=1 JOEY64_PROOF_TIMEOUT_MS=20000"
+# The seed leaves the RetroAchievements sign-in to ask for, and behind that page the run never got to the library.
+( . "$seed/seed.sh"
+	joey64_value_bool 1 > "$work/yes"
+	joey64_pb_entry setup_done "$work/yes" >> "$work/home/.local/share/joey64/files/datastore/launcher_settings.preferences_pb" )
+more="JOEY64_PROOF_SCRIPT=$repo/devtools/linux/cds-walk.txt JOEY64_PROOF_TIMEOUT_MS=150000
+	JDK_JAVA_OPTIONS=-Xlog:class+load:file=$work/classes-%p.txt"
 started
 ended launcher
+# The pages the walk opens: a change to the menus that sends it elsewhere stops the release here.
+for page in LibraryScreenKt LetterRailKt ControlsScreenKt SettingsScreenKt AppearanceTabKt VideoTabKt \
+	EmulationTabKt AudioTabKt OnScreenTabKt SavesTabKt LibraryTabKt RaTabKt; do
+	grep -q "launcher\.screens\.$page source" "$work"/classes-*.txt || {
+		cat "$work/log"; echo "::error::the walk (cds-walk.txt) did not get to $page"; exit 1; }
+done
 more=
 started "$work/games/ROMs/n64/class archive.z64"
 for i in $(seq 240); do

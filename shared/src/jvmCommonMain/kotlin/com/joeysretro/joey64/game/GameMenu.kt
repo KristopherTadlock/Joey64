@@ -97,7 +97,7 @@ internal class GameMenu(private val play: GamePlay, private val ui: InGameUiMode
     private val stats = GameStats(words, ui, host, ticker, { platform.system }, object : GameStats.About {
         override val device get() = shell.about().device
         override val driver get() = shell.about().driver
-        override val renderer get() = if (play.picture.parallel) "parallel-RDP ${play.picture.upscale ?: "1x"}" else "GLideN64"
+        override val renderer get() = if (play.picture.parallel) "parallel-RDP ${play.picture.upscale ?: "1x"}" else if (com.joeysretro.joey64.video.VideoApply.glide64(play.picture.video, false)) "Glide64" else "GLideN64"
         override val app get() = "Joey64 ${platform.build.versionName} (${platform.build.gitCommit})"
         override val density get() = shell.about().density
         override fun game() = settingsInUse()
@@ -488,6 +488,7 @@ internal class GameMenu(private val play: GamePlay, private val ui: InGameUiMode
         "NativeTexRect" -> Str.ingame_restart_row_native_tex_rect; "Apps" -> Str.ingame_restart_row_apps; "Fps" -> Str.ingame_restart_row_fps
         "CpuCore" -> Str.ingame_restart_row_cpu_core; "ExpansionPak" -> Str.ingame_restart_row_expansion_pak; "RunAhead" -> Str.ingame_restart_row_run_ahead
         "FrameSkip" -> Str.ingame_restart_row_frame_skip; "Resolution" -> Str.ingame_restart_row_resolution; "Renderer" -> Str.ingame_restart_row_renderer
+        "AsyncShaders" -> Str.ingame_restart_row_async_shaders
         "Widescreen" -> Str.ingame_restart_row_widescreen; "TexPack" -> Str.ingame_restart_row_tex_pack; "Overclock" -> Str.ingame_restart_row_overclock
         "Latency" -> Str.ingame_restart_row_latency; "ViRefresh" -> Str.ingame_restart_row_vi_refresh; "SaveType" -> Str.ingame_restart_row_save_type
         else -> null
@@ -548,7 +549,7 @@ internal class GameMenu(private val play: GamePlay, private val ui: InGameUiMode
         if (res > 1) add(GameSetting(word(Str.stats_game_resolution), "${res}x", key = GameSetting.RESOLUTION))
         if (!play.room) {
             play.envView("N64_RUNAHEAD")?.toIntOrNull()?.coerceIn(0, 4)?.takeIf { it > 0 }?.let { row(Str.stats_game_run_ahead, "$it") }
-            if (play.picture.parallel) when (play.envView("N64_FRAMESKIP")) {
+            when (play.envView("N64_FRAMESKIP")) {
                 "2" -> row(Str.stats_game_frame_skip, word(Str.stats_game_when_behind))
                 "1" -> row(Str.stats_game_frame_skip, word(Str.stats_game_every_other))
             }

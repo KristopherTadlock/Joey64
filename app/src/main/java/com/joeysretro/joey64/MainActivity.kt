@@ -435,9 +435,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Run-ahead: Settings › Emulation's, or --es env N64_RUNAHEAD (libretro_host.cpp: 1-4, off in a netplay room).
         val ahead = android.system.Os.getenv("N64_RUNAHEAD")?.toIntOrNull()?.coerceIn(0, 4) ?: 0
         if (ahead > 0 && !inRoom) add(Str.stats_game_run_ahead, "$ahead")
-        // Frame skip: Settings › Emulation's, or --es env N64_FRAMESKIP (the core's parallel-RDP: 1 every other, 2 when
-        // behind; the host drops it in a netplay room).
-        if (parallel && !inRoom) when (android.system.Os.getenv("N64_FRAMESKIP")) {
+        // Frame skip: Settings › Emulation's, or --es env N64_FRAMESKIP (1 every other, 2 when behind; the host drops it
+        // in a netplay room).
+        if (!inRoom) when (android.system.Os.getenv("N64_FRAMESKIP")) {
             "2" -> add(Str.stats_game_frame_skip, w.get(Str.stats_game_when_behind)); "1" -> add(Str.stats_game_frame_skip, w.get(Str.stats_game_every_other)) }
         extrasOn.shape?.let { (sw, sh) -> add(Str.stats_game_widescreen, "$sw:$sh") }
         if (extrasOn.fps) add(Str.stats_game_60fps, w.get(Str.common_on))
@@ -727,7 +727,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Auto's pick instead (the one Auto last ran here, else Auto's first), and a pop-up says so. Settings keeps the pick.
         val install = packageManager.getPackageInfo(packageName, 0).lastUpdateTime.toString()
         val devicePrefs = this.kv("device")
-        val glideOnly = devString("renderer") == "gliden64" || video[com.joeysretro.joey64.video.VideoKey.Renderer] == "gliden64"
+        val glideOnly = devString("renderer") == "gliden64" || com.joeysretro.joey64.video.VideoChoices.isGl(video[com.joeysretro.joey64.video.VideoKey.Renderer])
         val pickChecked = videoDriver != null && dev == null && devString("driver") == null && !glideOnly
         // A pick this CPU can't run (GpuRules.Driver.needsLse) is never loaded: it would end the app with SIGILL. Noted
         // like a failed pick, so Settings marks it and the pop-up says why.
@@ -743,7 +743,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             GpuRules.Driver.byId(devicePrefs.getString("driver", null))?.takeIf { it.id != videoDriver } ?: auto.value
         // The start-up trial (GpuTrial) runs only on Auto's own choice: nothing in Settings, no dev driver or switch.
         val autoOnly = dev == null && devString("driver") == null && videoDriver == null && devString("renderer") == null &&
-            video[com.joeysretro.joey64.video.VideoKey.Renderer] != "gliden64" && video[com.joeysretro.joey64.video.VideoKey.Renderer] != "parallel"
+            !com.joeysretro.joey64.video.VideoChoices.isGl(video[com.joeysretro.joey64.video.VideoKey.Renderer]) && video[com.joeysretro.joey64.video.VideoKey.Renderer] != "parallel"
         trialGpuName = system?.name ?: "none"
         trialTested = GpuRules.tested(systemFamily)
         val trialPick = if (autoOnly) GpuTrial(trialStore(), install, trialGpuName, chain.value.size, earlyMd5()).also { trial = it }.apply {
@@ -933,7 +933,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Settings › Video › Renderer: parallel-RDP only where it can start (Vulkan 1.1), else
         // the core crashes; it may still draw wrong on a stock Adreno driver, which is the user's choice there.
         return when (video[com.joeysretro.joey64.video.VideoKey.Renderer]) {
-            "gliden64" -> "gliden64"
+            // Android's core has no Glide64 yet: a setting synced from Linux plays on GLideN64.
+            "gliden64", "glide64" -> "gliden64"
             "parallel" -> if (gpu != null && gpu.canParallel) "parallel"
                 else { JLog.w(TAG, "Renderer parallel-RDP picked, but this GPU can't run it: GLideN64"); "gliden64" }
             else -> if (parallel) "parallel" else "gliden64"

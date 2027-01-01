@@ -107,6 +107,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         start == null -> "res"
         // The Advanced rows are on the tab since 2026-11-13.
         start == "adv:renderer" -> "rend"
+        start == "adv:async" -> "async"
         start == "adv:driver" -> "drv"
         start == "adv:pacing" -> "pace"
         start.startsWith("adv:") || start.startsWith("filters:") -> "filt"
@@ -225,7 +226,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     var confirmPick by remember { mutableStateOf<Triple<VideoKey, String, () -> Unit>?>(null) }
     /** A pick from a list: a driver other than Auto, or GLideN64, asks first (DriverConfirm); [after] runs once it's set. */
     fun pick(k: VideoKey, value: String, after: () -> Unit = {}) {
-        if (DriverConfirm.asks(k, value, v[k])) confirmPick = Triple(k, value, after) else { set(k, value); after() }
+        if (DriverConfirm.asks(k, value, v[k]) && (k != VideoKey.Renderer || caps.video.vulkanRenderer)) confirmPick = Triple(k, value, after) else { set(k, value); after() }
     }
     var drvBad by remember { mutableStateOf<String?>(null) }
     var drvAlready by remember { mutableStateOf<String?>(null) }
@@ -283,7 +284,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         "sh" to SHADER_KEYS, "sd" to SIDES_KEYS, "ov" to OVERLAY_KEYS,
         "ws" to listOf(VideoKey.Widescreen), "fps" to listOf(VideoKey.Fps),
         "shp" to listOf(VideoKey.Sharpen, VideoKey.SharpenStrength), "bfi" to listOf(VideoKey.Bfi),
-        "rend" to listOf(VideoKey.Renderer), "drv" to listOf(VideoKey.Driver), "pace" to listOf(VideoKey.Pacing), "filt" to FILTER_KEYS,
+        "rend" to listOf(VideoKey.Renderer), "async" to listOf(VideoKey.AsyncShaders), "drv" to listOf(VideoKey.Driver), "pace" to listOf(VideoKey.Pacing), "filt" to FILTER_KEYS,
         "tex" to listOf(VideoKey.TexPack))
 
     // The handler is set once per target; it calls this composition's Y through rememberUpdatedState.
@@ -321,7 +322,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     // A RetroArch preset that takes the source size plays the game at Native (2026-12-06): the Resolution row says so.
     // Only on parallel-RDP (the rule is the start's, for parallel-RDP alone), and a Your preset that holds one counts.
     val slangName = remember(v[VideoKey.Shader], presets) { com.joeysretro.joey64.video.Slang.of(v[VideoKey.Shader], pictures::preset) }
-    val playsParallel = when (v[VideoKey.Renderer]) { "parallel" -> true; "gliden64" -> false; else -> lastPick(platform, "auto_renderer") != "gliden64" }
+    val playsParallel = when (v[VideoKey.Renderer]) { "parallel" -> true; "gliden64", "glide64" -> false; else -> lastPick(platform, "auto_renderer") != "gliden64" }
     val slangWantsNative = remember(slangName) { com.joeysretro.joey64.video.SlangStore(platform).wantsNative(slangName) }
     val slangNative = playsParallel && slangWantsNative
     // 8 Gen 2's note: "Use 2x and the Sharp look" sets both (approved resnote2 A, 2026-11-17), hidden once they're set.
@@ -339,7 +340,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         .let { h -> if (focused != "drv" || v[VideoKey.Driver] != "auto") h else speedLine(words, speedTried)?.let { "$h $it" } ?: h }
         .let { h -> if (focused == "res" && slangNative) words.get(Str.video_res_slang_native, h, com.joeysretro.joey64.video.Slang.name(slangName ?: "")) else h }
     val choiceKey = mapOf("res" to VideoKey.Resolution, "asp" to VideoKey.Aspect, "int" to VideoKey.Integer, "ori" to VideoKey.Orientation,
-        "cut" to VideoKey.Cutout, "bfi" to VideoKey.Bfi, "rend" to VideoKey.Renderer, "drv" to VideoKey.Driver, "pace" to VideoKey.Pacing)[focused]
+        "cut" to VideoKey.Cutout, "bfi" to VideoKey.Bfi, "rend" to VideoKey.Renderer, "async" to VideoKey.AsyncShaders, "drv" to VideoKey.Driver, "pace" to VideoKey.Pacing)[focused]
         ?.takeIf { it != VideoKey.Bfi || VideoKey.bfiScreen } // greyed on a 60 Hz screen: its help only, no choices
     val info = when {
         choiceKey == VideoKey.Driver -> {
@@ -485,10 +486,12 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             val renderer = when (lastPick(platform, "auto_renderer")) { "parallel" -> "parallel-RDP"; "gliden64" -> "GLideN64"; else -> null }
             val driver = when (val d = lastPick(platform, "driver")) { "system" -> resString(Str.video_driver_system); "custom" -> resString(Str.video_driver_your_own)
                 else -> com.joeysretro.joey64.GpuRules.Driver.byId(d)?.shown }
-            for ((id, k, label) in listOf(Triple("rend", VideoKey.Renderer, resString(Str.video_row_renderer)), Triple("drv", VideoKey.Driver, resString(Str.video_row_driver)),
+            for ((id, k, label) in listOf(Triple("rend", VideoKey.Renderer, resString(Str.video_row_renderer)),
+                    Triple("async", VideoKey.AsyncShaders, resString(Str.video_row_async_shaders)), Triple("drv", VideoKey.Driver, resString(Str.video_row_driver)),
                     Triple("pace", VideoKey.Pacing, resString(Str.video_row_pacing)))
                     .filter { (id, _, _) -> when (id) {
-                        "rend" -> RowGate.VulkanRenderer.shown(caps)
+                        "rend" -> RowGate.RendererPick.shown(caps)
+                        "async" -> RowGate.AsyncShaders.shown(caps)
                         "drv" -> RowGate.Drivers.shown(caps)
                         else -> true
                     } }) {
@@ -625,6 +628,7 @@ private fun describe(words: Words, row: String, v: VideoSettings): Pair<String, 
     "sd" -> Str.video_row_sides to Str.video_help_sides
     "ov" -> Str.video_row_overlay to Str.video_help_overlay
     "bfi" -> Str.video_row_bfi to (if (VideoKey.bfiScreen) Str.video_help_bfi else null)
+    "async" -> Str.video_row_async_shaders to Str.video_help_async_shaders
     "rend" -> Str.video_row_renderer to Str.video_help_renderer
     "drv" -> Str.video_row_driver to Str.video_help_driver
     "pace" -> Str.video_row_pacing to Str.video_help_pacing
@@ -661,6 +665,7 @@ private fun title(words: Words, k: VideoKey) = when (k) {
     VideoKey.Cutout -> words.get(Str.video_row_cutout)
     VideoKey.Bfi -> words.get(Str.video_row_bfi)
     VideoKey.Renderer -> words.get(Str.video_row_renderer)
+    VideoKey.AsyncShaders -> words.get(Str.video_row_async_shaders)
     VideoKey.Driver -> words.get(Str.video_row_driver)
     VideoKey.Pacing -> words.get(Str.video_row_pacing)
     VideoKey.Supersample -> words.get(Str.video_filter_ss)

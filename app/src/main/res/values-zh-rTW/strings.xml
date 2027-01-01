@@ -972,7 +972,7 @@
     <string name="emulation_expansion_pak_help">提供額外的 4 MB 記憶體。關閉後可能提升少數遊戲的速度。</string>
     <string name="emulation_thermal_help">裝置發熱時降低快轉速度。</string>
     <string name="emulation_run_ahead_help">在背景預先執行遊戲幀，讓按鍵回饋更早顯示在螢幕上。預先執行的幀數越多，對裝置效能的要求越高。超過遊戲本身的延遲可能導致畫面跳動。連線遊玩房間中關閉。</string>
-    <string name="emulation_frame_skip_help">遊戲無法全速執行時略過部分畫面的繪製，以維持遊戲和聲音的速度。畫面會變得較不流暢。僅在 parallel-RDP 中有效。</string>
+    <string name="emulation_frame_skip_help">遊戲無法全速執行時略過部分畫面的繪製，以維持遊戲和聲音的速度。畫面會變得較不流暢。</string>
     <string name="emulation_row_vi_refresh">VI 刷新率</string>
     <string name="emulation_auto_in_hardcore">硬核模式下為自動</string>
     <string name="emulation_vi_refresh_help">設定 N64 繪製每行畫面的耗時。大多數遊戲選擇「自動」即可；設為 1500 可修復部分 PAL 遊戲過場音畫不同步的問題（《完美黑暗》、《任天堂明星大亂鬥》、《雷曼 2》、《大金剛 64》）。硬核模式下始終使用「自動」。</string>
@@ -2093,6 +2093,8 @@
     <string name="video_choice_parallel_detail">盡量還原 N64 實機畫面，需要 Vulkan。</string>
     <string name="video_choice_gliden64">GLideN64</string>
     <string name="video_choice_gliden64_detail">GPU 無法執行 parallel-RDP 時的備用渲染器。</string>
+    <string name="video_choice_glide64">Glide64</string>
+    <string name="video_choice_glide64_detail">最輕量，適合效能較弱的裝置。畫面錯誤的遊戲比 GLideN64 多。</string>
     <string name="video_choice_driver_auto_detail">依 GPU 自動選擇；若遇到未支援的 GPU，將依序嘗試其他驅動程式直到正常顯示畫面。</string>
     <string name="video_choice_driver_bundled">Joey64 內建 Turnip</string>
     <string name="video_choice_driver_adreno_only">僅限 Adreno GPU</string>

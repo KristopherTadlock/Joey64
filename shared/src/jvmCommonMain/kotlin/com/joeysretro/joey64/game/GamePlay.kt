@@ -237,7 +237,7 @@ class GamePlay(
 
     override fun coreOptions(options: CoreOptions, env: GameEnv, parallel: Boolean) {
         picture.parallel = parallel
-        platform.kv("device").edit().putString("renderer", if (parallel) "parallel" else "gliden64")
+        platform.kv("device").edit().putString("renderer", if (parallel) "parallel" else if (VideoApply.glide64(picture.video, false)) "glide64" else "gliden64")
             .putBoolean("smoother", env.view("N64_SMOOTHER") == "1").apply()
         val video = picture.video
         val slang1x = parallel && !room && video.int(VideoKey.Resolution) > 1 && shaderNative(video)

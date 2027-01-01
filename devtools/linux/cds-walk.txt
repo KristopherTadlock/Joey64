@@ -1,0 +1,82 @@
+# What add-cds.sh presses while the library writes its class archive. Only the classes this run uses get into it:
+# a page that is left out here loads its own from the jars the first time it is opened, which takes a handheld up
+# to a second. The question about reports comes first, then the games, Controls, and Settings with every tab.
+wait 6000
+press b
+wait 1500
+press down
+wait 500
+press right
+wait 500
+hold down 3000
+wait 500
+hold up 3000
+wait 1000
+# The top bar, signed out: Library, Netplay (it asks a server, so not that one), Controls, Settings.
+press right
+wait 400
+press right
+wait 400
+press a
+wait 2500
+hold down 1500
+wait 500
+hold up 2500
+wait 500
+press right
+wait 400
+press a
+wait 2500
+hold down 1000
+wait 500
+# A choice, and back.
+press a
+wait 1500
+press b
+wait 1000
+# The tab row is above the first row, and focus stays on it when a tab is opened there.
+hold up 700
+wait 500
+hold up 2500
+wait 500
+press down
+wait 500
+press right
+wait 400
+press a
+wait 2000
+press right
+wait 400
+press a
+wait 2000
+press right
+wait 400
+press a
+wait 2000
+press right
+wait 400
+press a
+wait 2000
+press right
+wait 400
+press a
+wait 2000
+press right
+wait 400
+press a
+wait 2000
+press right
+wait 400
+press a
+wait 2000
+press right
+wait 400
+press a
+wait 2000
+hold up 1500
+wait 500
+hold left 1000
+wait 500
+press a
+wait 2000
+quit

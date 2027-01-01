@@ -72,6 +72,13 @@ public class BundledFileCheckTest {
             "repo: JoeysRetroHandhelds/joey64-core\nbranch: main\ncommit: abc123 2026-01-01 x\nmd5: bb\n");
         assertEquals(List.of(), check(List.of(), List.of(), null, false, matching, android, null, Set.of(), null, List.of(), List.of()));
     }
+    @Test public void aForksOwnCoreMayBeAtAnotherCommit() throws Exception {
+        File android = file("core-version.txt",
+            "repo: JoeysRetroHandhelds/joey64-core\nbranch: main\ncommit: abc123 2026-01-01 x\nmd5: aa\n");
+        File fork = file("core-version-linux.txt",
+            "repo: KristopherTadlock/joey64-core\nbranch: gl\ncommit: def456 2026-01-02 y\nmd5: bb\n");
+        assertEquals(List.of(), check(List.of(), List.of(), null, false, fork, android, null, Set.of(), null, List.of(), List.of()));
+    }
     @Test public void fallbackRecordNeedsNetplayNo() throws Exception {
         File android = file("core-version.txt", "repo: JoeysRetroHandhelds/joey64-core\n");
         File fallback = file("core-version-linux.txt",

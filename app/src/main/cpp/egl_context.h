@@ -40,6 +40,8 @@ private:
     EGLSurface window_ = EGL_NO_SURFACE;
     EGLSurface pbuffer_ = EGL_NO_SURFACE;
     GLuint fbo_ = 0, color_ = 0, depth_ = 0;
+    GLuint readProg_ = 0, readBuf_ = 0, readSampler_ = 0; // readRows
+    bool readFailed_ = false;
     int fboW_ = 0, fboH_ = 0;
     int swapInterval_ = 1;
     // Item 3: the attached window (not owned; the host holds the reference), its panel
@@ -56,13 +58,18 @@ private:
     GLint uiSrc_ = -1, uiTurn_ = -1, uiFlipY_ = -1, uiBlend_ = -1;
     bool uiFailed_ = false;
     bool ensureUi();
-    void drawUi(int winW, int winH);          // logical size; after look/librashader
+    void drawUi(int winW, int winH, int turn = 0); // logical size, or the panel's and its turn; after look/librashader
     void destroyUi();
     // Panel rotation's turn target (logical size), drawn to framebuffer 0 rotated.
     GLuint turnTex_ = 0, turnFbo_ = 0;
     int turnW_ = 0, turnH_ = 0;
     bool ensureTurn(int w, int h);
     void drawTurn(int panelW, int panelH);
+    // The picture straight to the window, scaled and turned in one draw: no shader, or Sharp pixels alone.
+    struct Direct { GLuint prog = 0; GLint src = -1, turn = -1, part = -1, size = -1; bool failed = false; } direct_[2];
+    GLuint directVao_ = 0;
+    bool ensureDirect(bool sharp);
+    void drawDirect(bool sharp, int srcW, int srcH, bool bottomLeftOrigin, int winW, int winH, int x, int y, int w, int h);
     bool swap();                              // SDL_GL_SwapWindow or eglSwapBuffers
 
     // Settings › Video's colour and sharpening (shaders/post_gl.frag): made on first use, only while
@@ -77,6 +84,8 @@ private:
     void drawPost(int pass, GLuint tex, int x, int y, int w, int h, bool flip, const uint32_t* c,
                   const float* colour, const float* extra);
     void destroyPost();
+    bool readRows(int w, int h, uint8_t* to);
+    void destroyReader();
 
     // Settings › Video's Shader, Sides of the picture, Overlay and colour-blind help (shaders/look_gl.frag,
     // look.glsl): one pass over the whole window into one of two window textures (LCD ghosting reads the

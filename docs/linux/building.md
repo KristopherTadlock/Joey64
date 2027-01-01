@@ -74,9 +74,11 @@ CORE=<joey64-core checkout> devtools/linux/build-core.sh
 
 ## The core
 
-joey64-core, the same branch/commit Android records in
-`core-version.txt`, built aarch64 glibc with GLES3 and parallel-RDP/RSP
-built in. `devtools/linux/build-core.sh` refuses a checkout at another
+The fork's joey64-core (github.com/KristopherTadlock/joey64-core), since
+0.2.18-linux4: the core Android ships (`core-version.txt`) with the fork's
+work on the OpenGL ES renderers and Glide64 on top. `core-version-linux.txt`
+names its repo, branch and commit; for another core, write those three there
+first. It is built aarch64 glibc with GLES3 and parallel-RDP/RSP built in. `devtools/linux/build-core.sh` refuses a checkout at another
 commit (unless `JOEY64_CORE_ANY_COMMIT=1`), builds with
 `platform=unix ARCH=aarch64 WITH_DYNAREC=aarch64 FORCE_GLES3=1
 HAVE_PARALLEL_RDP=1 HAVE_PARALLEL_RSP=1`, clang against the sysroot,
@@ -88,14 +90,15 @@ writes `core-version-linux.txt` (same fields as Android's record plus
 `flags:`) and puts the `.so` in `build/linux-aarch64/core/`. The `.so`
 is not committed; rebuilding it changes its md5, so commit the updated
 `core-version-linux.txt` with any core rebuild. The release check
-requires the two records' repo/branch/commit to match and the core to
+requires the core to
 carry the `N64_NETPLAY` / `N64_NETPLAY_KEY` names.
 
 Stock-core fallback: build libretro/mupen64plus-libretro-nx the same
 way and bundle with `CORE_REPO=libretro/mupen64plus-libretro-nx
 CORE_BRANCH=<branch> TARGET=linux-aarch64 devtools/bundle-core.sh
 <core.so>`; the record then carries `netplay: no` and the check drops
-the netplay-name requirement. The fallback is a fallback only — the
+the netplay-name requirement. (A record naming Android's own repository
+must name Android's branch and commit too.) The fallback is a fallback only — the
 shipped core is joey64-core.
 
 ## The tarball
@@ -155,6 +158,17 @@ what a handheld does; that is device check work.
 
 The Thimsy run is inside a 600 MiB limit without swap (`MemoryMax`, page
 cache included).
+
+## OpenGL ES
+
+GLideN64 is the accurate one of the two GLES renderers. Glide64 is lighter
+and less exact, for the games GLideN64 can't play at full speed. Settings >
+Video > Renderer picks one for every game, or for one game. Glide64 is only
+offered when the core has it (it exports `joey64_glide64`).
+
+`joey64` sets `PAN_MESA_DEBUG=noafbc` unless the environment has a value of
+its own. Mesa's Panfrost (Mali) otherwise makes textures in a compressed
+format and converts each when it is first written.
 
 ## Vulkan
 
@@ -218,7 +232,13 @@ by SHA-256. No upstream contact: the fork's releases only.
   (`devtools/linux/add-cds.sh`, the workflow's `cds` job): cross jlink
   cannot run the target `java`. They are the base one (13 MB) and one for
   the library and one for the game (`lib/cds/`, 58 and 29 MB unpacked, 20 MB
-  of the .tar.gz), made by running each mode once. Measured on that runner (a
+  of the .tar.gz), made by running each mode once. The library's run presses
+  its way through the library, Controls and every tab of Settings
+  (`devtools/linux/cds-walk.txt`): a page it leaves out loads its classes from
+  the jars the first time it is opened, and the job fails when a page the walk
+  is there for was not opened. RG ARC-D, the library's first picture with an
+  archive made on the sign-in page, as until 0.2.18-linux3, against one made
+  by the walk: 3.0 s and 2.3 s, three starts each. Measured on that runner (a
   start of 1.3 s): 1.2 s with the base archive, 1.0 s with the per-mode one
   too. The JVM takes them only in `/usr/lib/joey64`, the image's folder.
   Elsewhere, and in a tarball linked here and not by the workflow, it
